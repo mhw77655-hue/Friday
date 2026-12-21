@@ -13,7 +13,7 @@ Connect Claude to Friday's custom remote MCP endpoint:
 
 https://friday-inspection-production.up.railway.app/claude/mcp
 
-Use the Friday owner OAuth flow and Dynamic Client Registration (DCR). Do not use Claude's published CIMD identity with the Supabase authorization server. The owner must complete OAuth in Claude. A configured URL is not proof of a working connection.
+Create the custom connector on claude.ai web under Customize → Connectors → Add → Custom → Web. Select OAuth and Automatic registration (DCR), then complete Friday owner sign-in. The connector syncs to Claude mobile; mobile cannot create the custom connector directly. Enable it in each mobile conversation from + → Connectors. Do not select Claude's published CIMD identity for this Supabase authorization server. A configured URL is not proof of a working connection.
 
 Do not ask the owner to connect GitHub inside Claude. Friday uses its existing Android Keystore-backed credential for the fixed repository mhw77655-hue/Friday. The credential is never returned to you.
 
