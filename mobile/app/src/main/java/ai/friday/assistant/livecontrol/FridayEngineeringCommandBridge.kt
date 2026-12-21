@@ -1944,7 +1944,7 @@ internal object FridayEngineeringCommandBridge {
     private const val LEGACY_CAPABILITY_MANIFEST_HASH = "c3932dd281c52cf1fd39d18dfb5f54fc486adada830c56f3a4d8ecbb310504f5"
     private const val ENGINEERING_MANIFEST_V3_HASH = "391a33664e45e65ba6112412c8df60a2ccd513ce72c51b03ab0d87b2aee9322d"
     internal const val CLAUDE_COMPANION_MANIFEST_V4_HASH = "f09c7e777a5147403fcad87f8889c28173655f8970218dd18d70da01cca3d2a3"
-    internal const val CLAUDE_COMPANION_MANIFEST_V5_HASH = "1236ce6699a3ced122ea1e3fcd400359a63602dde105abc3aa3b6956a4b8baca"
+    internal const val CLAUDE_COMPANION_MANIFEST_V5_HASH = "5a907139171150197a481cf469ec431f38c22e2d1d46a1f0f3d02acf5687e7c8"
     private const val MAX_COMMANDS_PER_CYCLE = 8
     private const val MAX_REQUEST_BYTES = 48 * 1024L
     private const val MAX_RESPONSE_BYTES = 64 * 1024
@@ -2050,6 +2050,7 @@ internal object FridayEngineeringCommandBridge {
         "claude.github.read_commit", "claude.github.inventory",
         "claude.github.issues.list", "claude.github.issues.read",
         "claude.github.pulls.list", "claude.github.pulls.read", "claude.github.actions.runs",
-        "claude.github.actions.jobs", "claude.github.actions.logs", "claude.github.candidate.create"
+        "claude.github.actions.jobs", "claude.github.actions.logs",
+        "claude.github.actions.artifact_read", "claude.github.candidate.create"
     )
 }
