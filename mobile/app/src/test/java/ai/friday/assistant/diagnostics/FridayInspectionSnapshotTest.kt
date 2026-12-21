@@ -128,7 +128,11 @@ class FridayInspectionSnapshotTest {
             voiceTurnEventCount = 3,
             voiceTurnStageCounts = mapOf("FINAL_TRANSCRIPT_RECEIVED" to 1, "TTS_COMPLETED" to 1),
             sttFailureCount = 2,
-            sttLastFailureCode = "PLATFORM_RECOGNIZER_ERROR"
+            sttLastFailureCode = "PLATFORM_RECOGNIZER_ERROR",
+            storageUsage = JSONObject()
+                .put("model_vault_bytes", 2_000_000_000L)
+                .put("imported_model_bytes", 400_000_000L)
+                .put("storage_paths_or_filenames_included", false)
         )
         val remote = snapshot.toRemoteJson()
         assertEquals(FridayInspectionSnapshot.REMOTE_SCHEMA, remote.getString("schema"))
@@ -145,6 +149,8 @@ class FridayInspectionSnapshotTest {
         assertEquals(1, remote.getJSONObject("voice_turn_stage_counts").getInt("FINAL_TRANSCRIPT_RECEIVED"))
         assertEquals(1, remote.getJSONObject("voice_turn_stage_counts").getInt("TTS_COMPLETED"))
         assertEquals(2, remote.getInt("stt_failure_count"))
+        assertEquals(2_000_000_000L, remote.getJSONObject("storage_usage").getLong("model_vault_bytes"))
+        assertFalse(remote.getJSONObject("storage_usage").getBoolean("storage_paths_or_filenames_included"))
         assertEquals("PLATFORM_RECOGNIZER_ERROR", remote.getString("stt_last_failure_code"))
         assertEquals(1, remote.getInt("inference_active_model_count"))
         assertEquals(2, remote.getInt("inference_active_generation_count"))
@@ -168,7 +174,7 @@ class FridayInspectionSnapshotTest {
         assertFalse(remote.has("managed_operation"))
         assertFalse(remote.has("recent_turn_events"))
         val privacy = remote.getJSONObject("privacy")
-        assertEquals(7, privacy.length())
+        assertEquals(8, privacy.length())
         privacy.keys().forEach { key -> assertFalse(privacy.getBoolean(key)) }
     }
 
