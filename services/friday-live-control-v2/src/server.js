@@ -20,7 +20,8 @@ import {
   isFresh,
   validateInspectionSnapshot,
   verifyDeviceProof,
-  validateOwnerClaims
+  validateOwnerClaims,
+  ownerRejectionDiagnostic
 } from "./security.js";
 
 const PORT = Number(process.env.PORT || 8080);
@@ -145,6 +146,10 @@ function oauthChallenge({
   return "Bearer " + parameters.join(", ");
 }
 
+function logOwnerRejection(reasonCode, claims) {
+  console.warn("[ownerOnly] OAuth request rejected", ownerRejectionDiagnostic(reasonCode, claims));
+}
+
 async function ownerOnly(request, response, {
   resource = `https://${PUBLIC_HOST}/mcp`,
   requireClientId = true,
@@ -153,6 +158,7 @@ async function ownerOnly(request, response, {
 } = {}) {
   const token = bearerToken(request);
   if (!token || !supabase) {
+    logOwnerRejection(!token ? "token_missing" : "supabase_client_unavailable", null);
     if (challenge) response.setHeader("www-authenticate", oauthChallenge({ resourceMetadataPath }));
     sendJson(response, 401, { error: "oauth_required" });
     return null;
@@ -160,6 +166,7 @@ async function ownerOnly(request, response, {
   const { data, error } = await supabase.auth.getClaims(token);
   const claims = data?.claims;
   if (error || !claims) {
+    logOwnerRejection("token_verification_failed", claims);
     if (challenge) response.setHeader("www-authenticate", oauthChallenge({ invalid: true, resourceMetadataPath }));
     sendJson(response, 401, { error: "invalid_access_token" });
     return null;
@@ -172,7 +179,12 @@ async function ownerOnly(request, response, {
       requireClientId
     });
   } catch (validationError) {
-    const denied = validationError?.message === "owner_access_denied";
+    const reasonCode = typeof validationError?.message === "string" &&
+      /^[a-z0-9_]{1,64}$/.test(validationError.message)
+      ? validationError.message
+      : "token_validation_failed";
+    logOwnerRejection(reasonCode, claims);
+    const denied = reasonCode === "owner_access_denied";
     if (challenge && !denied) response.setHeader("www-authenticate", oauthChallenge({ invalid: true, resourceMetadataPath }));
     sendJson(response, denied ? 403 : 401, {
       error: denied ? "owner_access_not_configured_or_denied" : "invalid_access_token"
@@ -385,7 +397,7 @@ function activeConnectedDeviceId() {
   ) || null;
 }
 
-function createMcpServer({ actor = "CHATGPT" } = {}) {
+export function createMcpServer({ actor = "CHATGPT" } = {}) {
   const isClaude = actor === "CLAUDE";
   const operationSet = isClaude ? CLAUDE_MCP_OPERATIONS : ENGINEERING_OPERATIONS;
   const mcp = new McpServer({
@@ -1040,9 +1052,11 @@ websocketServer.on("connection", socket => {
   });
 });
 
-httpServer.listen(PORT, "0.0.0.0", () => {
-  console.log("Friday Live Control v2 listening on port " + PORT);
-});
+if (process.env.FRIDAY_MCP_TEST_NO_LISTEN !== "1") {
+  httpServer.listen(PORT, "0.0.0.0", () => {
+    console.log("Friday Live Control v2 listening on port " + PORT);
+  });
+}
 
 // Keep the allowlisted operational snapshot fresh without requiring a manual
 // inspection call. The 60-second cadence stays inside the 90-second evidence
