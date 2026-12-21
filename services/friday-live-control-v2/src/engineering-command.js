@@ -116,6 +116,28 @@ function usesV4Manifest(operation) {
   return CLAUDE_COMPANION_OPERATIONS.has(operation);
 }
 
+// Accepts https://github.com/owner/repo, .../tree/<branch>[/<folder>] and
+// .../blob/<branch>/<folder>/SKILL.md. The phone applies the same rules again before fetching.
+function isGithubSkillUrl(value) {
+  let url;
+  try { url = new URL(value); } catch { return false; }
+  // new URL() silently resolves "..", so check the text the caller actually sent.
+  if (/[%\\]/.test(value) || /\/\.\.?(\/|$)/.test(value)) return false;
+  if (url.protocol !== "https:" || url.hostname !== "github.com" || url.port ||
+      url.username || url.password || url.search || url.hash) return false;
+  const parts = url.pathname.replace(/^\/+|\/+$/g, "").split("/");
+  if (parts.length < 2 || parts.some(part => part.length === 0 || part === "." || part === "..") ||
+      !/^[A-Za-z0-9_.-]{1,39}$/.test(parts[0])) return false;
+  if (parts.length === 2) return /^[A-Za-z0-9_.-]{1,100}$/.test(parts[1].replace(/\.git$/, ""));
+  if (parts.length < 4 || !/^[A-Za-z0-9_.-]{1,100}$/.test(parts[1]) ||
+      (parts[2] !== "tree" && parts[2] !== "blob") ||
+      !/^[A-Za-z0-9._-]{1,80}$/.test(parts[3])) return false;
+  const rest = parts.slice(4);
+  if (rest.length > 11 || rest.join("/").length > 400 ||
+      !rest.every(part => /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,119}$/.test(part))) return false;
+  return parts[2] === "tree" || (rest.length > 0 && rest[rest.length - 1] === "SKILL.md");
+}
+
 function validateClaudeCompanionArguments(operation, args, argumentKeys) {
   const contract = CLAUDE_COMPANION_ARGUMENT_CONTRACTS[operation];
   const allowed = [...contract.required, ...contract.optional];
@@ -182,14 +204,7 @@ function validateClaudeCompanionArguments(operation, args, argumentKeys) {
       break;
     case "claude.skills.import": {
       text("repository_url", 500, true);
-      let url;
-      try { url = new URL(args.repository_url); } catch { throw new Error("engineering_command_arguments_invalid"); }
-      const parts = url.pathname.split("/").filter(Boolean);
-      if (url.protocol !== "https:" || url.hostname !== "github.com" || url.search || url.hash ||
-          parts.length !== 2 || !/^[A-Za-z0-9_.-]{1,39}$/.test(parts[0]) ||
-          !/^[A-Za-z0-9_.-]{1,100}$/.test(parts[1])) {
-        throw new Error("engineering_command_arguments_invalid");
-      }
+      if (!isGithubSkillUrl(args.repository_url)) throw new Error("engineering_command_arguments_invalid");
       break;
     }
     default:
