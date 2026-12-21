@@ -126,6 +126,12 @@ These are indicators, not diagnosed root causes:
 - The disposable emulator ran x86_64/API 35; this does not verify the installed Android 14/API 34 ARM64 handset, Shizuku behavior, actual model generation, speech recognition or TTS quality.
 - Artifacts downloaded and inspected: `friday-failure-to-source-traces` ID `17424124867` and `friday-virtual-phone-evidence` ID `17425621119`. The latter contains emulator logcat and system snapshots. These are CI artifacts, not physical phone evidence.
 
+## OmniRoute/cloud-provider decision reconciliation
+
+- PR #528's owner-stated rationale is removal of the OpenAI Plan Seat external reasoning UI, Anthropic API-key reasoning UI, OmniRoute subscription-provider gateway and auto-starting Android service, Jev remote phone-action decision support, cloud provider pools and the embedded Node/OmniRoute runtime. It explicitly preserves local model import/inference, GitHub CI/delivery and deterministic local phone-action policy.
+- The upstream packaging script `scripts/prepare_omniroute_android.sh` downloads a pinned Node Mobile Android SDK, clones `cheaper-inference/OmniRoute` at a pinned release commit and packages the gateway. This is not the same thing as the in-app local llama.cpp model backend. The more recent zero-budget/no-vendor/no-cloud constraint takes precedence over the earlier request to embed the subscription gateway. Do not reintroduce subscription/cloud provider routes while completing the local-only brain.
+- The removal is directionally consistent with the current owner constraints, but its 73-file / 9,502-line deletion must be audited for dead code versus shared production dependencies. The compile failures and stale build workflow contract listed below remain blockers; preserve all local model, voice, memory, GitHub and safety functionality.
+
 ## Open PR portfolio triage
 
 All 14 open PR records were enumerated. Key open candidates and latest exact-head verification evidence:
