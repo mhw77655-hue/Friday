@@ -117,7 +117,8 @@ export const CLAUDE_GITHUB_OPERATIONS = new Set([
   "claude.github.read_commit", "claude.github.inventory",
   "claude.github.issues.list", "claude.github.issues.read",
   "claude.github.pulls.list", "claude.github.pulls.read", "claude.github.actions.runs",
-  "claude.github.actions.jobs", "claude.github.actions.logs", "claude.github.candidate.create"
+  "claude.github.actions.jobs", "claude.github.actions.logs", "claude.github.actions.artifact_read",
+  "claude.github.candidate.create"
 ]);
 
 export const CLAUDE_MCP_OPERATIONS = new Set([
@@ -136,7 +137,7 @@ export const CLAUDE_MCP_READ_ONLY_OPERATIONS = new Set([
   "claude.github.read_commit", "claude.github.inventory",
   "claude.github.issues.list", "claude.github.issues.read",
   "claude.github.pulls.list", "claude.github.pulls.read", "claude.github.actions.runs",
-  "claude.github.actions.jobs", "claude.github.actions.logs"
+  "claude.github.actions.jobs", "claude.github.actions.logs", "claude.github.actions.artifact_read"
 ]);
 
 const CLAUDE_FRIDAY_ARGUMENT_CONTRACTS = Object.freeze(Object.fromEntries(
@@ -193,6 +194,15 @@ const CLAUDE_GITHUB_ARGUMENT_CONTRACTS = Object.freeze({
   "claude.github.actions.logs": Object.freeze({
     required: Object.freeze(["job_id"]), optional: Object.freeze(["start_line", "end_line"]), limits: Object.freeze({ job_id: 9007199254740991, start_line: Object.freeze([1, 1000000]), end_line: Object.freeze([1, 1000000]) })
   }),
+  "claude.github.actions.artifact_read": Object.freeze({
+    required: Object.freeze(["artifact_id"]),
+    optional: Object.freeze(["path", "page", "per_page", "start_line", "end_line"]),
+    limits: Object.freeze({
+      artifact_id: Number.MAX_SAFE_INTEGER, path: 1024, page: Object.freeze([1, 10000]),
+      per_page: Object.freeze([1, 20]), start_line: Object.freeze([1, 1000000]),
+      end_line: Object.freeze([1, 1000000])
+    })
+  }),
   "claude.github.candidate.create": Object.freeze({
     required: Object.freeze(["task_id", "title", "body", "changes"]),
     optional: Object.freeze(["base_branch", "allow_workflow_changes"]),
@@ -234,7 +244,7 @@ const claudeMcpManifestPayload = JSON.stringify({
   parent_manifest_hash: CLAUDE_COMPANION_MANIFEST_HASH,
   operations: [...CLAUDE_MCP_OPERATIONS].sort(),
   read_only: [...CLAUDE_MCP_READ_ONLY_OPERATIONS].sort(),
-  argument_contract_version: "claude_mcp_arguments_v4"
+  argument_contract_version: "claude_mcp_arguments_v5"
 });
 export const CLAUDE_MCP_MANIFEST_HASH = createHash("sha256")
   .update(claudeMcpManifestPayload)
@@ -511,6 +521,28 @@ function validateClaudeGitHubArguments(operation, args, argumentKeys) {
         if (args.end_line < args.start_line || args.end_line - args.start_line >= 500) {
           throw new Error("engineering_command_arguments_invalid");
         }
+      }
+      break;
+    case "claude.github.actions.artifact_read":
+      number("artifact_id", Number.MAX_SAFE_INTEGER);
+      text("path", 1024);
+      if (Object.hasOwn(args, "page")) number("page", 10_000);
+      if (Object.hasOwn(args, "per_page") &&
+          (!Number.isSafeInteger(args.per_page) || args.per_page < 1 || args.per_page > 20)) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+      if (Object.hasOwn(args, "start_line") !== Object.hasOwn(args, "end_line")) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+      if (Object.hasOwn(args, "start_line")) {
+        number("start_line", 1_000_000);
+        number("end_line", 1_000_000);
+        if (!args.path || args.end_line < args.start_line || args.end_line - args.start_line >= 500) {
+          throw new Error("engineering_command_arguments_invalid");
+        }
+      }
+      if (args.path && (args.path.startsWith("/") || args.path.split("/").some(part => !part || part === "." || part === ".."))) {
+        throw new Error("engineering_command_arguments_invalid");
       }
       break;
     case "claude.github.candidate.create": {
