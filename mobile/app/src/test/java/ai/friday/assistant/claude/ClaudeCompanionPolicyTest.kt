@@ -149,4 +149,27 @@ class ClaudeCompanionPolicyTest {
         ))
     }
 
+
+    @Test
+    fun ObsidianAndSkillPermissionsStayIndependentFromClaudeMasterGrant() {
+        val master = ClaudeCompanionGrantSnapshot(enabled = true)
+        assertTrue(ClaudeCompanionPolicy.allows(master, "claude.obsidian.status"))
+        assertTrue(ClaudeCompanionPolicy.allows(master, "claude.skills.list"))
+        assertTrue(ClaudeCompanionPolicy.allows(master, "claude.skills.read", JSONObject().put("skill_id", "example")))
+        assertFalse(ClaudeCompanionPolicy.allows(master, "claude.obsidian.list"))
+        assertFalse(ClaudeCompanionPolicy.allows(master, "claude.obsidian.read", JSONObject().put("path", "note.md")))
+        assertFalse(ClaudeCompanionPolicy.allows(master, "claude.obsidian.create", JSONObject().put("path", "note.md").put("content", "x")))
+        assertFalse(ClaudeCompanionPolicy.allows(master, "claude.skills.import", JSONObject().put("repository_url", "https://github.com/example/repo")))
+
+        val read = master.copy(obsidianRead = true)
+        assertTrue(ClaudeCompanionPolicy.allows(read, "claude.obsidian.list"))
+        assertTrue(ClaudeCompanionPolicy.allows(read, "claude.obsidian.read", JSONObject().put("path", "note.md")))
+        assertFalse(ClaudeCompanionPolicy.allows(read, "claude.obsidian.create", JSONObject().put("path", "note.md").put("content", "x")))
+
+        val write = read.copy(obsidianWrite = true, skillImport = true)
+        assertTrue(ClaudeCompanionPolicy.allows(write, "claude.obsidian.create", JSONObject().put("path", "note.md").put("content", "x")))
+        assertTrue(ClaudeCompanionPolicy.allows(write, "claude.obsidian.update", JSONObject().put("path", "note.md").put("content", "x")))
+        assertTrue(ClaudeCompanionPolicy.allows(write, "claude.skills.import", JSONObject().put("repository_url", "https://github.com/example/repo")))
+    }
+
 }
