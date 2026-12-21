@@ -82,7 +82,7 @@ internal object GgufToAsmbinConverter {
             RandomAccessFile(sourceFile, "r").use { input ->
                 RandomAccessFile(temp, "rw").use { output ->
                     output.setLength(0L)
-                    writeZeroes(output, HEADER_BYTES)
+                    writeZeroes(output, HEADER_BYTES.toLong())
                     val tokenizerOffset = pad64(output)
                     writeTokenizerBlob(output, source.tokens, source.tokenTypes, source.merges)
                     val embeddingOffset = pad64(output)
@@ -385,7 +385,7 @@ internal object GgufToAsmbinConverter {
         merges.forEachIndexed { rank, merge ->
             val separator = merge.indexOf(' '.code.toByte())
             require(separator > 0 && separator < merge.lastIndex &&
-                merge.indexOf(' '.code.toByte(), separator + 1) < 0) {
+                !containsByteFrom(merge, ' '.code.toByte(), separator + 1)) {
                 "Tokenizer merge entry has an invalid byte-pair encoding."
             }
             val left = ids[merge.copyOfRange(0, separator).asLatin1Key()]
@@ -413,6 +413,9 @@ internal object GgufToAsmbinConverter {
         output.seek(hashEnd)
         writeZeroes(output, blobStart + blobSize - hashEnd)
     }
+
+    internal fun containsByteFrom(bytes: ByteArray, value: Byte, startIndex: Int): Boolean =
+        (startIndex.coerceAtLeast(0) until bytes.size).any { bytes[it] == value }
 
     private fun byteToUnicode(): Map<Int, Int> {
         val bytes = ArrayList<Int>()
