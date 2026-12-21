@@ -126,6 +126,26 @@ These are indicators, not diagnosed root causes:
 - The disposable emulator ran x86_64/API 35; this does not verify the installed Android 14/API 34 ARM64 handset, Shizuku behavior, actual model generation, speech recognition or TTS quality.
 - Artifacts downloaded and inspected: `friday-failure-to-source-traces` ID `17424124867` and `friday-virtual-phone-evidence` ID `17425621119`. The latter contains emulator logcat and system snapshots. These are CI artifacts, not physical phone evidence.
 
+## Open PR portfolio triage
+
+All 14 open PR records were enumerated. Key open candidates and latest exact-head verification evidence:
+
+| PR | Scope | Latest known CI | Current assessment |
+|---|---|---|---|
+| #534 | Claude inspection report gate/runtime evidence docs; stacked on #530 | Run #50769959730: six JVM shards, source audit, embedded runtime and debug APK pass; emulator boot step still in progress | Do not merge until run concludes; merge into #530 branch before any additional code changes. |
+| #530 | Claude screen compile fix + GitHub repository inventory/status + updater diagnostics | Run #50767534706: all jobs pass, including 2,643 JVM tests (0 fail/error/skip), actionlint, debug APK, lint and emulator instrumented tests (127 started, 1 skipped, 0 failed) | CI-green, but code review found missing diagnostics.trace, unpaginated workflow jobs/logs, 20-task/50-node system graph caps, and comment truncation metadata. Do not merge until these are fixed and exact-head CI reruns. |
+| #529 | Separate business-operator skill | No relevant Android run; draft, one file | Deferred until signed update is installed. |
+| #528 | Remove all in-app cloud providers and embedded OmniRoute runtime (73 files, 9,502 deletions) | Run #50446889702 failed all JVM shards, debug APK and emulator | High-risk policy candidate, not mergeable. Confirmed Kotlin compile errors: unresolved `ChatGPTPlanAuth` and `ChatGPTPlanBackgroundConsentStore` in `FridayEngineeringCommandBridge.kt`; `PhoneCommandOrchestrator.kt:151` missing required `utterance`. Its build contract also still expects `scripts/prepare_omniroute_android.sh` after the PR removes it. This PR needs coordinated source, workflow and regression-test repairs; no blanket merge. |
+| #527 | Remove unreachable proprietary ML Kit vision prototype (5 files) | Run #50441563877 success | Promising APK/dependency cleanup; verify no production route references and inspect actual after-build artifact before merging. |
+| #526 | Disable hosted Builder inference (11 files) | Run #50444999141 failed source audit and debug APK | Safety intent is correct, but source-audit test regex fails to match the job because comments intervene after `agent:`. The build also rejects remaining in-app OmniRoute references that #528 is intended to remove. Treat as stacked policy sequence, not a standalone release yet. |
+| #525 | Production memory-forget wiring (15 files) | Run #50445273912 success | High-priority privacy/continuity fix; still needs review of production reachability and physical persistence/forget behavior. |
+| #524 | Disable implicit Android backup (4 files) | Run #50440628835 success | Security boundary; review compatibility with the owner's future encrypted backup/restore objective and verify instrumentation. |
+| #523 | Demand-page dense model weights (45 files) | Run #50447622042 failed all six JVM shards, emulator and debug APK | Keep draft/unmerged. Exact compiler errors in `GgufToAsmbinConverter.kt`: line 85:41 Int passed where Long required; line 388:50 too many arguments to `ByteArray.indexOf(Byte)`. Independently, memory-accounting undercount remains the owner's explicit no-merge gate. |
+| #502 | Replace stale Shizuku UserService before rebinding (37 files) | Run #49639481373 failed debug APK harness | Build guard reports production source still references retired Railway OmniRoute gateway, Friday Settings still requests remote OmniRoute URL, and APK-bundled delivery plan diverges from canonical plan. Physical PID/PPID/RSS verification also remains required. |
+| #277 / #276 / #116 / #115 | Approval consumption, Sentinel/recovery tests, Friday Table spec, Objective 1 Builder spec | Not yet inspected in this continuation | Found/open; full diff, latest CI and comments/reviews not examined. |
+
+The 14 open PRs have no submitted review comments or issue comments in the PR API snapshot at the time checked; this does not establish that every historical thread/review was read. PR #523 remains a draft and must not be merged while its memory accounting under-counts.
+
 ## Failed service CI triage (seven recent failures)
 
 All seven failed Live Control v2 runs in the latest-100 Actions sample were examined at their failed test job:
