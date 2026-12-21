@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -299,6 +300,10 @@ fun ClaudeCompanionScreen() {
                     style = FridayType.Label,
                     color = FridayColors.TextSecondary
                 )
+                TextButton(
+                    onClick = { uriHandler.openUri("https://github.com/settings/personal-access-tokens/new") },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Create a fine-grained token on GitHub") }
                 if (githubCredentialConfigured) {
                     Button(
                         onClick = {
