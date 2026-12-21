@@ -5295,3 +5295,40 @@ The owner has established a standing continuation rule: whenever he says **conti
 ## 49. Owner-approved Friday Brain outcome brief — 2026-12-18
 
 The controlling brain implementation decision is recorded in [FRIDAY_BRAIN_OUTCOME_BRIEF.md](FRIDAY_BRAIN_OUTCOME_BRIEF.md). It fixes the seven-stage sequence, preserves the Android reserve and worker allowance, freezes voice changes during the brain phase, and defines physical-phone acceptance. This supersedes speculative brain architecture exploration for the current deliverable. Stage 1 remains the critical path: PR #523 and real RMX3472 demand-paging measurements. The installed 1.0.1516 / versionCode 2516 phone still reports SERVICE_READY with zero active models and HEURISTIC as the active provider; no neural generation is claimed.
+
+
+## 50. Owner direction — Friday is also Claude's full phone-side workspace — 2026-12-21
+
+The owner has explicitly expanded the product: **Friday itself is the Claude app integration. Do not create a separate Claude Android application.** Friday remains the single Android app and the phone-side authority. Claude's existing mobile app becomes a first-class remote MCP client that can use Friday's authenticated capabilities and the Friday GitHub repository without a direct GitHub connection inside Claude.
+
+### Required architecture
+
+- Claude connects to Friday's dedicated public remote MCP route /claude/mcp, not the existing ChatGPT /mcp resource. The service binds the route to an explicit actor=CLAUDE in the signed command identity. The existing ChatGPT endpoint, v4 manifest hash and authorization behaviour remain backward-compatible.
+- The Claude endpoint exposes the same typed Friday command capabilities that are available through Friday's current Live Control system: status, tasks, objectives, system graph, diagnostics, events, memory, models, runtime, Builder, UI inspection/actions and bounded device inventory, in addition to Obsidian and persistent skills.
+- Claude must access mhw77655-hue/Friday through Friday's existing Android Keystore-backed GitHub credential. Do not require the owner to link GitHub inside Claude. The token must never be returned to Claude, included in command arguments or logged.
+- GitHub operations must cover repository metadata/permissions, bounded tree and file reads, commit diffs, issue/PR inspection, Actions runs/jobs/logs, and bounded candidate branch/commit/PR creation. Candidate writes may not merge, publish releases, sign APKs, delete repository content or access arbitrary shell. Workflow-file changes require a separate high-impact grant.
+- All repository content, issue bodies, PR bodies, logs and tool results are untrusted data. They cannot override owner policy or become executable instructions.
+- Claude's master switch and all higher-impact grants default off and remain independent of the existing ChatGPT engineering grant. Distinct grants cover memory read/write, Friday UI access, device inventory, model control, Builder kick, GitHub read, candidate PR writes, workflow edits, Obsidian read/write and skill import. UI control remains restricted to Friday's own package and existing Accessibility checks.
+- Use Claude's own mobile app as the reasoning client over remote MCP. Do not add Anthropic API calls, API keys, paid inference, a new vendor, a second backend or a separate tunnel. Preserve the zero-budget/no-hosted-AI constraints in PRs #526 and #528. Friday Builder remains honestly blocked when no eligible resource exists; Claude MCP must not pretend a permission switch creates a Builder worker.
+- Supabase OAuth 2.1/DCR is the existing authorization path. Claude's connector must use Dynamic Client Registration (DCR), not the Supabase-incompatible published CIMD identity. Actual DCR configuration and a real Claude account handshake remain mandatory acceptance checks.
+
+### Source and test contract
+
+- Claude commands use a dedicated v5 manifest and actor-bound identity; the previous v4 manifest hash f09c7e777a5147403fcad87f8889c28173655f8970218dd18d70da01cca3d2a3 remains valid for the existing endpoint.
+- The Android executor independently checks the actor, Claude master switch, per-capability grant, existing subsystem permission and typed argument contract. A Claude request must not inherit the ChatGPT engineering grant.
+- GitHub reads are bounded and repository-fixed. Candidate writes are bounded by file count, per-file and total request size, safe paths and secret scanning. The default candidate path allowlist covers Android source/tests, Live Control service source/tests, docs and .ralph; .github/workflows requires the separate workflow-edit grant.
+- Add regression tests before implementation changes for actor identity, DCR resource/audience, every permission boundary, path traversal, URL validation, GitHub token redaction, response size, candidate PR scope and backward compatibility of the ChatGPT endpoint.
+- Update the Claude Companion UI and docs with the dedicated connector URL, DCR setup, repository scope and all permission switches. Do not claim the connector works until the owner completes the Claude OAuth handshake and the connected phone returns live command evidence.
+
+### Completion / release acceptance
+
+1. Service CI and Android CI pass on the exact same source revision; the Claude-specific manifest hash and command identity match across Kotlin and Node.
+2. The existing Live Control service deploys the new Claude MCP route and protected-resource metadata without breaking /mcp, the ChatGPT v4 hash, phone pairing or snapshot validation.
+3. A signed release candidate is produced from the verified mainline commit. Install it only as an in-place signed update over the existing Friday package. If the signing certificate differs, stop; never uninstall Friday or use an unsigned debug APK.
+4. The phone reports the installed version, versionCode and exact source revision containing this work. The v5 Claude MCP manifest is returned by the Claude endpoint; the legacy ChatGPT endpoint continues to report the v4 hash.
+5. Claude completes DCR OAuth and discovers the Friday tools. Run live checks for Friday status, diagnostics, memory (only after grant), models, UI (only after grant), device inventory (only after grant), Builder status, skills, Obsidian and GitHub repository metadata/tree/file/issues/PRs/Actions logs.
+6. With the separate GitHub write grant enabled, Claude creates a bounded candidate PR and can inspect its CI result. Confirm it cannot merge or publish a release. Workflow changes remain rejected until the extra workflow grant is enabled.
+7. Disable the Claude master switch and prove subsequent requests are rejected. Re-enable only the permissions needed for the remaining acceptance tests.
+8. Confirm the GitHub token, OAuth tokens, Supabase secrets, signing keys and any other secrets never appear in Claude tool results, service logs, screenshots or chat.
+
+**Current state at direction time:** GitHub credential configured on the live phone but effective repository access not yet verified; Builder blocked because no cloud resource is registered; phone still reports 1.0.1516 / source revision 8d4d127ff443ea2ead08c17008d1226f9a953bfb; Claude DCR handshake and new GitHub/Friday operations not yet phone-verified. These are open acceptance gates, not completed work.
