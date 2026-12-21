@@ -133,7 +133,7 @@ internal object ClaudeObsidianVault {
                     queue.add(Triple(child, childPath, depth + 1))
                 } else if (child.isFile && name.endsWith(".md", true)) {
                     filesScanned++
-                    val budget = (MAX_SEARCH_BYTES - bytesScanned).coerceAtMost(MAX_NOTE_BYTES.toLong()).toInt()
+                    val budget = (MAX_SEARCH_BYTES - bytesScanned).coerceAtMost(MAX_NOTE_BYTES)
                     val bytes = readDocument(context, child, budget)
                     bytesScanned += bytes.size
                     val line = String(bytes, Charsets.UTF_8).lineSequence()
