@@ -137,7 +137,7 @@ fun ClaudeCompanionScreen() {
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Copy MCP endpoint") }
                 Text(
-                    "Create this custom connector on claude.ai web: Customize → Connectors → Add → Custom → Web. Choose OAuth, then Automatic registration (DCR). After connecting, it syncs to Claude mobile; mobile cannot add the connector directly. Enable it in a chat from + → Connectors.",
+                    "Create this connector on claude.ai web: Customize → Connectors → Add → Custom → Web. Choose OAuth → Automatic registration (DCR). DCR must be enabled in Friday's existing Supabase project under Authentication → OAuth Server. Then it syncs to Claude mobile; enable it in a chat from + → Connectors.",
                     style = FridayType.Label,
                     color = FridayColors.TextSecondary
                 )
