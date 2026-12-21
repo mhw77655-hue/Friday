@@ -102,6 +102,13 @@ These are indicators, not diagnosed root causes:
 - These counters require the full diagnostics/failure/event surfaces to be inspected before attributing a cause. No raw transcripts or failure messages were exposed by the snapshot.
 - The command queue reported 0 pending, 1,904 completed, 0 quarantined, and ledger integrity `VERIFIED`.
 
+## Additional phone inspection pagination gap
+
+- The existing `tasks.list` implementation silently returns only `takeLast(MAX_TASK_RESULTS)` (25) inbox entries and does not return the full inbox count or continuation cursor. It labels scope as local inbox entries only, but cannot prove all entries were inspected. Extend it with bounded offset/page pagination and explicit `total_count`/`has_more`, or report the omitted count as not examined.
+- `system.graph` caps at 100 nodes/edges and explicitly reports truncation; the current phone reports 62 nodes and 91 edges, so the current snapshot fits, but future larger graphs would need continuation.
+- `diagnostics.trace` exports at most 32 recent spans per request from a per-process ring; it is privacy-safe but not a full history export. Use repeated process-specific reads only if a cursor is added; otherwise record that only the most recent 32 per process were examined.
+- `diagnostics.failures` is intentionally restricted to the bounded in-memory recent-failure ring and omits free-form exception text because it can contain prompts, paths or personal data. Keep that boundary; use the safe runtime trace for source locations/stack frames instead.
+
 ## New inspection-surface gaps found during PR review
 
 - The phone already implements a bounded, privacy-minimised `diagnostics.trace` operation. It exports operation/component IDs, outcomes, duration, process/thread, validated Friday source locations, up to four Friday stack frames, and optional memory samples; prompts, conversation content, model outputs, exception messages, credentials and personal memory are explicitly excluded. It is in the phone's read-only allowlist, but is **missing from Claude's operation map and Claude v5 manifest**. This prevents Claude from obtaining the strongest existing failure-to-source evidence. Add `claude.friday.diagnostics.trace` as a read-only operation, with the existing bounded `limit` and `process` arguments, then test the independent grant path.
