@@ -12,7 +12,7 @@ https://friday-inspection-production.up.railway.app/claude/mcp
 
 Friday reuses its existing authenticated outbound WebSocket to the enrolled phone. Claude never receives the GitHub credential or signing material. No Anthropic API key, new AI vendor, tunnel, phone-local listening port or additional backend service is introduced.
 
-Add the URL as a custom remote MCP connector in Claude. The service uses Friday's Supabase OAuth 2.1 authorization server. When Claude offers OAuth client identity options, select **Dynamic Client Registration (DCR)** rather than Claude's published CIMD identity. The Supabase DCR configuration and a real Claude login must still be verified on the owner's account before calling the connector production-accepted.
+Create the custom connector on claude.ai web under **Customize → Connectors → Add → Custom → Web**. Enter this URL, choose OAuth, then select **Automatic registration (DCR)**. Complete Friday owner sign-in. The connector then syncs to Claude mobile; the mobile app cannot create the custom connector directly. Enable it in a mobile chat from **+ → Connectors**. The Supabase DCR configuration and a real Claude login must still be verified on the owner's account before calling the connector production-accepted.
 
 ## Separate actor and consent
 
