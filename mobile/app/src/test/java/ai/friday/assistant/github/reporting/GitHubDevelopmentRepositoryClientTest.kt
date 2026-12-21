@@ -840,4 +840,110 @@ class GitHubDevelopmentRepositoryClientTest {
         }
     }
 
+    @Test fun `Claude repository metadata and tree reads return bounded safe fields`() {
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setResponseCode(200).setBody(
+            """{"full_name":"mhw77655-hue/Friday","private":false,"default_branch":"main","permissions":{"pull":true,"push":true,"admin":false},"owner":{"email":"must-not-return"}}"""
+        ))
+        server.enqueue(MockResponse().setResponseCode(200).setBody(
+            """{"truncated":false,"tree":[{"path":"CLAUDE.md","type":"blob","sha":"$sha1","size":120},{"path":"docs/CLAUDE_COMPANION.md","type":"blob","sha":"$sha2","size":500}]}"""
+        ))
+        server.start()
+        try {
+            val apiRoot = server.url("/repos/mhw77655-hue/Friday").toString().trimEnd('/')
+            val client = GitHubDevelopmentRepositoryClient(token, OkHttpClient(), apiRoot)
+            val metadata = client.readRepositoryMetadata()
+            assertEquals("mhw77655-hue/Friday", metadata.getString("full_name"))
+            assertEquals("main", metadata.getString("default_branch"))
+            assertTrue(metadata.getJSONObject("permissions").getBoolean("push"))
+            assertFalse(metadata.has("owner"))
+            val tree = client.readRepositoryTree(ref = "main", path = "docs", limit = 10)
+            assertEquals(1, tree.getInt("count"))
+            assertEquals("docs/CLAUDE_COMPANION.md", tree.getJSONArray("entries").getJSONObject(0).getString("path"))
+            assertEquals("GET", server.takeRequest().method)
+            assertEquals("GET", server.takeRequest().method)
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test fun `Claude issue listing excludes pull requests and caps issue bodies`() {
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setResponseCode(200).setBody(
+            """[
+              {"number":1,"title":"Issue","state":"open","html_url":"https://github.com/mhw77655-hue/Friday/issues/1","updated_at":"2026-12-21T00:00:00Z","body":"${"x".repeat(1500)}"},
+              {"number":2,"title":"Pull request","state":"open","pull_request":{"url":"https://api.github.com/repos/mhw77655-hue/Friday/pulls/2"}}
+            ]"""
+        ))
+        server.start()
+        try {
+            val apiRoot = server.url("/repos/mhw77655-hue/Friday").toString().trimEnd('/')
+            val issues = GitHubDevelopmentRepositoryClient(token, OkHttpClient(), apiRoot)
+                .listRepositoryIssues(limit = 2)
+            assertEquals(1, issues.length())
+            assertEquals(1000, issues.getJSONObject(0).getString("body").length)
+            assertEquals("/repos/mhw77655-hue/Friday/issues?state=open&per_page=2", server.takeRequest().path)
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test fun `Claude workflow job logs are extracted from a bounded zip and secret-redacted`() {
+        val archive = ByteArrayOutputStream().also { bytes ->
+            ZipOutputStream(bytes).use { zip ->
+                zip.putNextEntry(ZipEntry("job.txt"))
+                zip.write("Build started\n".toByteArray())
+                zip.write(("github_pat_" + "x".repeat(40)).toByteArray())
+                zip.closeEntry()
+            }
+        }.toByteArray()
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setResponseCode(200).setBody(Buffer().write(archive)))
+        server.start()
+        try {
+            val apiRoot = server.url("/repos/mhw77655-hue/Friday").toString().trimEnd('/')
+            val result = GitHubDevelopmentRepositoryClient(token, OkHttpClient(), apiRoot)
+                .readRepositoryWorkflowJobLogs(456L)
+            assertTrue(result.getString("logs").contains("Build started"))
+            assertFalse(result.getString("logs").contains("github_pat_"))
+            assertEquals("/repos/mhw77655-hue/Friday/actions/jobs/456/logs", server.takeRequest().path)
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test fun `Claude candidate publisher accepts service source and workflow edits only with explicit grant`() {
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setResponseCode(404).setBody("""{"message":"Not Found"}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"object":{"sha":"$sha1"}}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"tree":{"sha":"$sha2"}}"""))
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha3"}"""))
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha4"}"""))
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha1"}"""))
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"ref":"refs/heads/friday/candidate/claude-task-0001"}"""))
+        server.enqueue(MockResponse().setResponseCode(201).setBody(
+            """{"html_url":"https://github.com/mhw77655-hue/Friday/pull/234","number":234}"""
+        ))
+        server.start()
+        try {
+            val apiRoot = server.url("/repos/mhw77655-hue/Friday").toString().trimEnd('/')
+            val client = GitHubDevelopmentRepositoryClient(token, OkHttpClient(), apiRoot)
+            val failure = runCatching {
+                client.publishCandidate(
+                    taskId = "claude-task-0002", title = "Claude proposal", body = "Review",
+                    changes = mapOf(".github/workflows/build.yml" to "name: changed")
+                )
+            }.exceptionOrNull()
+            assertTrue(failure is IllegalArgumentException)
+            val result = client.publishCandidate(
+                taskId = "claude-task-0001", title = "Claude proposal", body = "Review",
+                changes = mapOf("services/friday-live-control-v2/src/server.js" to "const safe = true;")
+            )
+            assertEquals(234, result.number)
+            assertEquals(8, server.requestCount)
+        } finally {
+            server.shutdown()
+        }
+    }
+
 }
