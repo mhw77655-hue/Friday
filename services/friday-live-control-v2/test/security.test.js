@@ -7,7 +7,8 @@ import {
   validateInspectionSnapshot,
   verifyDeviceProof,
   validateOwnerClaims,
-  ownerRejectionDiagnostic
+  ownerRejectionDiagnostic,
+  formatOwnerRejectionLog
 } from "../src/security.js";
 
 const now = 1_800_000_000_000;
@@ -592,6 +593,28 @@ test("binds Claude OAuth credentials to the dedicated Claude MCP resource, not C
   }), /token_audience_invalid/);
 });
 
+
+test("owner rejection log is one structured, secret-free JSON record", () => {
+  const claims = {
+    aud: ["authenticated", "https://friday.example/claude/mcp"],
+    iss: "https://project.supabase.co/auth/v1",
+    client_id: "private-client-id",
+    email: "private-owner@example.com",
+    sub: "private-subject"
+  };
+  const line = formatOwnerRejectionLog("token_audience_invalid", claims);
+  const parsed = JSON.parse(line);
+  assert.deepEqual(parsed, {
+    event: "owner_oauth_rejected",
+    reason_code: "token_audience_invalid",
+    aud: ["authenticated", "https://friday.example/claude/mcp"],
+    iss: "https://project.supabase.co/auth/v1",
+    client_id_present: true
+  });
+  assert.equal(line.includes("private-client-id"), false);
+  assert.equal(line.includes("private-owner@example.com"), false);
+  assert.equal(line.includes("private-subject"), false);
+});
 
 test("owner rejection diagnostics expose only reason, audience, issuer and client-id presence", () => {
   const claims = {
