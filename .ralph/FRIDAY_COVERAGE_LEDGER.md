@@ -102,6 +102,13 @@ These are indicators, not diagnosed root causes:
 - These counters require the full diagnostics/failure/event surfaces to be inspected before attributing a cause. No raw transcripts or failure messages were exposed by the snapshot.
 - The command queue reported 0 pending, 1,904 completed, 0 quarantined, and ledger integrity `VERIFIED`.
 
+## Failed service CI triage (seven recent failures)
+
+All seven failed Live Control v2 runs in the latest-100 Actions sample were examined at their failed test job:
+- #50763244463, #50763274506, #50763286643, #50763303112 and #50763410572 failed test 35, `Claude endpoint emits an actor-bound v5 command identity without changing the ChatGPT command contract`, because the expected v5 manifest hash lagged the service's actual manifest hash. Logs show the expected hash was `72c248ac55fe5e880775f38ebcf1c5398e374e80d6c59b67d5f2579670478630` while the actual was `c2ce76e25c6d1599be0ecb7d42830bce509097e8492d1a3f5f1fb99dc0dbfc9c`.
+- #50764972317 and #50765036181 failed two tests: the same actor-bound manifest test and `Claude v5 GitHub inventory is paginated, read-only and covers all audit resources`. Their expected hash was still `c2ce76e25c6d1599be0ecb7d42830bce509097e8492d1a3f5f1fb99dc0dbfc9c`, while actual had advanced to `8b20ec6e2e82402b7b6d104bef3c0f5e6d44ffde784e63d03ef66c076bbdf59b`.
+- The failure is confirmed as stale test expectations after manifest contract changes, not a service runtime crash. Subsequent exact-head service run #50767534698 passed 60/60 tests on the updated source. PR #532's manifest/chunk fallback corrections are in the final feature stack. No test was bypassed.
+
 ## Complete collection counts from paginated GitHub inventory
 
 - Branches: **536** (six pages; page 7 empty). All branch names/head SHAs captured in `.ralph/audit/branches-20261221.tsv`.
