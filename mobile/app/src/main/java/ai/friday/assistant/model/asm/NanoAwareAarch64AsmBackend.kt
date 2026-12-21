@@ -7,6 +7,8 @@ import ai.friday.assistant.model.ModelBackendCapabilities
 import ai.friday.assistant.model.GenerationEvent
 import ai.friday.assistant.model.StreamingModelBackend
 import ai.friday.assistant.model.PointEmbeddingModelBackend
+import ai.friday.assistant.model.ModelBackendWorkerTelemetry
+import ai.friday.assistant.model.WorkerProcessTelemetrySnapshot
 import ai.friday.assistant.model.ModelGenerationOptions
 import ai.friday.assistant.model.ModelGenerationFailure
 import ai.friday.assistant.model.ModelGenerationFinishReason
@@ -42,7 +44,12 @@ internal fun modelWorkingSetEstimate(
     directWeightBytes = profile.directWeightBytes,
     convertedWeightBytes = profile.convertedWeightBytes,
     auxiliaryBytes = profile.auxiliaryBytes,
-    complete = profile.hasCompleteEstimate
+    complete = profile.hasCompleteEstimate,
+    // No GGUF matrix is currently proven to be in native engine layout.
+    // The inspector therefore reports zero file-backed bytes until the
+    // install-time converter and SHA-256 verified artifact path are shipped.
+    fileBackedWeightBytes = profile.fileBackedWeightBytes,
+    contextBytesPerToken = profile.contextBytesPerToken
 )
 
 /**
@@ -58,14 +65,14 @@ class NanoAwareAarch64AsmBackend(
     context: Context,
     workerExecutable: File,
     private val workerSupportsQ4K: Boolean = true
-) : StreamingModelBackend, PointEmbeddingModelBackend {
+) : StreamingModelBackend, PointEmbeddingModelBackend, ModelBackendWorkerTelemetry {
     private data class ActiveModel(
         val innerHandle: ModelHandle,
         val file: File,
         val selectedModelId: String,
         val requestedContext: Int,
         val effectiveConfig: ModelBackendConfig,
-        val workingSet: ModelWorkingSetEstimate? = null
+        val workingSet: ModelWorkingSetEstimate
     )
 
     private val appContext = context.applicationContext
@@ -209,6 +216,10 @@ class NanoAwareAarch64AsmBackend(
 
         val file = selectedFile
         val gate = admission
+        val workingSet = selectedWorkingSet ?: run {
+            unavailable[handle] = "GGUF resident-memory profile is unavailable; refusing model load rather than falling back to a file-size estimate."
+            return handle
+        }
         val effective = withAdmission(config.copy(modelId = selectedId, modelPath = file.absolutePath), gate)
         val startedAt = System.nanoTime()
         return try {
@@ -219,7 +230,7 @@ class NanoAwareAarch64AsmBackend(
                 selectedModelId = selectedId,
                 requestedContext = gate.contextTokens,
                 effectiveConfig = effective,
-                workingSet = selectedWorkingSet
+                workingSet = workingSet
             )
             controller.recordOutcome("model_load:$selectedId", true, elapsedMs(startedAt))
             handle
@@ -249,11 +260,9 @@ class NanoAwareAarch64AsmBackend(
                 "Nano's phone resource governor is unavailable."
             )
 
-        val gate = model.workingSet?.let {
-            controller.admitLoadedModelTurn(it, model.requestedContext)
-        } ?: controller.admitModel(model.file.length(), model.requestedContext)
+        val gate = controller.admitLoadedModelTurn(model.workingSet, model.requestedContext)
         if (!gate.allowed) {
-            if (model.workingSet == null || gate.shouldUnloadResidentModel) {
+            if (gate.shouldUnloadResidentModel) {
                 worker.unloadModel(model.innerHandle)
                 active.remove(handle)
                 unavailable[handle] = modelAdmissionPauseDetail(gate.reason)
@@ -276,9 +285,7 @@ class NanoAwareAarch64AsmBackend(
                 revisedConfig.params["threads"] != model.effectiveConfig.params["threads"]
         if (runtimeBudgetChanged) {
             worker.unloadModel(model.innerHandle)
-            val reloadGate = model.workingSet?.let {
-                controller.admitModel(it, gate.contextTokens)
-            } ?: controller.admitModel(model.file.length(), gate.contextTokens)
+            val reloadGate = controller.admitModel(model.workingSet, gate.contextTokens)
             if (!reloadGate.allowed) {
                 active.remove(handle)
                 unavailable[handle] = modelAdmissionPauseDetail(reloadGate.reason)
@@ -330,11 +337,9 @@ class NanoAwareAarch64AsmBackend(
                 "RESOURCE_GOVERNOR_UNAVAILABLE",
                 "Nano's phone resource governor is unavailable."
             )
-        val gate = model.workingSet?.let {
-            controller.admitLoadedModelTurn(it, model.requestedContext)
-        } ?: controller.admitModel(model.file.length(), model.requestedContext)
+        val gate = controller.admitLoadedModelTurn(model.workingSet, model.requestedContext)
         if (!gate.allowed) {
-            if (model.workingSet == null || gate.shouldUnloadResidentModel) {
+            if (gate.shouldUnloadResidentModel) {
                 worker.unloadModel(model.innerHandle)
                 active.remove(handle)
                 unavailable[handle] = modelAdmissionPauseDetail(gate.reason)
@@ -375,6 +380,9 @@ class NanoAwareAarch64AsmBackend(
 
     override fun capabilities(): ModelBackendCapabilities = worker.capabilities()
 
+    override fun workerTelemetrySnapshot(): WorkerProcessTelemetrySnapshot? =
+        worker.workerTelemetrySnapshot()
+
     /** Preserve Nano admission while exposing the worker's real token stream. */
     override fun generateStream(handle: ModelHandle, prompt: String): Flow<GenerationEvent> =
         generateStream(handle, prompt, ModelGenerationOptions.DEFAULT)
@@ -402,11 +410,9 @@ class NanoAwareAarch64AsmBackend(
             return@flow
         }
 
-        val gate = model.workingSet?.let { workingSet ->
-            controller.admitLoadedModelTurn(workingSet, model.requestedContext)
-        } ?: controller.admitModel(model.file.length(), model.requestedContext)
+        val gate = controller.admitLoadedModelTurn(model.workingSet, model.requestedContext)
         if (!gate.allowed) {
-            if (model.workingSet == null || gate.shouldUnloadResidentModel) {
+            if (gate.shouldUnloadResidentModel) {
                 worker.unloadModel(model.innerHandle)
                 active.remove(handle)
                 unavailable[handle] = modelAdmissionPauseDetail(gate.reason)
@@ -427,9 +433,7 @@ class NanoAwareAarch64AsmBackend(
                 revisedConfig.params["threads"] != model.effectiveConfig.params["threads"]
         if (runtimeBudgetChanged) {
             worker.unloadModel(model.innerHandle)
-            val reloadGate = model.workingSet?.let {
-                controller.admitModel(it, gate.contextTokens)
-            } ?: controller.admitModel(model.file.length(), gate.contextTokens)
+            val reloadGate = controller.admitModel(model.workingSet, gate.contextTokens)
             if (!reloadGate.allowed) {
                 active.remove(handle)
                 unavailable[handle] = modelAdmissionPauseDetail(reloadGate.reason)
@@ -557,7 +561,7 @@ class NanoAwareAarch64AsmBackend(
         fun requestedContextTokens(config: ModelBackendConfig): Int =
             config.params["context_window"]?.toIntOrNull()?.coerceIn(512, 8192)
                 ?: when (config.tier) {
-                    ai.friday.assistant.model.ModelTier.RESIDENT -> 2048
+                    ai.friday.assistant.model.ModelTier.RESIDENT -> 512
                     ai.friday.assistant.model.ModelTier.ON_DEMAND_REASONING -> 4096
                     else -> {
                         val residentAlias =
@@ -566,7 +570,7 @@ class NanoAwareAarch64AsmBackend(
                                     config.modelId.equals("friday-resident:latest", ignoreCase = true) ||
                                         config.modelId.equals("resident", ignoreCase = true)
                                     ))
-                        if (residentAlias) 2048 else 4096
+                        if (residentAlias) 512 else 4096
                     }
                 }
     }

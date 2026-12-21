@@ -18,6 +18,8 @@ import ai.friday.assistant.ScreenBridge
 import ai.friday.assistant.memory.MemoryNode
 import ai.friday.assistant.env.ModelProviderType
 import ai.friday.assistant.model.ModelTier
+import ai.friday.assistant.model.ModelBackendRuntimeSnapshot
+import ai.friday.assistant.model.WorkerProcessTelemetrySnapshot
 import ai.friday.assistant.voice.VoiceTurnLifecycleDiagnostics
 import ai.friday.assistant.model.ModelAdmissionRejectedException
 import ai.friday.assistant.model.OrganRole
@@ -823,6 +825,11 @@ internal object FridayEngineeringCommandBridge {
                 }
             })
             .put("task_count", tasks.length())
+            .put("task_history_count", ledger.optJSONArray("task_history")?.length() ?: 0)
+            .put("archived_task_count", ledger.optInt(
+                "archived_task_count",
+                ledger.optJSONArray("task_history")?.length() ?: 0
+            ))
             .put("builder_task_queue", summarizeBuilderTaskQueue(tasks))
             .put("tasks", JSONArray().apply {
                 for (index in 0 until minOf(tasks.length(), 20)) {
@@ -853,6 +860,24 @@ internal object FridayEngineeringCommandBridge {
             OfflineModelCatalog.all.forEach { asset ->
                 val file = library.installedFile(asset)
                 val filePresent = file.isFile && file.canRead()
+                val verified = library.isInstalled(asset)
+                val profile = if (verified) {
+                    runCatching { GgufInspector.inspect(file).runtimeMemoryProfile }.getOrNull()
+                } else null
+                val admission = profile?.let { memory ->
+                    FridayEngine.nanoSymbiosis?.admitModel(
+                        ModelWorkingSetEstimate(
+                            modelFileBytes = file.length(),
+                            directWeightBytes = memory.directWeightBytes,
+                            convertedWeightBytes = memory.convertedWeightBytes,
+                            auxiliaryBytes = memory.auxiliaryBytes,
+                            complete = memory.hasCompleteEstimate,
+                            fileBackedWeightBytes = memory.fileBackedWeightBytes,
+                            contextBytesPerToken = memory.contextBytesPerToken
+                        ),
+                        requestedContextTokens = 512
+                    )
+                }
                 put(JSONObject()
                     .put("id", asset.id)
                     .put("display_name", asset.displayName.take(160))
@@ -860,7 +885,10 @@ internal object FridayEngineeringCommandBridge {
                     .put("expected_minimum_bytes", asset.expectedMinimumBytes)
                     .put("file_present", filePresent)
                     .put("file_bytes", if (filePresent) file.length() else 0L)
-                    .put("verified_installed", library.isInstalled(asset))
+                    .put("verified_installed", verified)
+                    .put("memory_preflight", profile?.let {
+                        modelMemoryPreflightJson(it, admission, requestedContextTokens = 512)
+                    } ?: JSONObject().put("status", if (verified) "inspection_failed" else "not_installed"))
                     .put("sha256_prefix", asset.sha256?.take(12) ?: JSONObject.NULL)
                 )
             }
@@ -919,7 +947,9 @@ internal object FridayEngineeringCommandBridge {
                                 directWeightBytes = profile.directWeightBytes,
                                 convertedWeightBytes = profile.convertedWeightBytes,
                                 auxiliaryBytes = profile.auxiliaryBytes,
-                                complete = profile.hasCompleteEstimate
+                                complete = profile.hasCompleteEstimate,
+                                fileBackedWeightBytes = profile.fileBackedWeightBytes,
+                                contextBytesPerToken = profile.contextBytesPerToken
                             ),
                             requestedContextTokens = 4096
                         )
@@ -961,11 +991,14 @@ internal object FridayEngineeringCommandBridge {
         fun mib(bytes: Long): Long =
             bytes / (1024L * 1024L) + if (bytes % (1024L * 1024L) == 0L) 0L else 1L
 
-        val residentBytes = runCatching {
+        val totalWeightBytes = runCatching {
             Math.addExact(
                 Math.addExact(profile.directWeightBytes, profile.convertedWeightBytes),
                 profile.auxiliaryBytes
             )
+        }.getOrDefault(Long.MAX_VALUE)
+        val residentBytes = runCatching {
+            Math.subtractExact(totalWeightBytes, profile.fileBackedWeightBytes)
         }.getOrDefault(Long.MAX_VALUE)
         val status = when {
             !profile.hasCompleteEstimate -> "incomplete_profile"
@@ -978,15 +1011,26 @@ internal object FridayEngineeringCommandBridge {
             .put("complete", profile.hasCompleteEstimate)
             .put("unknown_tensor_count", profile.unknownTensorCount)
             .put("direct_weight_mb", mib(profile.directWeightBytes))
+            .put("file_backed_weight_mb", mib(profile.fileBackedWeightBytes))
+            .put("file_backed_layout_verified", false)
+            .put("file_backed_accounting_semantics", "no_verifier_backed_native_layout_proof_all_weight_bytes_are_anonymous")
+            .put("anonymous_resident_mb", mib(residentBytes))
             .put("converted_q8_weight_mb", mib(profile.convertedWeightBytes))
             .put("auxiliary_mb", mib(profile.auxiliaryBytes))
             .put("estimated_resident_mb", mib(residentBytes))
+            .put("total_weight_working_set_mb", mib(totalWeightBytes))
+            .put(
+                "estimated_weight_working_set_mb",
+                admission?.estimatedWeightWorkingSetMb?.takeIf { it > 0L } ?: mib(totalWeightBytes)
+            )
+            .put("context_bytes_per_token", profile.contextBytesPerToken ?: JSONObject.NULL)
+            .put("estimated_context_memory_mb", admission?.estimatedContextMemoryMb ?: JSONObject.NULL)
             .put("resident_weights_already_loaded", admission?.residentWeightsAlreadyLoaded ?: false)
             .put("should_unload_resident_model", admission?.shouldUnloadResidentModel ?: false)
-            .put("required_memory_semantics", if (admission?.residentWeightsAlreadyLoaded == true) {
-                "incremental_inference_memory_excluding_already_resident_weights"
-            } else {
-                "full_model_load_working_set"
+            .put("required_memory_semantics", when {
+                admission?.residentWeightsAlreadyLoaded == true ->
+                    "incremental_inference_memory_excluding_already_resident_weights"
+                else -> "full_anonymous_model_load_working_set_context_worker_and_android_reserve"
             })
             .put("requested_context_tokens", requestedContextTokens)
             .put("allowed", admission?.allowed ?: false)
@@ -996,10 +1040,17 @@ internal object FridayEngineeringCommandBridge {
             .put("reason", admission?.reason?.take(512) ?: JSONObject.NULL)
     }
 
-    private fun modelsStatus(context: Context, args: JSONObject): JSONObject {
+    private suspend fun modelsStatus(context: Context, args: JSONObject): JSONObject {
         requireOnlyKeys(args, emptySet())
         val manager = checkNotNull(FridayEngine.modelManager) { "model_manager_unavailable" }
         val resource = manager.currentResourceSnapshot()
+        val inferenceRuntime = try {
+            manager.runtimeDiagnosticsSnapshot()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
         val systemAvailableMemoryMb = runCatching {
             val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
             android.app.ActivityManager.MemoryInfo().also(activityManager::getMemoryInfo)
@@ -1034,6 +1085,7 @@ internal object FridayEngineeringCommandBridge {
             ))
             .put("catalog_models", catalogModelInventory(context))
             .put("imported_models", importedModelsInventory(context, JSONObject()))
+            .put("inference_runtime", inferenceRuntime?.let(::runtimeDiagnosticsJson) ?: JSONObject.NULL)
             .put("resource_admission", resourceAdmissionJson(resource, systemAvailableMemoryMb))
     }
 
@@ -1041,6 +1093,42 @@ internal object FridayEngineeringCommandBridge {
      * Keep raw host measurements separate from adaptive admission headroom.
      * CPU comes from aggregate /proc/stat, not Friday's process accounting.
      */
+    private fun runtimeDiagnosticsJson(snapshot: ModelBackendRuntimeSnapshot): JSONObject {
+        val worker = snapshot.workerTelemetry
+        return JSONObject()
+            .put("backend_id", snapshot.backendId)
+            .put("process_epoch", snapshot.processEpoch)
+            .put("state", snapshot.state.name)
+            .put("active_model_count", snapshot.activeModelCount)
+            .put("active_generation_count", snapshot.activeGenerationCount)
+            .put("active_point_embedding_count", snapshot.activePointEmbeddingCount)
+            .put("captured_at_epoch_ms", snapshot.capturedAtEpochMs)
+            .put("unavailable_reason", snapshot.unavailableReason ?: JSONObject.NULL)
+            .put("worker_telemetry", worker?.let(::workerTelemetryJson) ?: JSONObject.NULL)
+    }
+
+    private fun workerTelemetryJson(snapshot: WorkerProcessTelemetrySnapshot): JSONObject =
+        JSONObject()
+            .put("model_id", snapshot.modelId)
+            .put("worker_active", snapshot.workerActive)
+            .put("sampled_at_elapsed_realtime_ms", snapshot.sampledAtElapsedRealtimeMs)
+            .put("load_duration_ms", snapshot.loadDurationMs)
+            .put("vm_rss_kb", snapshot.vmRssKb ?: JSONObject.NULL)
+            .put("vm_hwm_kb", snapshot.vmHwmKb ?: JSONObject.NULL)
+            .put("rss_anon_kb", snapshot.rssAnonKb ?: JSONObject.NULL)
+            .put("rss_file_kb", snapshot.rssFileKb ?: JSONObject.NULL)
+            .put("pss_kb", snapshot.pssKb ?: JSONObject.NULL)
+            .put("minor_faults", snapshot.minorFaults ?: JSONObject.NULL)
+            .put("major_faults", snapshot.majorFaults ?: JSONObject.NULL)
+            .put("minor_fault_delta_last_generation", snapshot.minorFaultDeltaLastGeneration ?: JSONObject.NULL)
+            .put("major_fault_delta_last_generation", snapshot.majorFaultDeltaLastGeneration ?: JSONObject.NULL)
+            .put("first_token_latency_ms", snapshot.firstTokenLatencyMs ?: JSONObject.NULL)
+            .put("last_generation_duration_ms", snapshot.lastGenerationDurationMs ?: JSONObject.NULL)
+            .put("last_generated_tokens", snapshot.lastGeneratedTokens ?: JSONObject.NULL)
+            .put("generation_count", snapshot.generationCount)
+            .put("procfs_status", snapshot.procfsStatus)
+            .put("measurement_scope", "isolated_native_worker_process_not_android_app_process")
+
     internal fun resourceAdmissionJson(
         resource: ai.friday.assistant.model.ResourceSnapshot,
         systemAvailableMemoryMb: Long?
@@ -1354,12 +1442,12 @@ internal object FridayEngineeringCommandBridge {
         )
         val admission = FridayEngine.nanoSymbiosis?.admitLoadedModelTurn(
             workingSet,
-            requestedContextTokens = 2048
+            requestedContextTokens = 512
         )
         val preflight = modelMemoryPreflightJson(
             profile = profile,
             admission = admission,
-            requestedContextTokens = 2048
+            requestedContextTokens = 512
         )
         if (admission?.allowed != true) {
             return JSONObject()
