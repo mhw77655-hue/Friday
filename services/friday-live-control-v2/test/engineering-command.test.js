@@ -9,6 +9,7 @@ import {
   CLAUDE_MCP_OPERATIONS,
   CLAUDE_MCP_MANIFEST_HASH,
   CLAUDE_MCP_READ_ONLY_OPERATIONS,
+  CLAUDE_MCP_ARGUMENT_CONTRACTS,
   buildEngineeringCommand,
   canonicalEngineeringJson,
   validateEngineeringCommandResult
@@ -280,6 +281,7 @@ test("Claude endpoint emits an actor-bound v5 command identity without changing 
   assert.ok(CLAUDE_MCP_OPERATIONS.has("claude.friday.ui.act"));
   assert.ok(CLAUDE_MCP_OPERATIONS.has("claude.github.candidate.create"));
   assert.ok(CLAUDE_MCP_READ_ONLY_OPERATIONS.has("claude.github.read_file"));
+  assert.ok(Object.keys(CLAUDE_MCP_ARGUMENT_CONTRACTS).every(operation => CLAUDE_MCP_OPERATIONS.has(operation)));
   assert.throws(() => buildEngineeringCommand(
     "claude.github.read_file", { path: "CLAUDE.md" }, "claude-github-read-0002", revision
   ), /not_allowlisted/);
