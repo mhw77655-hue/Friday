@@ -10,14 +10,14 @@ After the signed Friday update is installed and the owner asks Claude to inspect
 
 - Live connection identity: installed version/versionCode/source revision, snapshot freshness, deployed MCP manifest hash/version and operation list, backend deployment revision where exposed, and owner-grant boundaries.
 - Phone read surfaces: tasks, objectives, system graph, model/runtime state, diagnostics, failures, process exits, recent events, and privacy-safe updater state (staged/pending candidate identities, progress, post-install health check and failed-recovery evidence).
-- Repository: every branch, issue, pull request, issue comment, review, inline review comment, commit comment, release/asset, workflow, recent run/job/log and artifact.
+- Repository: size/license/lifecycle metadata; every branch, issue, pull request, issue comment, review, inline review comment, commit comment, release/asset, workflow, recent run/job/log, artifact and repository commit history.
 - Source tree: every directory, module/package, native/build file, manifest, permission, resource, plan, spec, objective/ledger, documentation file and test.
 - Tests: assertion, failure sensitivity, fixture/stub versus real integration, and reachability from the shipped production entry point.
 - Cross-checks: installed revision versus live main, CI run SHA versus tested source, and source-only versus CI-only versus phone-verified status.
 
 ## Implementation
 
-1. Expose a paginated read-only `claude.github.inventory` operation for branches, all-state issues/PRs, comments/reviews, releases, workflows/runs, artifacts, PR files/commits and commit comments.
+1. Expose a paginated read-only `claude.github.inventory` operation for branches, all-state issues/PRs, comments/reviews, releases, workflows/runs, artifacts, PR files/commits, full repository commit history and commit comments; expose repository size/license/lifecycle metadata through `claude.github.status`.
 2. Add page-aware repository tree listing and bounded line-range reads for large files.
 3. Keep all GitHub reads behind the existing Claude GitHub-read grant and Friday's encrypted repository credential. No new write permissions.
 4. Update the Friday Engineering skill and MCP tool description with the mandatory full-inspection procedure.
