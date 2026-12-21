@@ -925,6 +925,7 @@ class GitHubDevelopmentRepositoryClientTest {
         val secret = "github_pat_" + "x".repeat(40)
         val responses = listOf(
             """[{"name":"main","protected":true,"commit":{"sha":"$sha1","url":"https://api.github.com/commits/$sha1"}}]""",
+            """[]""",
             """[{"number":1,"title":"Issue","state":"open","html_url":"https://github.com/mhw77655-hue/Friday/issues/1","created_at":"2026-12-21T00:00:00Z","updated_at":"2026-12-21T00:00:00Z","comments":1,"body":"issue body","labels":[{"name":"bug"}]},{"number":2,"title":"A PR, not an issue","state":"open","pull_request":{"url":"https://api.github.com/pulls/2"}}]""",
             """[{"number":43,"title":"PR","state":"closed","draft":false,"merged":true,"merged_at":"2026-12-21T00:00:00Z","html_url":"https://github.com/mhw77655-hue/Friday/pull/43","head":{"sha":"$sha2","ref":"feature/test"},"base":{"ref":"main"},"updated_at":"2026-12-21T00:00:00Z","comments":2,"review_comments":1}]""",
             """[{"id":1,"user":{"login":"reviewer"},"body":"$secret","created_at":"2026-12-21T00:00:00Z","html_url":"https://github.com/comment/1"}]""",
@@ -945,7 +946,8 @@ class GitHubDevelopmentRepositoryClientTest {
         try {
             val apiRoot = server.url("/repos/mhw77655-hue/Friday").toString().trimEnd('/')
             val client = GitHubDevelopmentRepositoryClient(token, OkHttpClient(), apiRoot)
-            val branches = client.readRepositoryInventory("branches", page = 2, perPage = 10)
+            val branches = client.readRepositoryInventory("branches", page = 1, perPage = 1)
+            val branchesNext = client.readRepositoryInventory("branches", page = 2, perPage = 1)
             val issues = client.readRepositoryInventory("issues", state = "all")
             val pulls = client.readRepositoryInventory("pulls", state = "closed")
             val issueComments = client.readRepositoryInventory("issue_comments", number = 1)
@@ -962,7 +964,10 @@ class GitHubDevelopmentRepositoryClientTest {
             val history = client.readRepositoryInventory("commits")
 
             assertEquals("main", branches.getJSONArray("items").getJSONObject(0).getString("name"))
-            assertEquals(2, branches.getInt("page"))
+            assertEquals(1, branches.getInt("page"))
+            assertTrue(branches.getBoolean("has_more"))
+            assertFalse(branchesNext.getBoolean("has_more"))
+            assertEquals(2, branchesNext.getInt("page"))
             assertEquals(1, issues.getJSONArray("items").length())
             assertEquals("Issue", issues.getJSONArray("items").getJSONObject(0).getString("title"))
             assertEquals(43, pulls.getJSONArray("items").getJSONObject(0).getInt("number"))
@@ -988,7 +993,8 @@ class GitHubDevelopmentRepositoryClientTest {
             assertEquals(2, history.getJSONArray("items").getJSONObject(0).getJSONArray("parents").length())
 
             val expectedPaths = listOf(
-                "/repos/mhw77655-hue/Friday/branches?per_page=10&page=2",
+                "/repos/mhw77655-hue/Friday/branches?per_page=1&page=1",
+                "/repos/mhw77655-hue/Friday/branches?per_page=1&page=2",
                 "/repos/mhw77655-hue/Friday/issues?state=all&per_page=20&page=1",
                 "/repos/mhw77655-hue/Friday/pulls?state=closed&per_page=20&page=1",
                 "/repos/mhw77655-hue/Friday/issues/1/comments?per_page=20&page=1",
