@@ -1062,6 +1062,7 @@ class GitHubDevelopmentRepositoryClientTest {
                 zip.putNextEntry(ZipEntry("job.txt"))
                 zip.write("line one\nline two\n".toByteArray())
                 zip.write(("github_pat_" + "x".repeat(40) + "\n").toByteArray())
+                zip.write(("hf_" + "x".repeat(40) + "\n").toByteArray())
                 zip.write("line four\n".toByteArray())
                 zip.closeEntry()
             }
@@ -1072,14 +1073,15 @@ class GitHubDevelopmentRepositoryClientTest {
         try {
             val apiRoot = server.url("/repos/mhw77655-hue/Friday").toString().trimEnd('/')
             val result = GitHubDevelopmentRepositoryClient(token, OkHttpClient(), apiRoot)
-                .readRepositoryWorkflowJobLogs(456L, startLine = 2, endLine = 3)
-            assertEquals(4, result.getInt("total_lines"))
+                .readRepositoryWorkflowJobLogs(456L, startLine = 2, endLine = 4)
+            assertEquals(5, result.getInt("total_lines"))
             assertEquals(2, result.getInt("start_line"))
-            assertEquals(3, result.getInt("end_line"))
+            assertEquals(4, result.getInt("end_line"))
             assertTrue(result.getBoolean("has_more"))
             assertTrue(result.getString("logs").contains("line two"))
             assertTrue(result.getString("logs").contains("[REDACTED]"))
             assertFalse(result.getString("logs").contains("github_pat_"))
+            assertFalse(result.getString("logs").contains("hf_"))
             assertEquals("/repos/mhw77655-hue/Friday/actions/jobs/456/logs", server.takeRequest().path)
         } finally {
             server.shutdown()
