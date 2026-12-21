@@ -160,3 +160,23 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 - Added a test proving the JSON line includes event, reason code, aud, iss and client-id presence while excluding client ID value, email, subject and token material.
 - Service workflow run [#50928557160](https://github.com/mhw77655-hue/Friday/actions/runs/50928557160) passed; log confirms test 60 passed and 64 total tests passed, zero failures.
 - Full repository build run #50928557091 remains in progress at last check. PR #541 is not merged and no Railway deployment of the log-format fix has happened yet.
+
+## Step 18 — Measure the real staged OmniRoute runtime
+
+- Exact-head runtime-preparation job from run [#50928680651](https://github.com/mhw77655-hue/Friday/actions/runs/50928680651) completed successfully.
+- Uncompressed staged runtime: **471 MiB**.
+  - Next `.build`: **272 MiB**.
+  - `node_modules`: **186 MiB**.
+  - Other staged files: approximately 13 MiB.
+- Native libraries: ARM64 **114 MiB**, x86_64 **112 MiB**; Node headers **1.7 MiB**. The production APK is ARM64-only, so the x86_64 library is not installed on the user's production phone.
+- Compressed embedded asset `omniroute-runtime.zip`: **125 MiB**.
+- Outer CI preparation archive: **352 MiB**, which includes both ABI libraries, headers and the 125 MiB asset. It is not the extracted runtime size.
+- Largest staged files: 16.2 MB Next server chunk, 9.7 MB ARM64 networking addon, 9.1 MB TypeScript, 8.5 MB OmniGlyph, sql.js debug assets, tiktoken WASM, gpt-tokenizer data, Playwright bundles and Monaco assets.
+- These are measured size contributors, not proven removable dependencies. The Android app uses the embedded OmniRoute dashboard/provider screen, so replacing it with a backend-only build would break an existing app workflow unless a native replacement is built and tested.
+- The first measurement run failed only because `sort | head` caused SIGPIPE with `pipefail`; changed to `sort | sed -n '1,30p'`. The fresh runtime-preparation job passed.
+
+## Step 19 — PR #540 latest exact-head status
+
+- Current head: `e7ffaab54d50a33a69b11ac3f9dbf7b3cce4bef6`.
+- Run [#50928680651](https://github.com/mhw77655-hue/Friday/actions/runs/50928680651): source audit, runtime preparation and all six JVM shards passed.
+- Disposable Android phone-twin instrumentation is still running; debug APK job is queued. No final CI conclusion, signed candidate, physical phone install or device-side storage report yet.
