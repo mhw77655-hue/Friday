@@ -234,7 +234,7 @@ const claudeMcpManifestPayload = JSON.stringify({
   parent_manifest_hash: CLAUDE_COMPANION_MANIFEST_HASH,
   operations: [...CLAUDE_MCP_OPERATIONS].sort(),
   read_only: [...CLAUDE_MCP_READ_ONLY_OPERATIONS].sort(),
-  argument_contract_version: "claude_mcp_arguments_v2"
+  argument_contract_version: "claude_mcp_arguments_v3"
 });
 export const CLAUDE_MCP_MANIFEST_HASH = createHash("sha256")
   .update(claudeMcpManifestPayload)
@@ -420,7 +420,7 @@ function validateClaudeGitHubArguments(operation, args, argumentKeys) {
       const resources = [
         "branches", "issues", "pulls", "issue_comments", "pull_reviews",
         "pull_review_comments", "releases", "workflows", "workflow_runs",
-        "artifacts", "run_artifacts", "pull_files", "pull_commits", "commit_comments"
+        "artifacts", "run_artifacts", "pull_files", "pull_commits", "commit_comments", "commits"
       ];
       if (!resources.includes(args.resource)) throw new Error("engineering_command_arguments_invalid");
       if (Object.hasOwn(args, "page")) number("page", 10_000);
