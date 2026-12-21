@@ -1104,10 +1104,13 @@ class GitHubDevelopmentRepositoryClientTest {
                 zip.putNextEntry(ZipEntry("image.png"))
                 zip.write(byteArrayOf(0, 1, 2, 3, 4))
                 zip.closeEntry()
+                zip.putNextEntry(ZipEntry("bad.txt"))
+                zip.write(byteArrayOf(0, 1, 2, 3, 4))
+                zip.closeEntry()
             }
         }.toByteArray()
         val server = MockWebServer()
-        repeat(4) { server.enqueue(MockResponse().setResponseCode(200).setBody(Buffer().write(archive))) }
+        repeat(5) { server.enqueue(MockResponse().setResponseCode(200).setBody(Buffer().write(archive))) }
         server.start()
         try {
             val apiRoot = server.url("/repos/mhw77655-hue/Friday").toString().trimEnd('/')
@@ -1118,21 +1121,25 @@ class GitHubDevelopmentRepositoryClientTest {
                 900L, path = "summary.txt", startLine = 1, endLine = 2
             )
 
-            assertEquals(3, listing.getInt("total_count"))
+            assertEquals(4, listing.getInt("total_count"))
             assertTrue(listing.getBoolean("has_more"))
             assertEquals("summary.txt", listing.getJSONArray("items").getJSONObject(0).getString("path"))
             assertTrue(listing.getJSONArray("items").getJSONObject(0).getBoolean("text_candidate"))
             assertTrue(listing.getJSONArray("items").getJSONObject(1).getBoolean("text_candidate"))
             assertFalse(listingTail.getBoolean("has_more"))
             assertFalse(listingTail.getJSONArray("items").getJSONObject(0).getBoolean("text_candidate"))
+            assertTrue(listingTail.getJSONArray("items").getJSONObject(1).getBoolean("text_candidate"))
             assertEquals(2, textFile.getInt("total_lines"))
             assertFalse(textFile.getBoolean("has_more"))
             assertTrue(textFile.getString("content").contains("second line"))
-            repeat(4) {
+            repeat(5) {
                 assertEquals("/repos/mhw77655-hue/Friday/actions/artifacts/900/zip", server.takeRequest().path)
             }
             assertThrows(IllegalArgumentException::class.java) {
                 client.readRepositoryWorkflowArtifact(900L, path = "image.png")
+            }
+            assertThrows(IllegalArgumentException::class.java) {
+                client.readRepositoryWorkflowArtifact(900L, path = "bad.txt")
             }
         } finally {
             server.shutdown()
