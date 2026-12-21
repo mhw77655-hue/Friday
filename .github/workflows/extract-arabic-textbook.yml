@@ -27,9 +27,7 @@ jobs:
           pdfinfo Arabic_Language_Textbook_clean.pdf | tee pdfinfo.txt
           mkdir -p ocr
           for range in "3 70" "91 122"; do
-            set -- $range
-            first=$1
-            last=$2
+            read -r first last <<< "$range"
             for page in $(seq "$first" "$last"); do
               pdftoppm -f "$page" -l "$page" -r 180 -png -singlefile Arabic_Language_Textbook_clean.pdf "ocr/page-$page"
               tesseract "ocr/page-$page.png" "ocr/page-$page" -l ara+eng --psm 3 2>/dev/null
