@@ -95,7 +95,6 @@ export const CLAUDE_FRIDAY_OPERATION_MAP = Object.freeze({
   "claude.friday.runtime.status": "runtime.status",
   "claude.friday.diagnostics.status": "diagnostics.status",
   "claude.friday.diagnostics.failures": "diagnostics.failures",
-  "claude.friday.diagnostics.trace": "diagnostics.trace",
   "claude.friday.diagnostics.process_exits": "diagnostics.process_exits",
   "claude.friday.events.observe": "events.observe",
   "claude.friday.memory.query": "memory.query",
