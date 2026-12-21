@@ -92,7 +92,12 @@ class FridayUpdateStateInstrumentedTest {
             assertFalse(snapshot.toString().contains(release.apkUrl))
 
             assertTrue(store.recordPendingHealthCheck(release))
-            assertTrue(store.inspectionSnapshot().getBoolean("pending_health_check"))
+            val pendingSnapshot = store.inspectionSnapshot()
+            assertTrue(pendingSnapshot.getBoolean("pending_health_check"))
+            assertTrue(pendingSnapshot.getJSONObject("pending_candidate").getBoolean("available"))
+            assertEquals(4242L, pendingSnapshot.getJSONObject("pending_candidate").getLong("version_code"))
+            assertFalse(pendingSnapshot.toString().contains(apk.canonicalPath))
+            assertFalse(pendingSnapshot.toString().contains(release.apkUrl))
         } finally {
             store.clearStaged()
             store.clearPendingHealthCheck()
