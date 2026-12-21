@@ -61,7 +61,8 @@ internal class ClaudeCompanionStore(context: Context) {
             "claude.github.read_commit", "claude.github.issues.list", "claude.github.issues.read",
             "claude.github.pulls.list", "claude.github.pulls.read", "claude.github.actions.runs",
             "claude.github.actions.jobs", "claude.github.actions.logs" -> isGitHubReadEnabled()
-            "claude.github.candidate.create" -> isGitHubWriteEnabled()
+            "claude.github.candidate.create" -> isGitHubWriteEnabled() &&
+                (!args.optBoolean("allow_workflow_changes", false) || isGitHubWorkflowWriteEnabled())
             "claude.friday.memory.query", "claude.friday.memory.history" -> isFridayMemoryReadEnabled()
             "claude.friday.memory.add_fact" -> isFridayMemoryWriteEnabled()
             "claude.friday.ui.snapshot", "claude.friday.ui.act" -> isFridayUiEnabled()
