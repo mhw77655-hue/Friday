@@ -788,6 +788,22 @@ class ModelManager(
         }
     }
 
+    /**
+     * Refuse destructive removal while an imported artifact is selected for a
+     * conversational tier or still has a cached backend handle.
+     */
+    fun isImportedModelInUse(importedId: String): Boolean {
+        if (!importedId.matches(Regex("[A-Za-z0-9-]{1,64}"))) return true
+        val logicalId = "imported:$importedId"
+        val selected = listOf(ModelTier.RESIDENT, ModelTier.ON_DEMAND_REASONING).any { tier ->
+            readSavedSelection(tier)?.first == logicalId
+        }
+        val loaded = synchronized(lifecycleLock) {
+            cachedByTier.values.any { handle -> handle.modelId == logicalId }
+        }
+        return selected || loaded
+    }
+
     private fun readSavedSelection(tier: ModelTier): Pair<String, String>? {
         modelSelectionStore?.readSelection(tier)?.let { return it.modelId to it.absolutePath }
         return context?.getSharedPreferences("friday_model_selection", Context.MODE_PRIVATE)?.let { prefs ->
