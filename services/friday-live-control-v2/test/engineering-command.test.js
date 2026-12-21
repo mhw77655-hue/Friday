@@ -318,6 +318,44 @@ test("Claude Friday wrappers retain the existing typed operation argument valida
   ), /arguments_invalid/);
 });
 
+test("Claude workflow job, step and log inventory arguments are bounded and paginated", () => {
+  const jobs = buildEngineeringCommand(
+    "claude.github.inventory",
+    { resource: "run_jobs", run_id: 77, page: 2, per_page: 10 },
+    "claude-github-run-jobs-01", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  const steps = buildEngineeringCommand(
+    "claude.github.inventory",
+    { resource: "job_steps", job_id: 88, page: 2, per_page: 20 },
+    "claude-github-job-steps-01", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  const logs = buildEngineeringCommand(
+    "claude.github.actions.logs",
+    { job_id: 88, start_line: 201, end_line: 400 },
+    "claude-github-job-logs-01", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  assert.equal(jobs.arguments.resource, "run_jobs");
+  assert.equal(steps.arguments.resource, "job_steps");
+  assert.equal(logs.arguments.start_line, 201);
+  assert.ok(CLAUDE_MCP_ARGUMENT_CONTRACTS["claude.github.inventory"].optional.includes("job_id"));
+  assert.throws(() => buildEngineeringCommand(
+    "claude.github.inventory", { resource: "run_jobs" },
+    "claude-github-run-jobs-02", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "claude.github.inventory", { resource: "job_steps" },
+    "claude-github-job-steps-02", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "claude.github.actions.logs", { job_id: 88, start_line: 400, end_line: 201 },
+    "claude-github-job-logs-02", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "claude.github.actions.logs", { job_id: 88, start_line: 1, end_line: 501 },
+    "claude-github-job-logs-03", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
+});
+
 test("Claude GitHub reads reject traversal and candidate writes remain bounded to safe paths", () => {
   const read = buildEngineeringCommand(
     "claude.github.read_file", { path: "docs/CLAUDE_COMPANION.md" },
