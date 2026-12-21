@@ -269,7 +269,7 @@ fun ClaudeCompanionScreen() {
                     color = if (githubCredentialConfigured) FridayColors.CoreIdle else FridayColors.TextSecondary
                 )
                 Text(
-                    "Create a fine-grained GitHub token restricted to mhw77655-hue/Friday. Minimum permissions: Metadata read, Contents read/write, Pull requests read/write, Issues read and Actions read. Add Workflows read/write only if you intend to enable the separate workflow-edit grant.",
+                    "Create a fine-grained GitHub token restricted to mhw77655-hue/Friday. Read-only: Metadata read, Contents read, Pull requests read, Issues read and Actions read. Candidate PRs need Contents read/write and Pull requests read/write. Add Workflows read/write only for the separate workflow-edit grant.",
                     style = FridayType.Label,
                     color = FridayColors.TextSecondary
                 )
