@@ -55,3 +55,39 @@ test("rejects oversized note writes and unsafe GitHub import URLs", () => {
     repository_url: "https://github.com/owner/repo/tree/main"
   }), /arguments_invalid/);
 });
+
+test("accepts repository, folder and single-file GitHub skill URLs", () => {
+  for (const repository_url of [
+    "https://github.com/owner/repo",
+    "https://github.com/owner/repo/",
+    "https://github.com/owner/repo/tree/main",
+    "https://github.com/anthropics/skills/tree/main/skills/pdf",
+    "https://github.com/anthropics/skills/tree/main/skills/pdf/",
+    "https://github.com/anthropics/skills/blob/main/skills/pdf/SKILL.md",
+    "https://github.com/owner/repo/blob/main/SKILL.md"
+  ]) {
+    assert.equal(command("claude.skills.import", { repository_url }).manifest_hash,
+      CLAUDE_COMPANION_MANIFEST_HASH, repository_url);
+  }
+});
+
+test("rejects unsupported or unsafe GitHub skill URLs", () => {
+  for (const repository_url of [
+    "http://github.com/owner/repo",
+    "https://raw.githubusercontent.com/owner/repo/main/SKILL.md",
+    "https://github.com:8443/owner/repo",
+    "https://user@github.com/owner/repo",
+    "https://github.com/owner/repo?token=secret",
+    "https://github.com/owner/repo/tree",
+    "https://github.com/owner/repo/issues/1",
+    "https://github.com/owner/repo/pull/2",
+    "https://github.com/owner/repo/blob/main",
+    "https://github.com/owner/repo/blob/main/README.md",
+    "https://github.com/owner/repo/tree/main/%2e%2e/x",
+    "https://github.com/owner/repo/tree/main/.github/skills",
+    "https://github.com/owner/repo/tree/main/a%20b"
+  ]) {
+    assert.throws(() => command("claude.skills.import", { repository_url }),
+      /arguments_invalid/, repository_url);
+  }
+});
