@@ -136,12 +136,16 @@ class ClaudeCompanionPolicyTest {
         assertFalse(ClaudeCompanionPolicy.allows(
             githubWriteOnly, "claude.github.candidate.create", candidateArgs
         ))
+        val githubReadAndWrite = githubWriteOnly.copy(githubRead = true)
+        assertFalse(ClaudeCompanionPolicy.allows(
+            githubReadAndWrite, "claude.github.candidate.create", candidateArgs
+        ))
         assertTrue(ClaudeCompanionPolicy.allows(
-            githubWriteOnly.copy(githubWorkflowWrite = true),
+            githubReadAndWrite.copy(githubWorkflowWrite = true),
             "claude.github.candidate.create", candidateArgs
         ))
         assertTrue(ClaudeCompanionPolicy.allows(
-            githubWriteOnly, "claude.github.candidate.create", JSONObject()
+            githubReadAndWrite, "claude.github.candidate.create", JSONObject()
         ))
     }
 
