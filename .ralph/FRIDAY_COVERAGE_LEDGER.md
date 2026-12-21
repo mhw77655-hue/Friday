@@ -106,7 +106,7 @@ These are indicators, not diagnosed root causes:
 
 - Branches: **536** (six pages; page 7 empty). All branch names/head SHAs captured in `.ralph/audit/branches-20261221.tsv`.
 - Pull requests: **477** (five pages; page 6 not needed because page 5 contained 77). Open PR count: **14**. Every PR record was listed, but only the current Claude PRs and selected blockers were deeply examined.
-- Issues API records (including PR records): **534** (six pages; page 6 contained 34). Open records: **61**. Issue/PR bodies and comment threads are not all read.
+- Issues API records (including PR records): **534** (six pages; page 6 contained 34). Open records: **60**. Issue/PR bodies and comment threads are not all read.
 - Published GitHub releases: **89** (page 1; page 2 empty). Latest listed published tag `friday-v1.0.1178`, 2026-12-07; no signed release corresponding to the current Claude candidate.
 - Actions run history: GitHub API reports **10,828** workflow runs. The latest 100 were sampled; the complete 10,828 run/job/log histories are not examined. Multiple superseded PR-head build runs were cancelled during rapid documentation edits on PR #534's branch; the latest exact-head run #50769959730 is the one to use for acceptance. This created avoidable CI churn; freeze edits while exact-head CI runs.
 - Workflow definitions: **17** YAML files under `.github/workflows`. All 17 paths are listed in the tree/contents inventory; four definitions reviewed in detail to date. Per-workflow run history and every job/step/artifact remain incomplete.
