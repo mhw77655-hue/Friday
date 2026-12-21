@@ -1421,10 +1421,22 @@ class GitHubDevelopmentRepositoryClient(
                     .put("patch", safeRepositoryText(raw.optString("patch"), 2000))
                 "pull_commits", "commits" -> {
                     val commit = raw.optJSONObject("commit") ?: JSONObject()
-                    val author = commit.optJSONObject("author") ?: JSONObject()
+                    val commitAuthor = commit.optJSONObject("author") ?: JSONObject()
+                    val commitCommitter = commit.optJSONObject("committer") ?: JSONObject()
+                    val githubAuthor = raw.optJSONObject("author") ?: JSONObject()
+                    val parents = raw.optJSONArray("parents") ?: JSONArray()
+                    val parentShas = JSONArray()
+                    for (parentIndex in 0 until minOf(parents.length(), 2)) {
+                        parentShas.put(parents.optJSONObject(parentIndex)?.optString("sha")?.take(40) ?: "")
+                    }
                     item.put("sha", raw.optString("sha").take(40))
                         .put("message", safeRepositoryText(commit.optString("message"), 2000))
-                        .put("author", author.optString("login").take(100))
+                        .put("author", githubAuthor.optString("login").take(100))
+                        .put("author_name", commitAuthor.optString("name").take(100))
+                        .put("author_date", commitAuthor.optString("date").take(40))
+                        .put("committer_date", commitCommitter.optString("date").take(40))
+                        .put("parent_count", parents.length())
+                        .put("parents", parentShas)
                         .put("html_url", raw.optString("html_url").take(500))
                 }
             }
