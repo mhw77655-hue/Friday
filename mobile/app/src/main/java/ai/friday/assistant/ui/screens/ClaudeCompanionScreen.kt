@@ -361,7 +361,7 @@ fun ClaudeCompanionScreen() {
                 )
                 Button(
                     onClick = { verifyGitHubAccess() },
-                    enabled = githubCredentialConfigured && !githubVerificationBusy && !githubCredentialBusy,
+                    enabled = githubCredentialConfigured && !showGitHubTokenEntry && !githubVerificationBusy && !githubCredentialBusy,
                     modifier = Modifier.fillMaxWidth()
                 ) { Text(if (githubVerificationBusy) "Checking repository access…" else "Verify Friday repository access") }
                 if (githubVerificationMessage.isNotBlank()) {
