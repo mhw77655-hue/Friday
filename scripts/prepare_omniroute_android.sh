@@ -213,7 +213,7 @@ find "$STAGING" -mindepth 1 -maxdepth 2 -type d -print0 \
   | xargs -0 -r du -sh 2>/dev/null | sort -h | tail -n 40
 echo "[Friday OmniRoute] Largest staged runtime files:"
 find "$STAGING" -type f -printf '%s\t%p\n' \
-  | sort -nr | head -n 30
+  | sort -nr | sed -n '1,30p'
 echo "[Friday OmniRoute] Native library and build-header sizes:"
 du -sh "$ROOT/mobile/app/src/main/jniLibs/arm64-v8a" \
   "$ROOT/mobile/app/src/main/jniLibs/x86_64" \
