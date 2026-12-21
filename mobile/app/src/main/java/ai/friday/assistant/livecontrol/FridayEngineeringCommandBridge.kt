@@ -4,6 +4,8 @@ import android.content.Context
 import android.util.AtomicFile
 import ai.friday.assistant.BuildConfig
 import ai.friday.assistant.claude.ClaudeCompanionOperations
+import ai.friday.assistant.claude.ClaudeCompanionStore
+import ai.friday.assistant.claude.ClaudeGitHubOperations
 import ai.friday.assistant.diagnostics.ProcessExitDiagnostics
 import ai.friday.assistant.bootstrap.plan.ObjectiveExecutionLedgerStore
 import ai.friday.assistant.bootstrap.plan.ObjectiveExecutionWorker
@@ -358,7 +360,10 @@ internal object FridayEngineeringCommandBridge {
     private suspend fun execute(context: Context, commandId: String, bytes: ByteArray): JSONObject {
         require(bytes.isNotEmpty() && bytes.size <= MAX_REQUEST_BYTES) { "request_too_large" }
         val request = JSONObject(String(bytes, Charsets.UTF_8))
-        require(request.keys().asSequence().toSet() == EXPECTED_REQUEST_KEYS) { "command_envelope_invalid" }
+        val requestKeys = request.keys().asSequence().toSet()
+        require(requestKeys == EXPECTED_REQUEST_KEYS || requestKeys == EXPECTED_REQUEST_KEYS_WITH_ACTOR) {
+            "command_envelope_invalid"
+        }
         require(request.optString("schema") == SCHEMA) { "command_schema_invalid" }
         require(request.optString("command_id") == commandId) { "command_identity_invalid" }
         val revision = request.optString("source_revision").lowercase()
@@ -375,6 +380,11 @@ internal object FridayEngineeringCommandBridge {
         val manifestHash = request.optString("manifest_hash")
         val args = request.optJSONObject("arguments") ?: JSONObject()
         val operation = request.optString("operation")
+        val actor = request.optString("actor", "CHATGPT")
+        require(actor == "CHATGPT" || actor == "CLAUDE") { "command_actor_invalid" }
+        if (actor == "CLAUDE") {
+            require(operation.startsWith("claude.")) { "command_actor_operation_mismatch" }
+        }
         require(idempotencyKey.matches(Regex("^[A-Za-z0-9._:-]{8,128}$"))) {
             "command_idempotency_invalid"
         }
@@ -386,16 +396,25 @@ internal object FridayEngineeringCommandBridge {
         // cross-runtime canonical key order, which can otherwise make a valid
         // command fail its integrity check on Android.
         val identityPayload = commandIdentityPayload(
-            request.optString("operation"), args, manifestHash, revision, idempotencyKey
+            request.optString("operation"), args, manifestHash, revision, idempotencyKey,
+            actor.takeIf { it == "CLAUDE" }
         )
         require(sha256Hex(identityPayload.toByteArray(Charsets.UTF_8)) ==
             request.optString("identity_sha256")) { "command_identity_digest_invalid" }
-        if (requiresStandingEngineeringAuthorization(operation)) {
+        if (actor == "CLAUDE") {
+            require(ClaudeCompanionStore(context).allows(operation, args)) {
+                "claude_permission_denied"
+            }
+            if (operation.startsWith("claude.github.")) {
+                return ClaudeGitHubOperations.execute(context, operation, args)
+            }
+        } else if (requiresStandingEngineeringAuthorization(operation)) {
             require(FridayLiveControlStore(context).isEngineeringControlEnabled()) {
                 "owner_engineering_authorization_disabled"
             }
         }
-        return when (operation) {
+        val dispatchOperation = CLAUDE_FRIDAY_OPERATION_MAP[operation] ?: operation
+        return when (dispatchOperation) {
             "memory.query" -> queryMemory(args)
             "memory.history" -> memoryHistory(args)
             "memory.add_fact" -> addMemoryFact(args, commandId)
@@ -1780,17 +1799,22 @@ internal object FridayEngineeringCommandBridge {
         arguments: JSONObject,
         manifestHash: String,
         sourceRevision: String,
-        idempotencyKey: String
-    ): String = """{"operation":${JSONObject.quote(operation)},"arguments":${canonicalJson(arguments)},"manifest_hash":${JSONObject.quote(manifestHash)},"source_revision":${JSONObject.quote(sourceRevision.lowercase())},"idempotency_key":${JSONObject.quote(idempotencyKey)}}"""
+        idempotencyKey: String,
+        actor: String? = null
+    ): String {
+        val actorField = if (actor == "CLAUDE") ""actor":"CLAUDE"," else ""
+        return """{"operation":${JSONObject.quote(operation)},${actorField}"arguments":${canonicalJson(arguments)},"manifest_hash":${JSONObject.quote(manifestHash)},"source_revision":${JSONObject.quote(sourceRevision.lowercase())},"idempotency_key":${JSONObject.quote(idempotencyKey)}}"""
+    }
 
     internal fun commandIdentitySha256(
         operation: String,
         arguments: JSONObject,
         manifestHash: String,
         sourceRevision: String,
-        idempotencyKey: String
+        idempotencyKey: String,
+        actor: String? = null
     ): String = sha256Hex(
-        commandIdentityPayload(operation, arguments, manifestHash, sourceRevision, idempotencyKey)
+        commandIdentityPayload(operation, arguments, manifestHash, sourceRevision, idempotencyKey, actor)
             .toByteArray(Charsets.UTF_8)
     )
 
@@ -1919,6 +1943,7 @@ internal object FridayEngineeringCommandBridge {
     private const val LEGACY_CAPABILITY_MANIFEST_HASH = "c3932dd281c52cf1fd39d18dfb5f54fc486adada830c56f3a4d8ecbb310504f5"
     private const val ENGINEERING_MANIFEST_V3_HASH = "391a33664e45e65ba6112412c8df60a2ccd513ce72c51b03ab0d87b2aee9322d"
     internal const val CLAUDE_COMPANION_MANIFEST_V4_HASH = "f09c7e777a5147403fcad87f8889c28173655f8970218dd18d70da01cca3d2a3"
+    internal const val CLAUDE_COMPANION_MANIFEST_V5_HASH = "PENDING_V5_HASH"
     private const val MAX_COMMANDS_PER_CYCLE = 8
     private const val MAX_REQUEST_BYTES = 48 * 1024L
     private const val MAX_RESPONSE_BYTES = 64 * 1024
@@ -1952,6 +1977,9 @@ internal object FridayEngineeringCommandBridge {
         operation: String,
         args: JSONObject
     ): Boolean {
+        if (value == CLAUDE_COMPANION_MANIFEST_V5_HASH) {
+            return operation in CLAUDE_MCP_MANIFEST_V5_OPERATIONS
+        }
         if (value == CLAUDE_COMPANION_MANIFEST_V4_HASH) {
             return operation in setOf(
                 "claude.obsidian.status", "claude.obsidian.list", "claude.obsidian.search",
@@ -1972,5 +2000,55 @@ internal object FridayEngineeringCommandBridge {
     private val EXPECTED_REQUEST_KEYS = setOf(
         "schema", "command_id", "operation", "arguments", "manifest_hash", "source_revision",
         "idempotency_key", "identity_sha256", "created_at_epoch_ms", "expires_at_epoch_ms"
+    )
+    private val EXPECTED_REQUEST_KEYS_WITH_ACTOR = EXPECTED_REQUEST_KEYS + "actor"
+
+    private val CLAUDE_FRIDAY_OPERATION_MAP = mapOf(
+        "claude.friday.tasks.list" to "tasks.list",
+        "claude.friday.models.status" to "models.status",
+        "claude.friday.models.set_active_provider" to "models.set_active_provider",
+        "claude.friday.models.load_model" to "models.load_model",
+        "claude.friday.models.unload_model" to "models.unload_model",
+        "claude.friday.models.refresh_health" to "models.refresh_health",
+        "claude.friday.runtime.status" to "runtime.status",
+        "claude.friday.diagnostics.status" to "diagnostics.status",
+        "claude.friday.diagnostics.failures" to "diagnostics.failures",
+        "claude.friday.diagnostics.trace" to "diagnostics.trace",
+        "claude.friday.diagnostics.process_exits" to "diagnostics.process_exits",
+        "claude.friday.events.observe" to "events.observe",
+        "claude.friday.memory.query" to "memory.query",
+        "claude.friday.memory.history" to "memory.history",
+        "claude.friday.memory.add_fact" to "memory.add_fact",
+        "claude.friday.ui.snapshot" to "ui.snapshot",
+        "claude.friday.ui.act" to "ui.act",
+        "claude.friday.device.packages.scan" to "device.packages.scan",
+        "claude.friday.device.packages.page" to "device.packages.page",
+        "claude.friday.system.graph" to "system.graph",
+        "claude.friday.objectives.status" to "objectives.status",
+        "claude.friday.builder.status" to "builder.status",
+        "claude.friday.builder.kick" to "builder.kick",
+        "claude.friday.runtime.refresh_inventory" to "runtime.refresh_inventory"
+    )
+
+    private val CLAUDE_MCP_MANIFEST_V5_OPERATIONS = setOf(
+        "claude.obsidian.status", "claude.obsidian.list", "claude.obsidian.search",
+        "claude.obsidian.read", "claude.obsidian.create", "claude.obsidian.update",
+        "claude.skills.list", "claude.skills.read", "claude.skills.import",
+        "claude.friday.tasks.list", "claude.friday.models.status",
+        "claude.friday.models.set_active_provider", "claude.friday.models.load_model",
+        "claude.friday.models.unload_model", "claude.friday.models.refresh_health",
+        "claude.friday.runtime.status", "claude.friday.diagnostics.status",
+        "claude.friday.diagnostics.failures", "claude.friday.diagnostics.trace",
+        "claude.friday.diagnostics.process_exits", "claude.friday.events.observe",
+        "claude.friday.memory.query", "claude.friday.memory.history",
+        "claude.friday.memory.add_fact", "claude.friday.ui.snapshot", "claude.friday.ui.act",
+        "claude.friday.device.packages.scan", "claude.friday.device.packages.page",
+        "claude.friday.system.graph", "claude.friday.objectives.status",
+        "claude.friday.builder.status", "claude.friday.builder.kick",
+        "claude.friday.runtime.refresh_inventory",
+        "claude.github.status", "claude.github.tree", "claude.github.read_file",
+        "claude.github.read_commit", "claude.github.issues.list", "claude.github.issues.read",
+        "claude.github.pulls.list", "claude.github.pulls.read", "claude.github.actions.runs",
+        "claude.github.actions.jobs", "claude.github.actions.logs", "claude.github.candidate.create"
     )
 }
