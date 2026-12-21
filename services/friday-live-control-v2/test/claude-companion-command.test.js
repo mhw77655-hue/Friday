@@ -101,6 +101,17 @@ test("Claude v5 GitHub inventory is paginated, read-only and covers all audit re
   assert.equal(CLAUDE_MCP_MANIFEST_HASH, "1236ce6699a3ced122ea1e3fcd400359a63602dde105abc3aa3b6956a4b8baca");
   assert.ok(CLAUDE_GITHUB_OPERATIONS.has("claude.github.inventory"));
   assert.ok(CLAUDE_MCP_READ_ONLY_OPERATIONS.has("claude.github.inventory"));
+  assert.ok(CLAUDE_GITHUB_OPERATIONS.has("claude.github.actions.artifact_read"));
+  assert.ok(CLAUDE_MCP_READ_ONLY_OPERATIONS.has("claude.github.actions.artifact_read"));
+  assert.equal(claudeCommand("claude.github.actions.artifact_read", {
+    artifact_id: 900, page: 1, per_page: 20
+  }).manifest_hash, CLAUDE_MCP_MANIFEST_HASH);
+  assert.equal(claudeCommand("claude.github.actions.artifact_read", {
+    artifact_id: 900, path: "summary.txt", start_line: 1, end_line: 200
+  }).manifest_hash, CLAUDE_MCP_MANIFEST_HASH);
+  assert.throws(() => claudeCommand("claude.github.actions.artifact_read", {
+    artifact_id: 900, path: "../secrets.txt"
+  }), /arguments_invalid/);
   const args = { resource: "branches", page: 2, per_page: 20 };
   const result = claudeCommand("claude.github.inventory", args);
   assert.equal(result.manifest_hash, CLAUDE_MCP_MANIFEST_HASH);
