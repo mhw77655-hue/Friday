@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,6 +31,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.documentfile.provider.DocumentFile
 import ai.friday.assistant.claude.ClaudeCompanionStore
@@ -38,7 +41,9 @@ import ai.friday.assistant.github.reporting.GitHubCredentialStore
 import ai.friday.assistant.livecontrol.FridayLiveControlRuntime
 import ai.friday.assistant.ui.theme.FridayColors
 import ai.friday.assistant.ui.theme.FridayType
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private const val CLAUDE_MCP_ENDPOINT = "https://friday-inspection-production.up.railway.app/claude/mcp"
 
@@ -72,7 +77,33 @@ fun ClaudeCompanionScreen() {
     val liveControlReady = FridayLiveControlRuntime.isEnrolled(context) &&
         FridayLiveControlRuntime.isEnabled(context)
     val engineeringGrant = FridayLiveControlRuntime.isEngineeringControlEnabled(context)
-    val githubCredentialConfigured = remember(context) { GitHubCredentialStore(context).isConfigured() }
+    var githubCredentialConfigured by remember { mutableStateOf(GitHubCredentialStore(context).isConfigured()) }
+    var githubTokenInput by remember { mutableStateOf("") }
+    var showGitHubTokenEntry by remember { mutableStateOf(!githubCredentialConfigured) }
+    var githubCredentialBusy by remember { mutableStateOf(false) }
+    var githubCredentialMessage by remember { mutableStateOf("") }
+
+    fun saveGitHubCredential() {
+        val token = githubTokenInput
+        githubCredentialBusy = true
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { GitHubCredentialStore(context).save(token) }
+            }
+            result.fold(
+                onSuccess = {
+                    githubTokenInput = ""
+                    githubCredentialConfigured = true
+                    showGitHubTokenEntry = false
+                    githubCredentialMessage = "Saved encrypted on this phone. The token is never sent to Claude."
+                },
+                onFailure = { failure ->
+                    githubCredentialMessage = failure.message?.take(160) ?: "Could not save the GitHub credential."
+                }
+            )
+            githubCredentialBusy = false
+        }
+    }
 
     fun importSkills(url: String) {
         repositoryUrl = url
@@ -214,7 +245,7 @@ fun ClaudeCompanionScreen() {
                 )
                 PermissionSwitch(
                     title = "Allow Claude to start Friday Builder work",
-                    detail = "Only starts an eligible configured worker. Current live Builder status is BLOCKED until a resource is available.",
+                    detail = "Only starts an eligible configured worker. If Builder status reports no eligible worker, the kick remains blocked.",
                     checked = builderEnabled,
                     onChange = { store.setFridayBuilderEnabled(it); builderEnabled = it }
                 )
@@ -228,6 +259,41 @@ fun ClaudeCompanionScreen() {
                     "Stored GitHub credential: " + if (githubCredentialConfigured) "configured in Friday" else "not configured",
                     style = FridayType.Technical,
                     color = if (githubCredentialConfigured) FridayColors.CoreIdle else FridayColors.TextSecondary
+                )
+                Text(
+                    "Create a fine-grained GitHub token restricted to mhw77655-hue/Friday. Minimum permissions: Metadata read, Contents read/write, Pull requests read/write, Issues read and Actions read. Add Workflows read/write only if you intend to enable the separate workflow-edit grant.",
+                    style = FridayType.Label,
+                    color = FridayColors.TextSecondary
+                )
+                if (githubCredentialConfigured) {
+                    Button(
+                        onClick = { showGitHubTokenEntry = !showGitHubTokenEntry },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(if (showGitHubTokenEntry) "Hide token entry" else "Replace GitHub token") }
+                }
+                if (showGitHubTokenEntry) {
+                    OutlinedTextField(
+                        value = githubTokenInput,
+                        onValueChange = { githubTokenInput = it },
+                        label = { Text("Fine-grained GitHub token") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrect = false),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Button(
+                        onClick = { saveGitHubCredential() },
+                        enabled = githubTokenInput.isNotBlank() && !githubCredentialBusy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(if (githubCredentialBusy) "Saving securely…" else "Save token on this phone") }
+                }
+                if (githubCredentialMessage.isNotBlank()) {
+                    Text(githubCredentialMessage, style = FridayType.Label, color = FridayColors.TextSecondary)
+                }
+                Text(
+                    "The credential is encrypted with a non-exportable Android Keystore key. It is used by Friday on-device and is never returned through MCP.",
+                    style = FridayType.Label,
+                    color = FridayColors.TextSecondary
                 )
                 PermissionSwitch(
                     title = "Allow Claude to read the Friday repository",
