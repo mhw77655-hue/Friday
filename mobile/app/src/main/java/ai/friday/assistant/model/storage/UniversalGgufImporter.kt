@@ -50,7 +50,8 @@ data class UniversalImportState(
     val phase: String = "IDLE",
     val copiedBytes: Long = 0,
     val error: String? = null,
-    val imported: ImportedGguf? = null
+    val imported: ImportedGguf? = null,
+    val notice: String? = null
 )
 
 /**
@@ -237,7 +238,8 @@ class UniversalGgufImporter(context: Context) {
                 mutableState.value = UniversalImportState(
                     phase = "DUPLICATE",
                     copiedBytes = copied,
-                    imported = duplicateImported
+                    imported = duplicateImported,
+                    notice = "This GGUF is already imported. Friday reused the verified existing copy."
                 )
                 return@withContext duplicateImported
             }
@@ -260,7 +262,7 @@ class UniversalGgufImporter(context: Context) {
                 mutableState.value = UniversalImportState(
                     phase = "DUPLICATE",
                     copiedBytes = copied,
-                    error = message
+                    notice = message
                 )
                 throw DuplicateModelAlreadyInstalledException(duplicateCatalog.id, message)
             }
