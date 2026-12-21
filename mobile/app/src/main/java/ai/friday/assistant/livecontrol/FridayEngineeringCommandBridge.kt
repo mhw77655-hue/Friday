@@ -1943,7 +1943,7 @@ internal object FridayEngineeringCommandBridge {
     private const val LEGACY_CAPABILITY_MANIFEST_HASH = "c3932dd281c52cf1fd39d18dfb5f54fc486adada830c56f3a4d8ecbb310504f5"
     private const val ENGINEERING_MANIFEST_V3_HASH = "391a33664e45e65ba6112412c8df60a2ccd513ce72c51b03ab0d87b2aee9322d"
     internal const val CLAUDE_COMPANION_MANIFEST_V4_HASH = "f09c7e777a5147403fcad87f8889c28173655f8970218dd18d70da01cca3d2a3"
-    internal const val CLAUDE_COMPANION_MANIFEST_V5_HASH = "PENDING_V5_HASH"
+    internal const val CLAUDE_COMPANION_MANIFEST_V5_HASH = "c7b6878ee6a57f1b2144cb22155f97f50eb74cece12e4de12ebce667dd95da74"
     private const val MAX_COMMANDS_PER_CYCLE = 8
     private const val MAX_REQUEST_BYTES = 48 * 1024L
     private const val MAX_RESPONSE_BYTES = 64 * 1024
