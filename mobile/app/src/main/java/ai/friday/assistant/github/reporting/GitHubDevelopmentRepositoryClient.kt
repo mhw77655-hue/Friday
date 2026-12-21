@@ -1191,7 +1191,7 @@ class GitHubDevelopmentRepositoryClient(
 
     fun readSourceFileRange(path: String, ref: String, startLine: Int, endLine: Int): JSONObject {
         require(startLine in 1..1_000_000 && endLine in startLine..1_000_000 &&
-            endLine - startLine <= 500) { "GitHub source line range is invalid." }
+            endLine - startLine < 500) { "GitHub source line range is invalid." }
         val source = getFile(path, ref)
         val lines = source.split('\n')
         val actualEnd = minOf(endLine, lines.size)
