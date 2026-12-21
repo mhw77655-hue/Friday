@@ -34,12 +34,13 @@ import androidx.compose.ui.unit.dp
 import androidx.documentfile.provider.DocumentFile
 import ai.friday.assistant.claude.ClaudeCompanionStore
 import ai.friday.assistant.claude.ClaudeSkillLibrary
+import ai.friday.assistant.github.reporting.GitHubCredentialStore
 import ai.friday.assistant.livecontrol.FridayLiveControlRuntime
 import ai.friday.assistant.ui.theme.FridayColors
 import ai.friday.assistant.ui.theme.FridayType
 import kotlinx.coroutines.launch
 
-private const val CLAUDE_MCP_ENDPOINT = "https://friday-inspection-production.up.railway.app/mcp"
+private const val CLAUDE_MCP_ENDPOINT = "https://friday-inspection-production.up.railway.app/claude/mcp"
 
 @Composable
 fun ClaudeCompanionScreen() {
@@ -50,6 +51,15 @@ fun ClaudeCompanionScreen() {
     var readEnabled by remember { mutableStateOf(store.isObsidianReadEnabled()) }
     var writeEnabled by remember { mutableStateOf(store.isObsidianWriteEnabled()) }
     var importEnabled by remember { mutableStateOf(store.isSkillImportEnabled()) }
+    var githubReadEnabled by remember { mutableStateOf(store.isGitHubReadEnabled()) }
+    var githubWriteEnabled by remember { mutableStateOf(store.isGitHubWriteEnabled()) }
+    var githubWorkflowWriteEnabled by remember { mutableStateOf(store.isGitHubWorkflowWriteEnabled()) }
+    var memoryReadEnabled by remember { mutableStateOf(store.isFridayMemoryReadEnabled()) }
+    var memoryWriteEnabled by remember { mutableStateOf(store.isFridayMemoryWriteEnabled()) }
+    var fridayUiEnabled by remember { mutableStateOf(store.isFridayUiEnabled()) }
+    var deviceInspectionEnabled by remember { mutableStateOf(store.isFridayDeviceInspectionEnabled()) }
+    var modelControlEnabled by remember { mutableStateOf(store.isFridayModelControlEnabled()) }
+    var builderEnabled by remember { mutableStateOf(store.isFridayBuilderEnabled()) }
     var vaultName by remember {
         mutableStateOf(store.vaultTreeUri()?.let { DocumentFile.fromTreeUri(context, it)?.name } ?: "Not selected")
     }
@@ -62,6 +72,7 @@ fun ClaudeCompanionScreen() {
     val liveControlReady = FridayLiveControlRuntime.isEnrolled(context) &&
         FridayLiveControlRuntime.isEnabled(context)
     val engineeringGrant = FridayLiveControlRuntime.isEngineeringControlEnabled(context)
+    val githubCredentialConfigured = remember(context) { GitHubCredentialStore(context).isConfigured() }
 
     val vaultPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
@@ -105,7 +116,7 @@ fun ClaudeCompanionScreen() {
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Copy MCP endpoint") }
                 Text(
-                    "The endpoint requires the existing Friday owner OAuth sign-in. Claude connector OAuth compatibility must be verified when you add it; a URL by itself is not proof of a working connection.",
+                    "Add this as a custom remote MCP connector in Claude. When Claude offers OAuth client identity choices, use Dynamic Client Registration (DCR), not Claude's published CIMD identity. Complete Friday owner sign-in in Claude; a saved URL alone does not prove the connector works.",
                     style = FridayType.Label,
                     color = FridayColors.TextSecondary
                 )
@@ -115,7 +126,7 @@ fun ClaudeCompanionScreen() {
                     color = if (liveControlReady) FridayColors.CoreIdle else FridayColors.TextSecondary
                 )
                 Text(
-                    "Existing engineering grant: " + if (engineeringGrant) "enabled" else "off",
+                    "ChatGPT engineering grant: " + if (engineeringGrant) "enabled" else "off",
                     style = FridayType.Technical,
                     color = if (engineeringGrant) FridayColors.CoreIdle else FridayColors.TextSecondary
                 )
@@ -136,6 +147,87 @@ fun ClaudeCompanionScreen() {
                 )
                 Text(
                     "This is a separate grant. It does not inherit the existing ChatGPT engineering permission. Disable it at any time to block every Claude companion operation.",
+                    style = FridayType.Label,
+                    color = FridayColors.TextSecondary
+                )
+            }
+        }
+
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("FRIDAY OPERATIONS", style = FridayType.Technical, color = FridayColors.CoreIdle)
+                Text(
+                    "These grants let Claude use the same typed Friday control surface. Each capability remains independently disabled until you enable it.",
+                    style = FridayType.Label,
+                    color = FridayColors.TextSecondary
+                )
+                PermissionSwitch(
+                    title = "Allow Claude to read Friday memory",
+                    detail = "Query and inspect bounded memory history. Off by default.",
+                    checked = memoryReadEnabled,
+                    onChange = { store.setFridayMemoryReadEnabled(it); memoryReadEnabled = it }
+                )
+                PermissionSwitch(
+                    title = "Allow Claude to add memory facts",
+                    detail = "Adds facts only; no memory deletion or bulk rewrite.",
+                    checked = memoryWriteEnabled,
+                    onChange = { store.setFridayMemoryWriteEnabled(it); memoryWriteEnabled = it }
+                )
+                PermissionSwitch(
+                    title = "Allow Claude to inspect and operate Friday's UI",
+                    detail = "Requires Android accessibility to be enabled separately. Actions remain scoped to Friday's package.",
+                    checked = fridayUiEnabled,
+                    onChange = { store.setFridayUiEnabled(it); fridayUiEnabled = it }
+                )
+                PermissionSwitch(
+                    title = "Allow Claude to inspect device packages",
+                    detail = "Read-only inventory; requires the existing supported device inspection path.",
+                    checked = deviceInspectionEnabled,
+                    onChange = { store.setFridayDeviceInspectionEnabled(it); deviceInspectionEnabled = it }
+                )
+                PermissionSwitch(
+                    title = "Allow Claude to manage local models",
+                    detail = "Switch providers, load/unload registered models and run health checks.",
+                    checked = modelControlEnabled,
+                    onChange = { store.setFridayModelControlEnabled(it); modelControlEnabled = it }
+                )
+                PermissionSwitch(
+                    title = "Allow Claude to start Friday Builder work",
+                    detail = "Only starts an eligible configured worker. Current live Builder status is BLOCKED until a resource is available.",
+                    checked = builderEnabled,
+                    onChange = { store.setFridayBuilderEnabled(it); builderEnabled = it }
+                )
+            }
+        }
+
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("FRIDAY GITHUB REPOSITORY", style = FridayType.Technical, color = FridayColors.CoreIdle)
+                Text(
+                    "Stored GitHub credential: " + if (githubCredentialConfigured) "configured in Friday" else "not configured",
+                    style = FridayType.Technical,
+                    color = if (githubCredentialConfigured) FridayColors.CoreIdle else FridayColors.TextSecondary
+                )
+                PermissionSwitch(
+                    title = "Allow Claude to read the Friday repository",
+                    detail = "Browse source, plans, issues, pull requests, commits and GitHub Actions evidence. Token stays on the phone.",
+                    checked = githubReadEnabled,
+                    onChange = { store.setGitHubReadEnabled(it); githubReadEnabled = it }
+                )
+                PermissionSwitch(
+                    title = "Allow Claude to prepare candidate changes and PRs",
+                    detail = "Creates bounded candidate branches and pull requests. It cannot merge or publish releases.",
+                    checked = githubWriteEnabled,
+                    onChange = { store.setGitHubWriteEnabled(it); githubWriteEnabled = it }
+                )
+                PermissionSwitch(
+                    title = "Allow Claude to edit GitHub Actions workflows",
+                    detail = "Extra high-impact grant. Workflow edits are otherwise rejected.",
+                    checked = githubWorkflowWriteEnabled,
+                    onChange = { store.setGitHubWorkflowWriteEnabled(it); githubWorkflowWriteEnabled = it }
+                )
+                Text(
+                    "Repository scope is fixed to mhw77655-hue/Friday. Friday never returns the GitHub token to Claude. Candidate changes are limited by path, file count, size and secret checks; merges, releases and signing remain owner-controlled.",
                     style = FridayType.Label,
                     color = FridayColors.TextSecondary
                 )
