@@ -919,7 +919,7 @@ class GitHubDevelopmentRepositoryClientTest {
         val secret = "github_pat_" + "x".repeat(40)
         val responses = listOf(
             """[{"name":"main","protected":true,"commit":{"sha":"$sha1","url":"https://api.github.com/commits/$sha1"}}]""",
-            """[{"number":1,"title":"Issue","state":"open","html_url":"https://github.com/mhw77655-hue/Friday/issues/1","created_at":"2026-12-21T00:00:00Z","updated_at":"2026-12-21T00:00:00Z","comments":1,"body":"issue body","labels":[{"name":"bug"}]}]""",
+            """[{"number":1,"title":"Issue","state":"open","html_url":"https://github.com/mhw77655-hue/Friday/issues/1","created_at":"2026-12-21T00:00:00Z","updated_at":"2026-12-21T00:00:00Z","comments":1,"body":"issue body","labels":[{"name":"bug"}]},{"number":2,"title":"A PR, not an issue","state":"open","pull_request":{"url":"https://api.github.com/pulls/2"}}]""",
             """[{"number":43,"title":"PR","state":"closed","draft":false,"merged":true,"merged_at":"2026-12-21T00:00:00Z","html_url":"https://github.com/mhw77655-hue/Friday/pull/43","head":{"sha":"$sha2","ref":"feature/test"},"base":{"ref":"main"},"updated_at":"2026-12-21T00:00:00Z","comments":2,"review_comments":1}]""",
             """[{"id":1,"user":{"login":"reviewer"},"body":"$secret","created_at":"2026-12-21T00:00:00Z","html_url":"https://github.com/comment/1"}]""",
             """[{"id":2,"user":{"login":"reviewer"},"body":"approved","state":"APPROVED","submitted_at":"2026-12-21T00:00:00Z"}]""",
@@ -955,6 +955,7 @@ class GitHubDevelopmentRepositoryClientTest {
 
             assertEquals("main", branches.getJSONArray("items").getJSONObject(0).getString("name"))
             assertEquals(2, branches.getInt("page"))
+            assertEquals(1, issues.getJSONArray("items").length())
             assertEquals("Issue", issues.getJSONArray("items").getJSONObject(0).getString("title"))
             assertEquals(43, pulls.getJSONArray("items").getJSONObject(0).getInt("number"))
             val safeComment = issueComments.getJSONArray("items").getJSONObject(0).getString("body")
