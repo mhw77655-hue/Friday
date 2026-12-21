@@ -24,29 +24,29 @@ internal object ModelImportStoragePolicy {
         var reclaimed = 0L
         val candidates = runCatching { Files.newDirectoryStream(root.toPath()) }.getOrNull() ?: return 0L
         try {
-            candidates.use { entries ->
-                var visited = 0
-                for (entry in entries) {
-                    visited++
-                    if (visited > MAX_PARTIAL_CLEANUP_ENTRIES) break
-                    val file = entry.toFile()
-                    val safeChild = runCatching {
-                        file.absoluteFile.parentFile == root &&
-                            file.canonicalFile.parentFile == root &&
-                            !Files.isSymbolicLink(entry) &&
-                            Files.isRegularFile(entry, LinkOption.NOFOLLOW_LINKS) &&
-                            file.name.matches(Regex("[0-9a-fA-F-]{36}\\.partial"))
-                    }.getOrDefault(false)
-                    if (!safeChild) continue
-                    val age = nowEpochMs - file.lastModified()
-                    if (age < retentionMs || age < 0L) continue
-                    val size = runCatching { Files.size(entry) }.getOrDefault(0L).coerceAtLeast(0L)
-                    if (file.delete()) reclaimed = (reclaimed + size).coerceAtLeast(0L)
-                }
+            var visited = 0
+            for (entry in candidates) {
+                visited++
+                if (visited > MAX_PARTIAL_CLEANUP_ENTRIES) break
+                val file = entry.toFile()
+                val safeChild = runCatching {
+                    file.absoluteFile.parentFile == root &&
+                        file.canonicalFile.parentFile == root &&
+                        !Files.isSymbolicLink(entry) &&
+                        Files.isRegularFile(entry, LinkOption.NOFOLLOW_LINKS) &&
+                        file.name.matches(Regex("[0-9a-fA-F-]{36}\\.partial"))
+                }.getOrDefault(false)
+                if (!safeChild) continue
+                val age = nowEpochMs - file.lastModified()
+                if (age < retentionMs || age < 0L) continue
+                val size = runCatching { Files.size(entry) }.getOrDefault(0L).coerceAtLeast(0L)
+                if (file.delete()) reclaimed = (reclaimed + size).coerceAtLeast(0L)
             }
         } catch (_: Exception) {
             // Cleanup is best-effort. Import remains available when the directory
             // cannot be enumerated; no unknown file is removed.
+        } finally {
+            runCatching { candidates.close() }
         }
         return reclaimed
     }
