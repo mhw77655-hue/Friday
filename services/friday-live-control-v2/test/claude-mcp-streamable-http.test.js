@@ -12,7 +12,7 @@ test("real CLAUDE MCP server initializes and lists tools over Streamable HTTP", 
     timeout: 20_000,
     env: {
       ...process.env,
-      NODE_ENV: "test",
+      FRIDAY_MCP_TEST_NO_LISTEN: "1",
       FRIDAY_STATE_PATH: `/tmp/friday-claude-mcp-layer-test-state-${process.pid}.json`
     }
   });
