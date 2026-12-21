@@ -254,7 +254,8 @@ data class FridayInspectionSnapshot(
                 .put("personal_files_or_memory_included", false)
                 .put("credentials_or_tokens_included", false)
                 .put("model_import_error_text_included", false)
-                .put("raw_events_or_failure_messages_included", false))
+                .put("raw_events_or_failure_messages_included", false)
+                .put("storage_paths_or_filenames_included", false))
     }
 
     companion object {
