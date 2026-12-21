@@ -50,7 +50,7 @@ Supported `resource` values:
 - `issues` and `pulls` (use `state: "all"` to include open and closed)
 - `issue_comments`, `pull_reviews`, `pull_review_comments`, `commit_comments`
 - `releases`, `workflows`, `workflow_runs`, `artifacts`, `run_artifacts`
-- `pull_files`, `pull_commits`, `commit_comments`, `commits` (full repository commit history)
+- `pull_files`, `pull_commits`, `commits` (full repository commit history)
 
 Use `page` and `per_page` and continue until `has_more=false`. For array endpoints without a total count, request subsequent pages until one returns no items. Iterate comments and reviews for every relevant issue and PR; do not assume the issue/PR summary contains the discussion. Enumerate all releases and artifacts, including their workflow-run/head-SHA metadata.
 
