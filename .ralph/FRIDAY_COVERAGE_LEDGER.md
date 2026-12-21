@@ -68,9 +68,18 @@ The following read-only commands were run through the current installed app conn
 - Snapshot says three GGUF files in the verified catalog-plus-private-vault inventory (one catalog and two imported files), but this does not prove model generation health.
 - The live Railway production service is still on main with last observed successful deployment `3a42aa34-0cd7-4f84-8fe0-7669129a5048`; it has not deployed PR #530's v5 manifest.
 
+## Full tree and public-data review
+
+- GitHub's recursive tree for main commit `15ca9144cbbb8afe17be9e97252f87ea2e6a5ba0` returned `truncated=false`: 1,817 entries, 1,483 blobs and 334 directories. Top-level counts include `mobile/` 1,148 files, `docs/` 58, `.ralph/` 25, `services/` 20, `tools/` 38 and `vault/` 69. File contents remain largely unexamined.
+- Extension distribution: 1,118 Kotlin, 177 Markdown, 43 Python, 24 JSON, 17 YAML, 13 JavaScript, 11 XML, 8 shell scripts, 7 C++, 7 MJS, 6 Java, 5 ZIP, 4 shared objects, 4 TTF, plus other formats.
+- Heuristic path scan found 508 test/test-named candidates, 178 documentation candidates, 119 plan/objective/spec/ledger candidates and 35 build/config candidates. These are candidate counts, not individually reviewed test/doc counts; every candidate remains to be inspected.
+- Five ZIP archives are tracked at repository root: `Friday_1_0_1463_Forensic_Report.zip` (476,146 bytes) and four generically named `New Folder*.zip` archives (19,919,741; 20,007,039; 15,071,923; 19,677,866 bytes). Their combined size is about 75.6 MB. ZIP contents are not accessible through the current GitHub connector and remain not examined. The root also contains a 21,418,918-byte PDF. This is a material repository-size/history-bloat lead, not yet a confirmed removable artifact.
+- Four historical device diagnostic JSON exports were inspected for obvious credential patterns, emails, phone-number-like strings, and privacy flags. No credential/token pattern or email was found. The phone-number regex hits were storage-byte counters, not contact numbers. Their declared privacy flags say no location, unique device identifiers, accounts/contacts, messages/transcripts, notifications/screen content or credentials; the exports still disclose device model/code, Android release, app version, subsystem state and historical event/failure telemetry. Treat as public operational metadata exposure; no files were changed.
+- The public `vault/` tree and other root diagnostic/report archives have only been inventoried by path/size, not content-reviewed. No claim is made that the public repository contains no personal or sensitive data.
+
 ## Verified inventory counts and latest state (2026-12-21)
 
-- Repository metadata: 236,024 KiB GitHub-reported repository size; default branch `main`; public, unarchived; 59 open issues as repository metadata reports (this count includes GitHub's issue counter behavior); created 2026-09-18; latest push at the inspection time was the PR #530 merge.
+- Repository metadata: 236,024 KiB GitHub-reported repository size; default branch `main`; public, unarchived; `open_issues_count=59` (GitHub's repository counter includes open PRs); issue search returned 46 open issues and 11 closed issues; PR search returned 13 open and 465 closed PRs; created 2026-09-18.
 - Branches: 337 branch records enumerated across six API pages. Branch names/heads were returned; individual branch histories and protection/CI status have not all been examined.
 - Pull requests: 478 all-state PR records enumerated across five pages. Only the explicitly listed recent PRs were examined in detail; the other PR bodies, diffs, comments, reviews and merge checks remain unexamined.
 - Issues: GitHub issue search returned 57 issue records (57 items fetched). Issue bodies/comments were not all read.
