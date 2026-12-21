@@ -8,7 +8,7 @@ After the signed Friday update is installed and the owner asks Claude to inspect
 
 ## Required coverage
 
-- Live connection identity: installed version/versionCode/source revision, snapshot freshness, deployed MCP manifest hash/version and operation list, backend deployment revision where exposed, and owner-grant boundaries.
+- Live connection identity: installed version/versionCode/source revision, snapshot freshness, deployed MCP manifest hash/version and operation list, backend deployment revision where exposed, and owner-grant boundaries. Cross-check the runtime-verification flag against model/runtime status; contradictory readiness claims require an end-to-end generation test.
 - Phone read surfaces: tasks, objectives, system graph, model/runtime state, diagnostics, failures, process exits, recent events, and privacy-safe updater state (staged/pending candidate identities, progress, post-install health check and failed-recovery evidence).
 - Repository: size/license/lifecycle metadata; every branch, issue, pull request, issue comment, review, inline review comment, commit comment, release/asset, workflow, recent run/job/log, artifact and repository commit history.
 - Source tree: every directory, module/package, native/build file, manifest, permission, resource, dependency manifest/lockfile, plan, spec, objective/ledger, documentation file and test; record dependency versions/licenses and identify referenced external repositories/services, marking inaccessible dependencies not examined.
@@ -29,11 +29,15 @@ After the signed Friday update is installed and the owner asks Claude to inspect
 - Android policy tests prove inventory is blocked without the Claude master switch or GitHub-read grant.
 - Service tests prove the operation is read-only, bounded, paginated and uses the updated v5 manifest.
 - Full Android CI passes, including JVM shards, source audit, debug APK, disposable phone twin, lint and release-build gates.
-- The found/examined/not-examined coverage ledger is kept on a dedicated `audit/...` branch, never on `main`.
+- The found/examined/not-examined coverage ledger is maintained at `.ralph/FRIDAY_COVERAGE_LEDGER.md` on `audit/friday-full-coverage-20261221` (or a replacement dedicated `audit/...` branch), never on `main`.
 - The existing Railway-backed MCP service automatically deploys the merged `services/friday-live-control-v2/**` change; its deployment reaches `SUCCESS` and the live health/manifest response matches the merged repository.
 - A signed in-place update is installed without uninstalling Friday or losing app data.
 - After installation, Claude imports/reloads the updated `skills/friday-engineering` skill, enumerates all supported pages and produces a coverage ledger. Each phone check is labelled run/not run; inaccessible surfaces are marked not examined with the exact reason.
 - The existing ChatGPT `/mcp` manifest and authorization behavior remain unchanged.
+
+## Reporting and execution
+
+Hold findings while completing Phases 1–4; do not substitute progress narration or a plan for the work. After Phase 4, send one consolidated report in this exact order: (1) top 10 ranked findings with evidence, impact and cost; (2) coverage ledger summary with found/examined/not examined counts and explicit gaps; (3) the first Phase 5 objective being executed. Then begin Phase 5 immediately without waiting for another prompt.
 
 ## Evidence discipline
 
