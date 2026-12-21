@@ -247,8 +247,7 @@ class UniversalGgufImporter(context: Context) {
             // would still store the same resident GGUF twice.
             var duplicateCatalog: OfflineModelAsset? = null
             for (asset in OfflineModelCatalog.all) {
-                if (asset.expectedBytes == copied &&
-                    asset.sha256?.equals(sha, ignoreCase = true) == true &&
+                if (ModelImportStoragePolicy.matchesPinnedAsset(asset, sha, copied) &&
                     OfflineModelLibrary.shared(app).isVerifiedInstalled(asset)
                 ) {
                     duplicateCatalog = asset
