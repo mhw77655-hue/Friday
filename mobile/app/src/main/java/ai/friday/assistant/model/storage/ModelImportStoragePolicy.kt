@@ -11,6 +11,7 @@ import java.nio.file.LinkOption
  */
 internal object ModelImportStoragePolicy {
     const val STALE_PARTIAL_RETENTION_MS = 7L * 24L * 60L * 60L * 1000L
+    private const val MAX_PARTIAL_CLEANUP_ENTRIES = 50_000
 
     fun cleanupStalePartials(
         directory: File,
@@ -21,20 +22,31 @@ internal object ModelImportStoragePolicy {
         val root = runCatching { directory.canonicalFile }.getOrNull() ?: return 0L
         if (!root.isDirectory || Files.isSymbolicLink(directory.toPath())) return 0L
         var reclaimed = 0L
-        val candidates = root.listFiles() ?: return 0L
-        candidates.forEach { file ->
-            val safeChild = runCatching {
-                file.absoluteFile.parentFile == root &&
-                    file.canonicalFile.parentFile == root &&
-                    !Files.isSymbolicLink(file.toPath()) &&
-                    Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS) &&
-                    file.name.matches(Regex("[0-9a-fA-F-]{36}\\.partial"))
-            }.getOrDefault(false)
-            if (!safeChild) return@forEach
-            val age = nowEpochMs - file.lastModified()
-            if (age < retentionMs || age < 0L) return@forEach
-            val size = file.length().coerceAtLeast(0L)
-            if (file.delete()) reclaimed = (reclaimed + size).coerceAtLeast(0L)
+        val candidates = runCatching { Files.newDirectoryStream(root.toPath()) }.getOrNull() ?: return 0L
+        try {
+            candidates.use { entries ->
+                var visited = 0
+                for (entry in entries) {
+                    visited++
+                    if (visited > MAX_PARTIAL_CLEANUP_ENTRIES) break
+                    val file = entry.toFile()
+                    val safeChild = runCatching {
+                        file.absoluteFile.parentFile == root &&
+                            file.canonicalFile.parentFile == root &&
+                            !Files.isSymbolicLink(entry) &&
+                            Files.isRegularFile(entry, LinkOption.NOFOLLOW_LINKS) &&
+                            file.name.matches(Regex("[0-9a-fA-F-]{36}\\.partial"))
+                    }.getOrDefault(false)
+                    if (!safeChild) continue
+                    val age = nowEpochMs - file.lastModified()
+                    if (age < retentionMs || age < 0L) continue
+                    val size = runCatching { Files.size(entry) }.getOrDefault(0L).coerceAtLeast(0L)
+                    if (file.delete()) reclaimed = (reclaimed + size).coerceAtLeast(0L)
+                }
+            }
+        } catch (_: Exception) {
+            // Cleanup is best-effort. Import remains available when the directory
+            // cannot be enumerated; no unknown file is removed.
         }
         return reclaimed
     }
