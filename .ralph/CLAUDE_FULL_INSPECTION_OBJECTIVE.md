@@ -35,6 +35,10 @@ After the signed Friday update is installed and the owner asks Claude to inspect
 - After installation, Claude imports/reloads the updated `skills/friday-engineering` skill, enumerates all supported pages and produces a coverage ledger. Each phone check is labelled run/not run; inaccessible surfaces are marked not examined with the exact reason.
 - The existing ChatGPT `/mcp` manifest and authorization behavior remain unchanged.
 
+## Reporting and execution
+
+Hold findings while completing Phases 1–4; do not substitute progress narration or a plan for the work. After Phase 4, send one consolidated report in this exact order: (1) top 10 ranked findings with evidence, impact and cost; (2) coverage ledger summary with found/examined/not examined counts and explicit gaps; (3) the first Phase 5 objective being executed. Then begin Phase 5 immediately without waiting for another prompt.
+
 ## Evidence discipline
 
 Automated source-audit findings are leads, not confirmed defects. Verify them against actual source and production reachability. A green CI run is not proof of phone behavior. The current Claude GitHub surface inventories artifact metadata but cannot download artifact ZIP contents; mark those contents not examined unless a supported report source is available. File line ranges bound returned text, but GitHub's Contents API still transfers the whole blob before Friday slices locally; avoid duplicate reads and mark files not examined if the API size/response limit prevents access. Do not claim complete inspection while any page, file, artifact, test, workflow or permitted phone surface remains unexamined.
