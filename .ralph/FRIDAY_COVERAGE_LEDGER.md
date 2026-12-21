@@ -391,3 +391,13 @@ This section supersedes older live-state values above where the exact source/rev
 - Main contains `claude-mcp-streamable-http.test.js`, which asserts initialize, initialized notification, tools/list and exactly seven expected tools. The test was added after the earlier PR #530 test run, so that old run does not verify it.
 - Confirmed diagnostic defect: Railway log ingestion drops the second object argument to `console.warn(message, object)`; the queried logs showed the first string only and empty structured attributes.
 - PR #541 adds a single JSON-string log record with the already privacy-safe projection and a redaction test. Service CI run #50928557160 passed: 64 tests, 0 failures, including the new structured-log test. Full repo run #50928557091 still pending; PR #541 remains draft/unmerged, and no new Railway deployment has occurred.
+
+### 2026-12-22 measured OmniRoute staging payload
+
+- Exact-head run [#50928680651](https://github.com/mhw77655-hue/Friday/actions/runs/50928680651) runtime-preparation logs report uncompressed staged runtime **471 MiB**: `.build` 272 MiB, `node_modules` 186 MiB, other staged files about 13 MiB.
+- Native library directories: ARM64 114 MiB, x86_64 112 MiB, Node headers 1.7 MiB. The production APK is ARM64-only; x86_64 is not installed production payload.
+- Embedded compressed `omniroute-runtime.zip` asset: 125 MiB. Outer CI prep archive: 352 MiB, includes both ABI libraries, headers and the compressed asset.
+- Largest staged files include 16.2 MB Next server chunk, 9.7 MB ARM64 networking addon, 9.1 MB TypeScript, 8.5 MB OmniGlyph, sql.js debug assets, tiktoken WASM, gpt-tokenizer data, Playwright bundles and Monaco assets. None is declared removable without dependency and route tests.
+- The Android app's `OmniRouteEmbeddedBrowser` opens `/dashboard/providers`; a backend-only build would remove an existing provider-management UI path unless replaced and tested.
+- The initial measurement run failed after printing measurements due `sort | head` SIGPIPE under `pipefail`; the report now uses `sed -n`, and the fresh runtime job passed.
+- Latest PR #540 run #50928680651 has passed source audit, runtime preparation and all six JVM shards; disposable phone-twin instrumentation is still running and debug APK is queued.
