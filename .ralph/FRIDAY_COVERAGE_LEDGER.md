@@ -14,6 +14,7 @@
 - PR #523 remains open/draft and must not be merged while its memory accounting under-counts.
 - Live phone: version `1.0.1516`, versionCode `2516`, source revision `8d4d127ff443ea2ead08c17008d1226f9a953bfb`. It has not received the current release candidate.
 - Live Control v2 Railway service: `friday-live-control-v2`, production environment, source `main`; latest observed successful deployment `3a42aa34-0cd7-4f84-8fe0-7669129a5048` at `2026-12-21T04:02:50Z`. The PR service changes are not deployed yet; the existing service watches `services/friday-live-control-v2/**` on main.
+- Expected Claude v5 MCP manifest hash in PR #530: `8b20ec6e2e82402b7b6d104bef3c0f5e6d44ffde784e63d03ef66c076bbdf59b` (argument-contract version 3). It is covered by matching service and Android policy tests, but the live backend manifest has not yet been verified against it.
 - No signed release from PR #530 has been produced or installed. The existing signed-release workflow is manual (`workflow_dispatch`); the currently connected GitHub tools do not expose a workflow-dispatch action. Do not bypass the signing workflow or install a debug APK.
 
 ## Verified evidence so far
