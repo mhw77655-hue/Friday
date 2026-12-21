@@ -6,6 +6,9 @@ import {
   LEGACY_ENGINEERING_MANIFEST_HASH,
   ENGINEERING_READ_ONLY_OPERATIONS,
   ENGINEERING_ARGUMENT_CONTRACTS,
+  CLAUDE_MCP_OPERATIONS,
+  CLAUDE_MCP_MANIFEST_HASH,
+  CLAUDE_MCP_READ_ONLY_OPERATIONS,
   buildEngineeringCommand,
   canonicalEngineeringJson,
   validateEngineeringCommandResult
@@ -254,4 +257,98 @@ test("routes Shizuku accessibility and isolated second-screen controls through t
   assert.throws(() => buildEngineeringCommand("ui.act", {
     action: "second_screen_start", expected_package: "com.example.other"
   }, "virtual-screen-scope-invalid", revision), /arguments_invalid/);
+});
+
+
+test("Claude endpoint emits an actor-bound v5 command identity without changing the ChatGPT command contract", () => {
+  const command = buildEngineeringCommand(
+    "claude.github.read_file",
+    { path: "CLAUDE.md", ref: "main" },
+    "claude-github-read-0001",
+    revision,
+    1_800_000_000_000,
+    "CLAUDE"
+  );
+  const identityPayload = '{"operation":"claude.github.read_file","actor":"CLAUDE","arguments":{"path":"CLAUDE.md","ref":"main"},"manifest_hash":' +
+    JSON.stringify(CLAUDE_MCP_MANIFEST_HASH) +
+    ',"source_revision":' + JSON.stringify(revision) +
+    ',"idempotency_key":"claude-github-read-0001"}';
+  assert.equal(command.actor, "CLAUDE");
+  assert.equal(command.manifest_hash, CLAUDE_MCP_MANIFEST_HASH);
+  assert.equal(command.identity_sha256, createHash("sha256").update(identityPayload).digest("hex"));
+  assert.ok(CLAUDE_MCP_OPERATIONS.has("claude.friday.ui.act"));
+  assert.ok(CLAUDE_MCP_OPERATIONS.has("claude.github.candidate.create"));
+  assert.ok(CLAUDE_MCP_READ_ONLY_OPERATIONS.has("claude.github.read_file"));
+  assert.throws(() => buildEngineeringCommand(
+    "claude.github.read_file", { path: "CLAUDE.md" }, "claude-github-read-0002", revision
+  ), /not_allowlisted/);
+  assert.throws(() => buildEngineeringCommand(
+    "claude.github.read_file", { path: "CLAUDE.md" }, "claude-github-read-0003", revision,
+    1_800_000_000_000, "OTHER"
+  ), /actor_invalid/);
+});
+
+test("Claude Friday wrappers retain the existing typed operation argument validation", () => {
+  const status = buildEngineeringCommand(
+    "claude.friday.models.status", {},
+    "claude-model-status-0001", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  const localLoad = buildEngineeringCommand(
+    "claude.friday.models.load_model",
+    { provider_type: "LOCAL_GGUF", model_id: "123e4567-e89b-42d3-a456-426614174000" },
+    "claude-model-load-0001", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  assert.equal(status.manifest_hash, CLAUDE_MCP_MANIFEST_HASH);
+  assert.equal(localLoad.manifest_hash, CLAUDE_MCP_MANIFEST_HASH);
+  assert.throws(() => buildEngineeringCommand(
+    "claude.friday.models.status", { include_imported: true },
+    "claude-model-status-0002", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "claude.friday.models.load_model",
+    { provider_type: "LOCAL_GGUF", model_id: "/data/private.gguf" },
+    "claude-model-load-0002", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
+});
+
+test("Claude GitHub reads reject traversal and candidate writes remain bounded to safe paths", () => {
+  const read = buildEngineeringCommand(
+    "claude.github.read_file", { path: "docs/CLAUDE_COMPANION.md" },
+    "claude-github-read-0004", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  assert.equal(read.actor, "CLAUDE");
+  assert.throws(() => buildEngineeringCommand(
+    "claude.github.read_file", { path: "../secrets.txt" },
+    "claude-github-read-0005", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "claude.github.read_file", { path: "mobile\\\\..\\\\secret.txt" },
+    "claude-github-read-0006", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "claude.github.candidate.create",
+    {
+      task_id: "claude-task-0001", title: "Candidate", body: "Review this.",
+      changes: { ".github/workflows/build.yml": "name: unsafe" }
+    },
+    "claude-github-write-0001", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
+  const workflowCandidate = buildEngineeringCommand(
+    "claude.github.candidate.create",
+    {
+      task_id: "claude-task-0002", title: "Candidate", body: "Review this.",
+      allow_workflow_changes: true,
+      changes: { ".github/workflows/build.yml": "name: workflow change" }
+    },
+    "claude-github-write-0002", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  assert.equal(workflowCandidate.actor, "CLAUDE");
+  assert.throws(() => buildEngineeringCommand(
+    "claude.github.candidate.create",
+    {
+      task_id: "claude-task-0003", title: "Candidate", body: "Review this.",
+      changes: { "services/friday-live-control-v2/src/server.js": "x".repeat(40 * 1024) }
+    },
+    "claude-github-write-0003", revision, 1_800_000_000_000, "CLAUDE"
+  ), /too_large|arguments_invalid/);
 });
