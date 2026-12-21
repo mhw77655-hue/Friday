@@ -243,10 +243,15 @@ class UniversalGgufImporter(context: Context) {
             // Also compare against the pinned resident vault. It lives outside
             // the imported registry, so merely deduplicating registry entries
             // would still store the same resident GGUF twice.
-            val duplicateCatalog = OfflineModelCatalog.all.firstOrNull { asset ->
-                asset.expectedBytes == copied &&
+            var duplicateCatalog: OfflineModelAsset? = null
+            for (asset in OfflineModelCatalog.all) {
+                if (asset.expectedBytes == copied &&
                     asset.sha256?.equals(sha, ignoreCase = true) == true &&
                     OfflineModelLibrary.shared(app).isVerifiedInstalled(asset)
+                ) {
+                    duplicateCatalog = asset
+                    break
+                }
             }
             if (duplicateCatalog != null) {
                 partial.delete()
