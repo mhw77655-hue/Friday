@@ -541,7 +541,7 @@ function validateClaudeGitHubArguments(operation, args, argumentKeys) {
           throw new Error("engineering_command_arguments_invalid");
         }
       }
-      if (args.path && (args.path.startsWith("/") || args.path.split("/").some(part => !part || part === "." || part === ".."))) {
+      if (args.path && (args.path.startsWith("/") || args.path.includes("\\") || args.path.split("/").some(part => !part || part === "." || part === ".."))) {
         throw new Error("engineering_command_arguments_invalid");
       }
       break;
