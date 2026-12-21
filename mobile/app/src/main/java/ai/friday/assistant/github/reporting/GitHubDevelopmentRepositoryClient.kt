@@ -1245,7 +1245,7 @@ class GitHubDevelopmentRepositoryClient(
         val supported = setOf(
             "branches", "issues", "pulls", "issue_comments", "pull_reviews",
             "pull_review_comments", "releases", "workflows", "workflow_runs",
-            "artifacts", "run_artifacts", "pull_files", "pull_commits", "commit_comments"
+            "artifacts", "run_artifacts", "pull_files", "pull_commits", "commit_comments", "commits"
         )
         require(resource in supported && page in 1..10_000 && perPage in 1..20) {
             "GitHub inventory query is invalid."
@@ -1283,6 +1283,7 @@ class GitHubDevelopmentRepositoryClient(
             "pull_files" -> "$apiRoot/pulls/$number/files?$query"
             "pull_commits" -> "$apiRoot/pulls/$number/commits?$query"
             "commit_comments" -> "$apiRoot/commits/$sha/comments?$query"
+            "commits" -> "$apiRoot/commits?$query"
             else -> throw IllegalArgumentException("GitHub inventory resource is unsupported.")
         }
         val root = when (resource) {
@@ -1418,7 +1419,7 @@ class GitHubDevelopmentRepositoryClient(
                     .put("deletions", raw.optInt("deletions"))
                     .put("changes", raw.optInt("changes"))
                     .put("patch", safeRepositoryText(raw.optString("patch"), 2000))
-                "pull_commits" -> {
+                "pull_commits", "commits" -> {
                     val commit = raw.optJSONObject("commit") ?: JSONObject()
                     val author = commit.optJSONObject("author") ?: JSONObject()
                     item.put("sha", raw.optString("sha").take(40))
