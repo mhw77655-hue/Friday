@@ -36,6 +36,10 @@
 | Build plan | `.ralph/FRIDAY_BUILD_PLAN.md` | Read; it points to the canonical delivery plan. |
 | Existing objective ledger | Repository tree search for ledger/objective filenames | No pre-existing objective-ledger file was found. A new focused objective exists at `.ralph/CLAUDE_FULL_INSPECTION_OBJECTIVE.md`; do not treat it as a complete repo-wide ledger. |
 
+## CI maintenance finding
+
+- The current Android workflow logs emit GitHub runner warnings that several pinned actions target Node.js 20 and are being forced to run on Node.js 24 (`actions/checkout@v4`, `actions/setup-node@v4`, `actions/upload-artifact@v4`, and in other jobs `actions/cache@v4`, `actions/download-artifact@v4`, `actions/setup-go@v5`, `actions/setup-java@v4`, `actions/setup-python@v5`). These are warnings, not the cause of a test failure. The action-version migration has not been executed; include it in the full audit's CI maintenance findings.
+
 ## Phone baseline observations
 
 These are indicators, not diagnosed root causes:
