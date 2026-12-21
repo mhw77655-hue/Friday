@@ -259,7 +259,63 @@ internal object ClaudeObsidianVault {
 
 internal data class ClaudeGitHubRepository(val owner: String, val repository: String)
 
+/** branch == null means the repository's default branch; path == null means the whole repository or branch. */
+internal data class ClaudeGitHubSkillSource(
+    val repository: ClaudeGitHubRepository,
+    val branch: String?,
+    val path: String?,
+    val isFile: Boolean
+)
+
 internal object ClaudeSkillImportPolicy {
+    private val OWNER = Regex("^[A-Za-z0-9_.-]{1,39}$")
+    private val REPOSITORY = Regex("^[A-Za-z0-9_.-]{1,100}$")
+    private val BRANCH = Regex("^[A-Za-z0-9._-]{1,80}$")
+    private val SEGMENT = Regex("^[A-Za-z0-9_][A-Za-z0-9_.-]{0,119}$")
+
+    fun isSafeBranch(value: String): Boolean = BRANCH.matches(value)
+
+    /**
+     * Accepts https://github.com/owner/repo, .../tree/<branch>[/<folder>] and
+     * .../blob/<branch>/<folder>/SKILL.md. Branch names that contain a slash are not supported.
+     */
+    fun parseSource(input: String): ClaudeGitHubSkillSource {
+        val uri = runCatching { URI(input.trim()) }.getOrNull()
+            ?: throw IllegalArgumentException("skill_github_url_invalid")
+        require(uri.scheme.equals("https", true) && uri.host.equals("github.com", true) &&
+            uri.port == -1 && uri.rawUserInfo == null &&
+            uri.rawQuery == null && uri.rawFragment == null
+        ) { "skill_github_url_invalid" }
+        val parts = (uri.rawPath ?: "").trim('/').split('/')
+        require(parts.size >= 2 && parts.none { it.isEmpty() || it == "." || it == ".." } &&
+            parts[0].matches(OWNER)
+        ) { "skill_github_url_invalid" }
+        if (parts.size == 2) {
+            val repository = parts[1].removeSuffix(".git")
+            require(repository.matches(REPOSITORY)) { "skill_github_repository_url_required" }
+            return ClaudeGitHubSkillSource(ClaudeGitHubRepository(parts[0], repository), null, null, false)
+        }
+        require(parts[1].matches(REPOSITORY) && parts.size >= 4 &&
+            (parts[2] == "tree" || parts[2] == "blob")
+        ) { "skill_github_url_unsupported" }
+        require(parts[3].matches(BRANCH)) { "skill_github_branch_unsupported" }
+        val rest = parts.drop(4)
+        require(rest.size <= 11 && rest.all { it.matches(SEGMENT) } &&
+            rest.joinToString("/").length <= 400
+        ) { "skill_github_path_invalid" }
+        val isFile = parts[2] == "blob"
+        if (isFile) require(rest.isNotEmpty() && rest.last() == "SKILL.md") {
+            "skill_github_blob_must_be_skill_md"
+        }
+        return ClaudeGitHubSkillSource(
+            ClaudeGitHubRepository(parts[0], parts[1]), parts[3],
+            rest.joinToString("/").ifEmpty { null }, isFile
+        )
+    }
+
+    fun skillName(path: String, repository: String): String =
+        path.removeSuffix("SKILL.md").trimEnd('/').substringAfterLast('/').ifBlank { repository }
+
     fun parseRepositoryUrl(input: String): ClaudeGitHubRepository {
         val uri = runCatching { URI(input.trim()) }.getOrNull()
             ?: throw IllegalArgumentException("skill_github_url_invalid")
@@ -277,7 +333,7 @@ internal object ClaudeSkillImportPolicy {
 
     fun safeSkillPath(path: String): Boolean {
         val parts = path.split('/')
-        return path.length <= 400 && '\\' !in path && parts.size in 2..12 &&
+        return path.length <= 400 && '\\' !in path && parts.size in 1..12 &&
             parts.last() == "SKILL.md" &&
             parts.all { it.isNotBlank() && it != "." && it != ".." &&
                 !it.startsWith(".") && it.none { character -> character.isISOControl() } }
@@ -299,40 +355,59 @@ internal class ClaudeSkillLibrary(context: Context) {
         .callTimeout(45, TimeUnit.SECONDS).retryOnConnectionFailure(false).build()
 
     suspend fun importFromGitHub(url: String): JSONObject = withContext(Dispatchers.IO) {
-        val repo = ClaudeSkillImportPolicy.parseRepositoryUrl(url)
+        val source = ClaudeSkillImportPolicy.parseSource(url)
+        val repo = source.repository
         val api = "https://api.github.com/repos/" + repo.owner + "/" + repo.repository
-        val repoInfo = JSONObject(getText(api, 512 * 1024))
-        require(!repoInfo.optBoolean("private", true)) { "skill_private_repository_not_supported" }
-        val branch = repoInfo.optString("default_branch")
-        require(branch.matches(Regex("^[A-Za-z0-9._-]{1,80}$"))) { "skill_default_branch_unsupported" }
-        val tree = JSONObject(getText(api + "/git/trees/" + branch + "?recursive=1", 5 * 1024 * 1024))
-        require(!tree.optBoolean("truncated", true)) { "skill_repository_tree_truncated" }
-        val entries = tree.optJSONArray("tree") ?: JSONArray()
-        val paths = buildList {
-            for (index in 0 until entries.length()) {
-                val item = entries.optJSONObject(index) ?: continue
-                val path = item.optString("path")
-                if (item.optString("type") == "blob" &&
-                    item.optLong("size", Long.MAX_VALUE) in 1..MAX_SKILL_BYTES.toLong() &&
-                    ClaudeSkillImportPolicy.safeSkillPath(path)
-                ) add(path)
+        val branch = source.branch ?: defaultBranch(api)
+        val preloaded = LinkedHashMap<String, String>()
+        var treeSha = ""
+        var skippedCount = 0
+        val paths: List<String>
+        if (source.isFile) {
+            paths = listOf(requireNotNull(source.path) { "skill_github_path_invalid" })
+        } else {
+            // A folder link to one skill needs no repository tree: try its SKILL.md directly first.
+            val folderSkill = source.path?.let { it + "/" + SKILL }
+            val folderBody = folderSkill
+                ?.takeIf { ClaudeSkillImportPolicy.safeSkillPath(it) }
+                ?.let { getRawOrNull(rawUrl(repo, branch, it)) }
+            if (folderSkill != null && folderBody != null) {
+                preloaded[folderSkill] = folderBody
+                paths = listOf(folderSkill)
+            } else {
+                val tree = JSONObject(getText(api + "/git/trees/" + branch + "?recursive=1", 5 * 1024 * 1024))
+                require(!tree.optBoolean("truncated", true)) { "skill_repository_tree_truncated" }
+                treeSha = tree.optString("sha")
+                val prefix = source.path?.let { it + "/" }
+                val entries = tree.optJSONArray("tree") ?: JSONArray()
+                val all = buildList {
+                    for (index in 0 until entries.length()) {
+                        val item = entries.optJSONObject(index) ?: continue
+                        val path = item.optString("path")
+                        if (item.optString("type") == "blob" &&
+                            item.optLong("size", Long.MAX_VALUE) in 1..MAX_SKILL_BYTES.toLong() &&
+                            (prefix == null || path.startsWith(prefix)) &&
+                            ClaudeSkillImportPolicy.safeSkillPath(path)
+                        ) add(path)
+                    }
+                }.sorted()
+                skippedCount = (all.size - MAX_SKILLS_PER_IMPORT).coerceAtLeast(0)
+                paths = all.take(MAX_SKILLS_PER_IMPORT)
             }
-        }.sorted().take(MAX_SKILLS_PER_IMPORT)
+        }
         require(paths.isNotEmpty()) { "skill_repository_contains_no_compatible_skill_md" }
-        val treeSha = tree.optString("sha")
         val installed = JSONArray()
         paths.forEach { path ->
-            val rawPath = Uri.encode(path, "/")
-            val rawUrl = "https://raw.githubusercontent.com/" + repo.owner + "/" + repo.repository + "/" + branch + "/" + rawPath
-            val body = getText(rawUrl, MAX_SKILL_BYTES)
+            val body = preloaded[path] ?: getText(rawUrl(repo, branch, path), MAX_SKILL_BYTES)
             require(body.isNotBlank()) { "skill_content_empty" }
             val id = ClaudeSkillImportPolicy.stableId(repo.owner, repo.repository, path, branch)
-            val name = path.substringBeforeLast("/SKILL.md").substringAfterLast('/').ifBlank { repo.repository }
+            val name = ClaudeSkillImportPolicy.skillName(path, repo.repository)
             saveSkill(id, name, repo, path, branch, treeSha, body)
             installed.put(JSONObject().put("id", id).put("name", name)
                 .put("repository", repo.owner + "/" + repo.repository).put("path", path))
         }
         JSONObject().put("installed_count", installed.length()).put("skills", installed)
+            .put("branch", branch).put("skipped_count", skippedCount)
             .put("code_executed", false)
             .put("import_scope", "SKILL.md only; repository code, binaries and hooks are not installed")
     }
@@ -392,6 +467,24 @@ internal class ClaudeSkillLibrary(context: Context) {
             atomic.failWrite(output)
             throw failure
         }
+    }
+
+    private fun rawUrl(repo: ClaudeGitHubRepository, branch: String, path: String): String =
+        "https://raw.githubusercontent.com/" + repo.owner + "/" + repo.repository + "/" + branch +
+            "/" + Uri.encode(path, "/")
+
+    private fun getRawOrNull(url: String): String? = try {
+        getText(url, MAX_SKILL_BYTES)
+    } catch (failure: IllegalStateException) {
+        if (failure.message == "github_repository_or_skill_not_found") null else throw failure
+    }
+
+    private fun defaultBranch(api: String): String {
+        val info = JSONObject(getText(api, 512 * 1024))
+        require(!info.optBoolean("private", true)) { "skill_private_repository_not_supported" }
+        val branch = info.optString("default_branch")
+        require(ClaudeSkillImportPolicy.isSafeBranch(branch)) { "skill_default_branch_unsupported" }
+        return branch
     }
 
     private fun getText(url: String, maximum: Int): String {
