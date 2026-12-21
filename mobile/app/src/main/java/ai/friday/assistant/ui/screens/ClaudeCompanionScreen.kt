@@ -38,6 +38,7 @@ import androidx.documentfile.provider.DocumentFile
 import ai.friday.assistant.claude.ClaudeCompanionStore
 import ai.friday.assistant.claude.ClaudeSkillLibrary
 import ai.friday.assistant.github.reporting.GitHubCredentialStore
+import ai.friday.assistant.github.reporting.GitHubDevelopmentRepositoryClient
 import ai.friday.assistant.livecontrol.FridayLiveControlRuntime
 import ai.friday.assistant.ui.theme.FridayColors
 import ai.friday.assistant.ui.theme.FridayType
@@ -82,6 +83,8 @@ fun ClaudeCompanionScreen() {
     var showGitHubTokenEntry by remember { mutableStateOf(!githubCredentialConfigured) }
     var githubCredentialBusy by remember { mutableStateOf(false) }
     var githubCredentialMessage by remember { mutableStateOf("") }
+    var githubVerificationBusy by remember { mutableStateOf(false) }
+    var githubVerificationMessage by remember { mutableStateOf("") }
 
     fun saveGitHubCredential() {
         val token = githubTokenInput
@@ -102,6 +105,29 @@ fun ClaudeCompanionScreen() {
                 }
             )
             githubCredentialBusy = false
+        }
+    }
+
+    fun verifyGitHubAccess() {
+        githubVerificationBusy = true
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val token = GitHubCredentialStore(context).read()
+                        ?: throw IllegalStateException("No GitHub credential is stored on this phone.")
+                    val client = GitHubDevelopmentRepositoryClient(token)
+                    val metadata = client.readRepositoryMetadata()
+                    val pushAccess = metadata.optJSONObject("permissions")?.optBoolean("push", false) ?: false
+                    val planCheck = runCatching { client.verifyDevelopmentAccess() }
+                        .getOrElse { "canonical delivery plan read not verified" }
+                    "Repository read verified. GitHub reports push permission: $pushAccess. Delivery plan check: $planCheck"
+                }
+            }
+            githubVerificationMessage = result.fold(
+                onSuccess = { it },
+                onFailure = { failure -> failure.message?.take(180) ?: "Repository access could not be verified." }
+            )
+            githubVerificationBusy = false
         }
     }
 
@@ -314,6 +340,14 @@ fun ClaudeCompanionScreen() {
                     style = FridayType.Label,
                     color = FridayColors.TextSecondary
                 )
+                Button(
+                    onClick = { verifyGitHubAccess() },
+                    enabled = githubCredentialConfigured && !githubVerificationBusy && !githubCredentialBusy,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(if (githubVerificationBusy) "Checking repository access…" else "Verify Friday repository access") }
+                if (githubVerificationMessage.isNotBlank()) {
+                    Text(githubVerificationMessage, style = FridayType.Label, color = FridayColors.TextSecondary)
+                }
                 PermissionSwitch(
                     title = "Allow Claude to read the Friday repository",
                     detail = "Browse source, plans, issues, pull requests, commits and GitHub Actions evidence. Token stays on the phone.",
