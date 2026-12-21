@@ -1088,6 +1088,50 @@ class GitHubDevelopmentRepositoryClientTest {
         }
     }
 
+    @Test fun `Claude can list artifact files and read bounded text entries only`() {
+        val archive = ByteArrayOutputStream().also { bytes ->
+            ZipOutputStream(bytes).use { zip ->
+                zip.putNextEntry(ZipEntry("summary.txt"))
+                zip.write("first line\nsecond line\n".toByteArray())
+                zip.closeEntry()
+                zip.putNextEntry(ZipEntry("report.json"))
+                zip.write("{\"ok\":true}".toByteArray())
+                zip.closeEntry()
+                zip.putNextEntry(ZipEntry("image.png"))
+                zip.write(byteArrayOf(0, 1, 2, 3, 4))
+                zip.closeEntry()
+            }
+        }.toByteArray()
+        val server = MockWebServer()
+        repeat(3) { server.enqueue(MockResponse().setResponseCode(200).setBody(Buffer().write(archive))) }
+        server.start()
+        try {
+            val apiRoot = server.url("/repos/mhw77655-hue/Friday").toString().trimEnd('/')
+            val client = GitHubDevelopmentRepositoryClient(token, OkHttpClient(), apiRoot)
+            val listing = client.readRepositoryWorkflowArtifact(900L, page = 1, perPage = 2)
+            val textFile = client.readRepositoryWorkflowArtifact(
+                900L, path = "summary.txt", startLine = 1, endLine = 2
+            )
+
+            assertEquals(3, listing.getInt("total_count"))
+            assertTrue(listing.getBoolean("has_more"))
+            assertEquals("summary.txt", listing.getJSONArray("items").getJSONObject(0).getString("path"))
+            assertTrue(listing.getJSONArray("items").getJSONObject(0).getBoolean("text_candidate"))
+            assertFalse(listing.getJSONArray("items").getJSONObject(1).getBoolean("text_candidate"))
+            assertEquals(2, textFile.getInt("total_lines"))
+            assertFalse(textFile.getBoolean("has_more"))
+            assertTrue(textFile.getString("content").contains("second line"))
+            assertEquals("/repos/mhw77655-hue/Friday/actions/artifacts/900/zip", server.takeRequest().path)
+            assertEquals("/repos/mhw77655-hue/Friday/actions/artifacts/900/zip", server.takeRequest().path)
+            assertEquals("/repos/mhw77655-hue/Friday/actions/artifacts/900/zip", server.takeRequest().path)
+            assertThrows(IllegalArgumentException::class.java) {
+                client.readRepositoryWorkflowArtifact(900L, path = "image.png")
+            }
+        } finally {
+            server.shutdown()
+        }
+    }
+
     @Test fun `Claude issue listing excludes pull requests and caps issue bodies`() {
         val server = MockWebServer()
         server.enqueue(MockResponse().setResponseCode(200).setBody(
