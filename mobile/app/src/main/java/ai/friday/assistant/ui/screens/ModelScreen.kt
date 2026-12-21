@@ -654,7 +654,7 @@ private fun OfflineModelLibrary(
                     universalImportLauncher.launch(intent)
                 }
             ) { Text("Import any GGUF model") }
-            if (universalImportState.phase !in setOf("IDLE", "COMPLETE", "FAILED", "CANCELLED")) {
+            if (universalImportState.phase !in setOf("IDLE", "COMPLETE", "DUPLICATE", "FAILED", "CANCELLED")) {
                 Text(
                     "Universal import: ${universalImportState.phase} · ${universalImportState.copiedBytes / (1024L * 1024L)} MB",
                     style = FridayType.Technical.copy(fontSize = 11.sp, color = FridayColors.TextSecondary)
