@@ -1497,8 +1497,10 @@ class GitHubDevelopmentRepositoryClient(
         require(page in 1..10_000 && perPage in 1..20) { "GitHub Actions artifact page is invalid." }
         require(startLine in 1..1_000_000 && endLine in startLine..1_000_000 &&
             endLine - startLine < 500) { "GitHub Actions artifact text range is invalid." }
-        require(path.length <= 1_024 && !path.startsWith("/") &&
-            path.split('/').none { it == ".." }) { "GitHub Actions artifact path is invalid." }
+        require(path.length <= 1_024 && !path.startsWith("/") && '\\' !in path &&
+            (path.isEmpty() || path.split('/').none { it.isBlank() || it == "." || it == ".." })) {
+            "GitHub Actions artifact path is invalid."
+        }
 
         val response = request(apiRoot + "/actions/artifacts/" + artifactId + "/zip", "GET", null)
         val archive = response.use { result ->
@@ -1565,7 +1567,7 @@ class GitHubDevelopmentRepositoryClient(
                             }
                         }
                         entries += JSONObject()
-                            .put("path", entryName.take(1_024))
+                            .put("path", safeRepositoryText(entryName.filterNot { it.isISOControl() }, 1_024))
                             .put("size_bytes", if (entry.size >= 0L) entry.size else entrySize)
                             .put("compressed_size_bytes", entry.compressedSize)
                             .put("text_candidate", isTextArtifactPath(entryName))
@@ -1594,7 +1596,7 @@ class GitHubDevelopmentRepositoryClient(
             }
             return JSONObject()
                 .put("artifact_id", artifactId)
-                .put("path", path)
+                .put("path", safeRepositoryText(path, 1_024))
                 .put("size_bytes", selectedSize)
                 .put("compressed_size_bytes", selectedCompressedSize)
                 .put("start_line", startLine)
@@ -1617,7 +1619,7 @@ class GitHubDevelopmentRepositoryClient(
             .put("page", page)
             .put("per_page", perPage)
             .put("total_count", if (truncated) JSONObject.NULL else totalCount)
-            .put("has_more", truncated || startIndex + perPage < totalCount)
+            .put("has_more", !truncated && startIndex + perPage < totalCount)
             .put("truncated", truncated)
             .put("items", items)
     }
