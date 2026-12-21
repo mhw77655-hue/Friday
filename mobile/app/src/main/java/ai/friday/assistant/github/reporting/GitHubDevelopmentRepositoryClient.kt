@@ -1051,35 +1051,44 @@ class GitHubDevelopmentRepositoryClient(
     }
 
     /** Bounded recursive tree listing. Paths are repository-relative and remain untrusted content. */
-    fun readRepositoryTree(ref: String = "main", path: String = "", limit: Int = 80): JSONObject {
+    fun readRepositoryTree(ref: String = "main", path: String = "", limit: Int = 80, page: Int = 1): JSONObject {
         require(ref.matches(Regex("[A-Za-z0-9._/-]{1,120}")) &&
             ref.split('/').none { it.isBlank() || it == "." || it == ".." }) {
             "GitHub ref is invalid."
         }
-        require(limit in 1..80) { "GitHub tree limit is invalid." }
+        require(limit in 1..80 && page in 1..10_000) { "GitHub tree page is invalid." }
         if (path.isNotBlank()) validatePath(path)
         val json = getJson(apiRoot + "/git/trees/" + encode(ref) + "?recursive=1")
         val source = json.optJSONArray("tree") ?: JSONArray()
-        val entries = JSONArray()
+        val matching = mutableListOf<JSONObject>()
         val prefix = path.trimEnd('/').let { if (it.isBlank()) "" else "$it/" }
-        var matchingCount = 0
         for (index in 0 until source.length()) {
             val entry = source.optJSONObject(index) ?: continue
             val entryPath = entry.optString("path")
             if (prefix.isNotEmpty() && entryPath != path && !entryPath.startsWith(prefix)) continue
-            matchingCount += 1
-            if (entries.length() >= limit) continue
+            matching += entry
+        }
+        val start = (page - 1) * limit
+        val entries = JSONArray()
+        for (index in start until minOf(matching.size, start + limit)) {
+            val entry = matching[index]
             val item = JSONObject()
-                .put("path", entryPath.take(500))
+                .put("path", entry.optString("path").take(500))
                 .put("type", entry.optString("type").take(20))
                 .put("sha", entry.optString("sha").take(40))
             if (entry.has("size")) item.put("size", entry.optLong("size", -1L))
             entries.put(item)
         }
+        val hasMore = start + entries.length() < matching.size
         return JSONObject()
             .put("ref", ref)
             .put("path", path)
-            .put("truncated", json.optBoolean("truncated") || matchingCount > entries.length())
+            .put("page", page)
+            .put("per_page", limit)
+            .put("total_count", matching.size)
+            .put("tree_truncated", json.optBoolean("truncated"))
+            .put("has_more", hasMore)
+            .put("truncated", json.optBoolean("truncated") || hasMore)
             .put("count", entries.length())
             .put("entries", entries)
     }
@@ -1179,6 +1188,235 @@ class GitHubDevelopmentRepositoryClient(
         }
         return result
     }
+
+    fun readSourceFileRange(path: String, ref: String, startLine: Int, endLine: Int): JSONObject {
+        require(startLine in 1..1_000_000 && endLine in startLine..1_000_000 &&
+            endLine - startLine < 500) { "GitHub source line range is invalid." }
+        val source = getFile(path, ref)
+        val lines = source.split('\n')
+        val actualEnd = minOf(endLine, lines.size)
+        val selected = if (startLine > lines.size) "" else
+            lines.subList(startLine - 1, actualEnd).joinToString("\n")
+        require(selected.length <= 48 * 1024) { "GitHub source range exceeds the bounded response size." }
+        return JSONObject()
+            .put("start_line", startLine)
+            .put("end_line", if (startLine > lines.size) lines.size else actualEnd)
+            .put("total_lines", lines.size)
+            .put("has_more", actualEnd < lines.size)
+            .put("content", selected)
+    }
+
+    fun readRepositoryInventory(
+        resource: String,
+        page: Int = 1,
+        perPage: Int = 20,
+        number: Int = 0,
+        runId: Long = 0L,
+        state: String = "all",
+        headSha: String = "",
+        status: String = "",
+        sha: String = ""
+    ): JSONObject {
+        val supported = setOf(
+            "branches", "issues", "pulls", "issue_comments", "pull_reviews",
+            "pull_review_comments", "releases", "workflows", "workflow_runs",
+            "artifacts", "run_artifacts", "pull_files", "pull_commits", "commit_comments"
+        )
+        require(resource in supported && page in 1..10_000 && perPage in 1..20) {
+            "GitHub inventory query is invalid."
+        }
+        require(state in setOf("open", "closed", "all")) { "GitHub inventory state is invalid." }
+        require(headSha.isBlank() || headSha.matches(Regex("[0-9a-f]{40}"))) {
+            "GitHub inventory head SHA is invalid."
+        }
+        require(status.isBlank() || status in setOf("queued", "in_progress", "completed")) {
+            "GitHub inventory status is invalid."
+        }
+        if (resource in setOf("issue_comments", "pull_reviews", "pull_review_comments", "pull_files", "pull_commits")) {
+            require(number in 1..2_000_000) { "GitHub inventory number is invalid." }
+        }
+        if (resource == "run_artifacts") require(runId > 0L) { "GitHub inventory run id is invalid." }
+        if (resource == "commit_comments") require(sha.matches(Regex("[0-9a-f]{40}"))) {
+            "GitHub inventory commit SHA is invalid."
+        }
+
+        val query = "per_page=$perPage&page=$page"
+        val url = when (resource) {
+            "branches" -> "$apiRoot/branches?$query"
+            "issues" -> "$apiRoot/issues?state=${encode(state)}&$query"
+            "pulls" -> "$apiRoot/pulls?state=${encode(state)}&$query"
+            "issue_comments" -> "$apiRoot/issues/$number/comments?$query"
+            "pull_reviews" -> "$apiRoot/pulls/$number/reviews?$query"
+            "pull_review_comments" -> "$apiRoot/pulls/$number/comments?$query"
+            "releases" -> "$apiRoot/releases?$query"
+            "workflows" -> "$apiRoot/actions/workflows?$query"
+            "workflow_runs" -> "$apiRoot/actions/runs?$query" +
+                (if (headSha.isBlank()) "" else "&head_sha=${encode(headSha)}") +
+                (if (status.isBlank()) "" else "&status=${encode(status)}")
+            "artifacts" -> "$apiRoot/actions/artifacts?$query"
+            "run_artifacts" -> "$apiRoot/actions/runs/$runId/artifacts?$query"
+            "pull_files" -> "$apiRoot/pulls/$number/files?$query"
+            "pull_commits" -> "$apiRoot/pulls/$number/commits?$query"
+            "commit_comments" -> "$apiRoot/commits/$sha/comments?$query"
+            else -> throw IllegalArgumentException("GitHub inventory resource is unsupported.")
+        }
+        val root = when (resource) {
+            "workflows", "workflow_runs", "artifacts", "run_artifacts" -> getJson(url)
+            else -> null
+        }
+        val arrayKey = when (resource) {
+            "workflows" -> "workflows"
+            "workflow_runs" -> "workflow_runs"
+            "artifacts", "run_artifacts" -> "artifacts"
+            else -> ""
+        }
+        val source = if (root != null) root.optJSONArray(arrayKey) ?: JSONArray()
+            else getArray(url, "read repository inventory")
+        val items = JSONArray()
+        for (index in 0 until minOf(source.length(), perPage)) {
+            val raw = source.optJSONObject(index) ?: continue
+            if (resource == "issues" && raw.has("pull_request")) continue
+            val item = JSONObject()
+            when (resource) {
+                "branches" -> {
+                    val commit = raw.optJSONObject("commit") ?: JSONObject()
+                    item.put("name", raw.optString("name").take(200))
+                        .put("protected", raw.optBoolean("protected"))
+                        .put("commit_sha", commit.optString("sha").take(40))
+                        .put("commit_url", commit.optString("url").take(500))
+                }
+                "issues" -> {
+                    item.put("number", raw.optInt("number"))
+                        .put("title", safeRepositoryText(raw.optString("title"), 180))
+                        .put("state", raw.optString("state").take(20))
+                        .put("html_url", raw.optString("html_url").take(500))
+                        .put("created_at", raw.optString("created_at").take(40))
+                        .put("updated_at", raw.optString("updated_at").take(40))
+                        .put("comments", raw.optInt("comments"))
+                        .put("body", safeRepositoryText(raw.optString("body"), 2000))
+                    val labels = JSONArray()
+                    val sourceLabels = raw.optJSONArray("labels") ?: JSONArray()
+                    for (labelIndex in 0 until sourceLabels.length()) {
+                        labels.put(sourceLabels.optJSONObject(labelIndex)?.optString("name")?.take(80) ?: continue)
+                    }
+                    item.put("labels", labels)
+                }
+                "pulls" -> {
+                    val head = raw.optJSONObject("head") ?: JSONObject()
+                    val base = raw.optJSONObject("base") ?: JSONObject()
+                    item.put("number", raw.optInt("number"))
+                        .put("title", safeRepositoryText(raw.optString("title"), 180))
+                        .put("state", raw.optString("state").take(20))
+                        .put("draft", raw.optBoolean("draft"))
+                        .put("merged", raw.optBoolean("merged"))
+                        .put("merged_at", raw.optString("merged_at").take(40))
+                        .put("html_url", raw.optString("html_url").take(500))
+                        .put("head_sha", head.optString("sha").take(40))
+                        .put("head_ref", head.optString("ref").take(120))
+                        .put("base_ref", base.optString("ref").take(120))
+                        .put("updated_at", raw.optString("updated_at").take(40))
+                        .put("comments", raw.optInt("comments"))
+                        .put("review_comments", raw.optInt("review_comments"))
+                }
+                "issue_comments", "pull_reviews", "pull_review_comments", "commit_comments" -> {
+                    val user = raw.optJSONObject("user") ?: JSONObject()
+                    item.put("id", raw.optLong("id"))
+                        .put("user", user.optString("login").take(100))
+                        .put("body", safeRepositoryText(raw.optString("body"), 1000))
+                        .put("state", raw.optString("state").take(30))
+                        .put("created_at", raw.optString("created_at").take(40))
+                        .put("updated_at", raw.optString("updated_at").take(40))
+                        .put("submitted_at", raw.optString("submitted_at").take(40))
+                        .put("html_url", raw.optString("html_url").take(500))
+                        .put("path", raw.optString("path").take(500))
+                        .put("line", raw.optInt("line", -1))
+                        .put("original_line", raw.optInt("original_line", -1))
+                        .put("position", raw.optInt("position", -1))
+                        .put("commit_id", raw.optString("commit_id").take(40))
+                }
+                "releases" -> {
+                    item.put("id", raw.optLong("id"))
+                        .put("tag_name", raw.optString("tag_name").take(120))
+                        .put("name", safeRepositoryText(raw.optString("name"), 180))
+                        .put("draft", raw.optBoolean("draft"))
+                        .put("prerelease", raw.optBoolean("prerelease"))
+                        .put("published_at", raw.optString("published_at").take(40))
+                        .put("html_url", raw.optString("html_url").take(500))
+                    val assets = JSONArray()
+                    val sourceAssets = raw.optJSONArray("assets") ?: JSONArray()
+                    for (assetIndex in 0 until sourceAssets.length()) {
+                        val asset = sourceAssets.optJSONObject(assetIndex) ?: continue
+                        assets.put(JSONObject()
+                            .put("id", asset.optLong("id"))
+                            .put("name", asset.optString("name").take(180))
+                            .put("size_in_bytes", asset.optLong("size"))
+                            .put("state", asset.optString("state").take(30))
+                            .put("download_count", asset.optLong("download_count")))
+                    }
+                    item.put("assets", assets)
+                }
+                "workflows" -> item.put("id", raw.optLong("id"))
+                    .put("name", raw.optString("name").take(180))
+                    .put("path", raw.optString("path").take(500))
+                    .put("state", raw.optString("state").take(40))
+                    .put("created_at", raw.optString("created_at").take(40))
+                    .put("updated_at", raw.optString("updated_at").take(40))
+                "workflow_runs" -> item.put("id", raw.optLong("id"))
+                    .put("name", raw.optString("name").take(180))
+                    .put("display_title", safeRepositoryText(raw.optString("display_title"), 180))
+                    .put("event", raw.optString("event").take(40))
+                    .put("status", raw.optString("status").take(30))
+                    .put("conclusion", raw.optString("conclusion").take(30))
+                    .put("head_branch", raw.optString("head_branch").take(180))
+                    .put("head_sha", raw.optString("head_sha").take(40))
+                    .put("workflow_id", raw.optLong("workflow_id"))
+                    .put("run_number", raw.optLong("run_number"))
+                    .put("run_attempt", raw.optLong("run_attempt"))
+                    .put("created_at", raw.optString("created_at").take(40))
+                    .put("updated_at", raw.optString("updated_at").take(40))
+                    .put("html_url", raw.optString("html_url").take(500))
+                "artifacts", "run_artifacts" -> {
+                    val workflowRun = raw.optJSONObject("workflow_run") ?: JSONObject()
+                    item.put("id", raw.optLong("id"))
+                        .put("name", raw.optString("name").take(180))
+                        .put("size_in_bytes", raw.optLong("size_in_bytes"))
+                        .put("expired", raw.optBoolean("expired"))
+                        .put("created_at", raw.optString("created_at").take(40))
+                        .put("expires_at", raw.optString("expires_at").take(40))
+                        .put("workflow_run_id", workflowRun.optLong("id"))
+                        .put("head_branch", workflowRun.optString("head_branch").take(180))
+                        .put("head_sha", workflowRun.optString("head_sha").take(40))
+                }
+                "pull_files" -> item.put("filename", raw.optString("filename").take(500))
+                    .put("status", raw.optString("status").take(30))
+                    .put("additions", raw.optInt("additions"))
+                    .put("deletions", raw.optInt("deletions"))
+                    .put("changes", raw.optInt("changes"))
+                    .put("patch", safeRepositoryText(raw.optString("patch"), 2000))
+                "pull_commits" -> {
+                    val commit = raw.optJSONObject("commit") ?: JSONObject()
+                    val author = commit.optJSONObject("author") ?: JSONObject()
+                    item.put("sha", raw.optString("sha").take(40))
+                        .put("message", safeRepositoryText(commit.optString("message"), 2000))
+                        .put("author", author.optString("login").take(100))
+                        .put("html_url", raw.optString("html_url").take(500))
+                }
+            }
+            items.put(item)
+        }
+        val totalCount = root?.optInt("total_count", -1) ?: -1
+        val hasMore = if (totalCount >= 0) page * perPage < totalCount else source.length() >= perPage
+        return JSONObject()
+            .put("resource", resource)
+            .put("page", page)
+            .put("per_page", perPage)
+            .put("total_count", if (totalCount >= 0) totalCount else JSONObject.NULL)
+            .put("has_more", hasMore)
+            .put("items", items)
+    }
+
+    private fun safeRepositoryText(value: String, limit: Int): String =
+        SECRET_PATTERN.replace(value.take(limit), "[REDACTED]")
 
     fun readRepositoryWorkflowJobs(runId: Long): JSONArray {
         require(runId in 1..Long.MAX_VALUE) { "GitHub Actions run id is invalid." }

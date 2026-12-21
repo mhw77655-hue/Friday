@@ -1,0 +1,39 @@
+# Objective: Claude can inspect the complete Friday connection
+
+**Status:** In progress — implementation and phone verification are not complete.
+
+## Outcome
+
+After the signed Friday update is installed and the owner asks Claude to inspect the new connection, Claude can produce an evidence-based inspection of the live phone and the entire Friday repository. It must know what is verified, what is wrong, what is only a heuristic lead, and what it cannot inspect.
+
+## Required coverage
+
+- Live connection identity: installed version/versionCode/source revision, snapshot freshness, deployed MCP manifest hash/version and operation list, backend deployment revision where exposed, and owner-grant boundaries.
+- Phone read surfaces: tasks, objectives, system graph, model/runtime state, diagnostics, failures, process exits and recent events.
+- Repository: every branch, issue, pull request, issue comment, review, inline review comment, commit comment, release/asset, workflow, recent run/job/log and artifact.
+- Source tree: every directory, module/package, native/build file, manifest, permission, resource, plan, spec, objective/ledger, documentation file and test.
+- Tests: assertion, failure sensitivity, fixture/stub versus real integration, and reachability from the shipped production entry point.
+- Cross-checks: installed revision versus live main, CI run SHA versus tested source, and source-only versus CI-only versus phone-verified status.
+
+## Implementation
+
+1. Expose a paginated read-only `claude.github.inventory` operation for branches, all-state issues/PRs, comments/reviews, releases, workflows/runs, artifacts, PR files/commits and commit comments.
+2. Add page-aware repository tree listing and bounded line-range reads for large files.
+3. Keep all GitHub reads behind the existing Claude GitHub-read grant and Friday's encrypted repository credential. No new write permissions.
+4. Update the Friday Engineering skill and MCP tool description with the mandatory full-inspection procedure.
+5. Keep memory content, device package inventory and UI inspection behind their separate owner grants. Never use shell, arbitrary file access, or signing/release privileges for inspection.
+
+## Acceptance
+
+- Every inventory endpoint is tested, pagination works, comments are secret-redacted, and file chunks include line/continuation metadata.
+- Android policy tests prove inventory is blocked without the Claude master switch or GitHub-read grant.
+- Service tests prove the operation is read-only, bounded, paginated and uses the updated v5 manifest.
+- Full Android CI passes, including JVM shards, source audit, debug APK, disposable phone twin, lint and release-build gates.
+- The existing Railway-backed MCP service automatically deploys the merged `services/friday-live-control-v2/**` change; its deployment reaches `SUCCESS` and the live health/manifest response matches the merged repository.
+- A signed in-place update is installed without uninstalling Friday or losing app data.
+- After installation, Claude imports/reloads the updated `skills/friday-engineering` skill, enumerates all supported pages and produces a coverage ledger. Each phone check is labelled run/not run; inaccessible surfaces are marked not examined with the exact reason.
+- The existing ChatGPT `/mcp` manifest and authorization behavior remain unchanged.
+
+## Evidence discipline
+
+Automated source-audit findings are leads, not confirmed defects. Verify them against actual source and production reachability. A green CI run is not proof of phone behavior. Do not claim complete inspection while any page, file, artifact, test, workflow or permitted phone surface remains unexamined.
