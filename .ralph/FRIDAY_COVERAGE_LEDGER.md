@@ -368,3 +368,17 @@ This section supersedes older live-state values above where the exact source/rev
 3. After PR #540's CI passes, keep it unmerged until code review and exact storage accounting semantics are accepted; then produce a signed candidate through the existing workflow and install only in-place when authorized.
 4. Resume the brain Stage 1 path without weakening reserves: reconcile PR #523's current head/base and memory accounting, then implement bounded-RAM GGUF-to-native conversion, verify its digest, run the real QEMU llama.cpp golden, and measure on the physical RMX3472.
 5. Do not claim the full project audit, phone acceptance, neural response, voice acceptance, Builder readiness or storage reduction until the corresponding production-path evidence exists.
+
+### Additional 2026-12-22 brain-candidate repair
+
+- Re-read PR #523's actual current head and exact-head CI rather than trusting its old description.
+- Current PR #523 head was `42cfd452...`; exact-head run #50447622042 failed because `GgufToAsmbinConverter.kt` passed an Int where Long was required and used a nonexistent two-argument `ByteArray.indexOf`.
+- Fixed those two compile errors and added a regression test for the additional tokenizer-merge separator scan. Fix commits are `09c138edafb19be0efffbf37ef996717ab4ad830` and `e123e0fc480b3d52adc4d5ba0e95141aecf820f7`.
+- Updated PR #523 description to say DO NOT MERGE, disclose the prior exact-head failure, current branch divergence (254 ahead / 116 behind main), and the fact that the new fixes have no Actions run yet. PR remains draft and unmerged.
+- This repair is source-only and unverified; no claim that the converter compiles or that Q8 memory accounting is correct.
+
+### PR #540 current-head CI progress
+
+- PR #540 current head is `510d135fa94f16eaee1b5366f04d6d46eb603fb2`.
+- Exact-head run [#50926628680](https://github.com/mhw77655-hue/Friday/actions/runs/50926628680) is in progress. All six JVM shards and aggregate JVM evidence have passed; whole-repository source audit and OmniRoute runtime-preparation jobs are still running. No final conclusion yet.
+- PR #540 remains draft/unmerged. The new storage scanner and runtime size instrumentation are not yet phone-verified.
