@@ -17,6 +17,11 @@
 - Expected Claude v5 MCP manifest hash in PR #530: `8b20ec6e2e82402b7b6d104bef3c0f5e6d44ffde784e63d03ef66c076bbdf59b` (argument-contract version 3). It is covered by matching service and Android policy tests, but the live backend manifest has not yet been verified against it.
 - No signed candidate from PR #530 has been produced or installed. `release.yml` automatically builds a production-signed candidate after a successful mainline `build` workflow, but keeps `publish_release=false`; publishing to GitHub Releases is owner-dispatched. The connected GitHub tools do not expose workflow dispatch, so publication cannot be triggered from this session. Do not bypass signing or install a debug APK.
 
+## Updates after baseline
+
+- PR #534 was opened as a documentation/objective-only follow-up stacked on PR #530. It requires Claude to flag the live runtime evidence mismatch (`MODEL_READY`/`SERVICE_READY` versus `runtime_availability_verified=false`) and require a real generation test before claiming end-to-end runtime health. It is not merged or CI-verified.
+- The final expanded Android run #50767534706 has all six JVM shards and aggregate JVM evidence passing; the embedded runtime preparation and whole-repository source inventory jobs are still running. The final v3 Live Control v2 service run #50767534698 passed 60 tests.
+
 ## Verified evidence so far
 
 | Area | Evidence | Current result |
