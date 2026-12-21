@@ -2,18 +2,33 @@ import { createHash } from "node:crypto";
 
 export const LEGACY_ENGINEERING_MANIFEST_HASH = "c3932dd281c52cf1fd39d18dfb5f54fc486adada830c56f3a4d8ecbb310504f5";
 
-export const ENGINEERING_OPERATIONS = new Set([
+const ENGINEERING_V3_OPERATIONS = new Set([
   "memory.query", "memory.history", "memory.add_fact", "tasks.list", "models.status",
   "models.set_active_provider", "models.load_model", "models.unload_model", "models.refresh_health",
   "runtime.status", "diagnostics.status", "diagnostics.process_exits", "diagnostics.failures",
   "events.observe", "ui.snapshot", "ui.act", "system.graph", "runtime.refresh_inventory",
   "objectives.status", "builder.status", "builder.kick", "device.packages.scan", "device.packages.page"
 ]);
-
-export const ENGINEERING_READ_ONLY_OPERATIONS = new Set([
+const ENGINEERING_V3_READ_ONLY_OPERATIONS = new Set([
   "tasks.list", "models.status", "runtime.status", "diagnostics.status",
   "diagnostics.failures", "diagnostics.process_exits", "events.observe",
   "objectives.status", "builder.status", "system.graph"
+]);
+
+export const CLAUDE_COMPANION_OPERATIONS = new Set([
+  "claude.obsidian.status", "claude.obsidian.list", "claude.obsidian.search",
+  "claude.obsidian.read", "claude.obsidian.create", "claude.obsidian.update",
+  "claude.skills.list", "claude.skills.read", "claude.skills.import"
+]);
+export const CLAUDE_COMPANION_READ_ONLY_OPERATIONS = new Set([
+  "claude.obsidian.status", "claude.obsidian.list", "claude.obsidian.search",
+  "claude.obsidian.read", "claude.skills.list", "claude.skills.read"
+]);
+export const ENGINEERING_OPERATIONS = new Set([
+  ...ENGINEERING_V3_OPERATIONS, ...CLAUDE_COMPANION_OPERATIONS
+]);
+export const ENGINEERING_READ_ONLY_OPERATIONS = new Set([
+  ...ENGINEERING_V3_READ_ONLY_OPERATIONS, ...CLAUDE_COMPANION_READ_ONLY_OPERATIONS
 ]);
 
 export const ENGINEERING_ARGUMENT_CONTRACTS = Object.freeze({
@@ -34,20 +49,152 @@ export const ENGINEERING_ARGUMENT_CONTRACTS = Object.freeze({
   "device.packages.page": Object.freeze({ required: Object.freeze(["offset", "limit"]), optional: Object.freeze([]) })
 });
 
+export const CLAUDE_COMPANION_ARGUMENT_CONTRACTS = Object.freeze({
+  "claude.obsidian.status": Object.freeze({ required: Object.freeze([]), optional: Object.freeze([]) }),
+  "claude.obsidian.list": Object.freeze({
+    required: Object.freeze([]), optional: Object.freeze(["path", "limit"]),
+    limits: Object.freeze({ path: 500, limit: Object.freeze([1, 50]) })
+  }),
+  "claude.obsidian.search": Object.freeze({
+    required: Object.freeze(["query"]), optional: Object.freeze(["path", "limit"]),
+    limits: Object.freeze({ query: 120, path: 500, limit: Object.freeze([1, 20]) })
+  }),
+  "claude.obsidian.read": Object.freeze({
+    required: Object.freeze(["path"]), optional: Object.freeze([]),
+    limits: Object.freeze({ path: 500 })
+  }),
+  "claude.obsidian.create": Object.freeze({
+    required: Object.freeze(["path", "content"]), optional: Object.freeze([]),
+    limits: Object.freeze({ path: 500, content: 16384 })
+  }),
+  "claude.obsidian.update": Object.freeze({
+    required: Object.freeze(["path", "content"]), optional: Object.freeze([]),
+    limits: Object.freeze({ path: 500, content: 16384 })
+  }),
+  "claude.skills.list": Object.freeze({ required: Object.freeze([]), optional: Object.freeze([]) }),
+  "claude.skills.read": Object.freeze({
+    required: Object.freeze(["skill_id"]), optional: Object.freeze([]),
+    limits: Object.freeze({ skill_id: 24 })
+  }),
+  "claude.skills.import": Object.freeze({
+    required: Object.freeze(["repository_url"]), optional: Object.freeze([]),
+    limits: Object.freeze({ repository_url: 500 })
+  })
+});
+export const ENGINEERING_ARGUMENT_CONTRACTS_V4 = Object.freeze({
+  ...ENGINEERING_ARGUMENT_CONTRACTS, ...CLAUDE_COMPANION_ARGUMENT_CONTRACTS
+});
+
 const engineeringManifestPayload = JSON.stringify({
   manifest_version: 3,
   command_schema: "friday-engineering-command-v2",
-  operations: [...ENGINEERING_OPERATIONS].sort(),
-  read_only: [...ENGINEERING_READ_ONLY_OPERATIONS].sort(),
+  operations: [...ENGINEERING_V3_OPERATIONS].sort(),
+  read_only: [...ENGINEERING_V3_READ_ONLY_OPERATIONS].sort(),
   argument_contracts: ENGINEERING_ARGUMENT_CONTRACTS
 });
 export const ENGINEERING_MANIFEST_HASH = createHash("sha256")
   .update(engineeringManifestPayload)
   .digest("hex");
 
+const claudeCompanionManifestPayload = JSON.stringify({
+  manifest_version: 4,
+  command_schema: "friday-engineering-command-v2",
+  operations: [...ENGINEERING_OPERATIONS].sort(),
+  read_only: [...ENGINEERING_READ_ONLY_OPERATIONS].sort(),
+  argument_contracts: ENGINEERING_ARGUMENT_CONTRACTS_V4
+});
+export const CLAUDE_COMPANION_MANIFEST_HASH = createHash("sha256")
+  .update(claudeCompanionManifestPayload)
+  .digest("hex");
+
 function usesV3Manifest(operation, args) {
   return (operation === "models.load_model" && args.provider_type === "LOCAL_GGUF") ||
     (operation === "models.refresh_health" && args.self_test === true);
+}
+
+function usesV4Manifest(operation) {
+  return CLAUDE_COMPANION_OPERATIONS.has(operation);
+}
+
+function validateClaudeCompanionArguments(operation, args, argumentKeys) {
+  const contract = CLAUDE_COMPANION_ARGUMENT_CONTRACTS[operation];
+  const allowed = [...contract.required, ...contract.optional];
+  if (contract.required.some(key => !Object.hasOwn(args, key)) ||
+      argumentKeys.some(key => !allowed.includes(key))) {
+    throw new Error("engineering_command_arguments_invalid");
+  }
+  const text = (key, maximum, required = false) => {
+    if (!Object.hasOwn(args, key)) return;
+    if (typeof args[key] !== "string" || args[key].length > maximum ||
+        (required && args[key].trim().length === 0)) {
+      throw new Error("engineering_command_arguments_invalid");
+    }
+  };
+  const safeVaultPath = (value, markdown = false) => {
+    if (typeof value !== "string" || value.length > 500 || value.startsWith("/") ||
+        value.endsWith("/") || value.includes(String.fromCharCode(92))) return false;
+    const parts = value.split("/");
+    return parts.length >= 1 && parts.length <= 12 && parts.every(part =>
+      part.length > 0 && part.length <= 120 && part !== "." && part !== ".." &&
+      !part.startsWith(".") && !part.includes(":")
+    ) && (!markdown || parts[parts.length - 1].toLowerCase().endsWith(".md"));
+  };
+  switch (operation) {
+    case "claude.obsidian.status":
+    case "claude.skills.list":
+      break;
+    case "claude.obsidian.list":
+      text("path", 500);
+      if (Object.hasOwn(args, "path") && args.path !== "" && !safeVaultPath(args.path)) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+      if (Object.hasOwn(args, "limit") &&
+          (!Number.isSafeInteger(args.limit) || args.limit < 1 || args.limit > 50)) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+      break;
+    case "claude.obsidian.search":
+      text("query", 120, true);
+      text("path", 500);
+      if (Object.hasOwn(args, "path") && args.path !== "" && !safeVaultPath(args.path)) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+      if (Object.hasOwn(args, "limit") &&
+          (!Number.isSafeInteger(args.limit) || args.limit < 1 || args.limit > 20)) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+      break;
+    case "claude.obsidian.read":
+      text("path", 500, true);
+      if (!safeVaultPath(args.path, true)) throw new Error("engineering_command_arguments_invalid");
+      break;
+    case "claude.obsidian.create":
+    case "claude.obsidian.update":
+      text("path", 500, true);
+      text("content", 16384, true);
+      if (!safeVaultPath(args.path, true) || Buffer.byteLength(args.content, "utf8") > 16 * 1024) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+      break;
+    case "claude.skills.read":
+      text("skill_id", 24, true);
+      if (!/^[0-9a-f]{24}$/.test(args.skill_id)) throw new Error("engineering_command_arguments_invalid");
+      break;
+    case "claude.skills.import": {
+      text("repository_url", 500, true);
+      let url;
+      try { url = new URL(args.repository_url); } catch { throw new Error("engineering_command_arguments_invalid"); }
+      const parts = url.pathname.split("/").filter(Boolean);
+      if (url.protocol !== "https:" || url.hostname !== "github.com" || url.search || url.hash ||
+          parts.length !== 2 || !/^[A-Za-z0-9_.-]{1,39}$/.test(parts[0]) ||
+          !/^[A-Za-z0-9_.-]{1,100}$/.test(parts[1])) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+      break;
+    }
+    default:
+      throw new Error("engineering_operation_not_allowlisted");
+  }
 }
 
 function quoteEngineeringJsonString(value) {
@@ -84,6 +231,9 @@ export function buildEngineeringCommand(operation, argumentsValue, idempotencyKe
   const args = argumentsValue && typeof argumentsValue === "object" && !Array.isArray(argumentsValue)
     ? argumentsValue : {};
   const argumentKeys = Object.keys(args).sort();
+  if (CLAUDE_COMPANION_OPERATIONS.has(operation)) {
+    validateClaudeCompanionArguments(operation, args, argumentKeys);
+  }
   if (operation === "ui.act" && typeof args.action === "string" &&
       new Set([
         "enable_accessibility", "second_screen_start", "second_screen_status",
@@ -187,12 +337,15 @@ export function buildEngineeringCommand(operation, argumentsValue, idempotencyKe
       throw new Error("engineering_command_arguments_invalid");
     }
   }
-  if (Buffer.byteLength(canonicalEngineeringJson(args), "utf8") > 8 * 1024) {
+  const maximumArgumentBytes = CLAUDE_COMPANION_OPERATIONS.has(operation) ? 40 * 1024 : 8 * 1024;
+  if (Buffer.byteLength(canonicalEngineeringJson(args), "utf8") > maximumArgumentBytes) {
     throw new Error("engineering_command_arguments_too_large");
   }
-  const manifestHash = usesV3Manifest(operation, args)
-    ? ENGINEERING_MANIFEST_HASH
-    : LEGACY_ENGINEERING_MANIFEST_HASH;
+  const manifestHash = usesV4Manifest(operation)
+    ? CLAUDE_COMPANION_MANIFEST_HASH
+    : usesV3Manifest(operation, args)
+      ? ENGINEERING_MANIFEST_HASH
+      : LEGACY_ENGINEERING_MANIFEST_HASH;
   // This field order intentionally matches Android's commandIdentityPayload.
   const identityPayload = '{"operation":' + quoteEngineeringJsonString(operation) +
     ',"arguments":' + canonicalEngineeringJson(args) +

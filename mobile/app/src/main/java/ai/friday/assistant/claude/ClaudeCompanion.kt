@@ -1,0 +1,527 @@
+package ai.friday.assistant.claude
+
+import android.content.Context
+import android.net.Uri
+import android.util.AtomicFile
+import androidx.documentfile.provider.DocumentFile
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.util.ArrayDeque
+import java.io.File
+import java.io.InputStream
+import java.net.URI
+import java.security.MessageDigest
+import java.util.concurrent.TimeUnit
+
+/** Owner grants for Claude are separate from Friday's existing ChatGPT/engineering grants. */
+internal class ClaudeCompanionStore(context: Context) {
+    private val prefs = context.applicationContext.getSharedPreferences("claude_companion_permissions", Context.MODE_PRIVATE)
+
+    fun isEnabled() = prefs.getBoolean("enabled", false)
+    fun setEnabled(value: Boolean) { check(prefs.edit().putBoolean("enabled", value).commit()) }
+    fun isObsidianReadEnabled() = prefs.getBoolean("obsidian_read", false)
+    fun setObsidianReadEnabled(value: Boolean) { check(prefs.edit().putBoolean("obsidian_read", value).commit()) }
+    fun isObsidianWriteEnabled() = prefs.getBoolean("obsidian_write", false)
+    fun setObsidianWriteEnabled(value: Boolean) { check(prefs.edit().putBoolean("obsidian_write", value).commit()) }
+    fun isSkillImportEnabled() = prefs.getBoolean("skill_import", false)
+    fun setSkillImportEnabled(value: Boolean) { check(prefs.edit().putBoolean("skill_import", value).commit()) }
+    fun vaultTreeUri(): Uri? = prefs.getString("vault_tree_uri", null)?.let(Uri::parse)
+    fun saveVaultTreeUri(uri: Uri) { check(prefs.edit().putString("vault_tree_uri", uri.toString()).commit()) }
+    fun clearVaultTreeUri() { check(prefs.edit().remove("vault_tree_uri").commit()) }
+}
+
+internal object ClaudeVaultPathPolicy {
+    fun segments(path: String, allowRoot: Boolean = false): List<String> {
+        val value = path.trim()
+        if (value.isEmpty()) {
+            require(allowRoot) { "obsidian_path_required" }
+            return emptyList()
+        }
+        require(!value.startsWith("/") && !value.endsWith("/") && '\\' !in value) {
+            "obsidian_path_invalid"
+        }
+        val parts = value.split('/')
+        require(parts.size <= 12 && parts.all { part ->
+            part.isNotBlank() && part != "." && part != ".." &&
+                !part.startsWith(".") && part.length <= 120 &&
+                part.none { character -> character.isISOControl() || character == ':' }
+        }) { "obsidian_path_invalid" }
+        return parts
+    }
+
+    fun markdownPath(path: String): List<String> =
+        segments(path).also { parts ->
+            require(parts.last().endsWith(".md", ignoreCase = true)) { "obsidian_markdown_only" }
+        }
+}
+
+/** SAF-backed access stays inside the exact vault tree selected by the owner. */
+internal object ClaudeObsidianVault {
+    private const val MAX_NOTE_BYTES = 20 * 1024
+    private const val MAX_WRITE_BYTES = 16 * 1024
+    private const val MAX_SEARCH_FILES = 200
+    private const val MAX_SEARCH_BYTES = 8 * 1024 * 1024
+
+    fun status(context: Context): JSONObject {
+        val app = context.applicationContext
+        val store = ClaudeCompanionStore(app)
+        val uri = store.vaultTreeUri()
+        val persisted = uri?.let { value ->
+            app.contentResolver.persistedUriPermissions.filter { it.uri == value }
+        }.orEmpty()
+        val root = uri?.let { DocumentFile.fromTreeUri(app, it) }
+        return JSONObject()
+            .put("configured", root?.isDirectory == true && persisted.any { it.isReadPermission })
+            .put("vault_name", root?.name ?: JSONObject.NULL)
+            .put("read_permission_persisted", persisted.any { it.isReadPermission })
+            .put("write_permission_persisted", persisted.any { it.isWritePermission })
+            .put("read_consent", store.isObsidianReadEnabled())
+            .put("write_consent", store.isObsidianWriteEnabled())
+            .put("scope", "selected_vault_markdown_notes_only")
+            .put("obsidian_config_files_exposed", false)
+    }
+
+    fun list(context: Context, path: String, limit: Int): JSONObject {
+        require(limit in 1..50) { "obsidian_limit_invalid" }
+        val directory = resolveDirectory(requireReadRoot(context), ClaudeVaultPathPolicy.segments(path, true))
+        val base = path.trim().trimEnd('/')
+        val visible = directory.listFiles().filter { isVisible(it.name) &&
+            (it.isDirectory || it.name.orEmpty().endsWith(".md", true))
+        }.sortedWith(compareBy<DocumentFile> { !it.isDirectory }.thenBy { it.name.orEmpty().lowercase() })
+        val items = visible.take(limit)
+        return JSONObject().put("path", base).put("count", items.size)
+            .put("truncated", visible.size > items.size)
+            .put("entries", JSONArray().apply {
+                items.forEach { item ->
+                    val name = item.name ?: return@forEach
+                    put(JSONObject()
+                        .put("name", name)
+                        .put("path", if (base.isEmpty()) name else base + "/" + name)
+                        .put("type", if (item.isDirectory) "directory" else "markdown")
+                        .put("size_bytes", if (item.isFile) item.length().coerceAtLeast(0L) else JSONObject.NULL))
+                }
+            })
+    }
+
+    fun search(context: Context, query: String, path: String, limit: Int): JSONObject {
+        val needle = query.trim()
+        require(needle.length in 1..120 && limit in 1..20) { "obsidian_search_arguments_invalid" }
+        val start = resolveDirectory(requireReadRoot(context), ClaudeVaultPathPolicy.segments(path, true))
+        val queue = ArrayDeque<Triple<DocumentFile, String, Int>>()
+        queue.add(Triple(start, path.trim().trimEnd('/'), 0))
+        val matches = JSONArray()
+        var filesScanned = 0
+        var bytesScanned = 0
+        while (queue.isNotEmpty() && filesScanned < MAX_SEARCH_FILES &&
+            bytesScanned < MAX_SEARCH_BYTES && matches.length() < limit
+        ) {
+            val (directory, relative, depth) = queue.removeFirst()
+            if (depth > 8) continue
+            for (child in directory.listFiles().filter { isVisible(it.name) }
+                .sortedBy { it.name.orEmpty().lowercase() }) {
+                if (matches.length() >= limit || filesScanned >= MAX_SEARCH_FILES ||
+                    bytesScanned >= MAX_SEARCH_BYTES
+                ) break
+                val name = child.name ?: continue
+                val childPath = if (relative.isEmpty()) name else relative + "/" + name
+                if (child.isDirectory) {
+                    queue.add(Triple(child, childPath, depth + 1))
+                } else if (child.isFile && name.endsWith(".md", true)) {
+                    filesScanned++
+                    val budget = (MAX_SEARCH_BYTES - bytesScanned).coerceAtMost(MAX_NOTE_BYTES.toLong()).toInt()
+                    val bytes = readDocument(context, child, budget)
+                    bytesScanned += bytes.size
+                    val line = String(bytes, Charsets.UTF_8).lineSequence()
+                        .firstOrNull { it.contains(needle, ignoreCase = true) }
+                    if (line != null) matches.put(JSONObject()
+                        .put("path", childPath).put("snippet", line.trim().take(240)))
+                }
+            }
+        }
+        return JSONObject().put("query", needle).put("matches", matches)
+            .put("files_scanned", filesScanned).put("bytes_scanned", bytesScanned)
+            .put("truncated", queue.isNotEmpty() || filesScanned >= MAX_SEARCH_FILES || bytesScanned >= MAX_SEARCH_BYTES)
+    }
+
+    fun read(context: Context, path: String): JSONObject {
+        val parts = ClaudeVaultPathPolicy.markdownPath(path)
+        val file = resolveFile(requireReadRoot(context), parts)
+        require(file.isFile) { "obsidian_note_not_found" }
+        val bytes = readDocument(context, file, MAX_NOTE_BYTES)
+        return JSONObject().put("path", parts.joinToString("/"))
+            .put("content", String(bytes, Charsets.UTF_8))
+            .put("truncated", file.length() > bytes.size || bytes.size == MAX_NOTE_BYTES)
+            .put("size_bytes_read", bytes.size)
+    }
+
+    fun create(context: Context, path: String, content: String) = write(context, path, content, true)
+    fun update(context: Context, path: String, content: String) = write(context, path, content, false)
+
+    private fun write(context: Context, path: String, content: String, createOnly: Boolean): JSONObject {
+        val app = context.applicationContext
+        val store = ClaudeCompanionStore(app)
+        require(store.isEnabled()) { "claude_companion_disabled" }
+        require(store.isObsidianWriteEnabled()) { "obsidian_write_consent_required" }
+        val data = content.toByteArray(Charsets.UTF_8)
+        require(data.isNotEmpty() && data.size <= MAX_WRITE_BYTES) { "obsidian_content_invalid" }
+        val parts = ClaudeVaultPathPolicy.markdownPath(path)
+        val parent = resolveDirectory(requireWriteRoot(app), parts.dropLast(1), create = true)
+        val name = parts.last()
+        val matches = parent.listFiles().filter { it.name == name }
+        require(matches.size <= 1) { "obsidian_duplicate_name" }
+        val existing = matches.singleOrNull()
+        if (createOnly) require(existing == null) { "obsidian_note_already_exists" }
+        else require(existing?.isFile == true) { "obsidian_note_not_found" }
+        val target = existing ?: parent.createFile("text/markdown", name)
+            ?: throw IllegalStateException("obsidian_create_failed")
+        val stream = app.contentResolver.openOutputStream(target.uri, "wt")
+            ?: throw IllegalStateException("obsidian_write_unavailable")
+        stream.use { it.write(data); it.flush() }
+        return JSONObject().put("path", parts.joinToString("/")).put("written", true)
+            .put("operation", if (createOnly) "created" else "updated").put("bytes_written", data.size)
+    }
+
+    private fun requireReadRoot(context: Context): DocumentFile {
+        val app = context.applicationContext
+        val store = ClaudeCompanionStore(app)
+        require(store.isEnabled()) { "claude_companion_disabled" }
+        require(store.isObsidianReadEnabled()) { "obsidian_read_consent_required" }
+        val uri = store.vaultTreeUri() ?: throw IllegalStateException("obsidian_vault_not_selected")
+        require(app.contentResolver.persistedUriPermissions.any { it.uri == uri && it.isReadPermission }) {
+            "obsidian_read_permission_missing"
+        }
+        return requireNotNull(DocumentFile.fromTreeUri(app, uri)).also {
+            require(it.isDirectory) { "obsidian_vault_unavailable" }
+        }
+    }
+
+    private fun requireWriteRoot(context: Context): DocumentFile {
+        val app = context.applicationContext
+        val uri = ClaudeCompanionStore(app).vaultTreeUri()
+            ?: throw IllegalStateException("obsidian_vault_not_selected")
+        require(app.contentResolver.persistedUriPermissions.any { it.uri == uri && it.isWritePermission }) {
+            "obsidian_write_permission_missing"
+        }
+        return requireNotNull(DocumentFile.fromTreeUri(app, uri)).also {
+            require(it.isDirectory) { "obsidian_vault_unavailable" }
+        }
+    }
+
+    private fun resolveDirectory(root: DocumentFile, parts: List<String>, create: Boolean = false): DocumentFile {
+        var current = root
+        parts.forEach { part ->
+            val matches = current.listFiles().filter { it.name == part }
+            require(matches.size <= 1) { "obsidian_duplicate_name" }
+            val found = matches.singleOrNull()
+            current = if (found == null && create) {
+                current.createDirectory(part) ?: throw IllegalStateException("obsidian_create_directory_failed")
+            } else requireNotNull(found) { "obsidian_directory_not_found" }
+            require(current.isDirectory) { "obsidian_path_not_directory" }
+        }
+        return current
+    }
+
+    private fun resolveFile(root: DocumentFile, parts: List<String>): DocumentFile {
+        val parent = resolveDirectory(root, parts.dropLast(1))
+        val matches = parent.listFiles().filter { it.name == parts.last() }
+        require(matches.size <= 1) { "obsidian_duplicate_name" }
+        return requireNotNull(matches.singleOrNull()) { "obsidian_note_not_found" }
+    }
+
+    private fun isVisible(name: String?): Boolean =
+        !name.isNullOrBlank() && !name.startsWith(".") && name != "."
+
+    private fun readDocument(context: Context, document: DocumentFile, maximum: Int): ByteArray {
+        require(maximum > 0) { "obsidian_search_budget_exhausted" }
+        val input = context.contentResolver.openInputStream(document.uri)
+            ?: throw IllegalStateException("obsidian_read_unavailable")
+        return input.use { readAtMost(it, maximum) }
+    }
+
+    private fun readAtMost(input: InputStream, maximum: Int): ByteArray {
+        val output = ByteArrayOutputStream(minOf(maximum, 16 * 1024))
+        val buffer = ByteArray(8 * 1024)
+        var remaining = maximum
+        while (remaining > 0) {
+            val count = input.read(buffer, 0, minOf(buffer.size, remaining))
+            if (count < 0) break
+            output.write(buffer, 0, count)
+            remaining -= count
+        }
+        return output.toByteArray()
+    }
+}
+
+internal data class ClaudeGitHubRepository(val owner: String, val repository: String)
+
+internal object ClaudeSkillImportPolicy {
+    fun parseRepositoryUrl(input: String): ClaudeGitHubRepository {
+        val uri = runCatching { URI(input.trim()) }.getOrNull()
+            ?: throw IllegalArgumentException("skill_github_url_invalid")
+        require(uri.scheme.equals("https", true) && uri.host.equals("github.com", true) &&
+            uri.rawQuery == null && uri.rawFragment == null
+        ) { "skill_github_url_invalid" }
+        val parts = uri.path.trim('/').removeSuffix(".git").split('/')
+        require(parts.size == 2 &&
+            parts[0].matches(Regex("^[A-Za-z0-9_.-]{1,39}$")) &&
+            parts[1].matches(Regex("^[A-Za-z0-9_.-]{1,100}$")) &&
+            parts.none { it == "." || it == ".." }
+        ) { "skill_github_repository_url_required" }
+        return ClaudeGitHubRepository(parts[0], parts[1])
+    }
+
+    fun safeSkillPath(path: String): Boolean {
+        val parts = path.split('/')
+        return path.length <= 400 && '\\' !in path && parts.size in 2..12 &&
+            parts.last() == "SKILL.md" &&
+            parts.all { it.isNotBlank() && it != "." && it != ".." &&
+                !it.startsWith(".") && it.none { character -> character.isISOControl() } }
+    }
+
+    fun stableId(owner: String, repository: String, path: String, branch: String): String {
+        val input = "$owner/$repository@$branch:$path"
+        return MessageDigest.getInstance("SHA-256").digest(input.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }.take(24)
+    }
+}
+
+/** Imports SKILL.md instruction files only. No repository code, binaries, hooks or MCP server is executed. */
+internal class ClaudeSkillLibrary(context: Context) {
+    private val app = context.applicationContext
+    private val root = File(app.filesDir, "claude-skills")
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(10, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS)
+        .callTimeout(45, TimeUnit.SECONDS).retryOnConnectionFailure(false).build()
+
+    suspend fun importFromGitHub(url: String): JSONObject = withContext(Dispatchers.IO) {
+        val repo = ClaudeSkillImportPolicy.parseRepositoryUrl(url)
+        val api = "https://api.github.com/repos/" + repo.owner + "/" + repo.repository
+        val repoInfo = JSONObject(getText(api, 512 * 1024))
+        require(!repoInfo.optBoolean("private", true)) { "skill_private_repository_not_supported" }
+        val branch = repoInfo.optString("default_branch")
+        require(branch.matches(Regex("^[A-Za-z0-9._-]{1,80}$"))) { "skill_default_branch_unsupported" }
+        val tree = JSONObject(getText(api + "/git/trees/" + branch + "?recursive=1", 5 * 1024 * 1024))
+        require(!tree.optBoolean("truncated", true)) { "skill_repository_tree_truncated" }
+        val entries = tree.optJSONArray("tree") ?: JSONArray()
+        val paths = buildList {
+            for (index in 0 until entries.length()) {
+                val item = entries.optJSONObject(index) ?: continue
+                val path = item.optString("path")
+                if (item.optString("type") == "blob" &&
+                    item.optLong("size", Long.MAX_VALUE) in 1..MAX_SKILL_BYTES.toLong() &&
+                    ClaudeSkillImportPolicy.safeSkillPath(path)
+                ) add(path)
+            }
+        }.sorted().take(MAX_SKILLS_PER_IMPORT)
+        require(paths.isNotEmpty()) { "skill_repository_contains_no_compatible_skill_md" }
+        val treeSha = tree.optString("sha")
+        val installed = JSONArray()
+        paths.forEach { path ->
+            val rawPath = Uri.encode(path, "/")
+            val rawUrl = "https://raw.githubusercontent.com/" + repo.owner + "/" + repo.repository + "/" + branch + "/" + rawPath
+            val body = getText(rawUrl, MAX_SKILL_BYTES)
+            require(body.isNotBlank()) { "skill_content_empty" }
+            val id = ClaudeSkillImportPolicy.stableId(repo.owner, repo.repository, path, branch)
+            val name = path.substringBeforeLast("/SKILL.md").substringAfterLast('/').ifBlank { repo.repository }
+            saveSkill(id, name, repo, path, branch, treeSha, body)
+            installed.put(JSONObject().put("id", id).put("name", name)
+                .put("repository", repo.owner + "/" + repo.repository).put("path", path))
+        }
+        JSONObject().put("installed_count", installed.length()).put("skills", installed)
+            .put("code_executed", false)
+            .put("import_scope", "SKILL.md only; repository code, binaries and hooks are not installed")
+    }
+
+    fun listInstalled(): JSONObject {
+        val items = root.listFiles().orEmpty()
+            .filter { it.isDirectory && it.name.matches(Regex("^[a-f0-9]{24}$")) }
+            .mapNotNull { directory -> runCatching {
+                JSONObject(File(directory, META).readText(Charsets.UTF_8))
+            }.getOrNull() }.sortedBy { it.optString("name").lowercase() }
+        return JSONObject().put("count", items.size).put("skills", JSONArray(items))
+            .put("code_execution_available", false)
+    }
+
+    fun read(id: String): JSONObject {
+        require(id.matches(Regex("^[a-f0-9]{24}$"))) { "skill_id_invalid" }
+        val directory = File(root, id)
+        require(directory.canonicalFile.parentFile == root.canonicalFile && directory.isDirectory) {
+            "skill_not_found"
+        }
+        val metadata = JSONObject(File(directory, META).readText(Charsets.UTF_8))
+        val skillFile = File(directory, SKILL)
+        require(skillFile.isFile && skillFile.canonicalFile.parentFile == directory.canonicalFile &&
+            skillFile.length() in 1..MAX_SKILL_BYTES.toLong()) { "skill_file_invalid" }
+        return JSONObject().put("metadata", metadata).put("content", skillFile.readText(Charsets.UTF_8))
+            .put("content_trust", "IMPORTED_UNTRUSTED_INSTRUCTIONS_REVIEW_BEFORE_USE")
+            .put("code_executed", false)
+    }
+
+    private fun saveSkill(
+        id: String, name: String, repo: ClaudeGitHubRepository, path: String,
+        branch: String, treeSha: String, content: String
+    ) {
+        val bytes = content.toByteArray(Charsets.UTF_8)
+        require(bytes.isNotEmpty() && bytes.size <= MAX_SKILL_BYTES) { "skill_size_invalid" }
+        root.mkdirs()
+        val directory = File(root, id)
+        require(directory.canonicalFile.parentFile == root.canonicalFile) { "skill_path_invalid" }
+        require(directory.mkdirs() || directory.isDirectory) { "skill_storage_unavailable" }
+        val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
+            .joinToString("") { "%02x".format(it) }
+        val metadata = JSONObject().put("id", id).put("name", name.take(120))
+            .put("repository", repo.owner + "/" + repo.repository).put("path", path)
+            .put("branch", branch).put("tree_sha", treeSha).put("sha256", digest)
+            .put("imported_at_epoch_ms", System.currentTimeMillis()).put("format", "SKILL.md")
+        writeAtomic(File(directory, SKILL), content)
+        writeAtomic(File(directory, META), metadata.toString())
+    }
+
+    private fun writeAtomic(file: File, content: String) {
+        val atomic = AtomicFile(file)
+        val output = atomic.startWrite()
+        try {
+            output.write(content.toByteArray(Charsets.UTF_8))
+            atomic.finishWrite(output)
+        } catch (failure: Throwable) {
+            atomic.failWrite(output)
+            throw failure
+        }
+    }
+
+    private fun getText(url: String, maximum: Int): String {
+        val request = Request.Builder().url(url)
+            .header("Accept", "application/vnd.github+json")
+            .header("X-GitHub-Api-Version", "2022-11-28")
+            .header("User-Agent", "Friday-Claude-Companion").get().build()
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw IllegalStateException(
+                when (response.code) {
+                    403 -> "github_rate_limited_or_access_denied"
+                    404 -> "github_repository_or_skill_not_found"
+                    else -> "github_http_" + response.code
+                }
+            )
+            val body = requireNotNull(response.body) { "github_response_empty" }
+            if (body.contentLength() > maximum) throw IllegalArgumentException("github_response_too_large")
+            val bytes = body.byteStream().use { readAtMost(it, maximum + 1) }
+            require(bytes.isNotEmpty() && bytes.size <= maximum) { "github_response_too_large_or_empty" }
+            return String(bytes, Charsets.UTF_8)
+        }
+    }
+
+    private fun readAtMost(input: InputStream, maximum: Int): ByteArray {
+        val output = ByteArrayOutputStream(minOf(maximum, 32 * 1024))
+        val buffer = ByteArray(8 * 1024)
+        var total = 0
+        while (total < maximum) {
+            val count = input.read(buffer, 0, minOf(buffer.size, maximum - total))
+            if (count < 0) break
+            output.write(buffer, 0, count)
+            total += count
+        }
+        return output.toByteArray()
+    }
+
+    companion object {
+        private const val MAX_SKILL_BYTES = 24 * 1024
+        private const val MAX_SKILLS_PER_IMPORT = 10
+        private const val SKILL = "SKILL.md"
+        private const val META = "metadata.json"
+    }
+}
+
+internal object ClaudeCompanionOperations {
+    suspend fun execute(context: Context, operation: String, args: JSONObject): JSONObject =
+        withContext(Dispatchers.IO) {
+            when (operation) {
+                "claude.obsidian.status" -> {
+                    requireOnlyKeys(args, emptySet())
+                    require(ClaudeCompanionStore(context).isEnabled()) { "claude_companion_disabled" }
+                    ClaudeObsidianVault.status(context)
+                }
+                "claude.obsidian.list" -> {
+                    requireRead(context)
+                    requireOnlyKeys(args, setOf("path", "limit"))
+                    ClaudeObsidianVault.list(context, optionalString(args, "path", 500) ?: "",
+                        optionalInt(args, "limit", 20, 1, 50))
+                }
+                "claude.obsidian.search" -> {
+                    requireRead(context)
+                    requireOnlyKeys(args, setOf("query", "path", "limit"))
+                    ClaudeObsidianVault.search(context, requiredString(args, "query", 120),
+                        optionalString(args, "path", 500) ?: "", optionalInt(args, "limit", 10, 1, 20))
+                }
+                "claude.obsidian.read" -> {
+                    requireRead(context)
+                    requireOnlyKeys(args, setOf("path"))
+                    ClaudeObsidianVault.read(context, requiredString(args, "path", 500))
+                }
+                "claude.obsidian.create", "claude.obsidian.update" -> {
+                    requireWrite(context)
+                    requireOnlyKeys(args, setOf("path", "content"))
+                    val path = requiredString(args, "path", 500)
+                    val content = requiredString(args, "content", 64 * 1024)
+                    if (operation.endsWith(".create")) ClaudeObsidianVault.create(context, path, content)
+                    else ClaudeObsidianVault.update(context, path, content)
+                }
+                "claude.skills.list" -> {
+                    requireEnabled(context)
+                    requireOnlyKeys(args, emptySet())
+                    ClaudeSkillLibrary(context).listInstalled()
+                }
+                "claude.skills.read" -> {
+                    requireEnabled(context)
+                    requireOnlyKeys(args, setOf("skill_id"))
+                    ClaudeSkillLibrary(context).read(requiredString(args, "skill_id", 24))
+                }
+                "claude.skills.import" -> {
+                    val store = ClaudeCompanionStore(context)
+                    require(store.isEnabled()) { "claude_companion_disabled" }
+                    require(store.isSkillImportEnabled()) { "skill_import_consent_required" }
+                    requireOnlyKeys(args, setOf("repository_url"))
+                    ClaudeSkillLibrary(context).importFromGitHub(requiredString(args, "repository_url", 500))
+                }
+                else -> throw IllegalArgumentException("claude_operation_not_supported")
+            }
+        }
+
+    private fun requireEnabled(context: Context) {
+        require(ClaudeCompanionStore(context).isEnabled()) { "claude_companion_disabled" }
+    }
+    private fun requireRead(context: Context) {
+        val store = ClaudeCompanionStore(context)
+        require(store.isEnabled()) { "claude_companion_disabled" }
+        require(store.isObsidianReadEnabled()) { "obsidian_read_consent_required" }
+    }
+    private fun requireWrite(context: Context) {
+        val store = ClaudeCompanionStore(context)
+        require(store.isEnabled()) { "claude_companion_disabled" }
+        require(store.isObsidianWriteEnabled()) { "obsidian_write_consent_required" }
+    }
+    private fun requireOnlyKeys(args: JSONObject, allowed: Set<String>) {
+        require(args.keys().asSequence().all { it in allowed }) { "command_argument_keys_invalid" }
+    }
+    private fun requiredString(args: JSONObject, key: String, maximum: Int): String =
+        (args.opt(key) as? String)?.trim()?.also {
+            require(it.isNotEmpty() && it.length <= maximum) { "command_argument_invalid" }
+        } ?: throw IllegalArgumentException("command_argument_invalid")
+    private fun optionalString(args: JSONObject, key: String, maximum: Int): String? {
+        if (!args.has(key)) return null
+        return (args.opt(key) as? String)?.trim()?.also {
+            require(it.length <= maximum) { "command_argument_invalid" }
+        } ?: throw IllegalArgumentException("command_argument_invalid")
+    }
+    private fun optionalInt(args: JSONObject, key: String, default: Int, minimum: Int, maximum: Int): Int {
+        if (!args.has(key)) return default
+        val value = args.opt(key)
+        require(value is Number && value.toLong().toDouble() == value.toDouble() &&
+            value.toInt() in minimum..maximum) { "command_argument_invalid" }
+        return value.toInt()
+    }
+}

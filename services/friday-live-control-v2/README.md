@@ -16,7 +16,9 @@ This is the sole production command-and-inspection server for the Friday Android
 
 - Strictly validates the privacy-minimised operational snapshot and capability manifest.
 - Uses typed, allowlisted engineering commands with owner-grant enforcement and correlated execution evidence.
-- Keeps the legacy command manifest hash for existing operations during rollout while using a versioned v3 manifest only for the `LOCAL_GGUF` variant of `models.load_model` and the fixed self-test variant of `models.refresh_health`.
+- Keeps the legacy and v3 command manifest hashes byte-for-byte stable for existing installations. New Claude companion operations use a separate v4 manifest so older model activation and diagnostic commands remain compatible.
+- Exposes Claude companion operations through the existing owner-authenticated MCP endpoint: selected-vault Markdown list/search/read/create/update and a persistent local skill library with GitHub `SKILL.md` import/read operations.
+- Enforces a separate Claude Companion master grant, separate Obsidian read/write grants, and a separate skill-import grant on Android. Mutations and imports also require the existing standing engineering-control grant. Arbitrary repository code is never executed.
 - Includes a read-only pinned-catalog and imported-GGUF inventory in `models.status` without returning private file paths, plus the live RAM, CPU, thermal, battery, PSI, and recent-OOM values used by the admission governor.
 - Loads a pinned catalog model by its allowlisted catalog ID or an imported model by its registered UUID through `models.load_model` with `provider_type=LOCAL_GGUF`; callers cannot supply arbitrary paths.
 - Runs a fixed, bounded local inference self-test through `models.refresh_health` with `self_test=true`; callers cannot inject arbitrary prompts through this diagnostic operation.

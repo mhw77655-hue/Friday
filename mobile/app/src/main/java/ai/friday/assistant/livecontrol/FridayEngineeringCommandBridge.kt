@@ -3,6 +3,7 @@ package ai.friday.assistant.livecontrol
 import android.content.Context
 import android.util.AtomicFile
 import ai.friday.assistant.BuildConfig
+import ai.friday.assistant.claude.ClaudeCompanionOperations
 import ai.friday.assistant.diagnostics.ProcessExitDiagnostics
 import ai.friday.assistant.bootstrap.plan.ObjectiveExecutionLedgerStore
 import ai.friday.assistant.bootstrap.plan.ObjectiveExecutionWorker
@@ -345,7 +346,13 @@ internal object FridayEngineeringCommandBridge {
         "events.observe",
         "objectives.status",
         "builder.status",
-        "system.graph"
+        "system.graph",
+        "claude.obsidian.status",
+        "claude.obsidian.list",
+        "claude.obsidian.search",
+        "claude.obsidian.read",
+        "claude.skills.list",
+        "claude.skills.read"
     )
 
     private suspend fun execute(context: Context, commandId: String, bytes: ByteArray): JSONObject {
@@ -427,6 +434,15 @@ internal object FridayEngineeringCommandBridge {
             "objectives.status" -> objectivesStatus(context, args)
             "builder.status" -> builderStatus(context, args)
             "builder.kick" -> builderKick(context, args)
+            "claude.obsidian.status",
+            "claude.obsidian.list",
+            "claude.obsidian.search",
+            "claude.obsidian.read",
+            "claude.obsidian.create",
+            "claude.obsidian.update",
+            "claude.skills.list",
+            "claude.skills.read",
+            "claude.skills.import" -> ClaudeCompanionOperations.execute(context, operation, args)
             "runtime.refresh_inventory" -> {
                 // Backward-compatible package inventory transport for already
                 // connected MCP clients whose published operation enum has not
@@ -1902,8 +1918,9 @@ internal object FridayEngineeringCommandBridge {
     private const val CAPABILITY_MANIFEST_HASH = "8bb997a28b818558eba5a9dda2c47c04452a731a29092443914b28048ad27725"
     private const val LEGACY_CAPABILITY_MANIFEST_HASH = "c3932dd281c52cf1fd39d18dfb5f54fc486adada830c56f3a4d8ecbb310504f5"
     private const val ENGINEERING_MANIFEST_V3_HASH = "391a33664e45e65ba6112412c8df60a2ccd513ce72c51b03ab0d87b2aee9322d"
+    internal const val CLAUDE_COMPANION_MANIFEST_V4_HASH = "f09c7e777a5147403fcad87f8889c28173655f8970218dd18d70da01cca3d2a3"
     private const val MAX_COMMANDS_PER_CYCLE = 8
-    private const val MAX_REQUEST_BYTES = 12 * 1024L
+    private const val MAX_REQUEST_BYTES = 48 * 1024L
     private const val MAX_RESPONSE_BYTES = 64 * 1024
     private const val MAX_MEMORY_RESULTS = 20
     private const val MAX_MEMORY_OBJECT_CHARS = 1_200
@@ -1935,6 +1952,13 @@ internal object FridayEngineeringCommandBridge {
         operation: String,
         args: JSONObject
     ): Boolean {
+        if (value == CLAUDE_COMPANION_MANIFEST_V4_HASH) {
+            return operation in setOf(
+                "claude.obsidian.status", "claude.obsidian.list", "claude.obsidian.search",
+                "claude.obsidian.read", "claude.obsidian.create", "claude.obsidian.update",
+                "claude.skills.list", "claude.skills.read", "claude.skills.import"
+            )
+        }
         if (value == ENGINEERING_MANIFEST_V3_HASH) {
             return when (operation) {
                 "models.load_model" -> args.optString("provider_type") == "LOCAL_GGUF"

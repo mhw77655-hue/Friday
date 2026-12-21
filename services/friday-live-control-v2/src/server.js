@@ -7,7 +7,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { ENGINEERING_MANIFEST_HASH, LEGACY_ENGINEERING_MANIFEST_HASH, ENGINEERING_OPERATIONS, ENGINEERING_READ_ONLY_OPERATIONS, ENGINEERING_ARGUMENT_CONTRACTS, buildEngineeringCommand, validateEngineeringCommandResult } from "./engineering-command.js";
+import { ENGINEERING_MANIFEST_HASH, LEGACY_ENGINEERING_MANIFEST_HASH, CLAUDE_COMPANION_MANIFEST_HASH, ENGINEERING_OPERATIONS, ENGINEERING_READ_ONLY_OPERATIONS, ENGINEERING_ARGUMENT_CONTRACTS_V4, buildEngineeringCommand, validateEngineeringCommandResult } from "./engineering-command.js";
 import { validateCapabilityManifestEnvelope } from "./capability-manifest.js";
 import { collectDeviceIntelligence, legacyDevicePackageRequest } from "./device-intelligence-workflow.js";
 import {
@@ -24,7 +24,7 @@ const SUPABASE_URL = process.env.SUPABASE_URL || "";
 const SUPABASE_PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY || "";
 const OWNER_EMAIL = (process.env.FRIDAY_OWNER_EMAIL || "").trim().toLowerCase();
 const STATE_PATH = process.env.FRIDAY_STATE_PATH || "/data/state.json";
-const MAX_BODY_BYTES = 32 * 1024;
+const MAX_BODY_BYTES = 64 * 1024;
 const DEVICE_AUTH_WINDOW_MS = 60_000;
 const SNAPSHOT_TIMEOUT_MS = 10_000;
 const SNAPSHOT_REFRESH_INTERVAL_MS = 60_000;
@@ -418,10 +418,11 @@ function createMcpServer() {
     const connection = deviceId ? connectedDevices.get(deviceId) : null;
     return {
       content: [{ type: "text", text: JSON.stringify({
-        manifest_version: 3,
-        manifest_hash: ENGINEERING_MANIFEST_HASH,
+        manifest_version: 4,
+        manifest_hash: CLAUDE_COMPANION_MANIFEST_HASH,
+        v3_manifest_hash: ENGINEERING_MANIFEST_HASH,
         legacy_manifest_hash: LEGACY_ENGINEERING_MANIFEST_HASH,
-        argument_contracts: ENGINEERING_ARGUMENT_CONTRACTS,
+        argument_contracts: ENGINEERING_ARGUMENT_CONTRACTS_V4,
         source_revision: connection?.capabilityManifestSourceRevision ?? null,
         runtime_availability_verified: false,
         operations: [...ENGINEERING_OPERATIONS].map(id => ({
@@ -460,7 +461,7 @@ function createMcpServer() {
   });
 
   mcp.registerTool("friday_engineering_command", {
-    description: "Execute one allowlisted, typed operation against Friday over the new live-control channel. Use stable idempotency keys. The Android executor independently enforces its allowlist and standing engineering-control grant. Read-only status and diagnostic operations can run with the existing owner-enabled connection. Although package inventory is read-only, device.packages.scan and device.packages.page require the pre-existing Allow ChatGPT engineering control grant, as do imported-model activation, local inference self-tests, model changes, memory access/writes, UI inspection/actions, inventory refresh and Builder kick. Imported-model loading resolves only a registered private-vault ID; arbitrary file paths are never accepted. Never attempt shell commands, arbitrary files or generic Android control.",
+    description: "Execute one allowlisted, typed operation against Friday over the authenticated live-control channel. This includes Claude companion Obsidian note and installed-skill operations. Obsidian reads require the separate Claude Companion and note-read grants; note writes and GitHub skill imports also require the on-device engineering grant and their distinct consent. Use stable idempotency keys. The Android executor independently enforces its allowlist and standing engineering-control grant. Read-only status and diagnostic operations can run with the existing owner-enabled connection. Although package inventory is read-only, device.packages.scan and device.packages.page require the pre-existing Allow ChatGPT engineering control grant, as do imported-model activation, local inference self-tests, model changes, memory access/writes, UI inspection/actions, inventory refresh and Builder kick. Imported-model loading resolves only a registered private-vault ID; arbitrary file paths are never accepted. Never attempt shell commands, arbitrary files or generic Android control.",
     inputSchema: {
       operation: z.enum([...ENGINEERING_OPERATIONS]),
       arguments: z.record(z.string(), z.unknown()).optional(),

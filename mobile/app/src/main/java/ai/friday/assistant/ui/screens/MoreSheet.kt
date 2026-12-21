@@ -44,6 +44,7 @@ fun MoreSheet(
             MoreDestination("Voice Studio", "voice_studio"),
         ),
         "TOOLS & SYSTEM" to listOf(
+            MoreDestination("Claude Companion", "claude_companion"),
             MoreDestination("Model Manager", "model"),
             MoreDestination("Capabilities", "tools"),
             MoreDestination("System", "system"),

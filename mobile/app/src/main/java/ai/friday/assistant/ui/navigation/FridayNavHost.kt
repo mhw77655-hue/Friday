@@ -44,6 +44,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import ai.friday.assistant.ui.screens.AlertsScreen
 import ai.friday.assistant.ui.screens.BootstrapScreen
+import ai.friday.assistant.ui.screens.ClaudeCompanionScreen
 import ai.friday.assistant.ui.screens.PresenceScreen
 import ai.friday.assistant.ui.screens.EnvironmentScreen
 import ai.friday.assistant.ui.screens.HomeScreen
@@ -76,6 +77,7 @@ private const val ROUTE_ENVIRONMENT = "environment"
 private const val ROUTE_MODEL = "model"
 private const val ROUTE_VOICE_STUDIO = "voice_studio"
 private const val ROUTE_INDIVIDUAL = "individual"
+private const val ROUTE_CLAUDE_COMPANION = "claude_companion"
 
 /**
  * Living-UI pass: real screen transitions. Design spec §25/§6 rule out
@@ -162,6 +164,7 @@ fun FridayNavHost(showSetup: Boolean = false, onSetupComplete: () -> Unit = {}) 
             composable(ROUTE_TOOLS) { ToolsScreen() }
             composable(ROUTE_SYSTEM) { SystemScreen() }
             composable(ROUTE_SETTINGS) { SettingsScreen() }
+            composable(ROUTE_CLAUDE_COMPANION) { ClaudeCompanionScreen() }
             composable(ROUTE_TASK_INBOX) {
                 val slot = EngineAccess.taskInbox()
                 val manager = slot.value

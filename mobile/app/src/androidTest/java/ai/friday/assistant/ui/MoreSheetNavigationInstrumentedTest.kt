@@ -47,6 +47,7 @@ class MoreSheetNavigationInstrumentedTest {
             "Voice Studio" to "voice_studio",
             "Model Manager" to "model",
             "Capabilities" to "tools",
+            "Claude Companion" to "claude_companion",
             "System" to "system",
             "Settings" to "settings"
         )
