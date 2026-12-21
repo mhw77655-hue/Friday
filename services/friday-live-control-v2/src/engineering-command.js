@@ -159,10 +159,10 @@ const CLAUDE_GITHUB_ARGUMENT_CONTRACTS = Object.freeze({
   }),
   "claude.github.inventory": Object.freeze({
     required: Object.freeze(["resource"]),
-    optional: Object.freeze(["page", "per_page", "number", "run_id", "state", "head_sha", "status", "sha"]),
+    optional: Object.freeze(["page", "per_page", "number", "run_id", "job_id", "state", "head_sha", "status", "sha"]),
     limits: Object.freeze({
       resource: 32, page: Object.freeze([1, 10000]), per_page: Object.freeze([1, 20]),
-      number: 2000000, run_id: Number.MAX_SAFE_INTEGER, state: 10,
+      number: 2000000, run_id: Number.MAX_SAFE_INTEGER, job_id: Number.MAX_SAFE_INTEGER, state: 10,
       head_sha: 40, status: 20, sha: 40
     })
   }),
@@ -191,7 +191,7 @@ const CLAUDE_GITHUB_ARGUMENT_CONTRACTS = Object.freeze({
     required: Object.freeze(["run_id"]), optional: Object.freeze([]), limits: Object.freeze({ run_id: 9007199254740991 })
   }),
   "claude.github.actions.logs": Object.freeze({
-    required: Object.freeze(["job_id"]), optional: Object.freeze([]), limits: Object.freeze({ job_id: 9007199254740991 })
+    required: Object.freeze(["job_id"]), optional: Object.freeze(["start_line", "end_line"]), limits: Object.freeze({ job_id: 9007199254740991, start_line: Object.freeze([1, 1000000]), end_line: Object.freeze([1, 1000000]) })
   }),
   "claude.github.candidate.create": Object.freeze({
     required: Object.freeze(["task_id", "title", "body", "changes"]),
@@ -234,7 +234,7 @@ const claudeMcpManifestPayload = JSON.stringify({
   parent_manifest_hash: CLAUDE_COMPANION_MANIFEST_HASH,
   operations: [...CLAUDE_MCP_OPERATIONS].sort(),
   read_only: [...CLAUDE_MCP_READ_ONLY_OPERATIONS].sort(),
-  argument_contract_version: "claude_mcp_arguments_v3"
+  argument_contract_version: "claude_mcp_arguments_v4"
 });
 export const CLAUDE_MCP_MANIFEST_HASH = createHash("sha256")
   .update(claudeMcpManifestPayload)
@@ -420,7 +420,8 @@ function validateClaudeGitHubArguments(operation, args, argumentKeys) {
       const resources = [
         "branches", "issues", "pulls", "issue_comments", "pull_reviews",
         "pull_review_comments", "releases", "workflows", "workflow_runs",
-        "artifacts", "run_artifacts", "pull_files", "pull_commits", "commit_comments", "commits"
+        "artifacts", "run_artifacts", "pull_files", "pull_commits", "commit_comments",
+        "commits", "run_jobs", "job_steps"
       ];
       if (!resources.includes(args.resource)) throw new Error("engineering_command_arguments_invalid");
       if (Object.hasOwn(args, "page")) number("page", 10_000);
@@ -430,6 +431,7 @@ function validateClaudeGitHubArguments(operation, args, argumentKeys) {
       }
       if (Object.hasOwn(args, "number")) number("number", 2_000_000);
       if (Object.hasOwn(args, "run_id")) number("run_id", Number.MAX_SAFE_INTEGER);
+      if (Object.hasOwn(args, "job_id")) number("job_id", Number.MAX_SAFE_INTEGER);
       if (Object.hasOwn(args, "state") && !["open", "closed", "all"].includes(args.state)) {
         throw new Error("engineering_command_arguments_invalid");
       }
@@ -449,7 +451,10 @@ function validateClaudeGitHubArguments(operation, args, argumentKeys) {
           !Object.hasOwn(args, "number")) {
         throw new Error("engineering_command_arguments_invalid");
       }
-      if (args.resource === "run_artifacts" && !Object.hasOwn(args, "run_id")) {
+      if (["run_artifacts", "run_jobs"].includes(args.resource) && !Object.hasOwn(args, "run_id")) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+      if (args.resource === "job_steps" && !Object.hasOwn(args, "job_id")) {
         throw new Error("engineering_command_arguments_invalid");
       }
       if (args.resource === "commit_comments" && !Object.hasOwn(args, "sha")) {
@@ -497,6 +502,16 @@ function validateClaudeGitHubArguments(operation, args, argumentKeys) {
       break;
     case "claude.github.actions.logs":
       number("job_id", Number.MAX_SAFE_INTEGER);
+      if (Object.hasOwn(args, "start_line") !== Object.hasOwn(args, "end_line")) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+      if (Object.hasOwn(args, "start_line")) {
+        number("start_line", 1_000_000);
+        number("end_line", 1_000_000);
+        if (args.end_line < args.start_line || args.end_line - args.start_line >= 500) {
+          throw new Error("engineering_command_arguments_invalid");
+        }
+      }
       break;
     case "claude.github.candidate.create": {
       text("task_id", 80, true);
