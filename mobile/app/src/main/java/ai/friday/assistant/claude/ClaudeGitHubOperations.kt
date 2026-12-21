@@ -48,16 +48,41 @@ internal object ClaudeGitHubOperations {
                 "claude.github.tree" -> client.readRepositoryTree(
                     ref = args.optString("ref", "main"),
                     path = args.optString("path", ""),
-                    limit = args.optInt("limit", 80).coerceIn(1, 80)
+                    limit = args.optInt("limit", 80).coerceIn(1, 80),
+                    page = args.optInt("page", 1).coerceIn(1, 10_000)
                 )
                 "claude.github.read_file" -> {
                     val path = args.optString("path")
                     require(path.isNotBlank()) { "github_path_required" }
                     val ref = args.optString("ref", "main")
-                    val source = client.readSourceFile(path, ref)
-                    require(source.length <= MAX_FILE_RESPONSE_CHARS) { "github_file_response_too_large" }
-                    JSONObject().put("path", path).put("ref", ref).put("content", source)
+                    val hasStart = args.has("start_line")
+                    val hasEnd = args.has("end_line")
+                    require(hasStart == hasEnd) { "github_file_range_invalid" }
+                    if (hasStart) {
+                        val range = client.readSourceFileRange(
+                            path = path,
+                            ref = ref,
+                            startLine = args.optInt("start_line", -1),
+                            endLine = args.optInt("end_line", -1)
+                        )
+                        range.put("path", path).put("ref", ref)
+                    } else {
+                        val source = client.readSourceFile(path, ref)
+                        require(source.length <= MAX_FILE_RESPONSE_CHARS) { "github_file_response_too_large" }
+                        JSONObject().put("path", path).put("ref", ref).put("content", source)
+                    }
                 }
+                "claude.github.inventory" -> client.readRepositoryInventory(
+                    resource = args.optString("resource"),
+                    page = args.optInt("page", 1),
+                    perPage = args.optInt("per_page", 20),
+                    number = args.optInt("number", 0),
+                    runId = args.optLong("run_id", 0L),
+                    state = args.optString("state", "all"),
+                    headSha = args.optString("head_sha", ""),
+                    status = args.optString("status", ""),
+                    sha = args.optString("sha", "")
+                )
                 "claude.github.read_commit" -> {
                     val sha = args.optString("sha")
                     require(sha.matches(Regex("[0-9a-f]{40}"))) { "github_commit_sha_invalid" }
