@@ -74,6 +74,27 @@ fun ClaudeCompanionScreen() {
     val engineeringGrant = FridayLiveControlRuntime.isEngineeringControlEnabled(context)
     val githubCredentialConfigured = remember(context) { GitHubCredentialStore(context).isConfigured() }
 
+    fun importSkills(url: String) {
+        repositoryUrl = url
+        busy = true
+        message = "Inspecting public repository for compatible SKILL.md files…"
+        scope.launch {
+            val result = runCatching {
+                ClaudeSkillLibrary(context).importFromGitHub(url)
+            }
+            message = result.fold(
+                onSuccess = {
+                    skillCount = ClaudeSkillLibrary(context).listInstalled().optInt("count")
+                    "Imported " + it.optInt("installed_count") + " skill file(s). Review their instructions before use."
+                },
+                onFailure = { failure ->
+                    failure.message?.take(180) ?: "The repository could not be imported."
+                }
+            )
+            busy = false
+        }
+    }
+
     val vaultPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
             val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
@@ -290,28 +311,17 @@ fun ClaudeCompanionScreen() {
                     enabled = !busy
                 )
                 Button(
-                    onClick = {
-                        busy = true
-                        message = "Inspecting public repository for compatible SKILL.md files…"
-                        scope.launch {
-                            val result = runCatching {
-                                ClaudeSkillLibrary(context).importFromGitHub(repositoryUrl)
-                            }
-                            message = result.fold(
-                                onSuccess = {
-                                    skillCount = ClaudeSkillLibrary(context).listInstalled().optInt("count")
-                                    "Imported " + it.optInt("installed_count") + " skill file(s). Review their instructions before use."
-                                },
-                                onFailure = { failure ->
-                                    failure.message?.take(180) ?: "The repository could not be imported."
-                                }
-                            )
-                            busy = false
-                        }
-                    },
+                    onClick = { importSkills(repositoryUrl) },
                     enabled = enabled && importEnabled && !busy && repositoryUrl.isNotBlank(),
                     modifier = Modifier.fillMaxWidth()
                 ) { Text(if (busy) "Importing…" else "Inspect and import skills") }
+                Button(
+                    onClick = {
+                        importSkills("https://github.com/mhw77655-hue/Friday/tree/main/skills/friday-engineering")
+                    },
+                    enabled = enabled && importEnabled && !busy,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Install Friday engineering skill") }
                 Text(
                     "Installed skills remain in Friday across conversations and are exposed to Claude through MCP list/read operations. This does not install them into Anthropic's separate account-level Skills library.",
                     style = FridayType.Label,
