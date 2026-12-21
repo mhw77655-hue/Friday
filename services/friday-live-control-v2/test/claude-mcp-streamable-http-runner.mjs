@@ -90,7 +90,11 @@ try {
       toolsResponse.status !== 200 || !Array.isArray(toolsPayload?.result?.tools)) {
     process.exitCode = 1;
   }
+} catch (error) {
+  console.error(error?.stack || error);
+  process.exitCode = 1;
 } finally {
   server.closeAllConnections();
-  await new Promise(resolve => server.close(resolve));
+  server.close();
 }
+process.exit(process.exitCode || 0);
