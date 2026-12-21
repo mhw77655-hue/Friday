@@ -38,7 +38,6 @@ All operations below are sent through friday_engineering_command using the opera
 - claude.friday.runtime.status
 - claude.friday.diagnostics.status
 - claude.friday.diagnostics.failures
-- claude.friday.diagnostics.trace
 - claude.friday.diagnostics.process_exits
 - claude.friday.events.observe
 
