@@ -26,6 +26,11 @@ import java.nio.file.Files
 import java.nio.file.LinkOption
 import kotlin.coroutines.resume
 
+class DuplicateModelAlreadyInstalledException(
+    val existingModelId: String,
+    message: String
+) : IOException(message)
+
 data class ImportedGguf(
     val id: String,
     val fileName: String,
@@ -167,6 +172,7 @@ class UniversalGgufImporter(context: Context) {
     }
 
     suspend fun importFromUri(uri: Uri, displayName: String? = null): ImportedGguf = withContext(Dispatchers.IO) {
+        ModelImportStoragePolicy.cleanupStalePartials(directory, System.currentTimeMillis())
         val id = UUID.randomUUID().toString()
         val target = File(directory, "$id.gguf")
         val partial = File(directory, "$id.partial")
@@ -213,6 +219,44 @@ class UniversalGgufImporter(context: Context) {
                 }
             }
             val sha = digest.digest().joinToString("") { "%02x".format(it) }
+
+            // A repeat import must not create another full-size copy. Registry
+            // metadata is only a candidate: verify the existing file's digest
+            // and GGUF structure before treating it as the canonical copy.
+            val duplicateImported = installed().firstOrNull { record ->
+                record.bytes == copied && record.sha256.equals(sha, ignoreCase = true)
+            }?.let { record ->
+                verifyRegistered(record.id, File(directory, record.fileName))
+            }
+            if (duplicateImported != null) {
+                partial.delete()
+                mutableState.value = UniversalImportState(
+                    phase = "DUPLICATE",
+                    copiedBytes = copied,
+                    imported = duplicateImported
+                )
+                return@withContext duplicateImported
+            }
+
+            // Also compare against the pinned resident vault. It lives outside
+            // the imported registry, so merely deduplicating registry entries
+            // would still store the same resident GGUF twice.
+            val duplicateCatalog = OfflineModelCatalog.all.firstOrNull { asset ->
+                asset.expectedBytes == copied &&
+                    asset.sha256?.equals(sha, ignoreCase = true) == true &&
+                    OfflineModelLibrary.shared(app).isVerifiedInstalled(asset)
+            }
+            if (duplicateCatalog != null) {
+                partial.delete()
+                val message = "This GGUF is already installed as ${duplicateCatalog.displayName}; no duplicate copy was kept."
+                mutableState.value = UniversalImportState(
+                    phase = "DUPLICATE",
+                    copiedBytes = copied,
+                    error = message
+                )
+                throw DuplicateModelAlreadyInstalledException(duplicateCatalog.id, message)
+            }
+
             mutableState.value = UniversalImportState(phase = "REGISTERING", copiedBytes = copied)
             AtomicModelFilePromoter.replace(partial, target)
             val imported = ImportedGguf(
@@ -266,6 +310,9 @@ class UniversalGgufImporter(context: Context) {
             partial.delete()
             mutableState.value = UniversalImportState(phase = "CANCELLED", error = "Import cancelled.")
             throw cancelled
+        } catch (duplicate: DuplicateModelAlreadyInstalledException) {
+            partial.delete()
+            throw duplicate
         } catch (failure: Exception) {
             partial.delete()
             mutableState.value = UniversalImportState(
