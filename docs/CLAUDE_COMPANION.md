@@ -10,7 +10,16 @@ The Friday Android app adds a **Claude Companion** screen with:
 - independent Obsidian read and write grants;
 - a GitHub importer that installs public `SKILL.md` files from a repository, a folder link or a single-file link and stores their instructions inside Friday's private app storage.
 
-The skill importer is intentionally not a generic repository runner. It imports at most ten `SKILL.md` files per import, each bounded to 24 KiB. It does not install or execute scripts, binaries, GitHub Actions, MCP servers, dependencies, or arbitrary source code. Private repositories and repositories with truncated Git trees are rejected.
+The skill importer is intentionally not a generic repository runner. `claude.skills.import` takes one `repository_url`:
+
+| URL form | What is installed |
+|---|---|
+| `https://github.com/owner/repo` | every `SKILL.md` in the default branch, including a `SKILL.md` at the repository root |
+| `https://github.com/owner/repo/tree/<branch>` | every `SKILL.md` on that branch |
+| `https://github.com/owner/repo/tree/<branch>/<folder>` | the skill in that folder, or, when the folder has no `SKILL.md`, every skill below it |
+| `https://github.com/owner/repo/blob/<branch>/<folder>/SKILL.md` | that single file |
+
+Branch names that contain a slash are not supported. At most ten `SKILL.md` files are installed per import (the result reports `skipped_count` when more were found), each bounded to 24 KiB. Importing the same source again replaces the installed copy, which is how a skill is updated. It does not install or execute scripts, binaries, GitHub Actions, MCP servers, dependencies, or arbitrary source code. Private repositories and repositories with truncated Git trees are rejected.
 
 ## Claude connector
 
