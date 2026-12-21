@@ -56,7 +56,7 @@ Use `page` and `per_page` and continue until `has_more=false`. For array endpoin
 
 Use `claude.github.tree` with `page` and `limit` to enumerate every directory and file. Continue until `has_more=false`; if `tree_truncated=true`, report that the upstream tree itself was truncated. Use `claude.github.read_file` with both `start_line` and `end_line` to read large files in chunks of at most 500 lines. Read every chunk in order until `has_more=false` and the complete file is covered. If a range exceeds the response cap, retry with a smaller line range; if a single line itself exceeds the cap or GitHub's Contents API cannot return the file, mark that file not examined with the exact limitation. Do not silently skip large delivery plans, specs, ledgers or source files because a single response is too large.
 
-Inspect every plan/objective/ledger/spec, workflow, module/package, manifest/permission/resource, native/build file and test. For each test, record what it asserts, whether it can actually fail, whether it is a stub or real integration, and whether the shipped app constructs/reaches the tested component.
+Inspect every plan/objective/ledger/spec, workflow, module/package, manifest/permission/resource, native/build file, dependency manifest/lockfile and test. Record dependency versions and licenses; identify other repositories, Spaces, services and endpoints referenced by code/config, and inspect them only through an available authorized connector—otherwise mark them not examined. For each test, record what it asserts, whether it can actually fail, whether it is a stub or real integration, and whether the shipped app constructs/reaches the tested component.
 
 ### 3. Verify CI and production wiring
 
