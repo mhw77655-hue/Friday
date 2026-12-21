@@ -44,7 +44,7 @@ class GitHubCredentialStore(context: Context) {
             .takeIf(::isPlausibleToken)
     }.getOrNull() }
 
-    fun isConfigured(): Boolean = read() != null
+    fun isConfigured(): Boolean = runCatching { read() != null }.getOrDefault(false)
 
     fun clear() {
         synchronized(credentialLock) {
