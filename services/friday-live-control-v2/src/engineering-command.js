@@ -410,7 +410,7 @@ function validateClaudeGitHubArguments(operation, args, argumentKeys) {
       if (Object.hasOwn(args, "start_line")) {
         number("start_line", 1_000_000);
         number("end_line", 1_000_000);
-        if (args.end_line < args.start_line || args.end_line - args.start_line > 500) {
+        if (args.end_line < args.start_line || args.end_line - args.start_line >= 500) {
           throw new Error("engineering_command_arguments_invalid");
         }
       }
