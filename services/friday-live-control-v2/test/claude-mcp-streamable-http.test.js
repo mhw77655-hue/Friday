@@ -37,9 +37,9 @@ test("real CLAUDE MCP server initializes and lists tools over Streamable HTTP", 
     try {
       const body = await readBody(request);
       await transport.handleRequest(request, response, body);
-    } catch {
-      if (!response.headersSent) response.writeHead(500);
-      response.end();
+    } catch (error) {
+      if (!response.headersSent) response.writeHead(500, { "content-type": "text/plain; charset=utf-8" });
+      response.end(String(error?.stack || error));
     }
   });
 
