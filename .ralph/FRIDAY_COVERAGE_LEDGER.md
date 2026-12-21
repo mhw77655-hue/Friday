@@ -36,7 +36,7 @@
 These are indicators, not diagnosed root causes:
 
 - Network, battery, Shizuku, microphone permission, speech-recognition service, voice host and inference runtime reported ready in the snapshot.
-- Model runtime reported `MODEL_READY` / `SERVICE_READY`, with one active model and the native inference library present.
+- The inspection snapshot reported `MODEL_READY` / `SERVICE_READY`, with one active model and the native inference library present; however, the separate app capability response reports `runtime_availability_verified=false`. Treat this as an unresolved evidence mismatch, not proof of runtime health.
 - Snapshot counters: 144 general events, 15 failures, 115 voice-turn events and 13 STT failures. Last STT failure code: `PLATFORM_RECOGNIZER_ERROR`.
 - Voice-turn stage counters include 8 empty recognition results, 5 final transcripts, 4 accepted turns, 7 TTS starts/completions and 4 delivered replies.
 - These counters require the full diagnostics/failure/event surfaces to be inspected before attributing a cause. No raw transcripts or failure messages were exposed by the snapshot.
