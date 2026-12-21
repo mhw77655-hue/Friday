@@ -102,6 +102,19 @@ These are indicators, not diagnosed root causes:
 - These counters require the full diagnostics/failure/event surfaces to be inspected before attributing a cause. No raw transcripts or failure messages were exposed by the snapshot.
 - The command queue reported 0 pending, 1,904 completed, 0 quarantined, and ledger integrity `VERIFIED`.
 
+## Expanded GitHub/repository inventory
+
+- Recursive Git tree for baseline `main=f76a0fb2691575b0096259492c15f3cb9f031407`: **1,816 tree entries, 1,482 tracked blobs**, not truncated. Top-level blob counts: mobile 1,148; vault 69; docs 58; tools 38; .ralph 24; services 20; .github 18; runtime 15; research 11; remaining files across other roots. Extension counts include 1,118 Kotlin files, 176 Markdown, 43 Python, 24 JSON, 17 YAML, 13 JavaScript, 11 XML and 8 shell scripts. This is a file inventory, not a content audit.
+- GitHub repository metadata: default branch `main`, repository size 234,673 KB, not archived/disabled; GitHub API returned no license object (license/SPDX therefore not established).
+- Branch inventory: **536 branches** across six pages. Every branch name and head SHA was saved to `.ralph/audit/branches-20261221.tsv` on this audit branch. Branches have been inventoried, but their individual diffs/ancestry/PR linkage have not been examined.
+- Pull-request inventory: 477 PR records across five pages (latest page contains #534 down through older PRs). Open PRs seen in those pages: 14 (10 + 0 + 2 + 2 + 0). Only PRs #523, #529–#534 and selected earlier PRs are examined in detail; all remaining PR diffs, comments and reviews are not examined.
+- Issue inventory: the all-state Issues API returned at least five pages of 100 items; page 6 was not yet checked. Page 1 includes recent PR-linked issues and issue #505, while pages 2–4 were also enumerated. Issue comment bodies and all standalone issue histories are not examined.
+- Published releases: **89** records returned on page 1; page 2 empty. Release assets/metadata were inventoried but not all artifacts/signatures were verified. Latest listed published release tag is `friday-v1.0.1178` (2026-12-07), which is older than the currently installed phone version 1.0.1516; the phone may have received an unpublished/sideloaded signed candidate. Do not infer its provenance from the tag list.
+- Workflow definitions: `.github/workflows` contains **17 YAML workflows**. Names and blob SHAs were enumerated; only `build.yml`, `release.yml`, `friday-live-control-v2.yml` and `extract-arabic-textbook.yml` have been examined in this continuation. The remaining 13 definitions and complete recent run histories remain not examined.
+- Current exact-head run #50767534706: source inventory, embedded runtime preparation, six JVM shards, aggregate JUnit (2,643 tests; 0 failures/errors/skips) and debug-apk have passed. Instrumented phone twin remains in progress.
+- PR #534 exact-head run #50769959730: source audit, embedded runtime preparation, six JVM shards and aggregate JVM evidence have passed; debug APK and instrumented phone twin remain in progress.
+- The full 536-branch name/SHA listing is in the adjacent TSV evidence file. It is not a substitute for reviewing each branch's changes or stale/deleted work.
+
 ## Coverage ledger
 
 Legend: **FOUND** = existence verified; **EXAMINED** = evidence reviewed to the stated extent; **NOT EXAMINED** = no complete evidence yet. Partial review is explicitly labelled.
