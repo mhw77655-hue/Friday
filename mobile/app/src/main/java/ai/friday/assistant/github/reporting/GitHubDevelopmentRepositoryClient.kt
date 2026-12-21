@@ -1544,7 +1544,7 @@ class GitHubDevelopmentRepositoryClient(
             }
             val raw = output.toString("UTF-8")
             val redacted = SECRET_PATTERN.replace(raw, "[REDACTED]")
-            val lines = redacted.split('\n')
+            val lines = redacted.trimEnd('\n').split('\n')
             val actualEnd = minOf(endLine, lines.size)
             val selected = if (startLine > lines.size) "" else
                 lines.subList(startLine - 1, actualEnd).joinToString("\n")
