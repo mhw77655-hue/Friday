@@ -367,7 +367,11 @@ async function executeWorkflowEngineeringCommand(deviceId, operation, commandArg
 }
 
 function engineeringAuthorization(operation, actor = "CHATGPT") {
-  if (actor === "CLAUDE") return "CLAUDE_COMPANION_CONSENT";
+  if (actor === "CLAUDE") {
+    return CLAUDE_MCP_READ_ONLY_OPERATIONS.has(operation)
+      ? "CLAUDE_COMPANION_READ_GRANT"
+      : "CLAUDE_COMPANION_MUTATION_GRANT";
+  }
   if (READ_ONLY_ENGINEERING_OPERATIONS.has(operation)) return "LIVE_CONTROL_SESSION";
   if (operation === "ui.snapshot" || operation === "ui.act" || operation === "ui.enable_accessibility" || operation.startsWith("ui.second_screen.")) return "ENGINEERING_CONTROL_AND_FRIDAY_PACKAGE_SCOPE";
   if (operation === "builder.kick") return "ENGINEERING_CONTROL_AND_BUILDER_READINESS";
@@ -454,7 +458,9 @@ function createMcpServer({ actor = "CHATGPT" } = {}) {
   });
 
   mcp.registerTool("friday_device_intelligence_scan", {
-    description: "Run a complete owner-authorized installed-package scan using Android's dedicated device.packages.scan and device.packages.page operations, retrieve all bounded pages, and classify system packages in the cloud. Requires Friday to be connected and the existing standing engineering-control grant. This is read-only: it never disables, uninstalls, or changes packages. Package metadata alone is not used to claim CPU/RAM usage or that an app is safe to remove.",
+    description: isClaude
+      ? "Run a bounded read-only installed-package inventory through Claude's separate Friday device-inspection grant. It never disables, uninstalls or changes packages."
+      : "Run a complete owner-authorized installed-package scan using Android's dedicated device.packages.scan and device.packages.page operations, retrieve all bounded pages, and classify system packages in the cloud. Requires Friday to be connected and the existing standing engineering-control grant. This is read-only: it never disables, uninstalls, or changes packages. Package metadata alone is not used to claim CPU/RAM usage or that an app is safe to remove.",
     inputSchema: {},
     _meta: { securitySchemes: [{ type: "oauth2", scopes: ["openid", "email", "offline_access"] }] }
   }, async () => {
