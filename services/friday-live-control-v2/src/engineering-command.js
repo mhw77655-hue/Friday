@@ -154,7 +154,7 @@ const CLAUDE_GITHUB_ARGUMENT_CONTRACTS = Object.freeze({
   }),
   "claude.github.read_file": Object.freeze({
     required: Object.freeze(["path"]), optional: Object.freeze(["ref"]),
-    limits: Object.freeze({ path: 500, ref: 120, content: 48 * 1024 })
+    limits: Object.freeze({ path: 500, ref: 120 })
   }),
   "claude.github.read_commit": Object.freeze({
     required: Object.freeze(["sha"]), optional: Object.freeze([]), limits: Object.freeze({ sha: 40 })
