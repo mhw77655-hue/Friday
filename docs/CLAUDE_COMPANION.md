@@ -8,9 +8,9 @@ The Friday Android app adds a **Claude Companion** screen with:
 - an independent master permission for Claude companion operations;
 - a user-selected Obsidian vault tree using Android's Storage Access Framework;
 - independent Obsidian read and write grants;
-- a GitHub importer that finds public repository `SKILL.md` files and stores their instructions inside Friday's private app storage.
+- a GitHub importer that installs public `SKILL.md` files from a repository, a folder link or a single-file link and stores their instructions inside Friday's private app storage.
 
-The skill importer is intentionally not a generic repository runner. It imports at most ten `SKILL.md` files per repository, each bounded to 24 KiB. It does not install or execute scripts, binaries, GitHub Actions, MCP servers, dependencies, or arbitrary source code. Private repositories and repositories with truncated Git trees are rejected.
+The skill importer is intentionally not a generic repository runner. It imports at most ten `SKILL.md` files per import, each bounded to 24 KiB. It does not install or execute scripts, binaries, GitHub Actions, MCP servers, dependencies, or arbitrary source code. Private repositories and repositories with truncated Git trees are rejected.
 
 ## Claude connector
 
