@@ -290,3 +290,81 @@ Legend: **FOUND** = existence verified; **EXAMINED** = evidence reviewed to the 
 8. Only after the signed update is installed, resume the separate one-file business-operator skill task and its phone tests.
 
 **Do not mark this ledger complete until every supported page, file, test, workflow, artifact metadata record and permitted phone surface is examined or explicitly marked not examined with a reason.**
+
+## 2026-12-22 live reconciliation — continuation
+
+This section supersedes older live-state values above where the exact source/revision is newer. Historical entries are retained as dated evidence, not current truth.
+
+### Current repository and PR evidence
+
+- Current main SHA observed: `0b79f77d0b89bbcbe1c7abcf989bd692e6ca180d`.
+- PR #540 is open/draft, base main, current head `510d135fa94f16eaee1b5366f04d6d46eb603fb2`, 11 changed files. It adds duplicate-import prevention, bounded stale-partial cleanup, aggregate-only app storage accounting, and CI runtime size instrumentation. It remains unmerged.
+- Earlier PR #540 run #50919502041 passed, but it tested older head `aa68f34a65e21731d6203c788e0c4355516c8d6d`; it is not evidence for the current head.
+- Current exact-head run #50926628680 is in progress on `510d135f...`. The latest source audit, six JVM shards and runtime preparation are still running; no final conclusion is established yet.
+- PR #523 remains open/draft, current API head `42cfd452aba840d99093894b35237de34ad9af3e`, mergeable=false. Its body contains stale candidate-head/run references. Do not merge it. The explicit under-counting gate remains unresolved until current source and memory accounting are independently proven.
+- Issue #501 remains open and records Stage 1 first-neural-response as active. Its 2026-12-19 live-memory figures are historical; refresh before use.
+
+### Current physical phone evidence
+
+- Live phone remains connected and snapshot fresh.
+- Installed package: `ai.friday.assistant`, versionName `1.0.1586`, versionCode `2586`, source revision `1ebd2dad98c6048010a3131dd045d860634641d5`.
+- This installed source is older than current main `0b79f77d...`.
+- Latest snapshot reports inference service `SERVICE_READY`, backend `aarch64.asm.nano`, zero active models, bootstrap `WAITING_FOR_HOST_CAPACITY`, and model runtime `degraded`.
+- Latest model status reports only provider `HEURISTIC`; no resident or reasoning handle is loaded. HEURISTIC is not neural generation.
+- Three GGUF files remain: one catalog model and two imported files. Imported file sizes total about 1.667 GB; catalog plus imported total about 2.064 GB. A 396.7 MB imported model has the same size and 12-character SHA-256 prefix as the catalog model, but full digest identity has not been established. Do not delete it.
+- Latest available storage snapshots were 4,224,942,080 bytes and then 4,100,493,312 bytes. These are time-separated whole-volume observations, not a folder-level attribution.
+- Voice telemetry: 13 STT failures, 8 empty recognition results, 5 final transcripts, 4 accepted turns and 4 delivered replies. End-to-end voice quality is not established.
+- Diagnostics show one classified ModelManager `RESOURCE_EXHAUSTION` failure and five process exits classified `NATIVE_CRASH`: four OmniRoute and one voice. Native tombstones/backtraces were not retrieved; causes remain unexamined.
+
+### Memory admission evidence — do not weaken the reserve
+
+- Current source `.ralph/FRIDAY_BRAIN_OUTCOME_BRIEF.md` fixes the Stage 1 order: pinned Qwen3 0.6B resident model, isolated inference service, verified AArch64 worker, then physical demand-paging/memory measurements. It explicitly preserves the 1,536 MiB Android reserve and 512 MiB worker allowance; HEURISTIC is emergency fallback only.
+- Current `NanoSymbioticPolicy.kt` uses the maximum of 1,536 MiB, 20% of physical RAM, Android low-memory threshold + 512 MiB, and adaptive/learned reserves; the worker allowance is separate.
+- `NanoSymbioticPolicyTest` explicitly denies the 396.7 MB Qwen3 model at 1,860 MiB and 2,322 MiB available on the 7,397 MiB handset. The source comments record prior system-app kills with a smaller reserve. This is a deliberate fail-closed policy, not a proven defect.
+- No model-load attempt was made during the current inspection. The prior snapshot reported thermal level 2 and 10% battery/not charging; current snapshot does not expose a valid battery/thermal reading. Treat those prior values as historical.
+
+### Builder and objective state
+
+- Live `builder.status`: zero eligible no-additional-payment Builder resources, planning `WAITING_FOR_CLOUD_RESOURCE`, execution `BLOCKED`, blocker `no_cloud_builder_resource_available`; worker scheduled but inactive.
+- `cloud_execution_authorized=false`, `local_execution_authorized=false`. No Builder task was dispatched.
+- The phone objective ledger reports seven objectives: A–E `UNASSESSED`, F–G `REASSESSMENT_REQUIRED`; overall state `OBJECTIVE_ASSESSMENTS_QUEUED_AWAITING_DECOMPOSITION`.
+- Free-resource rate-limit/retry exhaustion remains in the task ledger. The current evidence does not establish a new cloud resource or a working local source-synthesis path.
+
+### Release identity and publication boundary
+
+- Release workflow run [50793451257](https://github.com/mhw77655-hue/Friday/actions/runs/50793451257) completed successfully for source `1ebd2dad98c6048010a3131dd045d860634641d5`; versionCode `2586`.
+- It preserved artifact `friday-signed-release-1586` (~184.4 MB artifact archive). Logs identify it as a production-signed candidate with verified signature/certificate, commit metadata and checksum.
+- The candidate was not published. The default workflow keeps publication owner-dispatched; its special one-time auto-publish path rejected the build because Android product source changed after the approved Live Control recovery source.
+- No new signed release has been produced for PR #540. Do not publish a release or bypass the established signing workflow without the owner's explicit authorization.
+
+### Storage size measurement correction
+
+- CI artifact `friday-omniroute-android-runtime` (~351.8 MB) is an outer preparation archive containing JNI libraries for both ABIs, Node headers and the 125 MB compressed Android asset `omniroute-runtime.zip`. It is not a measured uncompressed extracted-runtime size.
+- Debug APK artifact was 268,683,978 bytes (~256.2 MiB) and included emulator x86_64 support; production packaging is configured ARM64-only. Do not use the debug artifact size as production installed size.
+- PR #540 now adds build-time reporting of uncompressed staged runtime, node_modules, largest files and ABI/header sizes. The measurement is pending the current runtime-preparation job.
+- No device-side `storage_usage` result from the new inspector exists yet; the phone is still running versionCode 2586 from the older source.
+
+### Coverage update and remaining gaps
+
+| Area | Current status | Evidence / remaining gap |
+|---|---|---|
+| Main and PR #540 | FOUND / PARTIAL | Current main and PR head recorded; current exact-head CI pending. |
+| PR #523 / issue #501 | FOUND / PARTIAL | State/head and issue body read; full branch diff, fresh CI and memory under-count proof not complete. |
+| Phone identity/model state | FOUND / PARTIAL | Fresh snapshot/status; no neural generation or new storage breakdown. |
+| Voice diagnostics | FOUND / PARTIAL | Aggregate counts; native traces and real spoken acceptance not examined. |
+| Builder/objectives | FOUND / PARTIAL | Live status read; no free Builder resource, no task execution. |
+| Release pipeline | FOUND / PARTIAL | Signed candidate artifact metadata/logs read; no PR #540 release or install. |
+| OmniRoute runtime size | FOUND / PARTIAL | 125 MB compressed asset and 351.8 MB outer archive; uncompressed staging pending. |
+| Full repository inventory | NOT COMPLETE | Existing historical counts are retained; current main has moved. Branch diffs, every PR/comment/review, all runs/logs/artifacts and full source/test reachability remain incomplete. |
+| Artifact ZIP contents | NOT EXAMINED | Current GitHub connector returns artifact metadata; no supported artifact ZIP content reader was used. |
+| Memory content, other-app packages, UI actions | NOT EXAMINED | Not requested; separate owner grants remain required. |
+| Full delivery-plan historical log | PARTIAL | Core sections and current sections 49–51 read; historical sections 14–48.25.52 not read line-by-line in this continuation. |
+| Other plans/specs | PARTIAL | Brain brief, vision, continuous directive, Claude inspection objective and repository facts read; remaining 46-plan/spec candidate set not all read. |
+
+### Next execution order
+
+1. Finish and inspect exact-head PR #540 CI; repair any real failure and rerun on the latest SHA.
+2. Capture uncompressed OmniRoute staging sizes from CI and use them to identify only proven removable payloads.
+3. After PR #540's CI passes, keep it unmerged until code review and exact storage accounting semantics are accepted; then produce a signed candidate through the existing workflow and install only in-place when authorized.
+4. Resume the brain Stage 1 path without weakening reserves: reconcile PR #523's current head/base and memory accounting, then implement bounded-RAM GGUF-to-native conversion, verify its digest, run the real QEMU llama.cpp golden, and measure on the physical RMX3472.
+5. Do not claim the full project audit, phone acceptance, neural response, voice acceptance, Builder readiness or storage reduction until the corresponding production-path evidence exists.
