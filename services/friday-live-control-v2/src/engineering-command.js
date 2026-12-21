@@ -85,6 +85,117 @@ export const ENGINEERING_ARGUMENT_CONTRACTS_V4 = Object.freeze({
   ...ENGINEERING_ARGUMENT_CONTRACTS, ...CLAUDE_COMPANION_ARGUMENT_CONTRACTS
 });
 
+export const CLAUDE_FRIDAY_OPERATION_MAP = Object.freeze({
+  "claude.friday.tasks.list": "tasks.list",
+  "claude.friday.models.status": "models.status",
+  "claude.friday.models.set_active_provider": "models.set_active_provider",
+  "claude.friday.models.load_model": "models.load_model",
+  "claude.friday.models.unload_model": "models.unload_model",
+  "claude.friday.models.refresh_health": "models.refresh_health",
+  "claude.friday.runtime.status": "runtime.status",
+  "claude.friday.diagnostics.status": "diagnostics.status",
+  "claude.friday.diagnostics.failures": "diagnostics.failures",
+  "claude.friday.diagnostics.trace": "diagnostics.trace",
+  "claude.friday.diagnostics.process_exits": "diagnostics.process_exits",
+  "claude.friday.events.observe": "events.observe",
+  "claude.friday.memory.query": "memory.query",
+  "claude.friday.memory.history": "memory.history",
+  "claude.friday.memory.add_fact": "memory.add_fact",
+  "claude.friday.ui.snapshot": "ui.snapshot",
+  "claude.friday.ui.act": "ui.act",
+  "claude.friday.device.packages.scan": "device.packages.scan",
+  "claude.friday.device.packages.page": "device.packages.page",
+  "claude.friday.system.graph": "system.graph",
+  "claude.friday.objectives.status": "objectives.status",
+  "claude.friday.builder.status": "builder.status",
+  "claude.friday.builder.kick": "builder.kick",
+  "claude.friday.runtime.refresh_inventory": "runtime.refresh_inventory"
+});
+export const CLAUDE_FRIDAY_OPERATIONS = new Set(Object.keys(CLAUDE_FRIDAY_OPERATION_MAP));
+
+export const CLAUDE_GITHUB_OPERATIONS = new Set([
+  "claude.github.status", "claude.github.tree", "claude.github.read_file",
+  "claude.github.read_commit", "claude.github.issues.list", "claude.github.issues.read",
+  "claude.github.pulls.list", "claude.github.pulls.read", "claude.github.actions.runs",
+  "claude.github.actions.jobs", "claude.github.actions.logs", "claude.github.candidate.create"
+]);
+
+export const CLAUDE_MCP_OPERATIONS = new Set([
+  ...CLAUDE_COMPANION_OPERATIONS, ...CLAUDE_FRIDAY_OPERATIONS, ...CLAUDE_GITHUB_OPERATIONS
+]);
+export const CLAUDE_MCP_READ_ONLY_OPERATIONS = new Set([
+  ...CLAUDE_COMPANION_READ_ONLY_OPERATIONS,
+  "claude.friday.tasks.list", "claude.friday.models.status", "claude.friday.runtime.status",
+  "claude.friday.diagnostics.status", "claude.friday.diagnostics.failures",
+  "claude.friday.diagnostics.trace", "claude.friday.diagnostics.process_exits",
+  "claude.friday.events.observe", "claude.friday.memory.query", "claude.friday.memory.history",
+  "claude.friday.ui.snapshot", "claude.friday.device.packages.scan",
+  "claude.friday.device.packages.page", "claude.friday.system.graph",
+  "claude.friday.objectives.status", "claude.friday.builder.status",
+  "claude.github.status", "claude.github.tree", "claude.github.read_file",
+  "claude.github.read_commit", "claude.github.issues.list", "claude.github.issues.read",
+  "claude.github.pulls.list", "claude.github.pulls.read", "claude.github.actions.runs",
+  "claude.github.actions.jobs", "claude.github.actions.logs"
+]);
+
+const CLAUDE_FRIDAY_ARGUMENT_CONTRACTS = Object.freeze(Object.fromEntries(
+  Object.entries(CLAUDE_FRIDAY_OPERATION_MAP).map(([operation, mapped]) => [
+    operation,
+    ENGINEERING_ARGUMENT_CONTRACTS[mapped] || Object.freeze({
+      required: Object.freeze([]), optional: Object.freeze([])
+    })
+  ])
+));
+const CLAUDE_GITHUB_ARGUMENT_CONTRACTS = Object.freeze({
+  "claude.github.status": Object.freeze({ required: Object.freeze([]), optional: Object.freeze([]) }),
+  "claude.github.tree": Object.freeze({
+    required: Object.freeze([]), optional: Object.freeze(["ref", "path", "limit"]),
+    limits: Object.freeze({ ref: 120, path: 500, limit: Object.freeze([1, 100]) })
+  }),
+  "claude.github.read_file": Object.freeze({
+    required: Object.freeze(["path"]), optional: Object.freeze(["ref"]),
+    limits: Object.freeze({ path: 500, ref: 120, content: 48 * 1024 })
+  }),
+  "claude.github.read_commit": Object.freeze({
+    required: Object.freeze(["sha"]), optional: Object.freeze([]), limits: Object.freeze({ sha: 40 })
+  }),
+  "claude.github.issues.list": Object.freeze({
+    required: Object.freeze([]), optional: Object.freeze(["state", "limit"]),
+    limits: Object.freeze({ state: 10, limit: Object.freeze([1, 20]) })
+  }),
+  "claude.github.issues.read": Object.freeze({
+    required: Object.freeze(["number"]), optional: Object.freeze([]), limits: Object.freeze({ number: 2000000 })
+  }),
+  "claude.github.pulls.list": Object.freeze({
+    required: Object.freeze([]), optional: Object.freeze(["state", "limit"]),
+    limits: Object.freeze({ state: 10, limit: Object.freeze([1, 30]) })
+  }),
+  "claude.github.pulls.read": Object.freeze({
+    required: Object.freeze(["number"]), optional: Object.freeze([]), limits: Object.freeze({ number: 2000000 })
+  }),
+  "claude.github.actions.runs": Object.freeze({
+    required: Object.freeze([]), optional: Object.freeze(["head_sha", "status", "limit"]),
+    limits: Object.freeze({ head_sha: 40, status: 20, limit: Object.freeze([1, 20]) })
+  }),
+  "claude.github.actions.jobs": Object.freeze({
+    required: Object.freeze(["run_id"]), optional: Object.freeze([]), limits: Object.freeze({ run_id: 9007199254740991 })
+  }),
+  "claude.github.actions.logs": Object.freeze({
+    required: Object.freeze(["job_id"]), optional: Object.freeze([]), limits: Object.freeze({ job_id: 9007199254740991 })
+  }),
+  "claude.github.candidate.create": Object.freeze({
+    required: Object.freeze(["task_id", "title", "body", "changes"]),
+    optional: Object.freeze(["base_branch", "allow_workflow_changes"]),
+    limits: Object.freeze({ task_id: 80, title: 160, body: 8000, files: 12, file_content: 24 * 1024, total_bytes: 36 * 1024 })
+  })
+});
+export const CLAUDE_MCP_ARGUMENT_CONTRACTS = Object.freeze({
+  ...ENGINEERING_ARGUMENT_CONTRACTS_V4,
+  ...CLAUDE_FRIDAY_ARGUMENT_CONTRACTS,
+  ...CLAUDE_GITHUB_ARGUMENT_CONTRACTS
+});
+
+
 const engineeringManifestPayload = JSON.stringify({
   manifest_version: 3,
   command_schema: "friday-engineering-command-v2",
@@ -105,6 +216,17 @@ const claudeCompanionManifestPayload = JSON.stringify({
 });
 export const CLAUDE_COMPANION_MANIFEST_HASH = createHash("sha256")
   .update(claudeCompanionManifestPayload)
+  .digest("hex");
+
+const claudeMcpManifestPayload = JSON.stringify({
+  manifest_version: 5,
+  command_schema: "friday-engineering-command-v2",
+  operations: [...CLAUDE_MCP_OPERATIONS].sort(),
+  read_only: [...CLAUDE_MCP_READ_ONLY_OPERATIONS].sort(),
+  argument_contracts: CLAUDE_MCP_ARGUMENT_CONTRACTS
+});
+export const CLAUDE_MCP_MANIFEST_HASH = createHash("sha256")
+  .update(claudeMcpManifestPayload)
   .digest("hex");
 
 function usesV3Manifest(operation, args) {
