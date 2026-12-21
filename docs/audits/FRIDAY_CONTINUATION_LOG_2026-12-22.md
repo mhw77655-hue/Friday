@@ -143,3 +143,20 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 - All six JVM shards and aggregate JVM evidence have passed.
 - Whole-repository source audit and OmniRoute runtime-preparation jobs remain in progress at last check.
 - No debug APK, disposable phone twin, signed release, or physical installation is yet verified for this head.
+
+## Step 16 — Verify live Claude MCP traffic and find the logging defect
+
+- Railway project/environment/service were inspected read-only. Latest production deployment `32df71fe-dd53-46c1-9c67-c93bc8dc81b7` is `SUCCESS`, commit `0b79f77d...`; environment status reports one replica online, zero deployment failures and zero health warnings in the inspected 24-hour window.
+- Before the diagnostic deployment, Railway HTTP logs show 102 POST responses with HTTP 401 for `/claude/mcp` between 20:00Z and 21:10:13Z.
+- After deployment, the same endpoint shows 22 HTTP 200, 2 HTTP 202, 5 HTTP 400 and 3 HTTP 401 responses. The protected-resource metadata endpoint returned HTTP 200 once in the post-deploy window.
+- The server emits `claude_mcp_request` audit events only after `ownerOnly` succeeds. Railway recorded 29 such events after deployment. Thus the owner OAuth check is being passed for 29 Claude MCP requests. The edge logs do not include MCP JSON-RPC method bodies, so the exact per-request initialize/tools/list/tool-call split cannot be inferred from HTTP status alone.
+- Repository integration test `claude-mcp-streamable-http.test.js` asserts initialize, initialized notification, tools/list, and the exact seven expected tool names. This test is now included in main, but the earlier PR #530 CI run predates its addition.
+- Found the rejection diagnostic log formatting defect: `console.warn(message, object)` caused Railway to retain the message but drop the object fields. No reason code/audience/issuer/client-id-presence values were visible in the queried log rows.
+
+## Step 17 — Fix and test the diagnostic log format
+
+- Created PR #541, draft, with no Android changes: [PR #541](https://github.com/mhw77655-hue/Friday/pull/541).
+- Added `formatOwnerRejectionLog` to serialize the existing privacy-safe projection as one JSON string; server now logs only that single string.
+- Added a test proving the JSON line includes event, reason code, aud, iss and client-id presence while excluding client ID value, email, subject and token material.
+- Service workflow run [#50928557160](https://github.com/mhw77655-hue/Friday/actions/runs/50928557160) passed; log confirms test 60 passed and 64 total tests passed, zero failures.
+- Full repository build run #50928557091 remains in progress at last check. PR #541 is not merged and no Railway deployment of the log-format fix has happened yet.
