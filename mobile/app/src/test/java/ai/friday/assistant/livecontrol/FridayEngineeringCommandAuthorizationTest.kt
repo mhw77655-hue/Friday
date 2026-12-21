@@ -97,6 +97,29 @@ class FridayEngineeringCommandAuthorizationTest {
     }
 
     @Test
+    fun acceptsUpdatedClaudeManifestForPaginatedWorkflowInventoryOnly() {
+        val v5 = "1236ce6699a3ced122ea1e3fcd400359a63602dde105abc3aa3b6956a4b8baca"
+        val inventory = org.json.JSONObject().put("resource", "job_steps").put("job_id", 88L)
+        assertTrue(
+            FridayEngineeringCommandBridge.isManifestHashAllowedForCommand(
+                v5, "claude.github.inventory", inventory
+            )
+        )
+        assertTrue(
+            FridayEngineeringCommandBridge.isManifestHashAllowedForCommand(
+                v5, "claude.github.actions.logs",
+                org.json.JSONObject().put("job_id", 88L).put("start_line", 1).put("end_line", 200)
+            )
+        )
+        assertFalse(
+            FridayEngineeringCommandBridge.isManifestHashAllowedForCommand(
+                "8b20ec6e2e82402b7b6d104bef3c0f5e6d44ffde784e63d03ef66c076bbdf59b",
+                "claude.github.inventory", inventory
+            )
+        )
+    }
+
+    @Test
     fun acceptsLegacyAndCurrentManifestDuringSafeRollout() {
         assertTrue(
             FridayEngineeringCommandBridge.isCurrentManifestHash(
