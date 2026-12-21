@@ -19,7 +19,7 @@ internal data class FridayStorageUsageSnapshot(
     val appCodeBytes: Long?,
     val appDataBytes: Long?,
     val appCacheBytes: Long?,
-    val privateFilesBytes: Long,
+    val filesDirBytes: Long,
     val modelVaultBytes: Long,
     val importedModelBytes: Long,
     val modelPartialBytes: Long,
@@ -28,16 +28,24 @@ internal data class FridayStorageUsageSnapshot(
     val developmentBytes: Long,
     val databaseBytes: Long,
     val sharedPreferencesBytes: Long,
+    val noBackupFilesBytes: Long,
+    val omniRouteRuntimeBytes: Long,
+    val omniRouteDataBytes: Long,
+    val omniRouteHomeBytes: Long,
+    val omniRouteStagingBytes: Long,
+    val omniRouteRuntimeStateBytes: Long,
     val cacheDirectoryBytes: Long,
+    val omniRouteTempBytes: Long,
+    val omniRouteV8CacheBytes: Long,
     val externalAppFilesBytes: Long,
-    val otherPrivateFilesBytes: Long,
+    val otherFilesDirBytes: Long,
     val scanTruncated: Boolean
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("app_code_bytes", appCodeBytes ?: JSONObject.NULL)
         .put("app_data_bytes", appDataBytes ?: JSONObject.NULL)
         .put("app_cache_bytes", appCacheBytes ?: JSONObject.NULL)
-        .put("private_files_bytes", privateFilesBytes)
+        .put("files_dir_bytes", filesDirBytes)
         .put("model_vault_bytes", modelVaultBytes)
         .put("imported_model_bytes", importedModelBytes)
         .put("model_partial_bytes", modelPartialBytes)
@@ -46,9 +54,17 @@ internal data class FridayStorageUsageSnapshot(
         .put("development_bytes", developmentBytes)
         .put("database_bytes", databaseBytes)
         .put("shared_preferences_bytes", sharedPreferencesBytes)
+        .put("no_backup_files_bytes", noBackupFilesBytes)
+        .put("omniroute_runtime_bytes", omniRouteRuntimeBytes)
+        .put("omniroute_data_bytes", omniRouteDataBytes)
+        .put("omniroute_home_bytes", omniRouteHomeBytes)
+        .put("omniroute_staging_bytes", omniRouteStagingBytes)
+        .put("omniroute_runtime_state_bytes", omniRouteRuntimeStateBytes)
         .put("cache_directory_bytes", cacheDirectoryBytes)
+        .put("omniroute_temp_bytes", omniRouteTempBytes)
+        .put("omniroute_v8_cache_bytes", omniRouteV8CacheBytes)
         .put("external_app_files_bytes", externalAppFilesBytes)
-        .put("other_private_files_bytes", otherPrivateFilesBytes)
+        .put("other_files_dir_bytes", otherFilesDirBytes)
         .put("scan_truncated", scanTruncated)
         .put("totals_are_overlapping_not_additive", true)
         .put("semantics", "aggregate_bytes_only_no_paths_or_filenames")
@@ -60,7 +76,7 @@ internal object FridayStorageUsageInspector {
 
     fun capture(context: Context): FridayStorageUsageSnapshot {
         val files = context.filesDir
-        val private = scanDirectory(files)
+        val filesDir = scanDirectory(files)
         val models = scanDirectory(File(files, "models"))
         val importedRoot = File(files, "models/imported")
         val imported = scanDirectory(importedRoot)
@@ -70,20 +86,31 @@ internal object FridayStorageUsageInspector {
         val development = scanDirectory(File(files, "friday-development"))
         val databases = scanDirectory(File(context.applicationInfo.dataDir, "databases"))
         val preferences = scanDirectory(File(context.applicationInfo.dataDir, "shared_prefs"))
-        val cache = scanDirectory(context.cacheDir)
+        val noBackupRoot = context.noBackupFilesDir
+        val noBackup = scanDirectory(noBackupRoot)
+        val omniRuntime = scanDirectory(File(noBackupRoot, "omniroute-runtime"))
+        val omniData = scanDirectory(File(noBackupRoot, "omniroute-data"))
+        val omniHome = scanDirectory(File(noBackupRoot, "omniroute-home"))
+        val omniStaging = scanDirectory(File(noBackupRoot, "omniroute-runtime-staging"))
+        val omniState = scanMatchingFiles(noBackupRoot) { it.name == "omniroute-runtime-state.json" }
+        val cacheRoot = context.cacheDir
+        val cache = scanDirectory(cacheRoot)
+        val omniTemp = scanDirectory(File(cacheRoot, "omniroute-tmp"))
+        val omniV8Cache = scanDirectory(File(cacheRoot, "omniroute-v8-cache"))
         val external = context.getExternalFilesDir(null)?.let(::scanDirectory) ?: ScanResult(0L, false)
         val accounted = listOf(models, voice, diagnostics, development).sumOf { it.bytes }
-        val other = (private.bytes - accounted).coerceAtLeast(0L)
+        val other = (filesDir.bytes - accounted).coerceAtLeast(0L)
         val stats = queryPackageStats(context)
         val truncated = listOf(
-            private, models, imported, partial, voice, diagnostics, development,
-            databases, preferences, cache, external
+            filesDir, models, imported, partial, voice, diagnostics, development,
+            databases, preferences, noBackup, omniRuntime, omniData, omniHome,
+            omniStaging, omniState, cache, omniTemp, omniV8Cache, external
         ).any { it.truncated }
         return FridayStorageUsageSnapshot(
             appCodeBytes = stats?.appBytes,
             appDataBytes = stats?.dataBytes,
             appCacheBytes = stats?.cacheBytes,
-            privateFilesBytes = private.bytes,
+            filesDirBytes = filesDir.bytes,
             modelVaultBytes = models.bytes,
             importedModelBytes = imported.bytes,
             modelPartialBytes = partial.bytes,
@@ -92,9 +119,17 @@ internal object FridayStorageUsageInspector {
             developmentBytes = development.bytes,
             databaseBytes = databases.bytes,
             sharedPreferencesBytes = preferences.bytes,
+            noBackupFilesBytes = noBackup.bytes,
+            omniRouteRuntimeBytes = omniRuntime.bytes,
+            omniRouteDataBytes = omniData.bytes,
+            omniRouteHomeBytes = omniHome.bytes,
+            omniRouteStagingBytes = omniStaging.bytes,
+            omniRouteRuntimeStateBytes = omniState.bytes,
             cacheDirectoryBytes = cache.bytes,
+            omniRouteTempBytes = omniTemp.bytes,
+            omniRouteV8CacheBytes = omniV8Cache.bytes,
             externalAppFilesBytes = external.bytes,
-            otherPrivateFilesBytes = other,
+            otherFilesDirBytes = other,
             scanTruncated = truncated
         )
     }
