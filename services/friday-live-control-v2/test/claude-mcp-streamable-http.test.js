@@ -71,19 +71,22 @@ test("real CLAUDE MCP server initializes and lists tools over Streamable HTTP", 
     const initialized = await readRpcResponse(initializeResponse);
     assert.equal(initialized.result.serverInfo.name, "friday-claude-companion");
 
+    const protocolVersion = initialized.result.protocolVersion;
     const notificationResponse = await fetch(endpoint, {
       method: "POST",
-      headers: { ...headers, "mcp-protocol-version": "2025-03-26" },
+      headers: { ...headers, "mcp-protocol-version": protocolVersion },
       body: JSON.stringify({
         jsonrpc: "2.0",
         method: "notifications/initialized"
       })
     });
-    assert.ok([200, 202, 204].includes(notificationResponse.status));
+    const notificationBody = await notificationResponse.text();
+    assert.ok([200, 202, 204].includes(notificationResponse.status),
+      `notifications/initialized returned HTTP ${notificationResponse.status}: ${notificationBody}`);
 
     const toolsResponse = await fetch(endpoint, {
       method: "POST",
-      headers: { ...headers, "mcp-protocol-version": "2025-03-26" },
+      headers: { ...headers, "mcp-protocol-version": protocolVersion },
       body: JSON.stringify({
         jsonrpc: "2.0",
         id: 2,
