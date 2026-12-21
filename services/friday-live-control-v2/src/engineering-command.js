@@ -221,9 +221,10 @@ export const CLAUDE_COMPANION_MANIFEST_HASH = createHash("sha256")
 const claudeMcpManifestPayload = JSON.stringify({
   manifest_version: 5,
   command_schema: "friday-engineering-command-v2",
+  parent_manifest_hash: CLAUDE_COMPANION_MANIFEST_HASH,
   operations: [...CLAUDE_MCP_OPERATIONS].sort(),
   read_only: [...CLAUDE_MCP_READ_ONLY_OPERATIONS].sort(),
-  argument_contracts: CLAUDE_MCP_ARGUMENT_CONTRACTS
+  argument_contract_version: "claude_mcp_arguments_v1"
 });
 export const CLAUDE_MCP_MANIFEST_HASH = createHash("sha256")
   .update(claudeMcpManifestPayload)
