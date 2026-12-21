@@ -35,6 +35,8 @@ internal class ClaudeCompanionStore(context: Context) {
     fun setGitHubReadEnabled(value: Boolean) { check(prefs.edit().putBoolean("github_read", value).commit()) }
     fun isGitHubWriteEnabled() = prefs.getBoolean("github_write", false)
     fun setGitHubWriteEnabled(value: Boolean) { check(prefs.edit().putBoolean("github_write", value).commit()) }
+    fun isGitHubWorkflowWriteEnabled() = prefs.getBoolean("github_workflow_write", false)
+    fun setGitHubWorkflowWriteEnabled(value: Boolean) { check(prefs.edit().putBoolean("github_workflow_write", value).commit()) }
     fun isFridayMemoryReadEnabled() = prefs.getBoolean("friday_memory_read", false)
     fun setFridayMemoryReadEnabled(value: Boolean) { check(prefs.edit().putBoolean("friday_memory_read", value).commit()) }
     fun isFridayMemoryWriteEnabled() = prefs.getBoolean("friday_memory_write", false)
