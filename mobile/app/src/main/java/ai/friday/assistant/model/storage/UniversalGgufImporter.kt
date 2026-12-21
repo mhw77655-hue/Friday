@@ -223,9 +223,11 @@ class UniversalGgufImporter(context: Context) {
             // A repeat import must not create another full-size copy. Registry
             // metadata is only a candidate: verify the existing file's digest
             // and GGUF structure before treating it as the canonical copy.
-            val duplicateImported = installed().firstOrNull { record ->
-                record.bytes == copied && record.sha256.equals(sha, ignoreCase = true)
-            }?.let { record ->
+            val duplicateImported = ModelImportStoragePolicy.matchingImportedCandidates(
+                installed(),
+                sha256 = sha,
+                bytes = copied
+            ).firstNotNullOfOrNull { record ->
                 verifyRegistered(record.id, File(directory, record.fileName))
             }
             if (duplicateImported != null) {
