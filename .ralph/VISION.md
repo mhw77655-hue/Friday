@@ -210,3 +210,8 @@ The complete controlling correction is recorded in the sole active delivery plan
 - Future end-of-year-plan sessions must read .ralph/FRIDAY_DELIVERY_PLAN.md, especially Section 30, before continuing.
 
 This correction supersedes conflicting assistant-authored interpretations and summaries.
+
+
+## 17. Owner correction — Claude is a first-class Friday client — 2026-12-21
+
+Friday remains the single Android app and phone-side authority; it is also the Claude Companion integration. Claude's mobile app connects to Friday over a dedicated remote MCP endpoint and uses Friday's typed, permission-controlled phone capabilities. Claude does not need a direct GitHub connection: Friday uses its existing encrypted GitHub credential to broker access to the Friday repository. The integration must expose the existing Friday control surface and bounded GitHub repository/CI operations under Claude-specific grants, independent from ChatGPT's engineering grant. No separate Android app, Anthropic API key, paid inference path, new vendor or unrestricted shell is permitted. See canonical delivery plan Section 50 for the full architecture and acceptance gates.
