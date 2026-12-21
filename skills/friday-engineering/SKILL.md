@@ -33,8 +33,8 @@ When the owner says **inspect Friday**, **inspect the new connection**, or asks 
 ### 1. Establish the live device truth
 
 - Call `friday_live_status`, `friday_engineering_capabilities`, `friday_capabilities` and `friday_inspection_snapshot`.
-- Record installed version, versionCode, source revision, snapshot freshness, manifest version/hash, available operations and grant state.
-- Compare the installed revision with the current repository `main` SHA. A stale snapshot or revision mismatch must be called out.
+- Record installed version, versionCode, source revision, snapshot freshness, live MCP manifest version/hash, available operations and grant state.
+- Compare the installed revision with current repository `main`, and compare the live MCP manifest hash/operation list with the expected manifest computed from that same main revision. A stale phone, stale backend or manifest mismatch means the new connection is not fully deployed; call it out and do not claim the new operation is available.
 - Call the read-only phone operations: tasks, objectives, system graph, models/runtime status, diagnostics status/failures/process exits and recent events.
 - Device package inventory requires the separate device-inspection grant. UI snapshots require the Friday UI grant and Android Accessibility. Memory query/history requires its separate memory-read grant and explicit owner intent; do not inspect private memory by default.
 - If a surface is unavailable, mark it **not examined** and state the exact missing permission, tool or connection.
