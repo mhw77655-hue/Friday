@@ -1240,12 +1240,14 @@ class GitHubDevelopmentRepositoryClient(
         state: String = "all",
         headSha: String = "",
         status: String = "",
-        sha: String = ""
+        sha: String = "",
+        jobId: Long = 0L
     ): JSONObject {
         val supported = setOf(
             "branches", "issues", "pulls", "issue_comments", "pull_reviews",
             "pull_review_comments", "releases", "workflows", "workflow_runs",
-            "artifacts", "run_artifacts", "pull_files", "pull_commits", "commit_comments", "commits"
+            "artifacts", "run_artifacts", "pull_files", "pull_commits", "commit_comments",
+            "commits", "run_jobs", "job_steps"
         )
         require(resource in supported && page in 1..10_000 && perPage in 1..20) {
             "GitHub inventory query is invalid."
@@ -1260,7 +1262,10 @@ class GitHubDevelopmentRepositoryClient(
         if (resource in setOf("issue_comments", "pull_reviews", "pull_review_comments", "pull_files", "pull_commits")) {
             require(number in 1..2_000_000) { "GitHub inventory number is invalid." }
         }
-        if (resource == "run_artifacts") require(runId > 0L) { "GitHub inventory run id is invalid." }
+        if (resource in setOf("run_artifacts", "run_jobs")) require(runId > 0L) {
+            "GitHub inventory run id is invalid."
+        }
+        if (resource == "job_steps") require(jobId > 0L) { "GitHub inventory job id is invalid." }
         if (resource == "commit_comments") require(sha.matches(Regex("[0-9a-f]{40}"))) {
             "GitHub inventory commit SHA is invalid."
         }
@@ -1280,6 +1285,8 @@ class GitHubDevelopmentRepositoryClient(
                 (if (status.isBlank()) "" else "&status=${encode(status)}")
             "artifacts" -> "$apiRoot/actions/artifacts?$query"
             "run_artifacts" -> "$apiRoot/actions/runs/$runId/artifacts?$query"
+            "run_jobs" -> "$apiRoot/actions/runs/$runId/jobs?$query"
+            "job_steps" -> "$apiRoot/actions/jobs/$jobId"
             "pull_files" -> "$apiRoot/pulls/$number/files?$query"
             "pull_commits" -> "$apiRoot/pulls/$number/commits?$query"
             "commit_comments" -> "$apiRoot/commits/$sha/comments?$query"
@@ -1287,19 +1294,24 @@ class GitHubDevelopmentRepositoryClient(
             else -> throw IllegalArgumentException("GitHub inventory resource is unsupported.")
         }
         val root = when (resource) {
-            "workflows", "workflow_runs", "artifacts", "run_artifacts" -> getJson(url)
+            "workflows", "workflow_runs", "artifacts", "run_artifacts", "run_jobs", "job_steps" -> getJson(url)
             else -> null
         }
         val arrayKey = when (resource) {
             "workflows" -> "workflows"
             "workflow_runs" -> "workflow_runs"
             "artifacts", "run_artifacts" -> "artifacts"
+            "run_jobs" -> "jobs"
+            "job_steps" -> "steps"
             else -> ""
         }
         val source = if (root != null) root.optJSONArray(arrayKey) ?: JSONArray()
             else getArray(url, "read repository inventory")
         val items = JSONArray()
-        for (index in 0 until minOf(source.length(), perPage)) {
+        val sourceStart = if (resource == "job_steps") (page - 1) * perPage else 0
+        val sourceEnd = if (resource == "job_steps") minOf(source.length(), sourceStart + perPage)
+            else minOf(source.length(), perPage)
+        for (index in sourceStart until sourceEnd) {
             val raw = source.optJSONObject(index) ?: continue
             if (resource == "issues" && raw.has("pull_request")) continue
             val item = JSONObject()
@@ -1387,6 +1399,20 @@ class GitHubDevelopmentRepositoryClient(
                     .put("state", raw.optString("state").take(40))
                     .put("created_at", raw.optString("created_at").take(40))
                     .put("updated_at", raw.optString("updated_at").take(40))
+                "run_jobs" -> item.put("id", raw.optLong("id"))
+                    .put("name", safeRepositoryText(raw.optString("name"), 160))
+                    .put("status", raw.optString("status").take(30))
+                    .put("conclusion", raw.optString("conclusion").take(30))
+                    .put("html_url", raw.optString("html_url").take(500))
+                    .put("started_at", raw.optString("started_at").take(40))
+                    .put("completed_at", raw.optString("completed_at").take(40))
+                    .put("runner_name", safeRepositoryText(raw.optString("runner_name"), 120))
+                "job_steps" -> item.put("number", raw.optInt("number"))
+                    .put("name", safeRepositoryText(raw.optString("name"), 160))
+                    .put("status", raw.optString("status").take(30))
+                    .put("conclusion", raw.optString("conclusion").take(30))
+                    .put("started_at", raw.optString("started_at").take(40))
+                    .put("completed_at", raw.optString("completed_at").take(40))
                 "workflow_runs" -> item.put("id", raw.optLong("id"))
                     .put("name", raw.optString("name").take(180))
                     .put("display_title", safeRepositoryText(raw.optString("display_title"), 180))
@@ -1442,7 +1468,10 @@ class GitHubDevelopmentRepositoryClient(
             }
             items.put(item)
         }
-        val totalCount = root?.optInt("total_count", -1) ?: -1
+        val totalCount = when (resource) {
+            "job_steps" -> source.length()
+            else -> root?.optInt("total_count", -1) ?: -1
+        }
         val hasMore = if (totalCount >= 0) page * perPage < totalCount else source.length() >= perPage
         return JSONObject()
             .put("resource", resource)
@@ -1483,8 +1512,14 @@ class GitHubDevelopmentRepositoryClient(
         return result
     }
 
-    fun readRepositoryWorkflowJobLogs(jobId: Long): JSONObject {
+    fun readRepositoryWorkflowJobLogs(
+        jobId: Long,
+        startLine: Int = 1,
+        endLine: Int = 200
+    ): JSONObject {
         require(jobId > 0) { "GitHub Actions job id is invalid." }
+        require(startLine in 1..1_000_000 && endLine in startLine..1_000_000 &&
+            endLine - startLine < 500) { "GitHub Actions log range is invalid." }
         val response = request(apiRoot + "/actions/jobs/" + jobId + "/logs", "GET", null)
         response.use { result ->
             if (!result.isSuccessful) throw IOException(apiError(result.code, "read workflow job logs"))
@@ -1507,12 +1542,21 @@ class GitHubDevelopmentRepositoryClient(
                 zip.closeEntry()
                 entry = zip.nextEntry
             }
-            val raw = output.toString("UTF-8").takeLast(48 * 1024)
+            val raw = output.toString("UTF-8")
             val redacted = SECRET_PATTERN.replace(raw, "[REDACTED]")
+            val lines = redacted.split('\n')
+            val actualEnd = minOf(endLine, lines.size)
+            val selected = if (startLine > lines.size) "" else
+                lines.subList(startLine - 1, actualEnd).joinToString("\n")
+            require(selected.length <= 48 * 1024) { "GitHub workflow log range exceeds the bounded response size." }
             return JSONObject()
                 .put("job_id", jobId)
-                .put("truncated", raw.length >= 48 * 1024 || total >= 512 * 1024)
-                .put("logs", redacted)
+                .put("start_line", startLine)
+                .put("end_line", if (startLine > lines.size) lines.size else actualEnd)
+                .put("total_lines", lines.size)
+                .put("has_more", actualEnd < lines.size)
+                .put("truncated", total >= 512 * 1024 || actualEnd < lines.size)
+                .put("logs", selected)
         }
     }
 
