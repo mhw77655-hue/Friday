@@ -1051,12 +1051,12 @@ class GitHubDevelopmentRepositoryClient(
     }
 
     /** Bounded recursive tree listing. Paths are repository-relative and remain untrusted content. */
-    fun readRepositoryTree(ref: String = "main", path: String = "", limit: Int = 300): JSONObject {
+    fun readRepositoryTree(ref: String = "main", path: String = "", limit: Int = 80): JSONObject {
         require(ref.matches(Regex("[A-Za-z0-9._/-]{1,120}")) &&
             ref.split('/').none { it.isBlank() || it == "." || it == ".." }) {
             "GitHub ref is invalid."
         }
-        require(limit in 1..500) { "GitHub tree limit is invalid." }
+        require(limit in 1..80) { "GitHub tree limit is invalid." }
         if (path.isNotBlank()) validatePath(path)
         val json = getJson(apiRoot + "/git/trees/" + encode(ref) + "?recursive=1")
         val source = json.optJSONArray("tree") ?: JSONArray()
@@ -1082,8 +1082,8 @@ class GitHubDevelopmentRepositoryClient(
             .put("entries", entries)
     }
 
-    fun listRepositoryIssues(state: String = "open", limit: Int = 30): JSONArray {
-        require(state in setOf("open", "closed", "all") && limit in 1..50) {
+    fun listRepositoryIssues(state: String = "open", limit: Int = 20): JSONArray {
+        require(state in setOf("open", "closed", "all") && limit in 1..20) {
             "GitHub issue query is invalid."
         }
         val source = getArray(apiRoot + "/issues?state=" + encode(state) + "&per_page=" + limit)
@@ -1097,7 +1097,7 @@ class GitHubDevelopmentRepositoryClient(
                 .put("state", issue.optString("state").take(20))
                 .put("html_url", issue.optString("html_url").take(500))
                 .put("updated_at", issue.optString("updated_at").take(40))
-                .put("body", issue.optString("body").take(4000)))
+                .put("body", issue.optString("body").take(1000)))
         }
         return result
     }
@@ -1180,14 +1180,14 @@ class GitHubDevelopmentRepositoryClient(
 
     fun readRepositoryWorkflowJobs(runId: Long): JSONArray {
         require(runId in 1..Long.MAX_VALUE) { "GitHub Actions run id is invalid." }
-        val json = getJson(apiRoot + "/actions/runs/" + runId + "/jobs?per_page=50")
+        val json = getJson(apiRoot + "/actions/runs/" + runId + "/jobs?per_page=8")
         val source = json.optJSONArray("jobs") ?: JSONArray()
         val result = JSONArray()
-        for (index in 0 until minOf(source.length(), 50)) {
+        for (index in 0 until minOf(source.length(), 8)) {
             val job = source.optJSONObject(index) ?: continue
             val steps = JSONArray()
             val sourceSteps = job.optJSONArray("steps") ?: JSONArray()
-            for (stepIndex in 0 until minOf(sourceSteps.length(), 40)) {
+            for (stepIndex in 0 until minOf(sourceSteps.length(), 12)) {
                 val step = sourceSteps.optJSONObject(stepIndex) ?: continue
                 steps.put(JSONObject()
                     .put("name", step.optString("name").take(160))
