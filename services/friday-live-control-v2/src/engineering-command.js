@@ -647,7 +647,8 @@ export function buildEngineeringCommand(
     ',"source_revision":' + quoteEngineeringJsonString(sourceRevision.toLowerCase()) +
     ',"idempotency_key":' + quoteEngineeringJsonString(idempotencyKey) + '}';
   const identitySha256 = createHash("sha256").update(identityPayload).digest("hex");
-  const commandId = "cmd-" + createHash("sha256").update(idempotencyKey).digest("hex").slice(0, 32);
+  const commandIdSeed = actor === "CLAUDE" ? "CLAUDE:" + idempotencyKey : idempotencyKey;
+  const commandId = "cmd-" + createHash("sha256").update(commandIdSeed).digest("hex").slice(0, 32);
   return {
     schema: "friday-engineering-command-v2",
     command_id: commandId,
