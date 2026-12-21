@@ -30,6 +30,48 @@ internal class ClaudeCompanionStore(context: Context) {
     fun setObsidianWriteEnabled(value: Boolean) { check(prefs.edit().putBoolean("obsidian_write", value).commit()) }
     fun isSkillImportEnabled() = prefs.getBoolean("skill_import", false)
     fun setSkillImportEnabled(value: Boolean) { check(prefs.edit().putBoolean("skill_import", value).commit()) }
+
+    fun isGitHubReadEnabled() = prefs.getBoolean("github_read", false)
+    fun setGitHubReadEnabled(value: Boolean) { check(prefs.edit().putBoolean("github_read", value).commit()) }
+    fun isGitHubWriteEnabled() = prefs.getBoolean("github_write", false)
+    fun setGitHubWriteEnabled(value: Boolean) { check(prefs.edit().putBoolean("github_write", value).commit()) }
+    fun isFridayMemoryReadEnabled() = prefs.getBoolean("friday_memory_read", false)
+    fun setFridayMemoryReadEnabled(value: Boolean) { check(prefs.edit().putBoolean("friday_memory_read", value).commit()) }
+    fun isFridayMemoryWriteEnabled() = prefs.getBoolean("friday_memory_write", false)
+    fun setFridayMemoryWriteEnabled(value: Boolean) { check(prefs.edit().putBoolean("friday_memory_write", value).commit()) }
+    fun isFridayUiEnabled() = prefs.getBoolean("friday_ui", false)
+    fun setFridayUiEnabled(value: Boolean) { check(prefs.edit().putBoolean("friday_ui", value).commit()) }
+    fun isFridayDeviceInspectionEnabled() = prefs.getBoolean("friday_device_inspection", false)
+    fun setFridayDeviceInspectionEnabled(value: Boolean) { check(prefs.edit().putBoolean("friday_device_inspection", value).commit()) }
+    fun isFridayModelControlEnabled() = prefs.getBoolean("friday_model_control", false)
+    fun setFridayModelControlEnabled(value: Boolean) { check(prefs.edit().putBoolean("friday_model_control", value).commit()) }
+    fun isFridayBuilderEnabled() = prefs.getBoolean("friday_builder", false)
+    fun setFridayBuilderEnabled(value: Boolean) { check(prefs.edit().putBoolean("friday_builder", value).commit()) }
+
+    fun allows(operation: String, args: JSONObject = JSONObject()): Boolean {
+        if (!isEnabled()) return false
+        return when (operation) {
+            "claude.obsidian.status", "claude.skills.list", "claude.skills.read" -> true
+            "claude.obsidian.list", "claude.obsidian.search", "claude.obsidian.read" -> isObsidianReadEnabled()
+            "claude.obsidian.create", "claude.obsidian.update" -> isObsidianWriteEnabled()
+            "claude.skills.import" -> isSkillImportEnabled()
+            "claude.github.status", "claude.github.tree", "claude.github.read_file",
+            "claude.github.read_commit", "claude.github.issues.list", "claude.github.issues.read",
+            "claude.github.pulls.list", "claude.github.pulls.read", "claude.github.actions.runs",
+            "claude.github.actions.jobs", "claude.github.actions.logs" -> isGitHubReadEnabled()
+            "claude.github.candidate.create" -> isGitHubWriteEnabled()
+            "claude.friday.memory.query", "claude.friday.memory.history" -> isFridayMemoryReadEnabled()
+            "claude.friday.memory.add_fact" -> isFridayMemoryWriteEnabled()
+            "claude.friday.ui.snapshot", "claude.friday.ui.act" -> isFridayUiEnabled()
+            "claude.friday.device.packages.scan", "claude.friday.device.packages.page",
+            "claude.friday.runtime.refresh_inventory" -> isFridayDeviceInspectionEnabled()
+            "claude.friday.models.set_active_provider", "claude.friday.models.load_model",
+            "claude.friday.models.unload_model", "claude.friday.models.refresh_health" -> isFridayModelControlEnabled()
+            "claude.friday.builder.kick" -> isFridayBuilderEnabled()
+            else -> operation.startsWith("claude.friday.")
+        }
+    }
+
     fun vaultTreeUri(): Uri? = prefs.getString("vault_tree_uri", null)?.let(Uri::parse)
     fun saveVaultTreeUri(uri: Uri) { check(prefs.edit().putString("vault_tree_uri", uri.toString()).commit()) }
     fun clearVaultTreeUri() { check(prefs.edit().remove("vault_tree_uri").commit()) }
