@@ -59,3 +59,70 @@ Scope: Claude Companion, Friday's MCP/control bridge, GitHub credential/reposito
 4. Add tests first for OAuth resource discovery, actor isolation, grant enforcement, GitHub URL/path/argument safety, token redaction and candidate-write restrictions.
 5. Update the Companion UI and docs with the Claude DCR connector endpoint and exact permissions.
 6. Run service CI, Android JVM/Gradle/phone-twin CI, deploy the existing service, produce a signed candidate, install only by the existing in-place signed update path, and test the live Claude connector and phone operations. Stop if the signer does not match.
+
+
+## Progress update — 2026-12-21
+
+### Current repository state
+
+- Main HEAD at this update: d0dac870a04d0b52ef92279e9e919a963bd71c85.
+- Latest Android product source commit: 58382f53db5829be3c5699a517e2d78650ef4c01.
+- Latest Friday Live Control service source commit: 7f64ab76f322e523bc2a00cd9ca76fad893bde14.
+- Latest Railway deployment: 3a42aa34-0cd7-4f84-8fe0-7669129a5048, source main commit ff95ac2c16b54ee2997cb7796d202528f6fbfba2, deployment status SUCCESS.
+- Existing ChatGPT /mcp resource remains separate from Claude /claude/mcp.
+
+### Implemented in source
+
+- Dedicated /claude/mcp remote MCP endpoint with actor=CLAUDE, independent from the ChatGPT /mcp endpoint.
+- Claude v5 command manifest with hash 72c248ac55fe5e880775f38ebcf1c5398e374e80d6c59b67d5f2579670478630; 44 typed operations: 9 companion, 23 existing Friday operations, 12 fixed-repository GitHub operations.
+- Actor is included in the signed command identity. Claude command IDs are namespaced to prevent idempotency collisions with ChatGPT.
+- Android-side Claude master switch and independent grants for Obsidian read/write, skill import, Friday memory read/write, UI, device inventory, model control, Builder, GitHub read, candidate PR writes and workflow edits. Defaults are off.
+- Fixed Friday repository GitHub client for metadata, bounded tree/file/commit reads, issues, PRs, Actions runs/jobs/logs and candidate PR creation. GitHub token stays on the phone, uses Android Keystore-backed encryption, and is not returned through MCP.
+- Claude Companion screen now provides a masked fine-grained GitHub token entry, local repository access verification, one-tap import of the Friday Engineering skill, and connector setup instructions. Remote UI access is blocked while a nonempty token is being entered.
+- Candidate PR writes require both GitHub read and write grants; workflow files require the extra workflow-edit grant. Candidate writes are bounded (12 files, 24 KiB per file, 36 KiB total) and cannot merge or publish.
+- Reusable skill added at skills/friday-engineering/SKILL.md.
+- Canonical delivery plan and bundled Android plan copy are synchronized with the owner direction. Docs describe the Claude web connector setup and mobile sync.
+
+### Service verification
+
+- Friday Live Control v2 CI run 50724847556 passed: 58 tests, 0 failures.
+- Railway deployment on current service source completed successfully.
+- Current deployment HTTP verifiers passed:
+  - /health returns 200.
+  - /.well-known/oauth-protected-resource/claude/mcp returns 200 and identifies the Claude resource.
+  - Unauthenticated POST /claude/mcp returns 401 with a challenge pointing to Claude's protected-resource metadata.
+  - Existing /.well-known/oauth-protected-resource remains 200 and identifies /mcp.
+  - Claude resource metadata declares the existing Supabase /auth/v1 authorization server.
+- One initial verifier script failed because it referenced TARGET_URL as a global; corrected script uses Bun.env.TARGET_URL and passed. This was a verifier-script error, not a service failure.
+- Actual Claude OAuth/DCR registration and tool discovery remain NOT RUN. Supabase DCR enablement under Authentication → OAuth Server has not been inspected.
+
+### Android CI and failures
+
+- Current Android build run 50726167900 is QUEUED. Actionlint, debug-apk, JVM shards, source audit, emulator instrumentation, signing and release are not yet verified for the latest source.
+- Earlier build run 50723167372 failed during Kotlin compilation because the Claude actor JSON string was incorrectly escaped. Corrected in FridayEngineeringCommandBridge.kt.
+- Earlier build run 50723642452 failed during Kotlin test compilation because the command identity test string was incorrectly escaped. Corrected in FridayClaudeCompanionCommandPolicyTest.kt.
+- Service CI run 50724646571 caught a stale diagnostics.trace entry in the Claude read-only manifest, causing a v5 hash mismatch. Removed the unsupported operation from the service manifest and Android operation map; service CI run 50724847556 then passed.
+- No failures have been bypassed.
+
+### Phone and end-to-end boundary
+
+- Latest phone inspection still reports version 1.0.1516, versionCode 2516, source revision 8d4d127ff443ea2ead08c17008d1226f9a953bfb.
+- Phone still reports the legacy v4 manifest hash f09c7e777a5147403fcad87f8889c28173655f8970218dd18d70da01cca3d2a3. It does not yet run the Claude v5 code.
+- Phone connection is online. No new APK has been installed.
+- A read-only ui.snapshot attempt failed with shizuku_helper_unavailable. Remote UI automation/install path is therefore not available in this session.
+- GitHub credential presence and effective repository access on the phone are NOT VERIFIED. The new screen can configure and locally verify it after installation.
+- claude.github.status, Claude skills import/list/read, Obsidian, memory, models, UI, device inventory, Builder and GitHub candidate PR checks are NOT RUN on the updated phone.
+- Obsidian SAF access is implemented for Android-exposed folders; private-only Obsidian app storage remains inaccessible without a separate Obsidian-side bridge.
+
+### Release and delivery boundary
+
+- The signed release workflow defaults to publish_release=false. After a successful build it produces a signed candidate artifact but does not publish a GitHub Release automatically.
+- No signed artifact for the latest Android source has been produced yet.
+- The GitHub connector available in this session supports GET-only fetch and does not expose workflow_dispatch or artifact upload. I cannot trigger owner-dispatched publication or install the APK.
+- Never install an unsigned debug APK or uninstall Friday. In-place installation remains pending a signed candidate, owner-dispatched publication through the existing release workflow, and the phone's existing update/install flow.
+
+### No-new-vendor / cost check
+
+- No Anthropic API key, hosted inference, new vendor, new service, or new paid API was added.
+- Existing GitHub, Railway and Supabase services are reused.
+- No secrets or credential values were added to chat, source files, tool arguments or this ledger.
