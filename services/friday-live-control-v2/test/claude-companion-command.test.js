@@ -134,6 +134,6 @@ test("Claude GitHub tree and file reads support bounded pagination and line rang
     path: ".ralph/FRIDAY_DELIVERY_PLAN.md", start_line: 501
   }), /arguments_invalid/);
   assert.throws(() => claudeCommand("claude.github.read_file", {
-    path: ".ralph/FRIDAY_DELIVERY_PLAN.md", start_line: 1, end_line: 502
+    path: ".ralph/FRIDAY_DELIVERY_PLAN.md", start_line: 1, end_line: 501
   }), /arguments_invalid/);
 });
