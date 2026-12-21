@@ -126,7 +126,7 @@ export const CLAUDE_MCP_READ_ONLY_OPERATIONS = new Set([
   ...CLAUDE_COMPANION_READ_ONLY_OPERATIONS,
   "claude.friday.tasks.list", "claude.friday.models.status", "claude.friday.runtime.status",
   "claude.friday.diagnostics.status", "claude.friday.diagnostics.failures",
-  "claude.friday.diagnostics.trace", "claude.friday.diagnostics.process_exits",
+  "claude.friday.diagnostics.process_exits",
   "claude.friday.events.observe", "claude.friday.memory.query", "claude.friday.memory.history",
   "claude.friday.ui.snapshot", "claude.friday.device.packages.scan",
   "claude.friday.device.packages.page", "claude.friday.system.graph",
