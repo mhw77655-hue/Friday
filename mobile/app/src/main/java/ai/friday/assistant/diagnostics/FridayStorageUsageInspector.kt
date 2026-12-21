@@ -137,7 +137,9 @@ internal object FridayStorageUsageInspector {
     internal data class ScanResult(val bytes: Long, val truncated: Boolean)
 
     internal fun scanDirectory(root: File, maxEntries: Int = MAX_ENTRIES, maxDepth: Int = MAX_DEPTH): ScanResult {
-        if (!root.exists() || Files.isSymbolicLink(root.toPath()) || !root.isDirectory) {
+        if (!root.exists() || Files.isSymbolicLink(root.toPath()) ||
+            !Files.isDirectory(root.toPath(), LinkOption.NOFOLLOW_LINKS)
+        ) {
             return ScanResult(0L, false)
         }
         val canonicalRoot = runCatching { root.canonicalFile }.getOrNull() ?: return ScanResult(0L, true)
@@ -148,51 +150,76 @@ internal object FridayStorageUsageInspector {
         var truncated = false
         while (pending.isNotEmpty()) {
             val (directory, depth) = pending.removeLast()
-            val children = directory.listFiles()
-            if (children == null) {
+            val children = runCatching { Files.newDirectoryStream(directory.toPath()) }.getOrElse {
                 truncated = true
                 continue
             }
-            for (child in children) {
-                visited++
-                if (visited > maxEntries) {
-                    truncated = true
-                    return ScanResult(bytes, truncated)
-                }
-                if (Files.isSymbolicLink(child.toPath())) continue
-                val canonical = runCatching { child.canonicalFile }.getOrNull()
-                if (canonical == null) {
-                    truncated = true
-                    continue
-                }
-                if (!canonical.toPath().startsWith(canonicalRoot.toPath())) continue
-                when {
-                    child.isDirectory -> {
-                        if (depth >= maxDepth) truncated = true
-                        else pending.add(child to depth + 1)
+            try {
+                children.use { entries ->
+                    for (entry in entries) {
+                        visited++
+                        if (visited > maxEntries) {
+                            truncated = true
+                            return ScanResult(bytes, truncated)
+                        }
+                        if (Files.isSymbolicLink(entry)) continue
+                        val canonical = runCatching { entry.toFile().canonicalFile }.getOrNull()
+                        if (canonical == null) {
+                            truncated = true
+                            continue
+                        }
+                        if (!canonical.toPath().startsWith(canonicalRoot.toPath())) continue
+                        when {
+                            Files.isDirectory(entry, LinkOption.NOFOLLOW_LINKS) -> {
+                                if (depth >= maxDepth) truncated = true
+                                else pending.add(entry.toFile() to depth + 1)
+                            }
+                            Files.isRegularFile(entry, LinkOption.NOFOLLOW_LINKS) ->
+                                bytes = (bytes + runCatching { Files.size(entry) }.getOrDefault(0L).coerceAtLeast(0L))
+                                    .coerceAtLeast(0L)
+                        }
                     }
-                    child.isFile -> bytes = (bytes + child.length().coerceAtLeast(0L)).coerceAtLeast(0L)
                 }
+            } catch (_: Exception) {
+                truncated = true
             }
         }
         return ScanResult(bytes, truncated)
     }
 
     private fun scanMatchingFiles(root: File, predicate: (File) -> Boolean): ScanResult {
-        if (!root.exists() || Files.isSymbolicLink(root.toPath()) || !root.isDirectory) {
+        if (!root.exists() || Files.isSymbolicLink(root.toPath()) ||
+            !Files.isDirectory(root.toPath(), LinkOption.NOFOLLOW_LINKS)
+        ) {
             return ScanResult(0L, false)
         }
-        val children = root.listFiles() ?: return ScanResult(0L, true)
+        val children = runCatching { Files.newDirectoryStream(root.toPath()) }.getOrNull()
+            ?: return ScanResult(0L, true)
         var bytes = 0L
-        children.take(MAX_ENTRIES).forEach { file ->
-            if (!Files.isSymbolicLink(file.toPath()) &&
-                Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS) &&
-                predicate(file)
-            ) {
-                bytes = (bytes + file.length().coerceAtLeast(0L)).coerceAtLeast(0L)
+        var visited = 0
+        var truncated = false
+        try {
+            children.use { entries ->
+                for (entry in entries) {
+                    visited++
+                    if (visited > MAX_ENTRIES) {
+                        truncated = true
+                        break
+                    }
+                    val file = entry.toFile()
+                    if (!Files.isSymbolicLink(entry) &&
+                        Files.isRegularFile(entry, LinkOption.NOFOLLOW_LINKS) &&
+                        predicate(file)
+                    ) {
+                        bytes = (bytes + runCatching { Files.size(entry) }.getOrDefault(0L).coerceAtLeast(0L))
+                            .coerceAtLeast(0L)
+                    }
+                }
             }
+        } catch (_: Exception) {
+            truncated = true
         }
-        return ScanResult(bytes, children.size > MAX_ENTRIES)
+        return ScanResult(bytes, truncated)
     }
 
     private data class PackageStats(val appBytes: Long, val dataBytes: Long, val cacheBytes: Long)
