@@ -1052,7 +1052,7 @@ websocketServer.on("connection", socket => {
   });
 });
 
-if (process.env.NODE_ENV !== "test") {
+if (process.env.FRIDAY_MCP_TEST_NO_LISTEN !== "1") {
   httpServer.listen(PORT, "0.0.0.0", () => {
     console.log("Friday Live Control v2 listening on port " + PORT);
   });
