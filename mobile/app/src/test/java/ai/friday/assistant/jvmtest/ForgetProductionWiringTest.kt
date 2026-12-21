@@ -267,9 +267,17 @@ class ForgetProductionWiringTest {
                 vector = vector,
                 queue = queue
             )
-            assertFalse(
-                "no plaintext of the forgotten memory anywhere in the corpus",
-                corpus.contains("4471")
+            val residualArtifacts = buildList {
+                if (tracing.traceFile.readText().contains("4471")) add("trace")
+                if (ledger.ledgerFile.readText().contains("4471")) add("provenance-ledger")
+                if (tombstone.tombstoneFile.readText().contains("4471")) add("tombstones")
+                if (graph.allNodes().joinToString("\\n") { "${it.subject} ${it.predicate} ${it.`object`} ${it.source}" }.contains("4471")) add("graph")
+                if (vector.contents().joinToString("\\n").contains("4471")) add("vector-index")
+                if (queue.joinToString("\\n") { it.text }.contains("4471")) add("consolidation-queue")
+            }
+            assertTrue(
+                "forgotten plaintext remains in artifacts: $residualArtifacts",
+                residualArtifacts.isEmpty()
             )
 
             // ── AC4: a later consolidation run must not re-create the fact ──────
