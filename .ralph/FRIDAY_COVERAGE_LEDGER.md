@@ -102,6 +102,14 @@ These are indicators, not diagnosed root causes:
 - These counters require the full diagnostics/failure/event surfaces to be inspected before attributing a cause. No raw transcripts or failure messages were exposed by the snapshot.
 - The command queue reported 0 pending, 1,904 completed, 0 quarantined, and ledger integrity `VERIFIED`.
 
+## New inspection-surface gaps found during PR review
+
+- The phone already implements a bounded, privacy-minimised `diagnostics.trace` operation. It exports operation/component IDs, outcomes, duration, process/thread, validated Friday source locations, up to four Friday stack frames, and optional memory samples; prompts, conversation content, model outputs, exception messages, credentials and personal memory are explicitly excluded. It is in the phone's read-only allowlist, but is **missing from Claude's operation map and Claude v5 manifest**. This prevents Claude from obtaining the strongest existing failure-to-source evidence. Add `claude.friday.diagnostics.trace` as a read-only operation, with the existing bounded `limit` and `process` arguments, then test the independent grant path.
+- Claude's current GitHub job reader is not exhaustive: `readRepositoryWorkflowJobs(runId)` hard-codes `per_page=8`, returns at most 8 jobs and at most 12 steps per job, with no page/continuation metadata. Runs with more jobs/steps are silently incomplete.
+- Claude's current workflow log reader decompresses at most 512 KiB and returns only the last 48 KiB of the concatenated log archive. It has only a `truncated` flag and no line-range cursor; Claude cannot read earlier portions of long logs. The archive is capped at 4 MiB. Add bounded line pagination and explicit archive-limit metadata.
+- Comment and PR patch inventory bodies are truncated to 1,000/2,000 characters without body/patch length or truncation flags. Claude can miss text without knowing it. Add explicit `body_length`/`body_truncated` and `patch_length`/`patch_truncated` metadata, and mark truncated material not examined until retrieved by a supported follow-up read.
+- These gaps are source-confirmed by PR #530 review, not hypothetical. They must be fixed before claiming that Claude can inspect every workflow job, step, log and comment. The current PR's passing tests do not cover these omitted surfaces.
+
 ## Failed service CI triage (seven recent failures)
 
 All seven failed Live Control v2 runs in the latest-100 Actions sample were examined at their failed test job:
