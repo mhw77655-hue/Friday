@@ -337,11 +337,11 @@ function validateClaudeCompanionArguments(operation, args, argumentKeys) {
 
 function safeRepositoryPath(value) {
   if (typeof value !== "string" || value.length < 1 || value.length > 500 ||
-      value.startsWith("/") || value.includes("\\") || value.includes("%") ||
-      /[\\u0000-\\u001f:]/.test(value)) return false;
+      value.startsWith("/") || value.includes("\\") || value.includes("%")) return false;
   const parts = value.split("/");
   return parts.length <= 12 && parts.every(part =>
-    part.length > 0 && part.length <= 120 && part !== "." && part !== ".."
+    part.length > 0 && part.length <= 120 && part !== "." && part !== ".." &&
+    [...part].every(character => character.charCodeAt(0) >= 0x20 && character !== ":")
   );
 }
 
@@ -571,7 +571,7 @@ export function buildEngineeringCommand(
     }
     if (action === "second_screen_type" &&
         (typeof args.text !== "string" || args.text.length < 1 || args.text.length > 200 ||
-         /[^\\x20-\\x7e]/.test(args.text))) {
+         [...args.text].some(character => character.codePointAt(0) < 0x20 || character.codePointAt(0) > 0x7e))) {
       throw new Error("engineering_command_arguments_invalid");
     }
     if (action === "second_screen_key" &&
