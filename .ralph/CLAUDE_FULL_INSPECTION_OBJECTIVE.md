@@ -8,7 +8,7 @@ After the signed Friday update is installed and the owner asks Claude to inspect
 
 ## Required coverage
 
-- Live connection identity: installed version/versionCode/source revision, snapshot freshness, deployed MCP manifest hash/version and operation list, backend deployment revision where exposed, and owner-grant boundaries.
+- Live connection identity: installed version/versionCode/source revision, snapshot freshness, deployed MCP manifest hash/version and operation list, backend deployment revision where exposed, and owner-grant boundaries. Cross-check the runtime-verification flag against model/runtime status; contradictory readiness claims require an end-to-end generation test.
 - Phone read surfaces: tasks, objectives, system graph, model/runtime state, diagnostics, failures, process exits, recent events, and privacy-safe updater state (staged/pending candidate identities, progress, post-install health check and failed-recovery evidence).
 - Repository: size/license/lifecycle metadata; every branch, issue, pull request, issue comment, review, inline review comment, commit comment, release/asset, workflow, recent run/job/log, artifact and repository commit history.
 - Source tree: every directory, module/package, native/build file, manifest, permission, resource, dependency manifest/lockfile, plan, spec, objective/ledger, documentation file and test; record dependency versions/licenses and identify referenced external repositories/services, marking inaccessible dependencies not examined.
