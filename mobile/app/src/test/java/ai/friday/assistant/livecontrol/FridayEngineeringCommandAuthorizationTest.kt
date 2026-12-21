@@ -98,7 +98,7 @@ class FridayEngineeringCommandAuthorizationTest {
 
     @Test
     fun acceptsUpdatedClaudeManifestForPaginatedWorkflowInventoryOnly() {
-        val v5 = "1236ce6699a3ced122ea1e3fcd400359a63602dde105abc3aa3b6956a4b8baca"
+        val v5 = "5a907139171150197a481cf469ec431f38c22e2d1d46a1f0f3d02acf5687e7c8"
         val inventory = org.json.JSONObject().put("resource", "job_steps").put("job_id", 88L)
         assertTrue(
             FridayEngineeringCommandBridge.isManifestHashAllowedForCommand(
@@ -111,9 +111,15 @@ class FridayEngineeringCommandAuthorizationTest {
                 org.json.JSONObject().put("job_id", 88L).put("start_line", 1).put("end_line", 200)
             )
         )
+        assertTrue(
+            FridayEngineeringCommandBridge.isManifestHashAllowedForCommand(
+                v5, "claude.github.actions.artifact_read",
+                org.json.JSONObject().put("artifact_id", 900L).put("path", "summary.txt")
+            )
+        )
         assertFalse(
             FridayEngineeringCommandBridge.isManifestHashAllowedForCommand(
-                "8b20ec6e2e82402b7b6d104bef3c0f5e6d44ffde784e63d03ef66c076bbdf59b",
+                "1236ce6699a3ced122ea1e3fcd400359a63602dde105abc3aa3b6956a4b8baca",
                 "claude.github.inventory", inventory
             )
         )
