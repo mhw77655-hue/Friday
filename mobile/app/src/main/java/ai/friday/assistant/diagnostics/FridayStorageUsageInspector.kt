@@ -156,33 +156,33 @@ internal object FridayStorageUsageInspector {
                 continue
             }
             try {
-                children.use { entries ->
-                    for (entry in entries) {
-                        visited++
-                        if (visited > maxEntries) {
-                            truncated = true
-                            return ScanResult(bytes, truncated)
+                for (entry in children) {
+                    visited++
+                    if (visited > maxEntries) {
+                        truncated = true
+                        return ScanResult(bytes, truncated)
+                    }
+                    if (Files.isSymbolicLink(entry)) continue
+                    val canonical = runCatching { entry.toFile().canonicalFile }.getOrNull()
+                    if (canonical == null) {
+                        truncated = true
+                        continue
+                    }
+                    if (!canonical.toPath().startsWith(canonicalRoot.toPath())) continue
+                    when {
+                        Files.isDirectory(entry, LinkOption.NOFOLLOW_LINKS) -> {
+                            if (depth >= maxDepth) truncated = true
+                            else pending.add(entry.toFile() to depth + 1)
                         }
-                        if (Files.isSymbolicLink(entry)) continue
-                        val canonical = runCatching { entry.toFile().canonicalFile }.getOrNull()
-                        if (canonical == null) {
-                            truncated = true
-                            continue
-                        }
-                        if (!canonical.toPath().startsWith(canonicalRoot.toPath())) continue
-                        when {
-                            Files.isDirectory(entry, LinkOption.NOFOLLOW_LINKS) -> {
-                                if (depth >= maxDepth) truncated = true
-                                else pending.add(entry.toFile() to depth + 1)
-                            }
-                            Files.isRegularFile(entry, LinkOption.NOFOLLOW_LINKS) ->
-                                bytes = (bytes + runCatching { Files.size(entry) }.getOrDefault(0L).coerceAtLeast(0L))
-                                    .coerceAtLeast(0L)
-                        }
+                        Files.isRegularFile(entry, LinkOption.NOFOLLOW_LINKS) ->
+                            bytes = (bytes + runCatching { Files.size(entry) }.getOrDefault(0L).coerceAtLeast(0L))
+                                .coerceAtLeast(0L)
                     }
                 }
             } catch (_: Exception) {
                 truncated = true
+            } finally {
+                runCatching { children.close() }
             }
         }
         return ScanResult(bytes, truncated)
@@ -200,25 +200,25 @@ internal object FridayStorageUsageInspector {
         var visited = 0
         var truncated = false
         try {
-            children.use { entries ->
-                for (entry in entries) {
-                    visited++
-                    if (visited > MAX_ENTRIES) {
-                        truncated = true
-                        break
-                    }
-                    val file = entry.toFile()
-                    if (!Files.isSymbolicLink(entry) &&
-                        Files.isRegularFile(entry, LinkOption.NOFOLLOW_LINKS) &&
-                        predicate(file)
-                    ) {
-                        bytes = (bytes + runCatching { Files.size(entry) }.getOrDefault(0L).coerceAtLeast(0L))
-                            .coerceAtLeast(0L)
-                    }
+            for (entry in children) {
+                visited++
+                if (visited > MAX_ENTRIES) {
+                    truncated = true
+                    break
+                }
+                val file = entry.toFile()
+                if (!Files.isSymbolicLink(entry) &&
+                    Files.isRegularFile(entry, LinkOption.NOFOLLOW_LINKS) &&
+                    predicate(file)
+                ) {
+                    bytes = (bytes + runCatching { Files.size(entry) }.getOrDefault(0L).coerceAtLeast(0L))
+                        .coerceAtLeast(0L)
                 }
             }
         } catch (_: Exception) {
             truncated = true
+        } finally {
+            runCatching { children.close() }
         }
         return ScanResult(bytes, truncated)
     }
