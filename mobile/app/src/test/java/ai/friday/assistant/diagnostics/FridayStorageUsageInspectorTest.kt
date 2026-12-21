@@ -14,7 +14,7 @@ class FridayStorageUsageInspectorTest {
             appCodeBytes = 1L,
             appDataBytes = 2L,
             appCacheBytes = 3L,
-            privateFilesBytes = 4L,
+            filesDirBytes = 4L,
             modelVaultBytes = 5L,
             importedModelBytes = 6L,
             modelPartialBytes = 7L,
@@ -23,13 +23,24 @@ class FridayStorageUsageInspectorTest {
             developmentBytes = 10L,
             databaseBytes = 11L,
             sharedPreferencesBytes = 12L,
+            noBackupFilesBytes = 16L,
+            omniRouteRuntimeBytes = 17L,
+            omniRouteDataBytes = 18L,
+            omniRouteHomeBytes = 19L,
+            omniRouteStagingBytes = 20L,
+            omniRouteRuntimeStateBytes = 21L,
             cacheDirectoryBytes = 13L,
+            omniRouteTempBytes = 22L,
+            omniRouteV8CacheBytes = 23L,
             externalAppFilesBytes = 14L,
-            otherPrivateFilesBytes = 15L,
+            otherFilesDirBytes = 15L,
             scanTruncated = false
         ).toJson()
 
         assertTrue(json.getBoolean("totals_are_overlapping_not_additive"))
+        assertEquals(17L, json.getLong("omniroute_runtime_bytes"))
+        assertEquals(16L, json.getLong("no_backup_files_bytes"))
+        assertEquals(22L, json.getLong("omniroute_temp_bytes"))
         assertEquals("aggregate_bytes_only_no_paths_or_filenames", json.getString("semantics"))
     }
 
