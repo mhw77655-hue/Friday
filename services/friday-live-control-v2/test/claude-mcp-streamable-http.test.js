@@ -5,9 +5,17 @@ import { once } from "node:events";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 
 // Import the real production factory without opening its production listener.
+// Restore process environment immediately so sibling tests and child services
+// do not inherit the test-only startup mode or state path.
+const previousNodeEnv = process.env.NODE_ENV;
+const previousStatePath = process.env.FRIDAY_STATE_PATH;
 process.env.NODE_ENV = "test";
 process.env.FRIDAY_STATE_PATH = `/tmp/friday-claude-mcp-layer-test-state-${process.pid}.json`;
 const { createMcpServer } = await import("../src/server.js");
+if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
+else process.env.NODE_ENV = previousNodeEnv;
+if (previousStatePath === undefined) delete process.env.FRIDAY_STATE_PATH;
+else process.env.FRIDAY_STATE_PATH = previousStatePath;
 
 async function readBody(request) {
   const chunks = [];
