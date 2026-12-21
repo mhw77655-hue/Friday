@@ -105,7 +105,8 @@ internal object ClaudeCompanionPolicy {
             "claude.obsidian.create", "claude.obsidian.update" -> grants.obsidianWrite
             "claude.skills.import" -> grants.skillImport
             "claude.github.status", "claude.github.tree", "claude.github.read_file",
-            "claude.github.read_commit", "claude.github.issues.list", "claude.github.issues.read",
+            "claude.github.read_commit", "claude.github.inventory",
+            "claude.github.issues.list", "claude.github.issues.read",
             "claude.github.pulls.list", "claude.github.pulls.read", "claude.github.actions.runs",
             "claude.github.actions.jobs", "claude.github.actions.logs" -> grants.githubRead
             "claude.github.candidate.create" -> grants.githubRead && grants.githubWrite &&

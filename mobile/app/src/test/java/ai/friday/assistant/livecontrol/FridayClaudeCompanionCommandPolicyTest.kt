@@ -1,6 +1,7 @@
 package ai.friday.assistant.livecontrol
 
 import org.json.JSONObject
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -49,8 +50,12 @@ class FridayClaudeCompanionCommandPolicyTest {
     @Test
     fun v5ManifestOnlyAuthorizesClaudeScopedFridayAndGithubOperations() {
         val hash = FridayEngineeringCommandBridge.CLAUDE_COMPANION_MANIFEST_V5_HASH
+        assertEquals("8b20ec6e2e82402b7b6d104bef3c0f5e6d44ffde784e63d03ef66c076bbdf59b", hash)
         assertTrue(FridayEngineeringCommandBridge.isManifestHashAllowedForCommand(
             hash, "claude.github.read_file", JSONObject().put("path", "CLAUDE.md")
+        ))
+        assertTrue(FridayEngineeringCommandBridge.isManifestHashAllowedForCommand(
+            hash, "claude.github.inventory", JSONObject().put("resource", "branches")
         ))
         assertTrue(FridayEngineeringCommandBridge.isManifestHashAllowedForCommand(
             hash, "claude.github.candidate.create", JSONObject()

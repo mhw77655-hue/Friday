@@ -106,6 +106,9 @@ class ClaudeCompanionPolicyTest {
         val master = ClaudeCompanionGrantSnapshot(enabled = true)
         assertTrue(ClaudeCompanionPolicy.allows(master, "claude.friday.objectives.status"))
         assertFalse(ClaudeCompanionPolicy.allows(master, "claude.github.read_file", JSONObject().put("path", "CLAUDE.md")))
+        assertFalse(ClaudeCompanionPolicy.allows(
+            master, "claude.github.inventory", JSONObject().put("resource", "branches")
+        ))
         assertFalse(ClaudeCompanionPolicy.allows(master, "claude.friday.memory.query"))
         assertFalse(ClaudeCompanionPolicy.allows(master, "claude.friday.ui.act"))
         assertFalse(ClaudeCompanionPolicy.allows(master, "claude.friday.builder.kick"))
@@ -120,6 +123,9 @@ class ClaudeCompanionPolicyTest {
             builder = true
         )
         assertTrue(ClaudeCompanionPolicy.allows(granted, "claude.github.read_file", JSONObject().put("path", "CLAUDE.md")))
+        assertTrue(ClaudeCompanionPolicy.allows(
+            granted, "claude.github.inventory", JSONObject().put("resource", "branches")
+        ))
         assertTrue(ClaudeCompanionPolicy.allows(granted, "claude.friday.memory.query"))
         assertTrue(ClaudeCompanionPolicy.allows(granted, "claude.friday.memory.add_fact"))
         assertTrue(ClaudeCompanionPolicy.allows(granted, "claude.friday.ui.snapshot"))

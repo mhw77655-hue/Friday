@@ -60,11 +60,11 @@ object TombstoneFingerprint {
  * exact-carrier queries used by the live engine's write-back guard.
  *
  * Storage is a local JSON-Lines file, appended + flushed (grow-only, like the
- * ledger and trace store). Because only hashes are written, a byte scan of the
- * tombstone file itself can never surface the forgotten plaintext — the file
- * can be included in the forget byte-scan corpus without polluting it. The only
- * rewrite ever performed is [remember], an explicit user action; automatic runs
- * never touch history.
+ * ledger and trace store). Only fingerprints and a numeric timestamp are written.
+ * Tests must inspect the typed fields: a raw substring scan can falsely match
+ * digits in [forgottenAt] when the forgotten plaintext is short and numeric.
+ * The only rewrite ever performed is [remember], an explicit user action;
+ * automatic runs never touch history.
  */
 interface TombstoneStore {
     val enabled: Boolean
@@ -86,7 +86,7 @@ interface TombstoneStore {
     /** Number of tombstone records persisted. */
     fun count(): Long
 
-    /** The local file backing this registry (byte-scan surface). */
+    /** The local JSON-Lines file backing this registry (fingerprint metadata only). */
     val tombstoneFile: File?
 }
 
