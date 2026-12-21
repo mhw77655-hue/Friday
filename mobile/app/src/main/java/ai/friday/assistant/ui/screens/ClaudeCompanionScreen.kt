@@ -229,7 +229,15 @@ fun ClaudeCompanionScreen() {
                     title = "Allow Claude to inspect and operate Friday's UI",
                     detail = "Requires Android accessibility to be enabled separately. Actions remain scoped to Friday's package.",
                     checked = fridayUiEnabled,
-                    onChange = { store.setFridayUiEnabled(it); fridayUiEnabled = it }
+                    enabled = !(showGitHubTokenEntry && githubTokenInput.isNotBlank()),
+                    onChange = {
+                        if (it && showGitHubTokenEntry && githubTokenInput.isNotBlank()) {
+                            message = "Save the GitHub token and close the token field before enabling remote UI access."
+                        } else {
+                            store.setFridayUiEnabled(it)
+                            fridayUiEnabled = it
+                        }
+                    }
                 )
                 PermissionSwitch(
                     title = "Allow Claude to inspect device packages",
@@ -272,6 +280,13 @@ fun ClaudeCompanionScreen() {
                     ) { Text(if (showGitHubTokenEntry) "Hide token entry" else "Replace GitHub token") }
                 }
                 if (showGitHubTokenEntry) {
+                    if (fridayUiEnabled) {
+                        Text(
+                            "Turn off Friday UI access before entering or replacing a GitHub token. This prevents remote UI inspection while a secret is being typed.",
+                            style = FridayType.Label,
+                            color = FridayColors.TextSecondary
+                        )
+                    }
                     OutlinedTextField(
                         value = githubTokenInput,
                         onValueChange = { githubTokenInput = it },
@@ -279,11 +294,12 @@ fun ClaudeCompanionScreen() {
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrect = false),
+                        enabled = !fridayUiEnabled,
                         modifier = Modifier.fillMaxWidth()
                     )
                     Button(
                         onClick = { saveGitHubCredential() },
-                        enabled = githubTokenInput.isNotBlank() && !githubCredentialBusy,
+                        enabled = githubTokenInput.isNotBlank() && !githubCredentialBusy && !fridayUiEnabled,
                         modifier = Modifier.fillMaxWidth()
                     ) { Text(if (githubCredentialBusy) "Saving securely…" else "Save token on this phone") }
                 }
@@ -408,6 +424,7 @@ private fun PermissionSwitch(
     title: String,
     detail: String,
     checked: Boolean,
+    enabled: Boolean = true,
     onChange: (Boolean) -> Unit
 ) {
     Row(
@@ -419,6 +436,6 @@ private fun PermissionSwitch(
             Text(title, style = FridayType.Body, color = FridayColors.TextPrimary)
             Text(detail, style = FridayType.Label, color = FridayColors.TextSecondary)
         }
-        Switch(checked = checked, onCheckedChange = onChange)
+        Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
     }
 }
