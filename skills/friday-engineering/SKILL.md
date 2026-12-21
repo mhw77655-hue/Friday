@@ -41,14 +41,16 @@ When the owner says **inspect Friday**, **inspect the new connection**, or asks 
 
 ### 2. Exhaust the repository inventory
 
-Use `claude.github.inventory` through `friday_engineering_command`. It is read-only and uses the existing GitHub read grant.
+Use `claude.github.status` and `claude.github.inventory` through `friday_engineering_command`. The inventory is read-only and uses the existing GitHub read grant.
+
+The `claude.github.status` result includes repository size, license/SPDX identifier, default branch, lifecycle timestamps, language/topics and the existing credential's pull/push/admin capability. Record these before drawing conclusions about repository size, licensing or history.
 
 Supported `resource` values:
 - `branches`
 - `issues` and `pulls` (use `state: "all"` to include open and closed)
 - `issue_comments`, `pull_reviews`, `pull_review_comments`, `commit_comments`
 - `releases`, `workflows`, `workflow_runs`, `artifacts`, `run_artifacts`
-- `pull_files`, `pull_commits`
+- `pull_files`, `pull_commits`, `commit_comments`, `commits` (full repository commit history)
 
 Use `page` and `per_page` and continue until `has_more=false`. For array endpoints without a total count, request subsequent pages until one returns no items. Iterate comments and reviews for every relevant issue and PR; do not assume the issue/PR summary contains the discussion. Enumerate all releases and artifacts, including their workflow-run/head-SHA metadata.
 
@@ -128,7 +130,7 @@ All GitHub operations are fixed to mhw77655-hue/Friday. Use these operations thr
 - claude.github.tree (paginated with page/limit)
 - claude.github.read_file (bounded file or paired start_line/end_line chunks)
 - claude.github.read_commit
-- claude.github.inventory (paginated branches/issues/PRs/comments/reviews/releases/workflows/runs/artifacts/PR files/commits)
+- claude.github.inventory (paginated branches/issues/PRs/comments/reviews/releases/workflows/runs/artifacts/PR files/commits/full commit history)
 - claude.github.issues.list
 - claude.github.issues.read
 - claude.github.pulls.list
@@ -145,7 +147,7 @@ Candidate PR creation requires both the GitHub read and GitHub write owner grant
 1. Read the current main commit and delivery plan.
 2. Use claude.github.tree with page/limit to enumerate the complete repository tree; continue until no page remains.
 3. Use claude.github.read_file for exact files; read large files with paired start_line/end_line chunks until complete. Use claude.github.read_commit for diffs.
-4. Use claude.github.inventory with state=all and pagination to enumerate branches, issues, PRs, every discussion/review comment, releases, workflows, runs and artifacts. Iterate comments/reviews for each issue/PR.
+4. Use claude.github.inventory with state=all and pagination to enumerate branches, issues, PRs, every discussion/review comment, releases, workflows, runs, artifacts and the complete repository commit history. Iterate comments/reviews for each issue/PR.
 5. Use claude.github.actions.runs filtered by head_sha when possible, then jobs and logs for exact failures; inventory artifacts for each relevant run.
 6. Read test assertions before trusting a green result. Check whether the production app constructs the tested component.
 7. Implement the smallest justified change and add a regression test for every discovered bug.
