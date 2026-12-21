@@ -19,18 +19,28 @@ internal object ClaudeGitHubOperations {
             require(store.isEnabled()) { "claude_companion_disabled" }
             require(store.allows(operation, args)) { "claude_permission_denied" }
             val token = GitHubCredentialStore(context).read()
-                ?: throw IllegalStateException("github_credential_not_configured")
-            val client = GitHubDevelopmentRepositoryClient(token)
+            if (token == null && operation == "claude.github.status") {
+                return@withContext JSONObject()
+                    .put("repository", "mhw77655-hue/Friday")
+                    .put("credential_configured", false)
+                    .put("read_access_verified", false)
+                    .put("write_access_reported", false)
+            }
+            val client = GitHubDevelopmentRepositoryClient(
+                token ?: throw IllegalStateException("github_credential_not_configured")
+            )
 
             when (operation) {
                 "claude.github.status" -> {
                     val metadata = client.readRepositoryMetadata()
-                    val verification = client.verifyDevelopmentAccess()
+                    val verification = runCatching { client.verifyDevelopmentAccess() }
+                        .getOrElse { "canonical_plan_read_not_verified" }
                     JSONObject()
                         .put("repository", metadata.optString("full_name", "mhw77655-hue/Friday"))
                         .put("private", metadata.optBoolean("private", false))
                         .put("default_branch", metadata.optString("default_branch", ""))
                         .put("permissions", metadata.optJSONObject("permissions") ?: JSONObject())
+                        .put("credential_configured", true)
                         .put("read_access_verified", true)
                         .put("write_access_reported", metadata.optJSONObject("permissions")?.optBoolean("push", false) ?: false)
                         .put("verification", verification)
