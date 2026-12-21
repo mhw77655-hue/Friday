@@ -35,6 +35,18 @@ class ModelImportStoragePolicyTest {
     }
 
     @Test
+    fun pinnedCatalogDedupRequiresExactExpectedSizeAndFullSha256() {
+        val asset = OfflineModelCatalog.resident
+        val digest = requireNotNull(asset.sha256)
+        val bytes = requireNotNull(asset.expectedBytes)
+
+        assertTrue(ModelImportStoragePolicy.matchesPinnedAsset(asset, digest, bytes))
+        assertTrue(!ModelImportStoragePolicy.matchesPinnedAsset(asset, digest, bytes + 1L))
+        assertTrue(!ModelImportStoragePolicy.matchesPinnedAsset(asset, "b".repeat(64), bytes))
+        assertTrue(!ModelImportStoragePolicy.matchesPinnedAsset(asset, "invalid", bytes))
+    }
+
+    @Test
     fun invalidDigestAndNonPositiveSizeNeverMatch() {
         val records = listOf(record("model", "a".repeat(64), 100L))
         assertTrue(ModelImportStoragePolicy.matchingImportedCandidates(records, "not-a-digest", 100L).isEmpty())
