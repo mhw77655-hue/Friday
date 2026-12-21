@@ -51,6 +51,57 @@ class FridayUpdateStateInstrumentedTest {
     }
 
     @Test
+    fun updaterInspectionSnapshotExposesBoundedMetadataWithoutPrivatePathsOrUrls() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val store = FridayUpdateStateStore(context)
+        store.clearStaged()
+        store.clearPendingHealthCheck()
+        store.clearFailedRecoveryEvidence()
+        store.clearProgress()
+        val staging = File(context.noBackupFilesDir, "friday-update-staging").apply { mkdirs() }
+        val apk = File(staging, "inspection-candidate.apk").apply { writeBytes(byteArrayOf(1, 2, 3, 4)) }
+        val release = FridayUpdateClient.Release(
+            packageId = context.packageName,
+            versionCode = 4242L,
+            versionName = "1.0.4242",
+            sourceCommit = "a".repeat(40),
+            certificateSha256 = "B".repeat(64),
+            apkSha256 = "c".repeat(64),
+            apkUrl = "https://example.invalid/private-candidate.apk"
+        )
+        try {
+            assertTrue(store.saveStaged(FridayUpdateClient.Result.Staged(release, apk)))
+            store.recordProgress("staged")
+            store.recordStatus("Inspection candidate staged.")
+            val snapshot = store.inspectionSnapshot()
+            val candidate = snapshot.getJSONObject("staged_candidate")
+            assertEquals("Inspection candidate staged.", snapshot.getString("status"))
+            assertTrue(candidate.getBoolean("available"))
+            assertEquals(4242L, candidate.getLong("version_code"))
+            assertEquals("1.0.4242", candidate.getString("version_name"))
+            assertEquals("a".repeat(40), candidate.getString("source_commit"))
+            assertEquals(4L, candidate.getLong("apk_size_bytes"))
+            assertTrue(candidate.getBoolean("apk_file_present"))
+            assertEquals("staged", snapshot.getJSONObject("progress").getString("phase"))
+            assertFalse(snapshot.getBoolean("pending_health_check"))
+            assertFalse(snapshot.getBoolean("failed_recovery_evidence"))
+            assertTrue(snapshot.getBoolean("staging_is_app_private"))
+            assertFalse(candidate.has("apk_path"))
+            assertFalse(candidate.has("apk_url"))
+            assertFalse(snapshot.toString().contains(apk.canonicalPath))
+            assertFalse(snapshot.toString().contains(release.apkUrl))
+
+            assertTrue(store.recordPendingHealthCheck(release))
+            assertTrue(store.inspectionSnapshot().getBoolean("pending_health_check"))
+        } finally {
+            store.clearStaged()
+            store.clearPendingHealthCheck()
+            store.clearFailedRecoveryEvidence()
+            store.clearProgress()
+        }
+    }
+
+    @Test
     fun installerRejectsApkOutsidePrivateStagingDirectory() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val outside = File(context.cacheDir, "untrusted-friday.apk").apply {
