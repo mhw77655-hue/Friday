@@ -382,3 +382,12 @@ This section supersedes older live-state values above where the exact source/rev
 - PR #540 current head is `510d135fa94f16eaee1b5366f04d6d46eb603fb2`.
 - Exact-head run [#50926628680](https://github.com/mhw77655-hue/Friday/actions/runs/50926628680) is in progress. All six JVM shards and aggregate JVM evidence have passed; whole-repository source audit and OmniRoute runtime-preparation jobs are still running. No final conclusion yet.
 - PR #540 remains draft/unmerged. The new storage scanner and runtime size instrumentation are not yet phone-verified.
+
+### 2026-12-22 Railway / Claude MCP verification and follow-up
+
+- Read-only Railway status: latest production deployment `32df71fe-dd53-46c1-9c67-c93bc8dc81b7` succeeded from main `0b79f77d...`; one replica online, zero health warnings and zero deployment failures in the inspected 24-hour window.
+- HTTP logs from 20:00Z–21:10:13Z show 102 HTTP 401 responses for `/claude/mcp` before the diagnostic deployment. After deployment, `/claude/mcp` shows 22 HTTP 200, 2 HTTP 202, 5 HTTP 400 and 3 HTTP 401; protected-resource metadata returned HTTP 200 once.
+- Server audit events named `claude_mcp_request` are emitted only after `ownerOnly` passes. There are 29 such events after deployment, so 29 authenticated Claude MCP requests reached the MCP layer. HTTP logs do not include JSON-RPC bodies; do not claim each individual method/tool name from those edge rows.
+- Main contains `claude-mcp-streamable-http.test.js`, which asserts initialize, initialized notification, tools/list and exactly seven expected tools. The test was added after the earlier PR #530 test run, so that old run does not verify it.
+- Confirmed diagnostic defect: Railway log ingestion drops the second object argument to `console.warn(message, object)`; the queried logs showed the first string only and empty structured attributes.
+- PR #541 adds a single JSON-string log record with the already privacy-safe projection and a redaction test. Service CI run #50928557160 passed: 64 tests, 0 failures, including the new structured-log test. Full repo run #50928557091 still pending; PR #541 remains draft/unmerged, and no new Railway deployment has occurred.
