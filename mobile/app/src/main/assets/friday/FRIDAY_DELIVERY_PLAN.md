@@ -5368,4 +5368,8 @@ This objective extends section 50: Friday remains the only Android app and autho
 6. Verify the Claude master switch blocks subsequent commands when disabled. Verify the GitHub-read grant gates repository reads; all other grants remain independent.
 7. Only after the signed update is installed may the separate Friday business-operator skill objective proceed. It remains a distinct one-file PR and must not be mixed into this engineering/inspection PR.
 
+### Reporting and execution gate
+
+Hold findings while completing Phases 1–4; do not substitute progress narration or a plan for the work. After Phase 4, send one consolidated report in this order: (1) top 10 ranked findings with evidence, impact and cost; (2) coverage ledger summary with found/examined/not examined counts and explicit gaps; (3) the first Phase 5 objective being executed. Then begin Phase 5 immediately without waiting for another prompt.
+
 **Status at this revision:** PR #530 is still in verification; the original Claude screen compilation repair has passed a full PR CI run. The combined inventory/service revision has a passing Live Control v2 service test run, while its Android debug APK and disposable phone-twin gates are still running. The updater-state, repository metadata and full commit-history additions are in stacked PR #533 and are not yet merged or CI-verified. No signed release has been produced or installed. The live phone remains version 1.0.1516 / versionCode 2516 / source revision 8d4d127ff443ea2ead08c17008d1226f9a953bfb. The business skill remains deferred.
