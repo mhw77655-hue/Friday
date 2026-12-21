@@ -1591,7 +1591,7 @@ class GitHubDevelopmentRepositoryClient(
             val actualEnd = minOf(endLine, lines.size)
             val content = if (startLine > lines.size) "" else
                 lines.subList(startLine - 1, actualEnd).joinToString("\n")
-            require(content.length <= MAX_TEXT_RESPONSE_CHARS) {
+            require(content.length <= MAX_ARTIFACT_RESPONSE_CHARS) {
                 "GitHub workflow artifact text range exceeds the bounded response size."
             }
             return JSONObject()
@@ -1934,6 +1934,7 @@ class GitHubDevelopmentRepositoryClient(
         private const val MAX_ARTIFACT_ARCHIVE_BYTES = 8 * 1024 * 1024
         private const val MAX_ARTIFACT_EXPANDED_BYTES = 32 * 1024 * 1024
         private const val MAX_ARTIFACT_TEXT_FILE_BYTES = 512 * 1024
+        private const val MAX_ARTIFACT_RESPONSE_CHARS = 48 * 1024
         private const val MAX_ARTIFACT_ENTRIES = 1_000
         private const val NEOMAS_REA_ARTIFACT_NAME = "friday-rea-neomas"
         private const val NEOMAS_REA_PACKET_ENTRY = "neomas-friday-assimilation.json"
