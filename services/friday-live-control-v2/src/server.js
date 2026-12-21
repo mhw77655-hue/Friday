@@ -7,7 +7,12 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { ENGINEERING_MANIFEST_HASH, LEGACY_ENGINEERING_MANIFEST_HASH, CLAUDE_COMPANION_MANIFEST_HASH, ENGINEERING_OPERATIONS, ENGINEERING_READ_ONLY_OPERATIONS, ENGINEERING_ARGUMENT_CONTRACTS_V4, buildEngineeringCommand, validateEngineeringCommandResult } from "./engineering-command.js";
+import {
+  ENGINEERING_MANIFEST_HASH, LEGACY_ENGINEERING_MANIFEST_HASH, CLAUDE_COMPANION_MANIFEST_HASH,
+  CLAUDE_MCP_MANIFEST_HASH, CLAUDE_MCP_OPERATIONS, CLAUDE_MCP_READ_ONLY_OPERATIONS,
+  CLAUDE_MCP_ARGUMENT_CONTRACTS, ENGINEERING_OPERATIONS, ENGINEERING_READ_ONLY_OPERATIONS,
+  ENGINEERING_ARGUMENT_CONTRACTS_V4, buildEngineeringCommand, validateEngineeringCommandResult
+} from "./engineering-command.js";
 import { validateCapabilityManifestEnvelope } from "./capability-manifest.js";
 import { collectDeviceIntelligence, legacyDevicePackageRequest } from "./device-intelligence-workflow.js";
 import {
@@ -122,10 +127,15 @@ function bearerToken(request) {
   return match?.[1] || null;
 }
 
-function oauthChallenge({ invalid = false } = {}) {
+function oauthChallenge({
+  invalid = false,
+  resourceMetadataPath = "/.well-known/oauth-protected-resource"
+} = {}) {
   const resourceHost = PUBLIC_HOST || "example.supabase.co";
+  const safePath = resourceMetadataPath.startsWith("/.well-known/oauth-protected-resource")
+    ? resourceMetadataPath : "/.well-known/oauth-protected-resource";
   const parameters = [
-    `resource_metadata="https://${resourceHost}/.well-known/oauth-protected-resource"`,
+    `resource_metadata="https://${resourceHost}${safePath}"`,
     'scope="openid email offline_access"'
   ];
   if (invalid) {
@@ -138,18 +148,19 @@ function oauthChallenge({ invalid = false } = {}) {
 async function ownerOnly(request, response, {
   resource = `https://${PUBLIC_HOST}/mcp`,
   requireClientId = true,
-  challenge = true
+  challenge = true,
+  resourceMetadataPath = "/.well-known/oauth-protected-resource"
 } = {}) {
   const token = bearerToken(request);
   if (!token || !supabase) {
-    if (challenge) response.setHeader("www-authenticate", oauthChallenge());
+    if (challenge) response.setHeader("www-authenticate", oauthChallenge({ resourceMetadataPath }));
     sendJson(response, 401, { error: "oauth_required" });
     return null;
   }
   const { data, error } = await supabase.auth.getClaims(token);
   const claims = data?.claims;
   if (error || !claims) {
-    if (challenge) response.setHeader("www-authenticate", oauthChallenge({ invalid: true }));
+    if (challenge) response.setHeader("www-authenticate", oauthChallenge({ invalid: true, resourceMetadataPath }));
     sendJson(response, 401, { error: "invalid_access_token" });
     return null;
   }
@@ -162,7 +173,7 @@ async function ownerOnly(request, response, {
     });
   } catch (validationError) {
     const denied = validationError?.message === "owner_access_denied";
-    if (challenge && !denied) response.setHeader("www-authenticate", oauthChallenge({ invalid: true }));
+    if (challenge && !denied) response.setHeader("www-authenticate", oauthChallenge({ invalid: true, resourceMetadataPath }));
     sendJson(response, denied ? 403 : 401, {
       error: denied ? "owner_access_not_configured_or_denied" : "invalid_access_token"
     });
@@ -313,7 +324,7 @@ function requestEngineeringCommandStatus(deviceId, commandId) {
   });
 }
 
-async function executeWorkflowEngineeringCommand(deviceId, operation, commandArguments) {
+async function executeWorkflowEngineeringCommand(deviceId, operation, commandArguments, actor = null) {
   const connection = connectedDevices.get(deviceId);
   if (!connection || connection.socket.readyState !== 1) {
     throw new Error("Friday disconnected before the device-intelligence workflow could run.");
@@ -324,7 +335,9 @@ async function executeWorkflowEngineeringCommand(deviceId, operation, commandArg
     operation,
     commandArguments,
     "cloud-device-intelligence-" + randomUUID(),
-    sourceRevision
+    sourceRevision,
+    Date.now(),
+    actor
   );
   knownEngineeringCommands.set(command.command_id, command.identity_sha256);
   while (knownEngineeringCommands.size > 256) {
@@ -353,7 +366,8 @@ async function executeWorkflowEngineeringCommand(deviceId, operation, commandArg
   return result.result || {};
 }
 
-function engineeringAuthorization(operation) {
+function engineeringAuthorization(operation, actor = "CHATGPT") {
+  if (actor === "CLAUDE") return "CLAUDE_COMPANION_CONSENT";
   if (READ_ONLY_ENGINEERING_OPERATIONS.has(operation)) return "LIVE_CONTROL_SESSION";
   if (operation === "ui.snapshot" || operation === "ui.act" || operation === "ui.enable_accessibility" || operation.startsWith("ui.second_screen.")) return "ENGINEERING_CONTROL_AND_FRIDAY_PACKAGE_SCOPE";
   if (operation === "builder.kick") return "ENGINEERING_CONTROL_AND_BUILDER_READINESS";
@@ -367,8 +381,13 @@ function activeConnectedDeviceId() {
   ) || null;
 }
 
-function createMcpServer() {
-  const mcp = new McpServer({ name: "friday-live-control-v2", version: "2.0.0" });
+function createMcpServer({ actor = "CHATGPT" } = {}) {
+  const isClaude = actor === "CLAUDE";
+  const operationSet = isClaude ? CLAUDE_MCP_OPERATIONS : ENGINEERING_OPERATIONS;
+  const mcp = new McpServer({
+    name: isClaude ? "friday-claude-companion" : "friday-live-control-v2",
+    version: isClaude ? "5.0.0" : "2.0.0"
+  });
 
   mcp.registerTool("friday_live_status", {
     description: "Read whether the enrolled Friday phone is currently connected and whether its last allowlisted snapshot is fresh. This tool never operates the phone.",
