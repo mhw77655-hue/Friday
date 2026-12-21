@@ -6,10 +6,19 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.file.Files
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GgufToAsmbinConverterTest {
+    @Test
+    fun tokenizerMergeSeparatorScanRejectsAdditionalSpaces() {
+        val space = ' '.code.toByte()
+        assertFalse(GgufToAsmbinConverter.containsByteFrom("a b".toByteArray(), space, 2))
+        assertTrue(GgufToAsmbinConverter.containsByteFrom("a b c".toByteArray(), space, 2))
+        assertFalse(GgufToAsmbinConverter.containsByteFrom(byteArrayOf(), space, 0))
+    }
+
     @Test
     fun q8_0RowsMoveEachBlockScaleAfterIts32QuantizedValues() {
         val gguf = ByteArray(68)
