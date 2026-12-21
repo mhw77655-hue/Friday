@@ -9,6 +9,31 @@ import java.nio.file.Files
 
 class FridayStorageUsageInspectorTest {
     @Test
+    fun storageJsonDeclaresNestedCategoryTotalsAsNonAdditive() {
+        val json = FridayStorageUsageSnapshot(
+            appCodeBytes = 1L,
+            appDataBytes = 2L,
+            appCacheBytes = 3L,
+            privateFilesBytes = 4L,
+            modelVaultBytes = 5L,
+            importedModelBytes = 6L,
+            modelPartialBytes = 7L,
+            voiceModelBytes = 8L,
+            diagnosticsBytes = 9L,
+            developmentBytes = 10L,
+            databaseBytes = 11L,
+            sharedPreferencesBytes = 12L,
+            cacheDirectoryBytes = 13L,
+            externalAppFilesBytes = 14L,
+            otherPrivateFilesBytes = 15L,
+            scanTruncated = false
+        ).toJson()
+
+        assertTrue(json.getBoolean("totals_are_overlapping_not_additive"))
+        assertEquals("aggregate_bytes_only_no_paths_or_filenames", json.getString("semantics"))
+    }
+
+    @Test
     fun directoryScanCountsNestedRegularFilesWithoutCountingDirectoryEntries() {
         val root = Files.createTempDirectory("friday-storage-scan").toFile()
         File(root, "models/imported").mkdirs()
