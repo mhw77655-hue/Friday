@@ -72,7 +72,8 @@ data class FridayInspectionSnapshot(
     val sttFailureCount: Int = 0,
     val sttLastFailureCode: String = "UNKNOWN",
     val speechRecognitionEnUs: String = "UNKNOWN",
-    val speechRecognitionArEg: String = "UNKNOWN"
+    val speechRecognitionArEg: String = "UNKNOWN",
+    val storageUsage: JSONObject? = null
 ) {
     private fun inferenceReadiness(): String = when {
         inferenceActiveGenerationCount > 0 -> "generating"
@@ -155,6 +156,7 @@ data class FridayInspectionSnapshot(
         } ?: JSONObject.NULL)
         .put("available_memory_bytes", availableMemoryBytes)
         .put("available_storage_bytes", availableStorageBytes)
+        .put("storage_usage", storageUsage?.let { JSONObject(it.toString()) } ?: JSONObject.NULL)
         .put("event_count", eventCount)
         .put("failure_count", failureCount)
         .put("turn_stage_counts", closedCounts(TurnDiagnosticJournal.Stage.values().map { it.name }, turnStageCounts))
@@ -180,7 +182,8 @@ data class FridayInspectionSnapshot(
             .put("personal_files_or_memory_included", false)
             .put("credentials_or_tokens_included", false)
             .put("model_import_error_text_included", false)
-            .put("raw_events_or_failure_messages_included", false))
+            .put("raw_events_or_failure_messages_included", false)
+            .put("storage_paths_or_filenames_included", false))
 
     /**
      * Versioned, privacy-bounded transport projection. The richer v1 local
@@ -240,6 +243,7 @@ data class FridayInspectionSnapshot(
             .put("voice_ping_latency_ms", voicePingLatencyMs?.coerceAtLeast(0L) ?: JSONObject.NULL)
             .put("available_memory_bytes", availableMemoryBytes)
             .put("available_storage_bytes", availableStorageBytes)
+            .put("storage_usage", local.optJSONObject("storage_usage") ?: JSONObject.NULL)
             .put("event_count", eventCount)
             .put("failure_count", failureCount)
             .put("engineering_command_queue", engineeringCommandQueue?.let { JSONObject(it.toString()) } ?: JSONObject.NULL)
