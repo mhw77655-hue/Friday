@@ -29,7 +29,7 @@ After the signed Friday update is installed and the owner asks Claude to inspect
 - Android policy tests prove inventory is blocked without the Claude master switch or GitHub-read grant.
 - Service tests prove the operation is read-only, bounded, paginated and uses the updated v5 manifest.
 - Full Android CI passes, including JVM shards, source audit, debug APK, disposable phone twin, lint and release-build gates.
-- The found/examined/not-examined coverage ledger is kept on a dedicated `audit/...` branch, never on `main`.
+- The found/examined/not-examined coverage ledger is maintained at `.ralph/FRIDAY_COVERAGE_LEDGER.md` on `audit/friday-full-coverage-20261221` (or a replacement dedicated `audit/...` branch), never on `main`.
 - The existing Railway-backed MCP service automatically deploys the merged `services/friday-live-control-v2/**` change; its deployment reaches `SUCCESS` and the live health/manifest response matches the merged repository.
 - A signed in-place update is installed without uninstalling Friday or losing app data.
 - After installation, Claude imports/reloads the updated `skills/friday-engineering` skill, enumerates all supported pages and produces a coverage ledger. Each phone check is labelled run/not run; inaccessible surfaces are marked not examined with the exact reason.
