@@ -23,7 +23,8 @@ class NanoSymbioticPolicyTest {
             directWeightBytes = 700L * 1024L * 1024L,
             convertedWeightBytes = 0L,
             auxiliaryBytes = 0L,
-            complete = true
+            complete = true,
+            contextBytesPerToken = 229_376L
         )
         val reserve = effectiveModelAdmissionReserveMb(
             adaptiveReserveMb = 192,
@@ -267,6 +268,14 @@ class NanoSymbioticPolicyTest {
     }
 
     @Test
+    fun `Qwen3 06B context cache matches the native separate K and V allocations`() {
+        val qwen3BytesPerToken = 28L * 8L * 128L * 8L
+        assertEquals(229_376L, qwen3BytesPerToken)
+        assertEquals(112L, contextMemoryMb(512, qwen3BytesPerToken))
+        assertEquals(896L, contextMemoryMb(4_096, qwen3BytesPerToken))
+    }
+
+    @Test
     fun `model admission includes weights kv cache and Android reserve`() {
         val host = HostResourceState(
             availableMemoryMb = 4096,
@@ -328,7 +337,8 @@ class NanoSymbioticPolicyTest {
             directWeightBytes = 900L * 1024L * 1024L,
             convertedWeightBytes = 450L * 1024L * 1024L,
             auxiliaryBytes = 100L * 1024L * 1024L,
-            complete = true
+            complete = true,
+            contextBytesPerToken = 229_376L
         )
         val admission = policy.admitModel(host, workingSet, 4096, additionalReserveMb = 768L)
         assertFalse(admission.allowed)
@@ -356,12 +366,13 @@ class NanoSymbioticPolicyTest {
             directWeightBytes = 900L * 1024L * 1024L,
             convertedWeightBytes = 450L * 1024L * 1024L,
             auxiliaryBytes = 100L * 1024L * 1024L,
-            complete = true
+            complete = true,
+            contextBytesPerToken = 229_376L
         )
         val admission = policy.admitModel(host, workingSet, 4096, additionalReserveMb = 768L)
         assertTrue(admission.allowed)
         assertEquals(1024, admission.contextTokens)
-        assertTrue(admission.reason.contains("Matrix paging is not implemented"))
+        assertTrue(admission.reason.contains("GGUF anonymous weight budget"))
     }
 
     @Test
@@ -371,7 +382,8 @@ class NanoSymbioticPolicyTest {
             directWeightBytes = 396_704_416L,
             convertedWeightBytes = 0L,
             auxiliaryBytes = 0L,
-            complete = true
+            complete = true,
+            contextBytesPerToken = 229_376L
         )
 
         // DEVICE_EVIDENCE_LOG.md records ~1.86 GiB during model load and
@@ -418,7 +430,7 @@ class NanoSymbioticPolicyTest {
         val admission = policy.admitModel(host, workingSet, 1024)
         assertFalse(admission.allowed)
         assertEquals(Long.MAX_VALUE, admission.requiredMemoryMb)
-        assertTrue(admission.reason.contains("profile is incomplete"))
+        assertTrue(admission.reason.contains("K/V cache geometry is incomplete"))
     }
 
     @Test
@@ -550,7 +562,8 @@ class NanoSymbioticPolicyTest {
             directWeightBytes = 900L * 1024L * 1024L,
             convertedWeightBytes = 450L * 1024L * 1024L,
             auxiliaryBytes = 100L * 1024L * 1024L,
-            complete = true
+            complete = true,
+            contextBytesPerToken = 229_376L
         )
 
         val fullLoadAdmission = policy.admitModel(host, workingSet, 2048)
@@ -559,12 +572,14 @@ class NanoSymbioticPolicyTest {
         val admission = policy.admitLoadedModelTurn(host, workingSet, 2048)
 
         assertTrue(admission.allowed)
-        assertEquals(2048, admission.contextTokens)
+        assertEquals(768, admission.contextTokens)
+        assertEquals(168L, admission.estimatedContextMemoryMb)
+        assertEquals(872L, admission.requiredMemoryMb)
         assertTrue(admission.residentWeightsAlreadyLoaded)
         assertFalse(admission.shouldUnloadResidentModel)
         assertEquals(1450L, admission.estimatedResidentWeightMb)
         assertTrue(admission.requiredMemoryMb < host.availableMemoryMb)
-        assertTrue(admission.reason.contains("resident model weights are already allocated"))
+        assertTrue(admission.reason.contains("reduced incremental inference context"))
     }
 
     @Test
@@ -582,7 +597,8 @@ class NanoSymbioticPolicyTest {
             directWeightBytes = 900L * 1024L * 1024L,
             convertedWeightBytes = 450L * 1024L * 1024L,
             auxiliaryBytes = 100L * 1024L * 1024L,
-            complete = true
+            complete = true,
+            contextBytesPerToken = 229_376L
         )
 
         val admission = policy.admitLoadedModelTurn(host, workingSet, 2048)
@@ -609,7 +625,8 @@ class NanoSymbioticPolicyTest {
             directWeightBytes = 900L * 1024L * 1024L,
             convertedWeightBytes = 450L * 1024L * 1024L,
             auxiliaryBytes = 100L * 1024L * 1024L,
-            complete = true
+            complete = true,
+            contextBytesPerToken = 229_376L
         )
 
         val admission = policy.admitLoadedModelTurn(host, workingSet, 2048)
@@ -638,7 +655,8 @@ class NanoSymbioticPolicyTest {
             directWeightBytes = 900L * 1024L * 1024L,
             convertedWeightBytes = 450L * 1024L * 1024L,
             auxiliaryBytes = 100L * 1024L * 1024L,
-            complete = true
+            complete = true,
+            contextBytesPerToken = 229_376L
         )
 
         val admission = policy.admitLoadedModelTurn(host, workingSet, 2048)
@@ -648,4 +666,122 @@ class NanoSymbioticPolicyTest {
         assertTrue(admission.requiredMemoryMb > host.availableMemoryMb)
     }
 
+
+    @Test
+    fun `file-backed classification is rejected until native artifact verification exists`() {
+        var rejected = false
+        try {
+            ModelWorkingSetEstimate(
+                modelFileBytes = 34L,
+                directWeightBytes = 34L,
+                convertedWeightBytes = 0L,
+                auxiliaryBytes = 0L,
+                complete = true,
+                fileBackedWeightBytes = 34L,
+                contextBytesPerToken = 8L
+            )
+        } catch (_: IllegalArgumentException) {
+            rejected = true
+        }
+        assertTrue(rejected)
+    }
+
+    @Test
+    fun `Q4 conversion path stays blocked when exact Qwen3 KV cache would consume protected headroom`() {
+        val host = HostResourceState(
+            availableMemoryMb = 2_371,
+            cpuLoadPercent = 64.0,
+            thermalLevel = 0,
+            batteryPercent = 22,
+            isCharging = false,
+            availableStorageMb = 10_240,
+            totalMemoryMb = 7_397,
+            memoryThresholdMb = 432
+        )
+        val mib = 1024L * 1024L
+        val workingSet = ModelWorkingSetEstimate(
+            modelFileBytes = 396_704_416L,
+            directWeightBytes = 205L * mib,
+            convertedWeightBytes = 218L * mib,
+            auxiliaryBytes = 6L * mib,
+            complete = true,
+            contextBytesPerToken = 229_376L
+        )
+
+        val admission = policy.admitModel(host, workingSet, requestedContextTokens = 4_096)
+
+        assertFalse(admission.allowed)
+        assertEquals(0L, admission.fileBackedWeightMb)
+        assertEquals(429L, admission.estimatedResidentWeightMb)
+        assertEquals(429L, admission.estimatedWeightWorkingSetMb)
+        assertEquals(112L, admission.estimatedContextMemoryMb)
+        assertEquals(2_589L, admission.requiredMemoryMb)
+        assertEquals(1_536L, effectiveModelAdmissionReserveMb(0L, 0L, 0L, 7_397L, 432L))
+        assertTrue(admission.reason.contains("GGUF anonymous weight budget"))
+    }
+
+    @Test
+    fun `raw Q8 GGUF remains anonymous until a native artifact verifier exists`() {
+        val host = HostResourceState(
+            availableMemoryMb = 2_371,
+            cpuLoadPercent = 64.0,
+            thermalLevel = 0,
+            batteryPercent = 22,
+            isCharging = false,
+            availableStorageMb = 10_240,
+            totalMemoryMb = 7_397,
+            memoryThresholdMb = 432
+        )
+        val mib = 1024L * 1024L
+        val workingSet = ModelWorkingSetEstimate(
+            modelFileBytes = 639_446_688L,
+            directWeightBytes = 600L * mib,
+            convertedWeightBytes = 0L,
+            auxiliaryBytes = 12L * mib,
+            complete = true,
+            contextBytesPerToken = 229_376L
+        )
+
+        val admission = policy.admitModel(host, workingSet, requestedContextTokens = 512)
+
+        assertFalse(admission.allowed)
+        assertEquals(0, admission.contextTokens) // denied admission must not advertise a usable context
+        assertEquals(0L, admission.fileBackedWeightMb)
+        assertEquals(612L, admission.estimatedResidentWeightMb)
+        assertEquals(612L, admission.estimatedWeightWorkingSetMb)
+        assertEquals(112L, admission.estimatedContextMemoryMb)
+        assertEquals(2_772L, admission.requiredMemoryMb)
+        assertEquals(1_536L, effectiveModelAdmissionReserveMb(0L, 0L, 0L, 7_397L, 432L))
+    }
+
+    @Test
+    fun `file backed admission remains fail closed when protected headroom is insufficient`() {
+        val host = HostResourceState(
+            availableMemoryMb = 2_302,
+            cpuLoadPercent = 64.0,
+            thermalLevel = 0,
+            batteryPercent = 22,
+            isCharging = false,
+            availableStorageMb = 10_240,
+            totalMemoryMb = 7_397,
+            memoryThresholdMb = 432
+        )
+        val mib = 1024L * 1024L
+        val workingSet = ModelWorkingSetEstimate(
+            modelFileBytes = 396_704_416L,
+            directWeightBytes = 205L * mib,
+            convertedWeightBytes = 218L * mib,
+            auxiliaryBytes = 6L * mib,
+            complete = true,
+            contextBytesPerToken = 229_376L
+        )
+
+        val admission = policy.admitModel(host, workingSet, requestedContextTokens = 4_096)
+
+        assertFalse(admission.allowed)
+        assertEquals(0L, admission.fileBackedWeightMb)
+        assertEquals(112L, admission.estimatedContextMemoryMb)
+        assertEquals(2_589L, admission.requiredMemoryMb)
+        assertEquals(1_536L, effectiveModelAdmissionReserveMb(0L, 0L, 0L, 7_397L, 432L))
+    }
 }
