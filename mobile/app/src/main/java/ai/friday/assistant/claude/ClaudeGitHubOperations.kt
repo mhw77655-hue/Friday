@@ -38,7 +38,7 @@ internal object ClaudeGitHubOperations {
                 "claude.github.tree" -> client.readRepositoryTree(
                     ref = args.optString("ref", "main"),
                     path = args.optString("path", ""),
-                    limit = args.optInt("limit", 100).coerceIn(1, 100)
+                    limit = args.optInt("limit", 80).coerceIn(1, 80)
                 )
                 "claude.github.read_file" -> {
                     val path = args.optString("path")
