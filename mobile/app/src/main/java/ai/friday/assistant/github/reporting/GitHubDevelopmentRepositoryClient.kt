@@ -1536,7 +1536,7 @@ class GitHubDevelopmentRepositoryClient(
                     val count = zip.read(buffer)
                     if (count < 0) break
                     total += count
-                    if (total > 512 * 1024) throw IOException("GitHub workflow logs exceed the bounded extraction size.")
+                    if (total > 4 * 1024 * 1024) throw IOException("GitHub workflow logs exceed the 4 MiB extraction bound.")
                     output.write(buffer, 0, count)
                 }
                 zip.closeEntry()
@@ -1555,7 +1555,7 @@ class GitHubDevelopmentRepositoryClient(
                 .put("end_line", if (startLine > lines.size) lines.size else actualEnd)
                 .put("total_lines", lines.size)
                 .put("has_more", actualEnd < lines.size)
-                .put("truncated", total >= 512 * 1024 || actualEnd < lines.size)
+                .put("truncated", total >= 4 * 1024 * 1024 || actualEnd < lines.size)
                 .put("logs", selected)
         }
     }
