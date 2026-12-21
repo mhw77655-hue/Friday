@@ -21,7 +21,7 @@ import {
   validateInspectionSnapshot,
   verifyDeviceProof,
   validateOwnerClaims,
-  ownerRejectionDiagnostic
+  formatOwnerRejectionLog
 } from "./security.js";
 
 const PORT = Number(process.env.PORT || 8080);
@@ -147,7 +147,7 @@ function oauthChallenge({
 }
 
 function logOwnerRejection(reasonCode, claims) {
-  console.warn("[ownerOnly] OAuth request rejected", ownerRejectionDiagnostic(reasonCode, claims));
+  console.warn(formatOwnerRejectionLog(reasonCode, claims));
 }
 
 async function ownerOnly(request, response, {
