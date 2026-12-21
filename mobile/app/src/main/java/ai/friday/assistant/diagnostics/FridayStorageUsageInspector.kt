@@ -50,6 +50,7 @@ internal data class FridayStorageUsageSnapshot(
         .put("external_app_files_bytes", externalAppFilesBytes)
         .put("other_private_files_bytes", otherPrivateFilesBytes)
         .put("scan_truncated", scanTruncated)
+        .put("totals_are_overlapping_not_additive", true)
         .put("semantics", "aggregate_bytes_only_no_paths_or_filenames")
 }
 
