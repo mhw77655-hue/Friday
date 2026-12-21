@@ -51,9 +51,6 @@ test("rejects oversized note writes and unsafe GitHub import URLs", () => {
   assert.throws(() => command("claude.skills.import", {
     repository_url: "https://github.com.evil.test/owner/repo"
   }), /arguments_invalid/);
-  assert.throws(() => command("claude.skills.import", {
-    repository_url: "https://github.com/owner/repo/tree/main"
-  }), /arguments_invalid/);
 });
 
 test("accepts repository, folder and single-file GitHub skill URLs", () => {
