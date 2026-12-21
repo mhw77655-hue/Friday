@@ -25,7 +25,7 @@ After the signed Friday update is installed and the owner asks Claude to inspect
 
 ## Acceptance
 
-- Every inventory endpoint is tested, pagination works, comments are secret-redacted, and file chunks include line/continuation metadata.
+- Every inventory endpoint is tested, pagination works, comments are secret-redacted, and file chunks include line/continuation metadata. After installation, exercise each resource family with the live encrypted credential and record exact 401/403/404/rate-limit gaps; a configured-token indicator is not proof of effective permissions.
 - Android policy tests prove inventory is blocked without the Claude master switch or GitHub-read grant.
 - Service tests prove the operation is read-only, bounded, paginated and uses the updated v5 manifest.
 - Full Android CI passes, including JVM shards, source audit, debug APK, disposable phone twin, lint and release-build gates.
