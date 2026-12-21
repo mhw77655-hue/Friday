@@ -619,9 +619,23 @@ const httpServer = http.createServer(async (request, response) => {
       return sendJson(response, 421, { error: "host_not_allowed" });
     }
 
-    if (request.method === "GET" && (url.pathname === "/.well-known/oauth-protected-resource" || url.pathname === "/.well-known/oauth-protected-resource/mcp")) {
+    if (request.method === "GET" && (
+      url.pathname === "/.well-known/oauth-protected-resource" ||
+      url.pathname === "/.well-known/oauth-protected-resource/mcp"
+    )) {
       return sendJson(response, 200, {
         resource: "https://" + PUBLIC_HOST + "/mcp",
+        authorization_servers: [SUPABASE_URL + "/auth/v1"],
+        scopes_supported: ["openid", "email", "offline_access"],
+        bearer_methods_supported: ["header"],
+        resource_documentation: "https://" + PUBLIC_HOST + "/"
+      });
+    }
+
+    if (request.method === "GET" &&
+        url.pathname === "/.well-known/oauth-protected-resource/claude/mcp") {
+      return sendJson(response, 200, {
+        resource: "https://" + PUBLIC_HOST + "/claude/mcp",
         authorization_servers: [SUPABASE_URL + "/auth/v1"],
         scopes_supported: ["openid", "email", "offline_access"],
         bearer_methods_supported: ["header"],
@@ -769,7 +783,23 @@ const httpServer = http.createServer(async (request, response) => {
       return await transport.handleRequest(request, response, body);
     }
 
-    if (request.method === "GET" && url.pathname === "/mcp") {
+    if (request.method === "POST" && url.pathname === "/claude/mcp") {
+      if (rateLimited(request, "claude-mcp", 60, 60_000)) return sendJson(response, 429, { error: "rate_limited" });
+      const owner = await ownerOnly(request, response, {
+        resource: `https://${PUBLIC_HOST}/claude/mcp`,
+        resourceMetadataPath: "/.well-known/oauth-protected-resource/claude/mcp"
+      });
+      if (!owner) return;
+      const body = await readJson(request);
+      audit("claude_mcp_request");
+      const mcp = createMcpServer({ actor: "CLAUDE" });
+      const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+      await mcp.connect(transport);
+      response.on("close", () => { void transport.close(); void mcp.close(); });
+      return await transport.handleRequest(request, response, body);
+    }
+
+    if (request.method === "GET" && (url.pathname === "/mcp" || url.pathname === "/claude/mcp")) {
       return sendJson(response, 405, { error: "method_not_allowed" });
     }
     return sendJson(response, 404, { error: "not_found" });
