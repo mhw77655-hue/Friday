@@ -109,9 +109,10 @@ Source code and CI tests are not proof of a working Claude connector. Acceptance
 
 1. A signed Friday APK containing the exact source revision is installed in-place over the existing app; never uninstall Friday.
 2. The phone reports the exact source revision and v5 Claude MCP manifest.
-3. Claude completes the DCR OAuth flow and lists Friday's tools.
-4. Live tests succeed for Friday status, skill list/read/import, Obsidian permissions, GitHub repository status/tree/file/issue/PR/Actions reads, candidate PR creation, and the enabled Friday controls.
-5. Disabling the Claude master switch immediately blocks subsequent Claude commands.
-6. The existing ChatGPT `/mcp` endpoint and its authorization behavior remain unchanged.
+3. Claude completes the DCR OAuth flow and lists Friday's tools, including the new read-only GitHub inventory operation.
+4. Live tests succeed for Friday status, skill list/read/import, Obsidian permissions, GitHub tree pagination, large-file line chunks, all inventory resource families/pages, and the enabled Friday controls.
+5. Claude completes a full inspection and produces a coverage ledger with found / examined / not examined entries, source-revision comparison, CI evidence and permission gaps.
+6. Disabling the Claude master switch immediately blocks subsequent Claude commands.
+7. The existing ChatGPT `/mcp` endpoint and its authorization behavior remain unchanged.
 
 Until those checks are run on the connected phone and Claude account, the feature is source/CI-only, not phone-verified.
