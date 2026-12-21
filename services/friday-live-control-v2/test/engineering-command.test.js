@@ -334,10 +334,17 @@ test("Claude workflow job, step and log inventory arguments are bounded and pagi
     { job_id: 88, start_line: 201, end_line: 400 },
     "claude-github-job-logs-01", revision, 1_800_000_000_000, "CLAUDE"
   );
+  const artifact = buildEngineeringCommand(
+    "claude.github.actions.artifact_read",
+    { artifact_id: 900, path: "summary.txt", start_line: 1, end_line: 200 },
+    "claude-github-artifact-read-01", revision, 1_800_000_000_000, "CLAUDE"
+  );
   assert.equal(jobs.arguments.resource, "run_jobs");
   assert.equal(steps.arguments.resource, "job_steps");
   assert.equal(logs.arguments.start_line, 201);
+  assert.equal(artifact.arguments.artifact_id, 900);
   assert.ok(CLAUDE_MCP_ARGUMENT_CONTRACTS["claude.github.inventory"].optional.includes("job_id"));
+  assert.ok(CLAUDE_MCP_READ_ONLY_OPERATIONS.has("claude.github.actions.artifact_read"));
   assert.throws(() => buildEngineeringCommand(
     "claude.github.inventory", { resource: "run_jobs" },
     "claude-github-run-jobs-02", revision, 1_800_000_000_000, "CLAUDE"
@@ -353,6 +360,18 @@ test("Claude workflow job, step and log inventory arguments are bounded and pagi
   assert.throws(() => buildEngineeringCommand(
     "claude.github.actions.logs", { job_id: 88, start_line: 1, end_line: 501 },
     "claude-github-job-logs-03", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "claude.github.actions.artifact_read", { path: "../secrets.txt" },
+    "claude-github-artifact-01", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "claude.github.actions.artifact_read", { artifact_id: 900, path: "../secrets.txt" },
+    "claude-github-artifact-02", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "claude.github.actions.artifact_read", { artifact_id: 900, start_line: 1, end_line: 10 },
+    "claude-github-artifact-03", revision, 1_800_000_000_000, "CLAUDE"
   ), /arguments_invalid/);
 });
 
