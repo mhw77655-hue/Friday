@@ -98,7 +98,7 @@ test("rejects unsupported or unsafe GitHub skill URLs", () => {
 
 
 test("Claude v5 GitHub inventory is paginated, read-only and covers all audit resources", () => {
-  assert.equal(CLAUDE_MCP_MANIFEST_HASH, "c2ce76e25c6d1599be0ecb7d42830bce509097e8492d1a3f5f1fb99dc0dbfc9c");
+  assert.equal(CLAUDE_MCP_MANIFEST_HASH, "8b20ec6e2e82402b7b6d104bef3c0f5e6d44ffde784e63d03ef66c076bbdf59b");
   assert.ok(CLAUDE_GITHUB_OPERATIONS.has("claude.github.inventory"));
   assert.ok(CLAUDE_MCP_READ_ONLY_OPERATIONS.has("claude.github.inventory"));
   const args = { resource: "branches", page: 2, per_page: 20 };
@@ -107,7 +107,7 @@ test("Claude v5 GitHub inventory is paginated, read-only and covers all audit re
   for (const resource of [
     "branches", "issues", "pulls", "issue_comments", "pull_reviews",
     "pull_review_comments", "releases", "workflows", "workflow_runs",
-    "artifacts", "run_artifacts", "pull_files", "pull_commits", "commit_comments"
+    "artifacts", "run_artifacts", "pull_files", "pull_commits", "commit_comments", "commits"
   ]) {
     const resourceArgs = resource === "issue_comments" || resource === "pull_reviews" ||
       resource === "pull_review_comments" || resource === "pull_files" || resource === "pull_commits"

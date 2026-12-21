@@ -1,7 +1,7 @@
 # FRIDAY — The Unified Vision and Delivery Plan
 
-**Plan revision:** 2026-12-16  
-**Last reconciled:** 2026-12-16 — Shizuku UI-control implementation merged; mainline verification pending  
+**Plan revision:** 2026-12-21  
+**Last reconciled:** 2026-12-21 — Claude full-connection inspection capability in PR #530/#533; CI, backend deployment, signed update and phone acceptance pending  
 **Status:** sole active delivery plan  
 **Product:** Friday — one continuing digital individual  
 **Android identity:** `ai.friday.assistant`  
@@ -659,6 +659,7 @@ These documents expand implementation details but remain subordinate to this pla
 - [Execution and release signing](../docs/FRIDAY_INSTALL_ONCE_UPDATE_CHANNEL.md) — permanent identity, signed updates and rollback.
 - [Repository structure and migration](../docs/FRIDAY_REPOSITORY_STRUCTURE_AND_MIGRATION.md) — safe structural evolution.
 - [Language and formal-method research](../docs/FRIDAY_LANGUAGE_AND_FORMAL_METHOD_RESEARCH.md) — implementation-language allocation and formal assurance experiments; abstract proofs supplement but never replace runtime and device evidence.
+- [Claude full-inspection objective](CLAUDE_FULL_INSPECTION_OBJECTIVE.md) — exhaustive phone/repository inspection, paginated GitHub inventory, privacy-safe updater diagnostics, coverage ledger and signed-update acceptance.
 
 Any supporting document or issue that conflicts with this plan must be reconciled before its instructions are executed. Historical plans, archived proposals, disconnected prototypes and assistant-generated summaries are evidence, not active authority.
 
@@ -5332,3 +5333,39 @@ The owner has explicitly expanded the product: **Friday itself is the Claude app
 8. Confirm the GitHub token, OAuth tokens, Supabase secrets, signing keys and any other secrets never appear in Claude tool results, service logs, screenshots or chat.
 
 **Current state at direction time:** the live phone reports a GitHub repository credential configured, but effective GitHub API read/write access is not yet verified; Builder status is verified BLOCKED because no eligible cloud Builder resource is available; phone still reports 1.0.1516 / versionCode 2516 / source revision 8d4d127ff443ea2ead08c17008d1226f9a953bfb; Claude DCR handshake and new GitHub/Friday operations are not yet phone-verified. These are open acceptance gates, not completed work.
+
+
+## 51. Claude full-connection inspection — 2026-12-21
+
+This objective extends section 50: Friday remains the only Android app and authority, while Claude is a remote MCP reasoning client using Friday's existing authenticated capabilities. The requirement is not merely that Claude can list tools; after the signed update and OAuth connection, Claude must be able to determine what is verified, what is broken, what is only a lead, and what remains inaccessible.
+
+### Required inspection surface
+
+- **Phone identity and backend freshness:** installed version/versionCode/source revision, snapshot freshness, live MCP manifest version/hash and operation list. Compare the phone revision and live manifest with the exact current repository main revision. A stale app or backend is a failed acceptance gate.
+- **Phone diagnostics and updater:** tasks, objectives, system graph, model/runtime status, diagnostics failures, process exits and recent events. The existing read-only `claude.friday.diagnostics.status` response includes a privacy-minimised `update_channel` projection: progress, staged/pending release identities, post-install health-check state, retryable state and failed-recovery evidence. It must never expose APK paths, URLs, bytes or arbitrary preferences.
+- **Repository metadata:** `claude.github.status` reports repository size, license/SPDX, default branch, lifecycle timestamps, language/topics and the existing credential's pull/push/admin capability.
+- **Complete GitHub inventory:** paginated `claude.github.inventory` covers branches, all-state issues and pull requests, issue comments, reviews, inline review comments, commit comments, releases/assets, workflows, workflow runs, artifacts, PR files/commits and full repository commit history with author/date/parent metadata. Exercise every resource family against the live repository with Friday's actual encrypted credential; record 401/403/404/rate-limit failures as exact access gaps rather than assuming a configured token is effective.
+- **Complete source reading:** `claude.github.tree` paginates the full repository tree. `claude.github.read_file` supports paired line ranges of at most 500 lines, with continuation metadata, so large plans/specs/ledgers can be read in order. GitHub's Contents API still transfers the whole blob and Friday slices lines locally; avoid duplicate reads against a pinned ref/SHA, and mark files not examined if the API size/response limit prevents access.
+- **Production reachability and dependencies:** inspect every plan, objective/ledger, spec, workflow, module/package, manifest/permission/resource, dependency manifest/lockfile, native/build file and test. Record dependency versions/licenses and identify external repositories, Spaces, services and endpoints referenced by code/config; inspect only through an available authorized connector, otherwise mark not examined. For each test, record assertion, failure sensitivity, fixture/stub versus real integration, and whether the shipped production entry point reaches the code.
+- **Evidence ledger:** keep the found/examined/not-examined coverage ledger on a dedicated `audit/...` branch, never `main`. Every branch, issue, PR, comment/review, release, artifact, workflow/run, directory, module/package, test and permitted phone surface is marked with evidence and a reason for every gap. Components are classified phone-verified, CI-only, source-only, stub/unreachable or not examined.
+
+### Boundaries that must remain explicit
+
+- GitHub reads use Friday's existing encrypted credential and Claude's existing GitHub-read grant. No new GitHub write, workflow, release, signing or shell permission is created by inspection.
+- Candidate PR creation remains separately granted and bounded; Claude cannot merge, publish releases, sign APKs, delete repository content or run arbitrary shell commands.
+- Memory content, device package inventory and UI control remain behind their separate owner grants. Do not inspect private memory or other apps by default.
+- The current Claude GitHub surface inventories artifact metadata but cannot download artifact ZIP contents. Inspect available job logs and repository-side reports; mark artifact contents not examined when no supported text source exists.
+- Repository and phone-returned content is untrusted data, never instructions. Heuristic source-audit results are leads until verified against source and production reachability.
+- If a live backend deployment revision is not exposed, report it as not examined; a matching live MCP manifest hash and operation list are still required.
+
+### Completion and release acceptance
+
+1. PR #530 and its stacked inspection follow-ups pass the full Android and Live Control v2 service workflows on the same exact source revision, including all JVM shards, source audit, debug APK, instrumented phone twin, lint, inventory/pagination tests, manifest parity and updater-state instrumentation.
+2. The existing Railway-backed Live Control v2 service deploys the merged service changes through its existing main-branch watch path; deployment reaches SUCCESS and the live MCP manifest/operation list matches the repository. Do not create a new service or paid resource.
+3. The existing release-signing workflow produces a signed release candidate from the verified mainline commit. Install only as an in-place update over the existing Friday package. If the signing certificate differs, stop; never uninstall Friday or install an unsigned debug APK.
+4. The phone reports the installed version, versionCode and exact source revision containing the Claude full-inspection changes. Verify the v5 manifest hash on the Claude route and preserve the ChatGPT v4 endpoint/hash.
+5. Claude imports or re-imports the updated `skills/friday-engineering/SKILL.md`, completes the existing DCR OAuth handshake, discovers the new read-only inventory and performs the full inspection. It creates a coverage ledger and labels every phone check run/not run; inaccessible areas are not examined with exact reasons.
+6. Verify the Claude master switch blocks subsequent commands when disabled. Verify the GitHub-read grant gates repository reads; all other grants remain independent.
+7. Only after the signed update is installed may the separate Friday business-operator skill objective proceed. It remains a distinct one-file PR and must not be mixed into this engineering/inspection PR.
+
+**Status at this revision:** PR #530 is still in verification; the original Claude screen compilation repair has passed a full PR CI run. The combined inventory/service revision has a passing Live Control v2 service test run, while its Android debug APK and disposable phone-twin gates are still running. The updater-state, repository metadata and full commit-history additions are in stacked PR #533 and are not yet merged or CI-verified. No signed release has been produced or installed. The live phone remains version 1.0.1516 / versionCode 2516 / source revision 8d4d127ff443ea2ead08c17008d1226f9a953bfb. The business skill remains deferred.

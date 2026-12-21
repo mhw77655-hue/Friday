@@ -843,7 +843,7 @@ class GitHubDevelopmentRepositoryClientTest {
     @Test fun `Claude repository metadata and tree reads return bounded safe fields`() {
         val server = MockWebServer()
         server.enqueue(MockResponse().setResponseCode(200).setBody(
-            """{"full_name":"mhw77655-hue/Friday","private":false,"default_branch":"main","permissions":{"pull":true,"push":true,"admin":false},"owner":{"email":"must-not-return"}}"""
+            """{"full_name":"mhw77655-hue/Friday","private":false,"visibility":"public","default_branch":"main","size":12345,"language":"Kotlin","license":{"key":"apache-2.0","name":"Apache License 2.0","spdx_id":"Apache-2.0","url":"https://api.github.com/licenses/apache-2.0"},"archived":false,"disabled":false,"fork":false,"open_issues_count":17,"stargazers_count":2,"watchers_count":2,"subscribers_count":1,"created_at":"2020-01-01T00:00:00Z","updated_at":"2026-12-21T00:00:00Z","pushed_at":"2026-12-21T00:00:00Z","topics":["android","assistant"],"permissions":{"pull":true,"push":true,"admin":false},"owner":{"email":"must-not-return"}}"""
         ))
         server.enqueue(MockResponse().setResponseCode(200).setBody(
             """{"truncated":false,"tree":[{"path":"CLAUDE.md","type":"blob","sha":"$sha1","size":120},{"path":"docs/CLAUDE_COMPANION.md","type":"blob","sha":"$sha2","size":500}]}"""
@@ -855,6 +855,11 @@ class GitHubDevelopmentRepositoryClientTest {
             val metadata = client.readRepositoryMetadata()
             assertEquals("mhw77655-hue/Friday", metadata.getString("full_name"))
             assertEquals("main", metadata.getString("default_branch"))
+            assertEquals(12345L, metadata.getLong("size_kb"))
+            assertEquals("Apache-2.0", metadata.getJSONObject("license").getString("spdx_id"))
+            assertEquals("Kotlin", metadata.getString("language"))
+            assertEquals("android", metadata.getJSONArray("topics").getString(0))
+            assertEquals(17, metadata.getInt("open_issues_count"))
             assertTrue(metadata.getJSONObject("permissions").getBoolean("push"))
             assertFalse(metadata.has("owner"))
             val tree = client.readRepositoryTree(ref = "main", path = "docs", limit = 10)
@@ -915,10 +920,12 @@ class GitHubDevelopmentRepositoryClientTest {
     }
 
     @Test fun `Claude GitHub inventory paginates every repository audit resource and redacts comments`() {
+        val historySha = "5".repeat(40)
         val server = MockWebServer()
         val secret = "github_pat_" + "x".repeat(40)
         val responses = listOf(
             """[{"name":"main","protected":true,"commit":{"sha":"$sha1","url":"https://api.github.com/commits/$sha1"}}]""",
+            """[]""",
             """[{"number":1,"title":"Issue","state":"open","html_url":"https://github.com/mhw77655-hue/Friday/issues/1","created_at":"2026-12-21T00:00:00Z","updated_at":"2026-12-21T00:00:00Z","comments":1,"body":"issue body","labels":[{"name":"bug"}]},{"number":2,"title":"A PR, not an issue","state":"open","pull_request":{"url":"https://api.github.com/pulls/2"}}]""",
             """[{"number":43,"title":"PR","state":"closed","draft":false,"merged":true,"merged_at":"2026-12-21T00:00:00Z","html_url":"https://github.com/mhw77655-hue/Friday/pull/43","head":{"sha":"$sha2","ref":"feature/test"},"base":{"ref":"main"},"updated_at":"2026-12-21T00:00:00Z","comments":2,"review_comments":1}]""",
             """[{"id":1,"user":{"login":"reviewer"},"body":"$secret","created_at":"2026-12-21T00:00:00Z","html_url":"https://github.com/comment/1"}]""",
@@ -930,15 +937,17 @@ class GitHubDevelopmentRepositoryClientTest {
             """{"total_count":1,"artifacts":[{"id":8,"name":"junit","size_in_bytes":100,"expired":false,"created_at":"2026-12-21T00:00:00Z","expires_at":"2026-12-22T00:00:00Z","workflow_run":{"id":7,"head_branch":"main","head_sha":"$sha3"}}]}""",
             """{"total_count":1,"artifacts":[{"id":9,"name":"phone-twin","size_in_bytes":200,"expired":false,"workflow_run":{"id":77,"head_branch":"feature/test","head_sha":"$sha2"}}]}""",
             """[{"filename":"src/A.kt","status":"modified","additions":1,"deletions":2,"changes":3,"patch":"@@ -1 +1 @@\n-old\n+new"}]""",
-            """[{"sha":"$sha4","commit":{"message":"Fix audit wiring","author":{"login":"developer"}},"html_url":"https://github.com/commit/$sha4"}]""",
-            """[{"id":10,"user":{"login":"developer"},"body":"commit comment","created_at":"2026-12-21T00:00:00Z","path":"src/A.kt","line":12,"commit_id":"$sha4"}]"""
+            """[{"sha":"$sha4","commit":{"message":"Fix audit wiring","author":{"name":"Developer","date":"2026-12-20T12:00:00Z"},"committer":{"date":"2026-12-20T12:00:00Z"}},"author":{"login":"developer"},"parents":[{"sha":"$sha3"}],"html_url":"https://github.com/commit/$sha4"}]""",
+            """[{"id":10,"user":{"login":"developer"},"body":"commit comment","created_at":"2026-12-21T00:00:00Z","path":"src/A.kt","line":12,"commit_id":"$sha4"}]""",
+            """[{"sha":"$historySha","commit":{"message":"Historical commit","author":{"name":"Developer","date":"2026-12-19T10:00:00Z"},"committer":{"date":"2026-12-19T10:05:00Z"}},"author":{"login":"developer"},"parents":[{"sha":"$sha4"},{"sha":"$sha3"}],"html_url":"https://github.com/commit/$historySha"}]"""
         )
         responses.forEach { server.enqueue(MockResponse().setResponseCode(200).setBody(it)) }
         server.start()
         try {
             val apiRoot = server.url("/repos/mhw77655-hue/Friday").toString().trimEnd('/')
             val client = GitHubDevelopmentRepositoryClient(token, OkHttpClient(), apiRoot)
-            val branches = client.readRepositoryInventory("branches", page = 2, perPage = 10)
+            val branches = client.readRepositoryInventory("branches", page = 1, perPage = 1)
+            val branchesNext = client.readRepositoryInventory("branches", page = 2, perPage = 1)
             val issues = client.readRepositoryInventory("issues", state = "all")
             val pulls = client.readRepositoryInventory("pulls", state = "closed")
             val issueComments = client.readRepositoryInventory("issue_comments", number = 1)
@@ -952,9 +961,13 @@ class GitHubDevelopmentRepositoryClientTest {
             val files = client.readRepositoryInventory("pull_files", number = 43)
             val commits = client.readRepositoryInventory("pull_commits", number = 43)
             val commitComments = client.readRepositoryInventory("commit_comments", sha = sha4)
+            val history = client.readRepositoryInventory("commits")
 
             assertEquals("main", branches.getJSONArray("items").getJSONObject(0).getString("name"))
-            assertEquals(2, branches.getInt("page"))
+            assertEquals(1, branches.getInt("page"))
+            assertTrue(branches.getBoolean("has_more"))
+            assertFalse(branchesNext.getBoolean("has_more"))
+            assertEquals(2, branchesNext.getInt("page"))
             assertEquals(1, issues.getJSONArray("items").length())
             assertEquals("Issue", issues.getJSONArray("items").getJSONObject(0).getString("title"))
             assertEquals(43, pulls.getJSONArray("items").getJSONObject(0).getInt("number"))
@@ -972,9 +985,16 @@ class GitHubDevelopmentRepositoryClientTest {
             assertEquals("src/A.kt", files.getJSONArray("items").getJSONObject(0).getString("filename"))
             assertEquals(sha4, commits.getJSONArray("items").getJSONObject(0).getString("sha"))
             assertEquals("commit comment", commitComments.getJSONArray("items").getJSONObject(0).getString("body"))
+            assertEquals(historySha, history.getJSONArray("items").getJSONObject(0).getString("sha"))
+            assertEquals("Historical commit", history.getJSONArray("items").getJSONObject(0).getString("message"))
+            assertEquals("developer", history.getJSONArray("items").getJSONObject(0).getString("author"))
+            assertEquals("2026-12-19T10:00:00Z", history.getJSONArray("items").getJSONObject(0).getString("author_date"))
+            assertEquals(2, history.getJSONArray("items").getJSONObject(0).getInt("parent_count"))
+            assertEquals(2, history.getJSONArray("items").getJSONObject(0).getJSONArray("parents").length())
 
             val expectedPaths = listOf(
-                "/repos/mhw77655-hue/Friday/branches?per_page=10&page=2",
+                "/repos/mhw77655-hue/Friday/branches?per_page=1&page=1",
+                "/repos/mhw77655-hue/Friday/branches?per_page=1&page=2",
                 "/repos/mhw77655-hue/Friday/issues?state=all&per_page=20&page=1",
                 "/repos/mhw77655-hue/Friday/pulls?state=closed&per_page=20&page=1",
                 "/repos/mhw77655-hue/Friday/issues/1/comments?per_page=20&page=1",
@@ -987,7 +1007,8 @@ class GitHubDevelopmentRepositoryClientTest {
                 "/repos/mhw77655-hue/Friday/actions/runs/77/artifacts?per_page=20&page=1",
                 "/repos/mhw77655-hue/Friday/pulls/43/files?per_page=20&page=1",
                 "/repos/mhw77655-hue/Friday/pulls/43/commits?per_page=20&page=1",
-                "/repos/mhw77655-hue/Friday/commits/$sha4/comments?per_page=20&page=1"
+                "/repos/mhw77655-hue/Friday/commits/$sha4/comments?per_page=20&page=1",
+                "/repos/mhw77655-hue/Friday/commits?per_page=20&page=1"
             )
             val requests = (0 until expectedPaths.size).map { server.takeRequest() }
             assertEquals(expectedPaths, requests.map { it.path })

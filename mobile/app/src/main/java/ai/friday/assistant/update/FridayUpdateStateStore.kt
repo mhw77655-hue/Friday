@@ -348,6 +348,72 @@ class FridayUpdateStateStore(context: Context) {
         )
     }
 
+    /**
+     * Privacy-minimised updater state for diagnostics. Never returns the private
+     * staging path, APK URL, APK bytes or arbitrary preference contents.
+     */
+    fun inspectionSnapshot(): JSONObject {
+        val staged = loadStaged()
+        val progress = progressSnapshot()
+        val failedArtifacts = loadFailedArtifacts()
+        val stagedJson = JSONObject().put("available", staged != null)
+        staged?.let {
+            stagedJson
+                .put("version_code", it.release.versionCode)
+                .put("version_name", it.release.versionName)
+                .put("source_commit", it.release.sourceCommit)
+                .put("certificate_sha256", it.release.certificateSha256)
+                .put("apk_sha256", it.release.apkSha256)
+                .put("apk_size_bytes", it.apk.length())
+                .put("apk_file_present", it.apk.isFile)
+        }
+        val progressJson = progress?.let {
+            JSONObject()
+                .put("phase", it.phase)
+                .put("percent", it.percent)
+                .put("updated_at_epoch_ms", it.updatedAtEpochMs)
+        } ?: JSONObject.NULL
+        val pendingVersionCode = prefs.getLong(KEY_PENDING_VERSION_CODE, -1L)
+        val pendingJson = JSONObject().put("available", pendingVersionCode > 0L)
+        if (pendingVersionCode > 0L) {
+            pendingJson
+                .put("version_code", pendingVersionCode)
+                .put("version_name", prefs.getString(KEY_PENDING_VERSION_NAME, "") ?: "")
+                .put("source_commit", prefs.getString(KEY_PENDING_SOURCE_COMMIT, "") ?: "")
+                .put("certificate_sha256", prefs.getString(KEY_PENDING_CERTIFICATE, "") ?: "")
+                .put("apk_sha256", prefs.getString(KEY_PENDING_APK_SHA, "") ?: "")
+        }
+        val failedJson = JSONArray()
+        failedArtifacts.take(MAX_INSPECTION_FAILED_ARTIFACTS).forEach { failed ->
+            failedJson.put(
+                JSONObject()
+                    .put("version_code", failed.release.versionCode)
+                    .put("version_name", failed.release.versionName)
+                    .put("source_commit", failed.release.sourceCommit)
+                    .put("certificate_sha256", failed.release.certificateSha256)
+                    .put("apk_sha256", failed.release.apkSha256)
+                    .put("failure", failed.failure.take(200))
+                    .put("apk_file_present", failed.apk?.isFile == true)
+                    .put("apk_size_bytes", failed.apk?.takeIf { it.isFile }?.length() ?: 0L)
+            )
+        }
+        return JSONObject()
+            .put("status", lastStatus().take(240))
+            .put("progress", progressJson)
+            .put("staged_candidate", stagedJson)
+            .put("pending_candidate", pendingJson)
+            .put("pending_health_check", hasPendingHealthCheck())
+            .put(
+                "retryable_staged_candidate",
+                prefs.getBoolean(KEY_RETRYABLE_STAGED, false) && staged != null
+            )
+            .put("failed_recovery_evidence", hasFailedRecoveryEvidence())
+            .put("failed_artifacts_count", failedArtifacts.size)
+            .put("failed_artifacts_truncated", failedArtifacts.size > MAX_INSPECTION_FAILED_ARTIFACTS)
+            .put("failed_artifacts", failedJson)
+            .put("staging_is_app_private", true)
+    }
+
     fun clearProgress() {
         prefs.edit()
             .remove(KEY_PROGRESS_PHASE)
@@ -516,6 +582,7 @@ class FridayUpdateStateStore(context: Context) {
         private const val KEY_PROGRESS_PERCENT = "progress_percent"
         private const val KEY_PROGRESS_UPDATED_AT = "progress_updated_at"
         private const val PROGRESS_MAX_AGE_MS = 15 * 60 * 1000L
+        private const val MAX_INSPECTION_FAILED_ARTIFACTS = 10
         private val PROGRESS_PHASES = setOf(
             "checking", "downloading", "staged", "transferring", "installing",
             "awaiting_approval", "awaiting_health", "healthy", "failed", "current"

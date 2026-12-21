@@ -1040,10 +1040,35 @@ class GitHubDevelopmentRepositoryClient(
     fun readRepositoryMetadata(): JSONObject {
         val json = getJson(apiRoot)
         val permissions = json.optJSONObject("permissions") ?: JSONObject()
+        val license = json.optJSONObject("license") ?: JSONObject()
+        val topics = JSONArray()
+        val sourceTopics = json.optJSONArray("topics") ?: JSONArray()
+        for (index in 0 until minOf(sourceTopics.length(), 30)) {
+            topics.put(sourceTopics.optString(index).take(80))
+        }
         return JSONObject()
             .put("full_name", json.optString("full_name", REPOSITORY))
             .put("private", json.optBoolean("private", true))
-            .put("default_branch", json.optString("default_branch", ""))
+            .put("visibility", json.optString("visibility", "unknown").take(20))
+            .put("default_branch", json.optString("default_branch", "").take(120))
+            .put("size_kb", json.optLong("size", -1L))
+            .put("language", json.optString("language", "").take(80))
+            .put("license", JSONObject()
+                .put("key", license.optString("key", "").take(80))
+                .put("name", license.optString("name", "").take(120))
+                .put("spdx_id", license.optString("spdx_id", "").take(80))
+                .put("url", license.optString("url", "").take(500)))
+            .put("archived", json.optBoolean("archived"))
+            .put("disabled", json.optBoolean("disabled"))
+            .put("fork", json.optBoolean("fork"))
+            .put("open_issues_count", json.optInt("open_issues_count", -1))
+            .put("stargazers_count", json.optInt("stargazers_count", -1))
+            .put("watchers_count", json.optInt("watchers_count", -1))
+            .put("subscribers_count", json.optInt("subscribers_count", -1))
+            .put("created_at", json.optString("created_at", "").take(40))
+            .put("updated_at", json.optString("updated_at", "").take(40))
+            .put("pushed_at", json.optString("pushed_at", "").take(40))
+            .put("topics", topics)
             .put("permissions", JSONObject()
                 .put("pull", permissions.optBoolean("pull", false))
                 .put("push", permissions.optBoolean("push", false))
@@ -1220,7 +1245,7 @@ class GitHubDevelopmentRepositoryClient(
         val supported = setOf(
             "branches", "issues", "pulls", "issue_comments", "pull_reviews",
             "pull_review_comments", "releases", "workflows", "workflow_runs",
-            "artifacts", "run_artifacts", "pull_files", "pull_commits", "commit_comments"
+            "artifacts", "run_artifacts", "pull_files", "pull_commits", "commit_comments", "commits"
         )
         require(resource in supported && page in 1..10_000 && perPage in 1..20) {
             "GitHub inventory query is invalid."
@@ -1258,6 +1283,7 @@ class GitHubDevelopmentRepositoryClient(
             "pull_files" -> "$apiRoot/pulls/$number/files?$query"
             "pull_commits" -> "$apiRoot/pulls/$number/commits?$query"
             "commit_comments" -> "$apiRoot/commits/$sha/comments?$query"
+            "commits" -> "$apiRoot/commits?$query"
             else -> throw IllegalArgumentException("GitHub inventory resource is unsupported.")
         }
         val root = when (resource) {
@@ -1393,12 +1419,24 @@ class GitHubDevelopmentRepositoryClient(
                     .put("deletions", raw.optInt("deletions"))
                     .put("changes", raw.optInt("changes"))
                     .put("patch", safeRepositoryText(raw.optString("patch"), 2000))
-                "pull_commits" -> {
+                "pull_commits", "commits" -> {
                     val commit = raw.optJSONObject("commit") ?: JSONObject()
-                    val author = commit.optJSONObject("author") ?: JSONObject()
+                    val commitAuthor = commit.optJSONObject("author") ?: JSONObject()
+                    val commitCommitter = commit.optJSONObject("committer") ?: JSONObject()
+                    val githubAuthor = raw.optJSONObject("author") ?: JSONObject()
+                    val parents = raw.optJSONArray("parents") ?: JSONArray()
+                    val parentShas = JSONArray()
+                    for (parentIndex in 0 until minOf(parents.length(), 2)) {
+                        parentShas.put(parents.optJSONObject(parentIndex)?.optString("sha")?.take(40) ?: "")
+                    }
                     item.put("sha", raw.optString("sha").take(40))
                         .put("message", safeRepositoryText(commit.optString("message"), 2000))
-                        .put("author", author.optString("login").take(100))
+                        .put("author", githubAuthor.optString("login").take(100))
+                        .put("author_name", commitAuthor.optString("name").take(100))
+                        .put("author_date", commitAuthor.optString("date").take(40))
+                        .put("committer_date", commitCommitter.optString("date").take(40))
+                        .put("parent_count", parents.length())
+                        .put("parents", parentShas)
                         .put("html_url", raw.optString("html_url").take(500))
                 }
             }
