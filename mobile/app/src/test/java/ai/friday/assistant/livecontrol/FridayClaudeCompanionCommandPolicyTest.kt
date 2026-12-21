@@ -44,3 +44,41 @@ class FridayClaudeCompanionCommandPolicyTest {
         ))
     }
 }
+
+
+    @Test
+    fun v5ManifestOnlyAuthorizesClaudeScopedFridayAndGithubOperations() {
+        val hash = FridayEngineeringCommandBridge.CLAUDE_COMPANION_MANIFEST_V5_HASH
+        assertTrue(FridayEngineeringCommandBridge.isManifestHashAllowedForCommand(
+            hash, "claude.github.read_file", JSONObject().put("path", "CLAUDE.md")
+        ))
+        assertTrue(FridayEngineeringCommandBridge.isManifestHashAllowedForCommand(
+            hash, "claude.github.candidate.create", JSONObject()
+        ))
+        assertTrue(FridayEngineeringCommandBridge.isManifestHashAllowedForCommand(
+            hash, "claude.friday.ui.act", JSONObject()
+        ))
+        assertFalse(FridayEngineeringCommandBridge.isManifestHashAllowedForCommand(
+            hash, "memory.query", JSONObject()
+        ))
+        assertFalse(FridayEngineeringCommandBridge.isManifestHashAllowedForCommand(
+            hash, "shell.exec", JSONObject()
+        ))
+    }
+
+    @Test
+    fun ClaudeActorIsIncludedInCommandIdentityWithoutChangingLegacyIdentity() {
+        val arguments = JSONObject().put("path", "CLAUDE.md")
+        val legacy = FridayEngineeringCommandBridge.commandIdentityPayload(
+            "claude.github.read_file", arguments, "f09c7e777a5147403fcad87f8889c28173655f8970218dd18d70da01cca3d2a3",
+            "166b3ecfb4609005446e7476cee5062d3adf7dac", "claude-github-read-0001"
+        )
+        val claude = FridayEngineeringCommandBridge.commandIdentityPayload(
+            "claude.github.read_file", arguments,
+            FridayEngineeringCommandBridge.CLAUDE_COMPANION_MANIFEST_V5_HASH,
+            "166b3ecfb4609005446e7476cee5062d3adf7dac", "claude-github-read-0001", "CLAUDE"
+        )
+        assertTrue(legacy.startsWith("{\\"operation\\":\\"claude.github.read_file\\",\\"arguments\\":"))
+        assertTrue(claude.startsWith("{\\"operation\\":\\"claude.github.read_file\\",\\"actor\\":\\"CLAUDE\\",\\"arguments\\":"))
+        assertFalse(legacy == claude)
+    }
