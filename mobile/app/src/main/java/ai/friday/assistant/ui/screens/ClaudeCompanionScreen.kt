@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.view.WindowManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -35,7 +36,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -90,10 +90,8 @@ fun ClaudeCompanionScreen() {
     var githubCredentialMessage by remember { mutableStateOf("") }
     var githubVerificationBusy by remember { mutableStateOf(false) }
     var githubVerificationMessage by remember { mutableStateOf("") }
-    val view = LocalView.current
-
     DisposableEffect(showGitHubTokenEntry) {
-        val window = (view.context as? Activity)?.window
+        val window = context.findActivity()?.window
         val alreadySecure = (window?.attributes?.flags ?: 0) and WindowManager.LayoutParams.FLAG_SECURE != 0
         if (showGitHubTokenEntry) window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         onDispose {
@@ -496,4 +494,13 @@ private fun PermissionSwitch(
         }
         Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
     }
+}
+
+private fun Context.findActivity(): Activity? {
+    var current: Context? = this
+    while (current is ContextWrapper) {
+        if (current is Activity) return current
+        current = current.baseContext
+    }
+    return current as? Activity
 }
