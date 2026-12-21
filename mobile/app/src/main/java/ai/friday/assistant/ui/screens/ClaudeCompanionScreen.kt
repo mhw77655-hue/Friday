@@ -275,7 +275,10 @@ fun ClaudeCompanionScreen() {
                 )
                 if (githubCredentialConfigured) {
                     Button(
-                        onClick = { showGitHubTokenEntry = !showGitHubTokenEntry },
+                        onClick = {
+                            showGitHubTokenEntry = !showGitHubTokenEntry
+                            if (!showGitHubTokenEntry) githubTokenInput = ""
+                        },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text(if (showGitHubTokenEntry) "Hide token entry" else "Replace GitHub token") }
                 }
