@@ -334,6 +334,147 @@ function validateClaudeCompanionArguments(operation, args, argumentKeys) {
   }
 }
 
+function safeRepositoryPath(value) {
+  if (typeof value !== "string" || value.length < 1 || value.length > 500 ||
+      value.startsWith("/") || value.includes("\\\\") || value.includes("%") ||
+      /(^|\\/)\\.{1,2}(\\/|$)/.test(value) || /[\\x00-\\x1f:]/.test(value)) return false;
+  const parts = value.split("/");
+  return parts.length <= 12 && parts.every(part => part.length > 0 && part.length <= 120);
+}
+
+function validateClaudeGitHubArguments(operation, args, argumentKeys) {
+  const contract = CLAUDE_GITHUB_ARGUMENT_CONTRACTS[operation];
+  const allowed = [...contract.required, ...contract.optional];
+  if (!contract || contract.required.some(key => !Object.hasOwn(args, key)) ||
+      argumentKeys.some(key => !allowed.includes(key))) {
+    throw new Error("engineering_command_arguments_invalid");
+  }
+  const text = (key, maximum, required = false) => {
+    if (!Object.hasOwn(args, key)) return;
+    if (typeof args[key] !== "string" || args[key].length > maximum ||
+        (required && args[key].trim().length === 0)) {
+      throw new Error("engineering_command_arguments_invalid");
+    }
+  };
+  const number = (key, maximum) => {
+    if (!Number.isSafeInteger(args[key]) || args[key] < 1 || args[key] > maximum) {
+      throw new Error("engineering_command_arguments_invalid");
+    }
+  };
+  switch (operation) {
+    case "claude.github.status":
+      break;
+    case "claude.github.tree":
+      text("ref", 120);
+      text("path", 500);
+      if (Object.hasOwn(args, "ref") &&
+          (!/^[A-Za-z0-9._/-]{1,120}$/.test(args.ref) ||
+           args.ref.split("/").some(part => !part || part === "." || part === ".."))) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+      if (Object.hasOwn(args, "path") && args.path !== "" && !safeRepositoryPath(args.path)) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+      if (Object.hasOwn(args, "limit") &&
+          (!Number.isSafeInteger(args.limit) || args.limit < 1 || args.limit > 100)) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+      break;
+    case "claude.github.read_file":
+      text("path", 500, true);
+      text("ref", 120);
+      if (!safeRepositoryPath(args.path) ||
+          (Object.hasOwn(args, "ref") &&
+           (!/^[A-Za-z0-9._/-]{1,120}$/.test(args.ref) ||
+            args.ref.split("/").some(part => !part || part === "." || part === "..")))) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+      break;
+    case "claude.github.read_commit":
+      text("sha", 40, true);
+      if (!/^[0-9a-f]{40}$/.test(args.sha)) throw new Error("engineering_command_arguments_invalid");
+      break;
+    case "claude.github.issues.list":
+    case "claude.github.pulls.list":
+      text("state", 10);
+      if (Object.hasOwn(args, "state") && !["open", "closed", "all"].includes(args.state)) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+      if (Object.hasOwn(args, "limit") &&
+          (!Number.isSafeInteger(args.limit) || args.limit < 1 ||
+           args.limit > (operation === "claude.github.issues.list" ? 20 : 30))) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+      break;
+    case "claude.github.issues.read":
+    case "claude.github.pulls.read":
+      number("number", 2_000_000);
+      break;
+    case "claude.github.actions.runs":
+      text("head_sha", 40);
+      text("status", 20);
+      if (Object.hasOwn(args, "head_sha") && !/^[0-9a-f]{40}$/.test(args.head_sha)) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+      if (Object.hasOwn(args, "status") &&
+          !["queued", "in_progress", "completed"].includes(args.status)) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+      if (Object.hasOwn(args, "limit") &&
+          (!Number.isSafeInteger(args.limit) || args.limit < 1 || args.limit > 20)) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+      break;
+    case "claude.github.actions.jobs":
+      number("run_id", Number.MAX_SAFE_INTEGER);
+      break;
+    case "claude.github.actions.logs":
+      number("job_id", Number.MAX_SAFE_INTEGER);
+      break;
+    case "claude.github.candidate.create": {
+      text("task_id", 80, true);
+      text("title", 160, true);
+      text("body", 8000, true);
+      text("base_branch", 120);
+      if (!/^[A-Za-z0-9._-]{8,80}$/.test(args.task_id) ||
+          (Object.hasOwn(args, "base_branch") &&
+           (!/^[A-Za-z0-9._/-]{1,120}$/.test(args.base_branch) ||
+            args.base_branch.split("/").some(part => !part || part === "." || part === "..")))) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+      if (Object.hasOwn(args, "allow_workflow_changes") &&
+          typeof args.allow_workflow_changes !== "boolean") {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+      if (!args.changes || typeof args.changes !== "object" || Array.isArray(args.changes)) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+      const entries = Object.entries(args.changes);
+      if (entries.length < 1 || entries.length > 12) throw new Error("engineering_command_arguments_invalid");
+      let totalBytes = 0;
+      for (const [path, source] of entries) {
+        const allowedPath = path.startsWith("mobile/app/src/main/java/") ||
+          path.startsWith("mobile/app/src/test/java/") ||
+          path.startsWith("mobile/app/src/androidTest/java/") ||
+          path.startsWith("mobile/app/src/main/assets/friday/") ||
+          path.startsWith("services/friday-live-control-v2/src/") ||
+          path.startsWith("services/friday-live-control-v2/test/") ||
+          path.startsWith("docs/") || path.startsWith(".ralph/") ||
+          (args.allow_workflow_changes === true && path.startsWith(".github/workflows/"));
+        if (!safeRepositoryPath(path) || !allowedPath || typeof source !== "string" ||
+            source.length > 24 * 1024 || /(?:keystore|secret|\\.jks$|\\.p12$|\\.pem$)/i.test(path)) {
+          throw new Error("engineering_command_arguments_invalid");
+        }
+        totalBytes += Buffer.byteLength(source, "utf8");
+        if (totalBytes > 36 * 1024) throw new Error("engineering_command_arguments_too_large");
+      }
+      break;
+    }
+    default:
+      throw new Error("engineering_operation_not_allowlisted");
+  }
+}
+
 function quoteEngineeringJsonString(value) {
   return JSON.stringify(value)
     .replaceAll("\u2028", "\\u2028")
@@ -357,8 +498,12 @@ export function canonicalEngineeringJson(value) {
   throw new Error("engineering_argument_type_invalid");
 }
 
-export function buildEngineeringCommand(operation, argumentsValue, idempotencyKey, sourceRevision, now = Date.now()) {
-  if (!ENGINEERING_OPERATIONS.has(operation)) throw new Error("engineering_operation_not_allowlisted");
+export function buildEngineeringCommand(
+  operation, argumentsValue, idempotencyKey, sourceRevision, now = Date.now(), actor = null
+) {
+  if (actor !== null && actor !== "CLAUDE") throw new Error("engineering_command_actor_invalid");
+  const allowedOperations = actor === "CLAUDE" ? CLAUDE_MCP_OPERATIONS : ENGINEERING_OPERATIONS;
+  if (!allowedOperations.has(operation)) throw new Error("engineering_operation_not_allowlisted");
   if (typeof idempotencyKey !== "string" || !/^[A-Za-z0-9._:-]{8,128}$/.test(idempotencyKey)) {
     throw new Error("engineering_command_idempotency_invalid");
   }
@@ -368,10 +513,14 @@ export function buildEngineeringCommand(operation, argumentsValue, idempotencyKe
   const args = argumentsValue && typeof argumentsValue === "object" && !Array.isArray(argumentsValue)
     ? argumentsValue : {};
   const argumentKeys = Object.keys(args).sort();
+  const validationOperation = CLAUDE_FRIDAY_OPERATION_MAP[operation] || operation;
   if (CLAUDE_COMPANION_OPERATIONS.has(operation)) {
     validateClaudeCompanionArguments(operation, args, argumentKeys);
+  } else if (CLAUDE_GITHUB_OPERATIONS.has(operation)) {
+    validateClaudeGitHubArguments(operation, args, argumentKeys);
   }
-  if (operation === "ui.act" && typeof args.action === "string" &&
+
+  if (validationOperation === "ui.act" && typeof args.action === "string" &&
       new Set([
         "enable_accessibility", "second_screen_start", "second_screen_status",
         "second_screen_screenshot", "second_screen_tap", "second_screen_swipe",
@@ -418,7 +567,7 @@ export function buildEngineeringCommand(operation, argumentsValue, idempotencyKe
     }
     if (action === "second_screen_type" &&
         (typeof args.text !== "string" || args.text.length < 1 || args.text.length > 200 ||
-         /[^\x20-\x7e]/.test(args.text))) {
+         /[^\\x20-\\x7e]/.test(args.text))) {
       throw new Error("engineering_command_arguments_invalid");
     }
     if (action === "second_screen_key" &&
@@ -426,10 +575,10 @@ export function buildEngineeringCommand(operation, argumentsValue, idempotencyKe
       throw new Error("engineering_command_arguments_invalid");
     }
   }
-  if (operation === "models.status" && argumentKeys.length !== 0) {
+  if (validationOperation === "models.status" && argumentKeys.length !== 0) {
     throw new Error("engineering_command_arguments_invalid");
   }
-  if (operation === "models.load_model") {
+  if (validationOperation === "models.load_model") {
     if (argumentKeys.length !== 2 || argumentKeys[0] !== "model_id" ||
         argumentKeys[1] !== "provider_type" ||
         typeof args.provider_type !== "string" || typeof args.model_id !== "string") {
@@ -443,21 +592,21 @@ export function buildEngineeringCommand(operation, argumentsValue, idempotencyKe
       }
     }
   }
-  if (operation === "models.refresh_health" &&
+  if (validationOperation === "models.refresh_health" &&
       (argumentKeys.some(key => key !== "self_test") ||
        (Object.hasOwn(args, "self_test") && typeof args.self_test !== "boolean"))) {
     throw new Error("engineering_command_arguments_invalid");
   }
-  if (operation === "device.packages.scan" && argumentKeys.length !== 0) {
+  if (validationOperation === "device.packages.scan" && argumentKeys.length !== 0) {
     throw new Error("engineering_command_arguments_invalid");
   }
-  if (operation === "device.packages.page" &&
+  if (validationOperation === "device.packages.page" &&
       (argumentKeys.length !== 2 || argumentKeys[0] !== "limit" || argumentKeys[1] !== "offset" ||
        !Number.isSafeInteger(args.offset) || args.offset < 0 ||
        !Number.isSafeInteger(args.limit) || args.limit < 1 || args.limit > 30)) {
     throw new Error("engineering_command_arguments_invalid");
   }
-  if (operation === "runtime.refresh_inventory") {
+  if (validationOperation === "runtime.refresh_inventory") {
     const action = args.device_packages_action;
     if (action === undefined) {
       if (argumentKeys.length !== 0) throw new Error("engineering_command_arguments_invalid");
@@ -474,17 +623,21 @@ export function buildEngineeringCommand(operation, argumentsValue, idempotencyKe
       throw new Error("engineering_command_arguments_invalid");
     }
   }
-  const maximumArgumentBytes = CLAUDE_COMPANION_OPERATIONS.has(operation) ? 40 * 1024 : 8 * 1024;
+  const maximumArgumentBytes = actor === "CLAUDE" || CLAUDE_COMPANION_OPERATIONS.has(operation)
+    ? 40 * 1024 : 8 * 1024;
   if (Buffer.byteLength(canonicalEngineeringJson(args), "utf8") > maximumArgumentBytes) {
     throw new Error("engineering_command_arguments_too_large");
   }
-  const manifestHash = usesV4Manifest(operation)
-    ? CLAUDE_COMPANION_MANIFEST_HASH
-    : usesV3Manifest(operation, args)
-      ? ENGINEERING_MANIFEST_HASH
-      : LEGACY_ENGINEERING_MANIFEST_HASH;
-  // This field order intentionally matches Android's commandIdentityPayload.
+  const manifestHash = actor === "CLAUDE"
+    ? CLAUDE_MCP_MANIFEST_HASH
+    : usesV4Manifest(operation)
+      ? CLAUDE_COMPANION_MANIFEST_HASH
+      : usesV3Manifest(operation, args)
+        ? ENGINEERING_MANIFEST_HASH
+        : LEGACY_ENGINEERING_MANIFEST_HASH;
+  const actorField = actor === "CLAUDE" ? ',"actor":"CLAUDE"' : "";
   const identityPayload = '{"operation":' + quoteEngineeringJsonString(operation) +
+    actorField +
     ',"arguments":' + canonicalEngineeringJson(args) +
     ',"manifest_hash":' + quoteEngineeringJsonString(manifestHash) +
     ',"source_revision":' + quoteEngineeringJsonString(sourceRevision.toLowerCase()) +
@@ -495,6 +648,7 @@ export function buildEngineeringCommand(operation, argumentsValue, idempotencyKe
     schema: "friday-engineering-command-v2",
     command_id: commandId,
     operation,
+    ...(actor === "CLAUDE" ? { actor } : {}),
     arguments: args,
     manifest_hash: manifestHash,
     source_revision: sourceRevision.toLowerCase(),
@@ -504,7 +658,6 @@ export function buildEngineeringCommand(operation, argumentsValue, idempotencyKe
     expires_at_epoch_ms: now + 120_000
   };
 }
-
 export function validateEngineeringCommandResult(result, pending) {
   if (!result || typeof result !== "object" || Array.isArray(result) ||
       result.schema !== "friday-engineering-command-result-v1" ||
