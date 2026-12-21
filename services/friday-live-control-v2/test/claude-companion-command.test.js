@@ -98,21 +98,34 @@ test("rejects unsupported or unsafe GitHub skill URLs", () => {
 
 
 test("Claude v5 GitHub inventory is paginated, read-only and covers all audit resources", () => {
-  assert.equal(CLAUDE_MCP_MANIFEST_HASH, "8b20ec6e2e82402b7b6d104bef3c0f5e6d44ffde784e63d03ef66c076bbdf59b");
+  assert.equal(CLAUDE_MCP_MANIFEST_HASH, "5a907139171150197a481cf469ec431f38c22e2d1d46a1f0f3d02acf5687e7c8");
   assert.ok(CLAUDE_GITHUB_OPERATIONS.has("claude.github.inventory"));
   assert.ok(CLAUDE_MCP_READ_ONLY_OPERATIONS.has("claude.github.inventory"));
+  assert.ok(CLAUDE_GITHUB_OPERATIONS.has("claude.github.actions.artifact_read"));
+  assert.ok(CLAUDE_MCP_READ_ONLY_OPERATIONS.has("claude.github.actions.artifact_read"));
+  assert.equal(claudeCommand("claude.github.actions.artifact_read", {
+    artifact_id: 900, page: 1, per_page: 20
+  }).manifest_hash, CLAUDE_MCP_MANIFEST_HASH);
+  assert.equal(claudeCommand("claude.github.actions.artifact_read", {
+    artifact_id: 900, path: "summary.txt", start_line: 1, end_line: 200
+  }).manifest_hash, CLAUDE_MCP_MANIFEST_HASH);
+  assert.throws(() => claudeCommand("claude.github.actions.artifact_read", {
+    artifact_id: 900, path: "../secrets.txt"
+  }), /arguments_invalid/);
   const args = { resource: "branches", page: 2, per_page: 20 };
   const result = claudeCommand("claude.github.inventory", args);
   assert.equal(result.manifest_hash, CLAUDE_MCP_MANIFEST_HASH);
   for (const resource of [
     "branches", "issues", "pulls", "issue_comments", "pull_reviews",
     "pull_review_comments", "releases", "workflows", "workflow_runs",
-    "artifacts", "run_artifacts", "pull_files", "pull_commits", "commit_comments", "commits"
+    "artifacts", "run_artifacts", "pull_files", "pull_commits", "commit_comments", "commits",
+    "run_jobs", "job_steps"
   ]) {
     const resourceArgs = resource === "issue_comments" || resource === "pull_reviews" ||
       resource === "pull_review_comments" || resource === "pull_files" || resource === "pull_commits"
       ? { resource, number: 1 }
-      : resource === "run_artifacts" ? { resource, run_id: 1 }
+      : resource === "run_artifacts" || resource === "run_jobs" ? { resource, run_id: 1 }
+      : resource === "job_steps" ? { resource, job_id: 1 }
       : resource === "commit_comments" ? { resource, sha: "1".repeat(40) }
       : { resource };
     assert.equal(claudeCommand("claude.github.inventory", resourceArgs).manifest_hash,
@@ -122,6 +135,12 @@ test("Claude v5 GitHub inventory is paginated, read-only and covers all audit re
   assert.throws(() => claudeCommand("claude.github.inventory", { resource: "issue_comments" }), /arguments_invalid/);
   assert.throws(() => claudeCommand("claude.github.inventory", { resource: "branches", page: 0 }), /arguments_invalid/);
   assert.throws(() => claudeCommand("claude.github.inventory", { resource: "branches", per_page: 21 }), /arguments_invalid/);
+  assert.equal(claudeCommand("claude.github.actions.logs", {
+    job_id: 1, start_line: 1, end_line: 500
+  }).manifest_hash, CLAUDE_MCP_MANIFEST_HASH);
+  assert.throws(() => claudeCommand("claude.github.actions.logs", {
+    job_id: 1, start_line: 500, end_line: 1
+  }), /arguments_invalid/);
 });
 
 test("Claude GitHub tree and file reads support bounded pagination and line ranges", () => {

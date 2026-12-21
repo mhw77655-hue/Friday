@@ -81,7 +81,8 @@ internal object ClaudeGitHubOperations {
                     state = args.optString("state", "all"),
                     headSha = args.optString("head_sha", ""),
                     status = args.optString("status", ""),
-                    sha = args.optString("sha", "")
+                    sha = args.optString("sha", ""),
+                    jobId = args.optLong("job_id", 0L)
                 )
                 "claude.github.read_commit" -> {
                     val sha = args.optString("sha")
@@ -114,7 +115,19 @@ internal object ClaudeGitHubOperations {
                     ))
                 "claude.github.actions.jobs" -> JSONObject()
                     .put("jobs", client.readRepositoryWorkflowJobs(args.optLong("run_id", -1L)))
-                "claude.github.actions.logs" -> client.readRepositoryWorkflowJobLogs(args.optLong("job_id", -1L))
+                "claude.github.actions.artifact_read" -> client.readRepositoryWorkflowArtifact(
+                    artifactId = args.optLong("artifact_id", -1L),
+                    path = args.optString("path", ""),
+                    page = args.optInt("page", 1),
+                    perPage = args.optInt("per_page", 20),
+                    startLine = args.optInt("start_line", 1),
+                    endLine = args.optInt("end_line", 200)
+                )
+                "claude.github.actions.logs" -> client.readRepositoryWorkflowJobLogs(
+                    args.optLong("job_id", -1L),
+                    args.optInt("start_line", 1),
+                    args.optInt("end_line", 200)
+                )
                 "claude.github.candidate.create" -> {
                     val changesJson = args.optJSONObject("changes")
                         ?: throw IllegalArgumentException("github_candidate_changes_required")

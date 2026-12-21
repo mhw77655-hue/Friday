@@ -109,6 +109,9 @@ class ClaudeCompanionPolicyTest {
         assertFalse(ClaudeCompanionPolicy.allows(
             master, "claude.github.inventory", JSONObject().put("resource", "branches")
         ))
+        assertFalse(ClaudeCompanionPolicy.allows(
+            master, "claude.github.actions.artifact_read", JSONObject().put("artifact_id", 900L)
+        ))
         assertFalse(ClaudeCompanionPolicy.allows(master, "claude.friday.memory.query"))
         assertFalse(ClaudeCompanionPolicy.allows(master, "claude.friday.ui.act"))
         assertFalse(ClaudeCompanionPolicy.allows(master, "claude.friday.builder.kick"))
@@ -125,6 +128,9 @@ class ClaudeCompanionPolicyTest {
         assertTrue(ClaudeCompanionPolicy.allows(granted, "claude.github.read_file", JSONObject().put("path", "CLAUDE.md")))
         assertTrue(ClaudeCompanionPolicy.allows(
             granted, "claude.github.inventory", JSONObject().put("resource", "branches")
+        ))
+        assertTrue(ClaudeCompanionPolicy.allows(
+            granted, "claude.github.actions.artifact_read", JSONObject().put("artifact_id", 900L)
         ))
         assertTrue(ClaudeCompanionPolicy.allows(granted, "claude.friday.memory.query"))
         assertTrue(ClaudeCompanionPolicy.allows(granted, "claude.friday.memory.add_fact"))

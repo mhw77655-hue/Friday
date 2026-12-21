@@ -1018,6 +1018,134 @@ class GitHubDevelopmentRepositoryClientTest {
         }
     }
 
+    @Test fun `Claude workflow job and step inventory paginates every record`() {
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setResponseCode(200).setBody(
+            """{"total_count":2,"jobs":[{"id":11,"name":"compile","status":"completed","conclusion":"success","html_url":"https://github.com/job/11","started_at":"2026-12-21T00:00:00Z","completed_at":"2026-12-21T00:01:00Z"}]}"""
+        ))
+        server.enqueue(MockResponse().setResponseCode(200).setBody(
+            """{"id":11,"steps":[{"number":1,"name":"checkout","status":"completed","conclusion":"success"},{"number":2,"name":"compile","status":"completed","conclusion":"success"},{"number":3,"name":"test","status":"completed","conclusion":"success"}]}"""
+        ))
+        server.enqueue(MockResponse().setResponseCode(200).setBody(
+            """{"id":11,"steps":[{"number":1,"name":"checkout","status":"completed","conclusion":"success"},{"number":2,"name":"compile","status":"completed","conclusion":"success"},{"number":3,"name":"test","status":"completed","conclusion":"success"}]}"""
+        ))
+        server.start()
+        try {
+            val apiRoot = server.url("/repos/mhw77655-hue/Friday").toString().trimEnd('/')
+            val client = GitHubDevelopmentRepositoryClient(token, OkHttpClient(), apiRoot)
+            val jobs = client.readRepositoryInventory("run_jobs", runId = 77L, page = 1, perPage = 1)
+            val firstSteps = client.readRepositoryInventory("job_steps", jobId = 11L, page = 1, perPage = 2)
+            val secondSteps = client.readRepositoryInventory("job_steps", jobId = 11L, page = 2, perPage = 2)
+
+            assertEquals(2, jobs.getInt("total_count"))
+            assertTrue(jobs.getBoolean("has_more"))
+            assertEquals(11L, jobs.getJSONArray("items").getJSONObject(0).getLong("id"))
+            assertEquals(3, firstSteps.getInt("total_count"))
+            assertTrue(firstSteps.getBoolean("has_more"))
+            assertEquals("checkout", firstSteps.getJSONArray("items").getJSONObject(0).getString("name"))
+            assertEquals("compile", firstSteps.getJSONArray("items").getJSONObject(1).getString("name"))
+            assertFalse(secondSteps.getBoolean("has_more"))
+            assertEquals(1, secondSteps.getJSONArray("items").length())
+            assertEquals("test", secondSteps.getJSONArray("items").getJSONObject(0).getString("name"))
+
+            assertEquals("/repos/mhw77655-hue/Friday/actions/runs/77/jobs?per_page=1&page=1", server.takeRequest().path)
+            assertEquals("/repos/mhw77655-hue/Friday/actions/jobs/11", server.takeRequest().path)
+            assertEquals("/repos/mhw77655-hue/Friday/actions/jobs/11", server.takeRequest().path)
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test fun `Claude workflow log ranges preserve early and late evidence without losing redaction`() {
+        val archive = ByteArrayOutputStream().also { bytes ->
+            ZipOutputStream(bytes).use { zip ->
+                zip.putNextEntry(ZipEntry("job.txt"))
+                zip.write("line one\nline two\n".toByteArray())
+                zip.write(("github_pat_" + "x".repeat(40) + "\n").toByteArray())
+                zip.write(("hf_" + "x".repeat(40) + "\n").toByteArray())
+                zip.write(("sbp_" + "x".repeat(40) + "\n").toByteArray())
+                zip.write(("sk_live_" + "x".repeat(40) + "\n").toByteArray())
+                zip.write("line four\n".toByteArray())
+                zip.closeEntry()
+            }
+        }.toByteArray()
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setResponseCode(200).setBody(Buffer().write(archive)))
+        server.start()
+        try {
+            val apiRoot = server.url("/repos/mhw77655-hue/Friday").toString().trimEnd('/')
+            val result = GitHubDevelopmentRepositoryClient(token, OkHttpClient(), apiRoot)
+                .readRepositoryWorkflowJobLogs(456L, startLine = 2, endLine = 6)
+            assertEquals(7, result.getInt("total_lines"))
+            assertEquals(2, result.getInt("start_line"))
+            assertEquals(6, result.getInt("end_line"))
+            assertTrue(result.getBoolean("has_more"))
+            assertTrue(result.getString("logs").contains("line two"))
+            assertTrue(result.getString("logs").contains("[REDACTED]"))
+            assertFalse(result.getString("logs").contains("github_pat_"))
+            assertFalse(result.getString("logs").contains("hf_"))
+            assertFalse(result.getString("logs").contains("sbp_"))
+            assertFalse(result.getString("logs").contains("sk_live_"))
+            assertEquals("/repos/mhw77655-hue/Friday/actions/jobs/456/logs", server.takeRequest().path)
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test fun `Claude can list artifact files and read bounded text entries only`() {
+        val archive = ByteArrayOutputStream().also { bytes ->
+            ZipOutputStream(bytes).use { zip ->
+                zip.putNextEntry(ZipEntry("summary.txt"))
+                zip.write("first line\nsecond line\n".toByteArray())
+                zip.closeEntry()
+                zip.putNextEntry(ZipEntry("report.json"))
+                zip.write("{\"ok\":true}".toByteArray())
+                zip.closeEntry()
+                zip.putNextEntry(ZipEntry("image.png"))
+                zip.write(byteArrayOf(0, 1, 2, 3, 4))
+                zip.closeEntry()
+                zip.putNextEntry(ZipEntry("bad.txt"))
+                zip.write(byteArrayOf(0, 1, 2, 3, 4))
+                zip.closeEntry()
+            }
+        }.toByteArray()
+        val server = MockWebServer()
+        repeat(5) { server.enqueue(MockResponse().setResponseCode(200).setBody(Buffer().write(archive))) }
+        server.start()
+        try {
+            val apiRoot = server.url("/repos/mhw77655-hue/Friday").toString().trimEnd('/')
+            val client = GitHubDevelopmentRepositoryClient(token, OkHttpClient(), apiRoot)
+            val listing = client.readRepositoryWorkflowArtifact(900L, page = 1, perPage = 2)
+            val listingTail = client.readRepositoryWorkflowArtifact(900L, page = 2, perPage = 2)
+            val textFile = client.readRepositoryWorkflowArtifact(
+                900L, path = "summary.txt", startLine = 1, endLine = 2
+            )
+
+            assertEquals(4, listing.getInt("total_count"))
+            assertTrue(listing.getBoolean("has_more"))
+            assertEquals("summary.txt", listing.getJSONArray("items").getJSONObject(0).getString("path"))
+            assertTrue(listing.getJSONArray("items").getJSONObject(0).getBoolean("text_candidate"))
+            assertTrue(listing.getJSONArray("items").getJSONObject(1).getBoolean("text_candidate"))
+            assertFalse(listingTail.getBoolean("has_more"))
+            assertFalse(listingTail.getJSONArray("items").getJSONObject(0).getBoolean("text_candidate"))
+            assertTrue(listingTail.getJSONArray("items").getJSONObject(1).getBoolean("text_candidate"))
+            assertEquals(2, textFile.getInt("total_lines"))
+            assertFalse(textFile.getBoolean("has_more"))
+            assertTrue(textFile.getString("content").contains("second line"))
+            repeat(5) {
+                assertEquals("/repos/mhw77655-hue/Friday/actions/artifacts/900/zip", server.takeRequest().path)
+            }
+            assertThrows(IllegalArgumentException::class.java) {
+                client.readRepositoryWorkflowArtifact(900L, path = "image.png")
+            }
+            assertThrows(IllegalArgumentException::class.java) {
+                client.readRepositoryWorkflowArtifact(900L, path = "bad.txt")
+            }
+        } finally {
+            server.shutdown()
+        }
+    }
+
     @Test fun `Claude issue listing excludes pull requests and caps issue bodies`() {
         val server = MockWebServer()
         server.enqueue(MockResponse().setResponseCode(200).setBody(

@@ -1240,12 +1240,14 @@ class GitHubDevelopmentRepositoryClient(
         state: String = "all",
         headSha: String = "",
         status: String = "",
-        sha: String = ""
+        sha: String = "",
+        jobId: Long = 0L
     ): JSONObject {
         val supported = setOf(
             "branches", "issues", "pulls", "issue_comments", "pull_reviews",
             "pull_review_comments", "releases", "workflows", "workflow_runs",
-            "artifacts", "run_artifacts", "pull_files", "pull_commits", "commit_comments", "commits"
+            "artifacts", "run_artifacts", "pull_files", "pull_commits", "commit_comments",
+            "commits", "run_jobs", "job_steps"
         )
         require(resource in supported && page in 1..10_000 && perPage in 1..20) {
             "GitHub inventory query is invalid."
@@ -1260,7 +1262,10 @@ class GitHubDevelopmentRepositoryClient(
         if (resource in setOf("issue_comments", "pull_reviews", "pull_review_comments", "pull_files", "pull_commits")) {
             require(number in 1..2_000_000) { "GitHub inventory number is invalid." }
         }
-        if (resource == "run_artifacts") require(runId > 0L) { "GitHub inventory run id is invalid." }
+        if (resource in setOf("run_artifacts", "run_jobs")) require(runId > 0L) {
+            "GitHub inventory run id is invalid."
+        }
+        if (resource == "job_steps") require(jobId > 0L) { "GitHub inventory job id is invalid." }
         if (resource == "commit_comments") require(sha.matches(Regex("[0-9a-f]{40}"))) {
             "GitHub inventory commit SHA is invalid."
         }
@@ -1280,6 +1285,8 @@ class GitHubDevelopmentRepositoryClient(
                 (if (status.isBlank()) "" else "&status=${encode(status)}")
             "artifacts" -> "$apiRoot/actions/artifacts?$query"
             "run_artifacts" -> "$apiRoot/actions/runs/$runId/artifacts?$query"
+            "run_jobs" -> "$apiRoot/actions/runs/$runId/jobs?$query"
+            "job_steps" -> "$apiRoot/actions/jobs/$jobId"
             "pull_files" -> "$apiRoot/pulls/$number/files?$query"
             "pull_commits" -> "$apiRoot/pulls/$number/commits?$query"
             "commit_comments" -> "$apiRoot/commits/$sha/comments?$query"
@@ -1287,19 +1294,24 @@ class GitHubDevelopmentRepositoryClient(
             else -> throw IllegalArgumentException("GitHub inventory resource is unsupported.")
         }
         val root = when (resource) {
-            "workflows", "workflow_runs", "artifacts", "run_artifacts" -> getJson(url)
+            "workflows", "workflow_runs", "artifacts", "run_artifacts", "run_jobs", "job_steps" -> getJson(url)
             else -> null
         }
         val arrayKey = when (resource) {
             "workflows" -> "workflows"
             "workflow_runs" -> "workflow_runs"
             "artifacts", "run_artifacts" -> "artifacts"
+            "run_jobs" -> "jobs"
+            "job_steps" -> "steps"
             else -> ""
         }
         val source = if (root != null) root.optJSONArray(arrayKey) ?: JSONArray()
             else getArray(url, "read repository inventory")
         val items = JSONArray()
-        for (index in 0 until minOf(source.length(), perPage)) {
+        val sourceStart = if (resource == "job_steps") (page - 1) * perPage else 0
+        val sourceEnd = if (resource == "job_steps") minOf(source.length(), sourceStart + perPage)
+            else minOf(source.length(), perPage)
+        for (index in sourceStart until sourceEnd) {
             val raw = source.optJSONObject(index) ?: continue
             if (resource == "issues" && raw.has("pull_request")) continue
             val item = JSONObject()
@@ -1387,6 +1399,20 @@ class GitHubDevelopmentRepositoryClient(
                     .put("state", raw.optString("state").take(40))
                     .put("created_at", raw.optString("created_at").take(40))
                     .put("updated_at", raw.optString("updated_at").take(40))
+                "run_jobs" -> item.put("id", raw.optLong("id"))
+                    .put("name", safeRepositoryText(raw.optString("name"), 160))
+                    .put("status", raw.optString("status").take(30))
+                    .put("conclusion", raw.optString("conclusion").take(30))
+                    .put("html_url", raw.optString("html_url").take(500))
+                    .put("started_at", raw.optString("started_at").take(40))
+                    .put("completed_at", raw.optString("completed_at").take(40))
+                    .put("runner_name", safeRepositoryText(raw.optString("runner_name"), 120))
+                "job_steps" -> item.put("number", raw.optInt("number"))
+                    .put("name", safeRepositoryText(raw.optString("name"), 160))
+                    .put("status", raw.optString("status").take(30))
+                    .put("conclusion", raw.optString("conclusion").take(30))
+                    .put("started_at", raw.optString("started_at").take(40))
+                    .put("completed_at", raw.optString("completed_at").take(40))
                 "workflow_runs" -> item.put("id", raw.optLong("id"))
                     .put("name", raw.optString("name").take(180))
                     .put("display_title", safeRepositoryText(raw.optString("display_title"), 180))
@@ -1442,7 +1468,10 @@ class GitHubDevelopmentRepositoryClient(
             }
             items.put(item)
         }
-        val totalCount = root?.optInt("total_count", -1) ?: -1
+        val totalCount = when (resource) {
+            "job_steps" -> source.length()
+            else -> root?.optInt("total_count", -1) ?: -1
+        }
         val hasMore = if (totalCount >= 0) page * perPage < totalCount else source.length() >= perPage
         return JSONObject()
             .put("resource", resource)
@@ -1455,6 +1484,163 @@ class GitHubDevelopmentRepositoryClient(
 
     private fun safeRepositoryText(value: String, limit: Int): String =
         SECRET_PATTERN.replace(value.take(limit), "[REDACTED]")
+
+    fun readRepositoryWorkflowArtifact(
+        artifactId: Long,
+        path: String = "",
+        page: Int = 1,
+        perPage: Int = 20,
+        startLine: Int = 1,
+        endLine: Int = 200
+    ): JSONObject {
+        require(artifactId > 0L) { "GitHub Actions artifact id is invalid." }
+        require(page in 1..10_000 && perPage in 1..20) { "GitHub Actions artifact page is invalid." }
+        require(startLine in 1..1_000_000 && endLine in startLine..1_000_000 &&
+            endLine - startLine < 500) { "GitHub Actions artifact text range is invalid." }
+        require(path.length <= 1_024 && !path.startsWith("/") && '\\' !in path &&
+            (path.isEmpty() || path.split('/').none { it.isBlank() || it == "." || it == ".." })) {
+            "GitHub Actions artifact path is invalid."
+        }
+
+        val response = request(apiRoot + "/actions/artifacts/" + artifactId + "/zip", "GET", null)
+        val archive = response.use { result ->
+            if (!result.isSuccessful) throw IOException(apiError(result.code, "download workflow artifact"))
+            val input = result.body?.byteStream() ?: throw IOException("GitHub workflow artifact body is missing.")
+            val output = ByteArrayOutputStream()
+            val buffer = ByteArray(8_192)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                if (output.size() + count > MAX_ARTIFACT_ARCHIVE_BYTES) {
+                    throw IOException("GitHub workflow artifact archive exceeds the 8 MiB inspection bound.")
+                }
+                output.write(buffer, 0, count)
+            }
+            output.toByteArray()
+        }
+        if (archive.size < 4 || archive[0] != 0x50.toByte() || archive[1] != 0x4b.toByte()) {
+            throw IOException("GitHub workflow artifact response was not a ZIP archive.")
+        }
+
+        val entries = mutableListOf<JSONObject>()
+        var selectedContent: ByteArray? = null
+        var selectedSize = 0
+        var selectedCompressedSize = -1L
+        var totalUncompressed = 0L
+        var truncated = false
+        ZipInputStream(ByteArrayInputStream(archive)).use { zip ->
+            var entry = zip.nextEntry
+            while (entry != null) {
+                if (!entry.isDirectory) {
+                    val entryName = entry.name
+                    if (path.isNotEmpty() && entryName == path) {
+                        require(isTextArtifactPath(entryName)) {
+                            "GitHub workflow artifact entry is binary and cannot be read as text."
+                        }
+                        val fileBytes = ByteArrayOutputStream()
+                        val buffer = ByteArray(8_192)
+                        while (true) {
+                            val count = zip.read(buffer)
+                            if (count < 0) break
+                            totalUncompressed += count
+                            if (totalUncompressed > MAX_ARTIFACT_EXPANDED_BYTES) {
+                                throw IOException("GitHub workflow artifact expansion exceeds the 32 MiB inspection bound.")
+                            }
+                            if (fileBytes.size() + count > MAX_ARTIFACT_TEXT_FILE_BYTES) {
+                                throw IOException("GitHub workflow artifact text file exceeds the 512 KiB inspection bound.")
+                            }
+                            fileBytes.write(buffer, 0, count)
+                        }
+                        selectedContent = fileBytes.toByteArray()
+                        selectedSize = selectedContent.size
+                        selectedCompressedSize = entry.compressedSize
+                        zip.closeEntry()
+                        break
+                    } else {
+                        var entrySize = 0L
+                        val buffer = ByteArray(8_192)
+                        while (true) {
+                            val count = zip.read(buffer)
+                            if (count < 0) break
+                            entrySize += count
+                            totalUncompressed += count
+                            if (totalUncompressed > MAX_ARTIFACT_EXPANDED_BYTES) {
+                                truncated = true
+                                break
+                            }
+                        }
+                        entries += JSONObject()
+                            .put("path", safeRepositoryText(entryName.filterNot { it.isISOControl() }, 1_024))
+                            .put("size_bytes", if (entry.size >= 0L) entry.size else entrySize)
+                            .put("compressed_size_bytes", entry.compressedSize)
+                            .put("text_candidate", isTextArtifactPath(entryName))
+                        zip.closeEntry()
+                        if (truncated) break
+                        if (entries.size >= MAX_ARTIFACT_ENTRIES) {
+                            truncated = zip.nextEntry != null
+                            break
+                        }
+                    }
+                }
+                entry = zip.nextEntry
+            }
+        }
+
+        if (path.isNotEmpty()) {
+            val bytes = selectedContent ?: throw IllegalArgumentException("GitHub workflow artifact entry was not found.")
+            if (bytes.any { it == 0.toByte() }) {
+                throw IllegalArgumentException("GitHub workflow artifact entry contains binary data.")
+            }
+            val raw = String(bytes, StandardCharsets.UTF_8)
+            if ('\uFFFD' in raw || raw.any {
+                    it.isISOControl() && it != '\n' && it != '\r' && it != '\t'
+                }) {
+                throw IllegalArgumentException("GitHub workflow artifact entry is not valid plain text.")
+            }
+            val redacted = SECRET_PATTERN.replace(raw, "[REDACTED]")
+            val lines = redacted.trimEnd('\n').split('\n')
+            val actualEnd = minOf(endLine, lines.size)
+            val content = if (startLine > lines.size) "" else
+                lines.subList(startLine - 1, actualEnd).joinToString("\n")
+            require(content.length <= MAX_ARTIFACT_RESPONSE_CHARS) {
+                "GitHub workflow artifact text range exceeds the bounded response size."
+            }
+            return JSONObject()
+                .put("artifact_id", artifactId)
+                .put("path", safeRepositoryText(path, 1_024))
+                .put("size_bytes", selectedSize)
+                .put("compressed_size_bytes", selectedCompressedSize)
+                .put("start_line", startLine)
+                .put("end_line", if (startLine > lines.size) lines.size else actualEnd)
+                .put("total_lines", lines.size)
+                .put("has_more", actualEnd < lines.size)
+                .put("truncated", actualEnd < lines.size)
+                .put("redacted", redacted != raw)
+                .put("content", content)
+        }
+
+        val totalCount = entries.size
+        val startIndex = (page - 1) * perPage
+        val items = JSONArray()
+        for (index in startIndex until minOf(totalCount, startIndex + perPage)) {
+            items.put(entries[index])
+        }
+        return JSONObject()
+            .put("artifact_id", artifactId)
+            .put("page", page)
+            .put("per_page", perPage)
+            .put("total_count", if (truncated) JSONObject.NULL else totalCount)
+            .put("has_more", !truncated && startIndex + perPage < totalCount)
+            .put("truncated", truncated)
+            .put("items", items)
+    }
+
+    private fun isTextArtifactPath(path: String): Boolean =
+        path.substringAfterLast('.', "").lowercase() in setOf(
+            "txt", "md", "json", "log", "csv", "tsv", "xml", "yaml", "yml",
+            "kt", "java", "py", "js", "mjs", "sh", "gradle", "kts",
+            "toml", "properties", "diff", "patch", "html"
+        )
 
     fun readRepositoryWorkflowJobs(runId: Long): JSONArray {
         require(runId in 1..Long.MAX_VALUE) { "GitHub Actions run id is invalid." }
@@ -1483,8 +1669,14 @@ class GitHubDevelopmentRepositoryClient(
         return result
     }
 
-    fun readRepositoryWorkflowJobLogs(jobId: Long): JSONObject {
+    fun readRepositoryWorkflowJobLogs(
+        jobId: Long,
+        startLine: Int = 1,
+        endLine: Int = 200
+    ): JSONObject {
         require(jobId > 0) { "GitHub Actions job id is invalid." }
+        require(startLine in 1..1_000_000 && endLine in startLine..1_000_000 &&
+            endLine - startLine < 500) { "GitHub Actions log range is invalid." }
         val response = request(apiRoot + "/actions/jobs/" + jobId + "/logs", "GET", null)
         response.use { result ->
             if (!result.isSuccessful) throw IOException(apiError(result.code, "read workflow job logs"))
@@ -1501,18 +1693,27 @@ class GitHubDevelopmentRepositoryClient(
                     val count = zip.read(buffer)
                     if (count < 0) break
                     total += count
-                    if (total > 512 * 1024) throw IOException("GitHub workflow logs exceed the bounded extraction size.")
+                    if (total > 4 * 1024 * 1024) throw IOException("GitHub workflow logs exceed the 4 MiB extraction bound.")
                     output.write(buffer, 0, count)
                 }
                 zip.closeEntry()
                 entry = zip.nextEntry
             }
-            val raw = output.toString("UTF-8").takeLast(48 * 1024)
+            val raw = output.toString("UTF-8")
             val redacted = SECRET_PATTERN.replace(raw, "[REDACTED]")
+            val lines = redacted.trimEnd('\n').split('\n')
+            val actualEnd = minOf(endLine, lines.size)
+            val selected = if (startLine > lines.size) "" else
+                lines.subList(startLine - 1, actualEnd).joinToString("\n")
+            require(selected.length <= 48 * 1024) { "GitHub workflow log range exceeds the bounded response size." }
             return JSONObject()
                 .put("job_id", jobId)
-                .put("truncated", raw.length >= 48 * 1024 || total >= 512 * 1024)
-                .put("logs", redacted)
+                .put("start_line", startLine)
+                .put("end_line", if (startLine > lines.size) lines.size else actualEnd)
+                .put("total_lines", lines.size)
+                .put("has_more", actualEnd < lines.size)
+                .put("truncated", total >= 4 * 1024 * 1024 || actualEnd < lines.size)
+                .put("logs", selected)
         }
     }
 
@@ -1741,10 +1942,15 @@ class GitHubDevelopmentRepositoryClient(
         private const val MAX_REA_SUMMARY_BYTES = 2 * 1024 * 1024
         private const val MAX_REA_UNCOMPRESSED_BYTES = 50 * 1024 * 1024
         private const val MAX_REA_PACKET_BYTES = 16 * 1024 * 1024
+        private const val MAX_ARTIFACT_ARCHIVE_BYTES = 8 * 1024 * 1024
+        private const val MAX_ARTIFACT_EXPANDED_BYTES = 32 * 1024 * 1024
+        private const val MAX_ARTIFACT_TEXT_FILE_BYTES = 512 * 1024
+        private const val MAX_ARTIFACT_RESPONSE_CHARS = 48 * 1024
+        private const val MAX_ARTIFACT_ENTRIES = 1_000
         private const val NEOMAS_REA_ARTIFACT_NAME = "friday-rea-neomas"
         private const val NEOMAS_REA_PACKET_ENTRY = "neomas-friday-assimilation.json"
         private val SECRET_PATTERN = Regex(
-            "(?i)(github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|sk-(?:proj-)?[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{30,}|xox[baprs]-[A-Za-z0-9-]{20,}|bearer\\s+[A-Za-z0-9._-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)"
+            "(?i)(github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|hf_[A-Za-z0-9]{20,}|sbp_[A-Za-z0-9]{20,}|sb_secret_[A-Za-z0-9_-]{20,}|sk_(?:live|test)_[A-Za-z0-9]{20,}|sk-(?:proj-)?[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{30,}|xox[baprs]-[A-Za-z0-9-]{20,}|(?:AKIA|ASIA)[0-9A-Z]{16}|eyJ[A-Za-z0-9_-]{20,}\\.[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}|bearer\\s+[A-Za-z0-9._-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)"
         )
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
     }

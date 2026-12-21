@@ -281,7 +281,7 @@ test("Claude endpoint emits an actor-bound v5 command identity without changing 
   assert.notEqual(command.command_id, chatgptCommand.command_id);
   assert.equal(command.manifest_hash, CLAUDE_MCP_MANIFEST_HASH);
   assert.equal(command.identity_sha256, createHash("sha256").update(identityPayload).digest("hex"));
-  assert.equal(CLAUDE_MCP_MANIFEST_HASH, "8b20ec6e2e82402b7b6d104bef3c0f5e6d44ffde784e63d03ef66c076bbdf59b");
+  assert.equal(CLAUDE_MCP_MANIFEST_HASH, "5a907139171150197a481cf469ec431f38c22e2d1d46a1f0f3d02acf5687e7c8");
   assert.ok(CLAUDE_MCP_OPERATIONS.has("claude.friday.ui.act"));
   assert.ok(CLAUDE_MCP_OPERATIONS.has("claude.github.candidate.create"));
   assert.ok(CLAUDE_MCP_READ_ONLY_OPERATIONS.has("claude.github.read_file"));
@@ -315,6 +315,67 @@ test("Claude Friday wrappers retain the existing typed operation argument valida
     "claude.friday.models.load_model",
     { provider_type: "LOCAL_GGUF", model_id: "/data/private.gguf" },
     "claude-model-load-0002", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
+});
+
+test("Claude workflow job, step and log inventory arguments are bounded and paginated", () => {
+  const jobs = buildEngineeringCommand(
+    "claude.github.inventory",
+    { resource: "run_jobs", run_id: 77, page: 2, per_page: 10 },
+    "claude-github-run-jobs-01", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  const steps = buildEngineeringCommand(
+    "claude.github.inventory",
+    { resource: "job_steps", job_id: 88, page: 2, per_page: 20 },
+    "claude-github-job-steps-01", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  const logs = buildEngineeringCommand(
+    "claude.github.actions.logs",
+    { job_id: 88, start_line: 201, end_line: 400 },
+    "claude-github-job-logs-01", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  const artifact = buildEngineeringCommand(
+    "claude.github.actions.artifact_read",
+    { artifact_id: 900, path: "summary.txt", start_line: 1, end_line: 200 },
+    "claude-github-artifact-read-01", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  assert.equal(jobs.arguments.resource, "run_jobs");
+  assert.equal(steps.arguments.resource, "job_steps");
+  assert.equal(logs.arguments.start_line, 201);
+  assert.equal(artifact.arguments.artifact_id, 900);
+  assert.ok(CLAUDE_MCP_ARGUMENT_CONTRACTS["claude.github.inventory"].optional.includes("job_id"));
+  assert.ok(CLAUDE_MCP_READ_ONLY_OPERATIONS.has("claude.github.actions.artifact_read"));
+  assert.throws(() => buildEngineeringCommand(
+    "claude.github.inventory", { resource: "run_jobs" },
+    "claude-github-run-jobs-02", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "claude.github.inventory", { resource: "job_steps" },
+    "claude-github-job-steps-02", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "claude.github.actions.logs", { job_id: 88, start_line: 400, end_line: 201 },
+    "claude-github-job-logs-02", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "claude.github.actions.logs", { job_id: 88, start_line: 1, end_line: 501 },
+    "claude-github-job-logs-03", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "claude.github.actions.artifact_read", { path: "../secrets.txt" },
+    "claude-github-artifact-01", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "claude.github.actions.artifact_read", { artifact_id: 900, path: "../secrets.txt" },
+    "claude-github-artifact-02", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "claude.github.actions.artifact_read", { artifact_id: 900, path: "folder\\\\secrets.txt" },
+    "claude-github-artifact-04", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "claude.github.actions.artifact_read", { artifact_id: 900, start_line: 1, end_line: 10 },
+    "claude-github-artifact-03", revision, 1_800_000_000_000, "CLAUDE"
   ), /arguments_invalid/);
 });
 
