@@ -936,9 +936,9 @@ class GitHubDevelopmentRepositoryClientTest {
             """{"total_count":1,"artifacts":[{"id":8,"name":"junit","size_in_bytes":100,"expired":false,"created_at":"2026-12-21T00:00:00Z","expires_at":"2026-12-22T00:00:00Z","workflow_run":{"id":7,"head_branch":"main","head_sha":"$sha3"}}]}""",
             """{"total_count":1,"artifacts":[{"id":9,"name":"phone-twin","size_in_bytes":200,"expired":false,"workflow_run":{"id":77,"head_branch":"feature/test","head_sha":"$sha2"}}]}""",
             """[{"filename":"src/A.kt","status":"modified","additions":1,"deletions":2,"changes":3,"patch":"@@ -1 +1 @@\n-old\n+new"}]""",
-            """[{"sha":"$sha4","commit":{"message":"Fix audit wiring","author":{"login":"developer"}},"html_url":"https://github.com/commit/$sha4"}]""",
+            """[{"sha":"$sha4","commit":{"message":"Fix audit wiring","author":{"name":"Developer","date":"2026-12-20T12:00:00Z"},"committer":{"date":"2026-12-20T12:00:00Z"}},"author":{"login":"developer"},"parents":[{"sha":"$sha3"}],"html_url":"https://github.com/commit/$sha4"}]""",
             """[{"id":10,"user":{"login":"developer"},"body":"commit comment","created_at":"2026-12-21T00:00:00Z","path":"src/A.kt","line":12,"commit_id":"$sha4"}]""",
-            """[{"sha":"$historySha","commit":{"message":"Historical commit","author":{"login":"developer"}},"html_url":"https://github.com/commit/$historySha"}]"""
+            """[{"sha":"$historySha","commit":{"message":"Historical commit","author":{"name":"Developer","date":"2026-12-19T10:00:00Z"},"committer":{"date":"2026-12-19T10:05:00Z"}},"author":{"login":"developer"},"parents":[{"sha":"$sha4"},{"sha":"$sha3"}],"html_url":"https://github.com/commit/$historySha"}]"""
         )
         responses.forEach { server.enqueue(MockResponse().setResponseCode(200).setBody(it)) }
         server.start()
@@ -982,6 +982,10 @@ class GitHubDevelopmentRepositoryClientTest {
             assertEquals("commit comment", commitComments.getJSONArray("items").getJSONObject(0).getString("body"))
             assertEquals(historySha, history.getJSONArray("items").getJSONObject(0).getString("sha"))
             assertEquals("Historical commit", history.getJSONArray("items").getJSONObject(0).getString("message"))
+            assertEquals("developer", history.getJSONArray("items").getJSONObject(0).getString("author"))
+            assertEquals("2026-12-19T10:00:00Z", history.getJSONArray("items").getJSONObject(0).getString("author_date"))
+            assertEquals(2, history.getJSONArray("items").getJSONObject(0).getInt("parent_count"))
+            assertEquals(2, history.getJSONArray("items").getJSONObject(0).getJSONArray("parents").length())
 
             val expectedPaths = listOf(
                 "/repos/mhw77655-hue/Friday/branches?per_page=10&page=2",
