@@ -30,6 +30,35 @@ The source-audit artifact was downloaded and inspected, not merely inventoried:
 - The 342 main-report deviations are heuristic findings against `VISION.md` Section 13, not verified defects. They include dependency-injection names, constants/limits and enum classifications; each must be reviewed against Section 4 and actual production call paths before changing code. The report says Section 12 (known deviations) was not read by the scan; no automatic remediation is justified.
 - This artifact proves the CI inventory and scan ran, but does not mean all 1,225 files, tests, build modules, dependencies, plans or runtime call paths have been manually audited.
 
+## Additional CI artifacts examined
+
+- Whole-app code trace artifact `friday-whole-app-code-trace` (artifact ID `17423443553`) was downloaded and inspected. It indexed 1,260 source files / 240,336 lines / 10,112 symbols / 11,423 unique lexical call edges, with 11,603 ambiguous call sites. It recorded zero failure-stack-frame occurrences because no failure log was supplied. Its own guardrail says it is a navigation aid, not proof of root cause; ambiguous calls remain candidate sets.
+- Sentinel capability/persistence artifact `friday-sentinel-capability-inventory` (ID `17423702364`) was downloaded. Static counts: 637 production Kotlin files, 13 manifest permissions, 13 manifest components, 38 SharedPreferences stores, 0 Preferences DataStore, 0 Room databases, 2 SQLite databases, 116 app-private file path candidates, 10 WorkManager workers, 12 network hosts and 1 dynamic preference name. Static discovery does not establish runtime reachability or health.
+- Python coverage artifact `friday-python-coverage` (ID `17424073786`) was downloaded. Across the measured Python files: 1,750 valid lines / 881 covered (**50.34% line coverage**) and 740 valid branches / 314 covered (**42.43% branch coverage**). Per-file line rates: `.ralph/audit.py` 41.26%, `.ralph/code_trace.py` 41.79%, `tools/friday-builder/apply_device_state_capsule.py` 53.10%, `install_apk_with_retry.py` 65.52%, `ovh_paced_proxy.py` 51.50%, `run_jvm_test_shard.py` 70.11%, `sentinel_inventory.py` 69.61%, `source_test_inventory.py` 98.15%, `wait_for_android_system.py` 64.52%. This is Python-tool coverage only, not Kotlin/Android app coverage.
+- The code trace had no failure log input, so it did not trace the phone's recent ModelManager failure or native process exits. Those remain unexamined at stack/native-symbol level.
+
+## Live read-only phone command results
+
+The following read-only commands were run through the current installed app connection: `diagnostics.status`, `diagnostics.process_exits`, `diagnostics.failures`, `runtime.status`, `models.status`, `builder.status`, `objectives.status`, `system.graph`, `tasks.list`, and `events.observe`. The first nine returned completed responses; the event response was paginated/truncated at cursor 50 and requires continuation. Sensitive conversation, token, audio and memory content were not requested.
+
+- `diagnostics.failures`: one recent failure: `ModelManager.load`, severity ERROR, cause `RESOURCE_EXHAUSTION`, recoverability RETRYABLE, recovery RETRY.
+- `diagnostics.process_exits`: five recorded Friday process exits, all `NATIVE_CRASH`: one `:voice` and four `:omniroute`. The exit records do not include native tombstone/backtrace evidence. Do not attribute causes yet.
+- `models.status`: active provider is `HEURISTIC` and explicitly a deterministic fallback, not neural generation. Only the resident tier is loaded; reasoning, voice and vision tiers are not loaded. The 0.6B catalog model is present/size-matched. Two imported GGUF registry files are present/size-matched but not checksum-verified.
+- The imported Qwen3.5 2B preflight is blocked: estimated resident footprint 1,447 MB; total required memory 3,526 MB including worker allowance and Android reserve; host available memory about 2,202 MB. The 0.6B candidate is also blocked by the current 2,507 MB requirement versus about 2,181 MB host availability. The app reports 132 MB effective admission headroom after reserves. This supports the resource-exhaustion classification; it does not prove a particular low-level allocator failure.
+- `runtime.status` lists no provider runtime connections; its response explicitly says it describes provider connections only, not the in-app inference backend.
+- `builder.status`: planning mode `WAITING_FOR_CLOUD_RESOURCE`, zero eligible cloud resources, execution `BLOCKED`, blocker `no_cloud_builder_resource_available`. Local investigation is available but local source synthesis is disabled; no Builder work is executing.
+- `objectives.status`: seven top-level objectives; A–E unassessed, F and G require reassessment. Nine milestones all require reassessment and have zero evidence refs. The assessment queue is stale-plan/blocked; B–E have retry exhaustion from rate-limited free Builder resources. This is a major delivery-system blockage, not a completed objective assessment.
+- `system.graph`: 62 registered nodes, 91 edges, node list truncated; runtime availability is unverified and nodes are marked `NOT_MEASURED`. Registration is not evidence of production runtime.
+- `diagnostics.status`: 10 crash records, 14 phone action trace events, 115 retained voice lifecycle events (only 40 returned), trace count unavailable, Shizuku telemetry unavailable, CPU sampling unreadable/malformed. Android ActivityManager memory reading is available; Friday PSS was 57 MB in this snapshot.
+- Voice lifecycle history contains recognizer sessions, empty recognition results, some accepted turns and TTS completions; it is incomplete/truncated and does not establish audio quality. Snapshot's en-US and ar-EG recognizer checks both returned `CHECK_ERROR`; the 13 STT failures are not root-caused.
+- `events.observe` returned a truncated page with `next_cursor=50`; remaining events have not yet been read. Continue with the returned cursor and preserve bounded pagination.
+
+## PR #530 exact scope and follow-up
+
+- PR #530 currently contains exactly 21 changed files (one app compile fix plus Claude GitHub inventory/status, privacy-safe updater state, manifest and tests, service implementation/tests, skill/docs/plan). No issue comments or submitted reviews were present at the time checked.
+- PR #534 is an open follow-up stacked on PR #530, five documentation/objective files only, requiring runtime readiness cross-check and the consolidated report gate. It has a separate build run #50769959730 in progress. No comments/reviews were present at the time checked.
+- Run #50767534706 remains in progress. Source inventory, embedded OmniRoute runtime preparation, all six JVM shards and aggregate JUnit evidence are complete; aggregate is **2,643 tests, 0 failures, 0 errors, 0 skipped**. `debug-apk` and disposable instrumented phone-twin remain in progress. No merge or signed update yet.
+
 ## Updated live phone / backend mismatch
 
 - Phone snapshot is fresh and connected/enrolled; still app `1.0.1516`, versionCode `2516`, source `8d4d127ff443ea2ead08c17008d1226f9a953bfb`.
