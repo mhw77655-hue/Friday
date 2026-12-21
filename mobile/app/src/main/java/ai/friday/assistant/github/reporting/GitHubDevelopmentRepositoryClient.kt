@@ -1588,7 +1588,15 @@ class GitHubDevelopmentRepositoryClient(
 
         if (path.isNotEmpty()) {
             val bytes = selectedContent ?: throw IllegalArgumentException("GitHub workflow artifact entry was not found.")
+            if (bytes.any { it == 0.toByte() }) {
+                throw IllegalArgumentException("GitHub workflow artifact entry contains binary data.")
+            }
             val raw = String(bytes, StandardCharsets.UTF_8)
+            if ('\uFFFD' in raw || raw.any {
+                    it.isISOControl() && it != '\n' && it != '\r' && it != '\t'
+                }) {
+                throw IllegalArgumentException("GitHub workflow artifact entry is not valid plain text.")
+            }
             val redacted = SECRET_PATTERN.replace(raw, "[REDACTED]")
             val lines = redacted.trimEnd('\n').split('\n')
             val actualEnd = minOf(endLine, lines.size)
