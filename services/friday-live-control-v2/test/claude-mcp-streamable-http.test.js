@@ -6,7 +6,7 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 
 // Import the real production factory without opening its production listener.
 process.env.NODE_ENV = "test";
-process.env.FRIDAY_STATE_PATH = "/tmp/friday-claude-mcp-layer-test-state.json";
+process.env.FRIDAY_STATE_PATH = `/tmp/friday-claude-mcp-layer-test-state-${process.pid}.json`;
 const { createMcpServer } = await import("../src/server.js");
 
 async function readBody(request) {
