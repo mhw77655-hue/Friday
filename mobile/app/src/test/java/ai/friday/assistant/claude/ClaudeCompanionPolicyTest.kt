@@ -95,4 +95,53 @@ class ClaudeCompanionPolicyTest {
         assertEquals(first, second)
         assertTrue(first.matches(Regex("^[a-f0-9]{24}$")))
     }
+
+    @Test
+    fun ClaudeOperationsRequireMasterAndIndependentCapabilityGrants() {
+        val off = ClaudeCompanionGrantSnapshot()
+        assertFalse(ClaudeCompanionPolicy.allows(off, "claude.friday.objectives.status"))
+        assertFalse(ClaudeCompanionPolicy.allows(off, "claude.github.read_file", JSONObject().put("path", "CLAUDE.md")))
+
+        val master = ClaudeCompanionGrantSnapshot(enabled = true)
+        assertTrue(ClaudeCompanionPolicy.allows(master, "claude.friday.objectives.status"))
+        assertFalse(ClaudeCompanionPolicy.allows(master, "claude.github.read_file", JSONObject().put("path", "CLAUDE.md")))
+        assertFalse(ClaudeCompanionPolicy.allows(master, "claude.friday.memory.query"))
+        assertFalse(ClaudeCompanionPolicy.allows(master, "claude.friday.ui.act"))
+        assertFalse(ClaudeCompanionPolicy.allows(master, "claude.friday.builder.kick"))
+
+        val granted = master.copy(
+            githubRead = true,
+            memoryRead = true,
+            memoryWrite = true,
+            fridayUi = true,
+            deviceInspection = true,
+            modelControl = true,
+            builder = true
+        )
+        assertTrue(ClaudeCompanionPolicy.allows(granted, "claude.github.read_file", JSONObject().put("path", "CLAUDE.md")))
+        assertTrue(ClaudeCompanionPolicy.allows(granted, "claude.friday.memory.query"))
+        assertTrue(ClaudeCompanionPolicy.allows(granted, "claude.friday.memory.add_fact"))
+        assertTrue(ClaudeCompanionPolicy.allows(granted, "claude.friday.ui.snapshot"))
+        assertTrue(ClaudeCompanionPolicy.allows(granted, "claude.friday.device.packages.scan"))
+        assertTrue(ClaudeCompanionPolicy.allows(granted, "claude.friday.models.load_model"))
+        assertTrue(ClaudeCompanionPolicy.allows(granted, "claude.friday.builder.kick"))
+    }
+
+    @Test
+    fun ClaudeWorkflowEditsRequireBothRepositoryWriteAndWorkflowSpecificConsent() {
+        val candidateArgs = JSONObject()
+            .put("allow_workflow_changes", true)
+        val githubWriteOnly = ClaudeCompanionGrantSnapshot(enabled = true, githubWrite = true)
+        assertFalse(ClaudeCompanionPolicy.allows(
+            githubWriteOnly, "claude.github.candidate.create", candidateArgs
+        ))
+        assertTrue(ClaudeCompanionPolicy.allows(
+            githubWriteOnly.copy(githubWorkflowWrite = true),
+            "claude.github.candidate.create", candidateArgs
+        ))
+        assertTrue(ClaudeCompanionPolicy.allows(
+            githubWriteOnly, "claude.github.candidate.create", JSONObject()
+        ))
+    }
+
 }
