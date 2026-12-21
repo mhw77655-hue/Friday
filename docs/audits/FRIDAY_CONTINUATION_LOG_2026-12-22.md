@@ -53,9 +53,10 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 ## Step 6 — Verify size evidence from CI
 
 - CI artifact `friday-verified-debug-test-apk`: ~256.2 MB (artifact archive size, not an independently measured installed APK size).
-- CI artifact `friday-omniroute-android-runtime`: ~351.8 MB (artifact archive size).
-- Runtime build log: outer runtime archive 352 MB; embedded Android asset `omniroute-runtime.zip` 125 MB.
-- The same runtime build log shows `assembleStandalone` co-locating 35 LLMLingua optional SLM packages. Another later build step says the root optional SLM dependencies are absent and LLMLingua stays fail-open. This is a lead for package-scope investigation, not yet proof that the 35 packages are dead weight.
+- CI artifact `friday-omniroute-android-runtime`: ~351.8 MB (outer preparation archive, not the uncompressed extracted runtime size).
+- Runtime build log: outer preparation archive 352 MB; embedded Android asset `omniroute-runtime.zip` 125 MB.
+- The outer archive includes JNI libraries for both ABIs, Node headers, and the 125 MB embedded runtime ZIP. The exact uncompressed staged runtime size was not printed by the previous build and remains unmeasured.
+- The same runtime build log shows `assembleStandalone` co-locating 35 packages while its later optional-SLM check reports LLMLingua fail-open. The 35-package log may include the transformers dependency closure; it is not proof that 35 LLMLingua packages are actually shipped or dead weight.
 - The APK artifact size is not the same as installed app data. Do not add artifact archive sizes to phone storage totals.
 
 ## Step 7 — Current blockers / not yet examined
@@ -106,3 +107,9 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 - Await fresh CI for the latest head before declaring this stage verified.
 - On-device storage totals from the new scanner still require a signed build install and a fresh phone snapshot.
 - Exact duplicate cleanup remains unperformed; the imported 396.7 MB candidate must pass full SHA-256 verification and must not be selected or loaded before any removal.
+
+## Step 12 — Corrected runtime-size interpretation
+
+- Correction: the 351.8 MB CI artifact is an outer preparation ZIP containing native libraries for both ABIs, Node headers, and the 125 MB compressed `omniroute-runtime.zip` asset. It is not a measured extracted-runtime size.
+- Added CI-only size reporting to `scripts/prepare_omniroute_android.sh`: staged runtime total, node_modules total, top-level directory sizes, largest staged files, and ABI/native-header sizes.
+- The measurement change is on PR #540's branch and requires a fresh successful runtime-preparation job before reporting actual uncompressed sizes.
