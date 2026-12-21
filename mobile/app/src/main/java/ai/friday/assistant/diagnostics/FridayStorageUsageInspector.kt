@@ -163,6 +163,8 @@ internal object FridayStorageUsageInspector {
 
     private fun queryPackageStats(context: Context): PackageStats? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return null
+        // Android documents package storage queries as potentially slow.
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) return null
         return runCatching {
             val manager = context.getSystemService(StorageStatsManager::class.java)
             val stats = manager.queryStatsForPackage(
