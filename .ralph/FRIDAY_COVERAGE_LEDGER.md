@@ -102,6 +102,24 @@ These are indicators, not diagnosed root causes:
 - These counters require the full diagnostics/failure/event surfaces to be inspected before attributing a cause. No raw transcripts or failure messages were exposed by the snapshot.
 - The command queue reported 0 pending, 1,904 completed, 0 quarantined, and ledger integrity `VERIFIED`.
 
+## Authority documents reviewed
+
+- `.ralph/VISION.md`: all 218 lines were read. It confirms one continuing digital individual, causal development, liquid cognition outside the protected floor, network-independent human-side operation, voice-first priority, Builder as replaceable capability, falsifiable production-path evidence and the 2026-12-21 direction that Claude is a first-class Friday client.
+- `.ralph/FRIDAY_BUILD_PLAN.md`: all 17 lines read; it is explicitly a superseded pointer to the canonical delivery plan.
+- `.ralph/FRIDAY_BRAIN_OUTCOME_BRIEF.md`: all 60 lines read. The controlling brain sequence remains Qwen3 0.6B resident model → Cortex → memory → nervous system → sleep → learning, with physical-phone neural generation and protected-memory-reserve acceptance. HEURISTIC is explicitly emergency fallback, not neural output.
+- `.ralph/CONTINUOUS_COMPLETION_DIRECTIVE.md`: all 39 lines read. It prioritizes the basic physical voice loop, repairs of current blockers, then real neural inference; it requires implementation/verification rather than status-only work.
+- `.ralph/OWNER_WORDS.md`: file found (312 lines) and current owner direction sections reviewed; full file not yet read end-to-end.
+- `.ralph/REPO_FACTS.md`: all 17 lines read; confirms Android module, app ID, canonical plan, build/test commands and evidence distinctions.
+- `AGENTS.md`: all 58? lines returned and reviewed. It states direct-main changes and no feature branches, alongside the one-mainline policy and device/permission/security constraints. This is in tension with the current PR-based release candidate; record the governance conflict and resolve before further branch proliferation. The separate audit ledger remains on its explicitly required audit branch.
+- `CLAUDE.md`: read; it points to `AGENTS.md`.
+- Canonical delivery plan: all 5,335 lines / 749,916 bytes inventoried; core Sections 1–13, Section 50 and active execution instruction read in chunks. Historical log Sections 14–48.25.52 has not yet been read line-by-line end-to-end. Do not claim the entire plan was fully reviewed.
+- Vision Section 12 known deviations were read after the CI audit artifact. This is important because the CI scanner intentionally did not read it. The disclosed historical findings include closed ClaimKind/ChangeLayer taxonomies, flat continuity thresholds, legacy Human Core passes/rule-table learning, separate Android/Termux compositions and old intent/identity claims. Each must be compared with current source before disposition; the 342 scan deviations are not automatically new defects.
+- Latest Vision Section 17 and Delivery Plan Section 50 confirm Friday itself is the Claude app integration, using the dedicated Claude MCP route and Friday's Keystore-backed GitHub credential, independent Claude grants, bounded repository/CI operations, no direct GitHub account link in Claude, no Anthropic API key or unrestricted shell.
+
+## Other plan/spec/objective file inventory
+
+A name/path inventory found 46 Markdown candidates across `.ralph`, `docs`, the APK-bundled plan and `vault`, including the archived pre-reform delivery plan, REA/architecture/control-plane specs, six Objective 1 plans/reports, brain brief, continuous directive, vision and Companion Core/JARVIS specs. These have been found by path, but only the authority documents above and selected Claude/REA/update docs have been read. The remaining 46-file set is not yet fully content-examined. The archived plan is historical only, not an active roadmap. The canonical build plan is only a pointer. The runtime objective ledger is available on phone but its full persisted record is paginated/truncated and not yet completely enumerated.
+
 ## Expanded GitHub/repository inventory
 
 - Recursive Git tree for baseline `main=f76a0fb2691575b0096259492c15f3cb9f031407`: **1,816 tree entries, 1,482 tracked blobs**, not truncated. Top-level blob counts: mobile 1,148; vault 69; docs 58; tools 38; .ralph 24; services 20; .github 18; runtime 15; research 11; remaining files across other roots. Extension counts include 1,118 Kotlin files, 176 Markdown, 43 Python, 24 JSON, 17 YAML, 13 JavaScript, 11 XML and 8 shell scripts. This is a file inventory, not a content audit.
