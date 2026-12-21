@@ -295,3 +295,17 @@ Source: owner's explicit correction in the active project conversation, 2026-12-
 - The owner enters gateway management credentials and provider credentials only inside Friday, never in ChatGPT.
 - Builder uses only the restricted `auto/subscription` route. No offline-model dependency and no paid API fallback.
 - Never claim the integration is installed or working until CI, provider route testing, and phone acceptance have evidence.
+
+
+## 16. Friday is also the Claude app integration — owner direction (2026-12-21)
+
+> Friday app is Claude app too now.
+
+- Do not create a separate Claude Android application. Friday is the single app and phone-side authority.
+- Claude must be able to operate Friday through Friday's typed MCP interface, with independent owner-controlled permissions.
+- Claude must access the Friday GitHub repository through Friday's existing encrypted on-device credential; the owner does not need to link GitHub inside Claude.
+- Include repository browsing, issues, pull requests, CI evidence and bounded candidate PR creation, plus the existing Friday status/diagnostics/memory/model/UI/device/Builder, Obsidian and skill capabilities.
+- No Anthropic API key, paid inference, new vendor, unrestricted shell, secret exposure, self-merge or self-release.
+- Canonical implementation and acceptance requirements are in .ralph/FRIDAY_DELIVERY_PLAN.md Section 50.
+
+Source: owner's explicit direction in the active project conversation, 2026-12-21.
