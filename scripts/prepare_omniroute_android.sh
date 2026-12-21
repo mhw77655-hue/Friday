@@ -204,6 +204,21 @@ if [[ -n "$HOST_ELF_FILES" ]]; then
 fi
 test -s "$STAGING/server.js"
 
+# Report the real uncompressed Android runtime payload separately from the
+# compressed APK asset and the outer CI preparation archive. This prevents
+# build-input archive size from being mistaken for installed app storage.
+echo "[Friday OmniRoute] Uncompressed staged runtime size breakdown:"
+du -sh "$STAGING" "$STAGING/node_modules" 2>/dev/null || true
+find "$STAGING" -mindepth 1 -maxdepth 2 -type d -print0 \
+  | xargs -0 -r du -sh 2>/dev/null | sort -h | tail -n 40
+echo "[Friday OmniRoute] Largest staged runtime files:"
+find "$STAGING" -type f -printf '%s\\t%p\\n' \
+  | sort -nr | head -n 30
+echo "[Friday OmniRoute] Native library and build-header sizes:"
+du -sh "$ROOT/mobile/app/src/main/jniLibs/arm64-v8a" \
+  "$ROOT/mobile/app/src/main/jniLibs/x86_64" \
+  "$ROOT/mobile/app/src/main/cpp/node-include" 2>/dev/null || true
+
 cat > "$STAGING/friday-runtime-manifest.json" <<EOF
 {
   "owner": "Friday",
