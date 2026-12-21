@@ -28,7 +28,7 @@ Do not ask the owner to connect GitHub inside Claude. Friday uses its existing A
 
 ## Friday command surface
 
-All operations below are sent through friday_engineering_command using the operation name and arguments. Use a stable, unique idempotency_key for each logical action.
+All operations below are sent through friday_engineering_command using the operation name and arguments. Use a stable, unique idempotency_key for each logical action, prefixed with claude- so it cannot collide with a ChatGPT command key.
 
 ### Read-only Friday state
 
