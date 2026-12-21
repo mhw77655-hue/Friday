@@ -1518,6 +1518,9 @@ class GitHubDevelopmentRepositoryClient(
             }
             output.toByteArray()
         }
+        if (archive.size < 4 || archive[0] != 0x50.toByte() || archive[1] != 0x4b.toByte()) {
+            throw IOException("GitHub workflow artifact response was not a ZIP archive.")
+        }
 
         val entries = mutableListOf<JSONObject>()
         var selectedContent: ByteArray? = null
