@@ -137,7 +137,7 @@ fun ClaudeCompanionScreen() {
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Copy MCP endpoint") }
                 Text(
-                    "Add this as a custom remote MCP connector in Claude. When Claude offers OAuth client identity choices, use Dynamic Client Registration (DCR), not Claude's published CIMD identity. Complete Friday owner sign-in in Claude; a saved URL alone does not prove the connector works.",
+                    "Create this custom connector on claude.ai web: Customize → Connectors → Add → Custom → Web. Choose OAuth, then Automatic registration (DCR). After connecting, it syncs to Claude mobile; mobile cannot add the connector directly. Enable it in a chat from + → Connectors.",
                     style = FridayType.Label,
                     color = FridayColors.TextSecondary
                 )
