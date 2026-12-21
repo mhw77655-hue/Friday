@@ -53,6 +53,9 @@ class FridayClaudeCompanionCommandPolicyTest {
             hash, "claude.github.read_file", JSONObject().put("path", "CLAUDE.md")
         ))
         assertTrue(FridayEngineeringCommandBridge.isManifestHashAllowedForCommand(
+            hash, "claude.github.inventory", JSONObject().put("resource", "branches")
+        ))
+        assertTrue(FridayEngineeringCommandBridge.isManifestHashAllowedForCommand(
             hash, "claude.github.candidate.create", JSONObject()
         ))
         assertTrue(FridayEngineeringCommandBridge.isManifestHashAllowedForCommand(
