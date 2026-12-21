@@ -117,6 +117,15 @@ These are indicators, not diagnosed root causes:
 - Comment and PR patch inventory bodies are truncated to 1,000/2,000 characters without body/patch length or truncation flags. Claude can miss text without knowing it. Add explicit `body_length`/`body_truncated` and `patch_length`/`patch_truncated` metadata, and mark truncated material not examined until retrieved by a supported follow-up read.
 - These gaps are source-confirmed by PR #530 review, not hypothetical. They must be fixed before claiming that Claude can inspect every workflow job, step, log and comment. The current PR's passing tests do not cover these omitted surfaces.
 
+## Android instrumented evidence artifact examined (run #50767534706)
+
+- Instrumented phone-twin job completed successfully: **127 tests started, 1 skipped, 0 failed**. The Gradle summary says 126 tests in the emulator, with one skipped; the runner reports 127 including the skipped assumption. The AArch64 worker launch test `packagedWorkerSelectionExecutesInsideFridayAppSandbox` was skipped by an explicit assumption on the x86_64 emulator. The companion packaging test `packagedArm64WorkersArePresentInBaseApkOnEveryAbi` passed. This is not ARM64 execution evidence; physical ARM64 phone verification remains required.
+- The only app-originated fatal crash in emulator logcat was the deliberate `VOICE_SUBSTRATE_DEMO_CRASH` from `VoiceService.kt:424`, exercised by the voice crash-isolation test. The code trace classifies it as `expected_test_crash`, not a product failure.
+- Code-trace artifact #17424124867: 20 failure stack-frame occurrences, 7 unique locations; 1 expected test-crash location. Six remaining locations are hidden Android framework stub source locations from the presence-navigation instrumentation test, not app source failures. The code trace is navigation evidence only.
+- Emulator logcat also records a non-fatal ONNX Runtime telemetry initialization error: `UnsatisfiedLinkError` for `ai.onnxruntime.telemetry.HttpClient.setCacheFilePath(String)` while `libonnxruntime.so` successfully loads. The process continued and the instrumented suite passed. This is an unresolved JNI/telemetry version-compatibility warning, not yet evidence that core ONNX inference fails. Compare Java artifacts and packaged native library versions, then run a real ONNX inference test before disposition.
+- The disposable emulator ran x86_64/API 35; this does not verify the installed Android 14/API 34 ARM64 handset, Shizuku behavior, actual model generation, speech recognition or TTS quality.
+- Artifacts downloaded and inspected: `friday-failure-to-source-traces` ID `17424124867` and `friday-virtual-phone-evidence` ID `17425621119`. The latter contains emulator logcat and system snapshots. These are CI artifacts, not physical phone evidence.
+
 ## Failed service CI triage (seven recent failures)
 
 All seven failed Live Control v2 runs in the latest-100 Actions sample were examined at their failed test job:
