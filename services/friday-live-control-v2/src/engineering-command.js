@@ -336,16 +336,19 @@ function validateClaudeCompanionArguments(operation, args, argumentKeys) {
 
 function safeRepositoryPath(value) {
   if (typeof value !== "string" || value.length < 1 || value.length > 500 ||
-      value.startsWith("/") || value.includes("\\\\") || value.includes("%") ||
-      /(^|\\/)\\.{1,2}(\\/|$)/.test(value) || /[\\x00-\\x1f:]/.test(value)) return false;
+      value.startsWith("/") || value.includes("\\") || value.includes("%") ||
+      /[\\u0000-\\u001f:]/.test(value)) return false;
   const parts = value.split("/");
-  return parts.length <= 12 && parts.every(part => part.length > 0 && part.length <= 120);
+  return parts.length <= 12 && parts.every(part =>
+    part.length > 0 && part.length <= 120 && part !== "." && part !== ".."
+  );
 }
 
 function validateClaudeGitHubArguments(operation, args, argumentKeys) {
   const contract = CLAUDE_GITHUB_ARGUMENT_CONTRACTS[operation];
+  if (!contract) throw new Error("engineering_operation_not_allowlisted");
   const allowed = [...contract.required, ...contract.optional];
-  if (!contract || contract.required.some(key => !Object.hasOwn(args, key)) ||
+  if (contract.required.some(key => !Object.hasOwn(args, key)) ||
       argumentKeys.some(key => !allowed.includes(key))) {
     throw new Error("engineering_command_arguments_invalid");
   }
