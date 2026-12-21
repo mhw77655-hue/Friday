@@ -39,6 +39,13 @@ internal object ModelImportStoragePolicy {
         return reclaimed
     }
 
+
+    fun matchesPinnedAsset(asset: OfflineModelAsset, sha256: String, bytes: Long): Boolean =
+        bytes > 0L &&
+            asset.expectedBytes == bytes &&
+            asset.sha256?.matches(Regex("[0-9a-fA-F]{64}")) == true &&
+            asset.sha256.equals(sha256, ignoreCase = true)
+
     fun matchingImportedCandidates(
         records: List<ImportedGguf>,
         sha256: String,
