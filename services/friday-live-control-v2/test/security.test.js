@@ -565,3 +565,28 @@ test("allows owner Supabase sessions for admin setup without weakening MCP clien
   assert.equal(validateOwnerClaims(claims, options), claims);
   assert.throws(() => validateOwnerClaims(claims, { ...options, requireClientId: true }), /token_subject_or_client_invalid/);
 });
+
+
+test("binds Claude OAuth credentials to the dedicated Claude MCP resource, not ChatGPT /mcp", () => {
+  const claims = {
+    iss: "https://example.supabase.co/auth/v1",
+    aud: "https://friday.example/claude/mcp",
+    exp: Math.floor(now / 1000) + 300,
+    iat: Math.floor(now / 1000),
+    sub: "owner-user-id",
+    client_id: "registered-claude-mcp-client",
+    role: "authenticated",
+    is_anonymous: false,
+    email: "owner@example.com"
+  };
+  const options = {
+    issuer: "https://example.supabase.co/auth/v1",
+    resource: "https://friday.example/claude/mcp",
+    ownerEmail: "owner@example.com",
+    now
+  };
+  assert.equal(validateOwnerClaims(claims, options), claims);
+  assert.throws(() => validateOwnerClaims(claims, {
+    ...options, resource: "https://friday.example/mcp"
+  }), /token_audience_invalid/);
+});
