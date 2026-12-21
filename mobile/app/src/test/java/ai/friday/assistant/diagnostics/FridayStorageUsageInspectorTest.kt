@@ -51,12 +51,12 @@ class FridayStorageUsageInspectorTest {
     @Test
     fun boundedScanReportsTruncationInsteadOfPretendingToBeComplete() {
         val root = Files.createTempDirectory("friday-storage-bounded").toFile()
-        repeat(50_010) { index -> File(root, "f$index").writeBytes(byteArrayOf(1)) }
+        repeat(4) { index -> File(root, "f$index").writeBytes(byteArrayOf(1)) }
 
-        val result = FridayStorageUsageInspector.scanDirectory(root)
+        val result = FridayStorageUsageInspector.scanDirectory(root, maxEntries = 2)
 
         assertTrue(result.truncated)
-        assertTrue(result.bytes <= 50_000L)
+        assertTrue(result.bytes <= 2L)
         root.deleteRecursively()
     }
 }
