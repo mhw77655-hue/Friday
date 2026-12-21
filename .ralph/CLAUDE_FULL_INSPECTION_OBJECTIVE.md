@@ -10,7 +10,7 @@ After the signed Friday update is installed and the owner asks Claude to inspect
 
 - Live connection identity: installed version/versionCode/source revision, snapshot freshness, deployed MCP manifest hash/version and operation list, backend deployment revision where exposed, and owner-grant boundaries.
 - Phone read surfaces: tasks, objectives, system graph, model/runtime state, diagnostics, failures, process exits, recent events, and privacy-safe updater state (staged/pending candidate identities, progress, post-install health check and failed-recovery evidence).
-- Repository: size/license/lifecycle metadata; every branch, issue, pull request, issue comment, review, inline review comment, commit comment, release/asset, workflow, recent run/job/log, artifact and repository commit history.
+- Repository: size/license/lifecycle metadata; every branch, issue, pull request, issue comment, review, inline review comment, commit comment, release/asset, workflow, run, paginated job and step, complete bounded log range, artifact and repository commit history.
 - Source tree: every directory, module/package, native/build file, manifest, permission, resource, dependency manifest/lockfile, plan, spec, objective/ledger, documentation file and test; record dependency versions/licenses and identify referenced external repositories/services, marking inaccessible dependencies not examined.
 - Tests: assertion, failure sensitivity, fixture/stub versus real integration, and reachability from the shipped production entry point.
 - Cross-checks: installed revision versus live main, CI run SHA versus tested source, and source-only versus CI-only versus phone-verified status.
@@ -25,7 +25,7 @@ After the signed Friday update is installed and the owner asks Claude to inspect
 
 ## Acceptance
 
-- Every inventory endpoint is tested, pagination works, comments are secret-redacted, and file chunks include line/continuation metadata. After installation, exercise each resource family with the live encrypted credential and record exact 401/403/404/rate-limit gaps; a configured-token indicator is not proof of effective permissions.
+- Every inventory endpoint is tested, pagination works for workflow jobs and steps, log ranges return line/continuation metadata, comments and logs are secret-redacted, and file chunks include line/continuation metadata. After installation, exercise each resource family with the live encrypted credential and record exact 401/403/404/rate-limit gaps; a configured-token indicator is not proof of effective permissions.
 - Android policy tests prove inventory is blocked without the Claude master switch or GitHub-read grant.
 - Service tests prove the operation is read-only, bounded, paginated and uses the updated v5 manifest.
 - Full Android CI passes, including JVM shards, source audit, debug APK, disposable phone twin, lint and release-build gates.
