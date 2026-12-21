@@ -6,7 +6,8 @@ import {
   isFresh,
   validateInspectionSnapshot,
   verifyDeviceProof,
-  validateOwnerClaims
+  validateOwnerClaims,
+  ownerRejectionDiagnostic
 } from "../src/security.js";
 
 const now = 1_800_000_000_000;
@@ -589,4 +590,41 @@ test("binds Claude OAuth credentials to the dedicated Claude MCP resource, not C
   assert.throws(() => validateOwnerClaims(claims, {
     ...options, resource: "https://friday.example/mcp"
   }), /token_audience_invalid/);
+});
+
+
+test("owner rejection diagnostics expose only reason, audience, issuer and client-id presence", () => {
+  const claims = {
+    aud: ["authenticated", "https://friday.example/claude/mcp"],
+    iss: "https://project.supabase.co/auth/v1",
+    client_id: "private-client-id",
+    email: "private-owner@example.com",
+    sub: "private-subject"
+  };
+  const diagnostic = ownerRejectionDiagnostic("token_audience_invalid", claims);
+  assert.deepEqual(diagnostic, {
+    reason_code: "token_audience_invalid",
+    aud: ["authenticated", "https://friday.example/claude/mcp"],
+    iss: "https://project.supabase.co/auth/v1",
+    client_id_present: true
+  });
+  assert.equal(JSON.stringify(diagnostic).includes("private-client-id"), false);
+  assert.equal(JSON.stringify(diagnostic).includes("private-owner@example.com"), false);
+  assert.equal(JSON.stringify(diagnostic).includes("private-subject"), false);
+
+  const missing = ownerRejectionDiagnostic("token_missing", null);
+  assert.deepEqual(missing, {
+    reason_code: "token_missing",
+    aud: [],
+    iss: null,
+    client_id_present: false
+  });
+
+  const oversized = ownerRejectionDiagnostic("token_verification_failed", {
+    aud: ["x".repeat(1000)],
+    iss: "i".repeat(1000),
+    client_id: "present"
+  });
+  assert.equal(oversized.aud[0].length, 512);
+  assert.equal(oversized.iss.length, 512);
 });
