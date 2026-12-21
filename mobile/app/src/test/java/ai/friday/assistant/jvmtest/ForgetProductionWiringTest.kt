@@ -40,12 +40,12 @@ import java.io.File
  * its LatencyPipeline → CognitiveEngine.process. It exercises real shared logic,
  * but does not stand in for an Android device integration test:
  *
- *  - AC1: after the REAL English forget turn "forget Sara's locker code", a byte
- *    scan of EVERY memory/index/cache/queue/trace artifact (trace file, ledger
- *    file, tombstone file, live graph nodes, vector rows, pending-consolidation
- *    queue) finds ZERO occurrences of the forgotten content's plaintext "4471".
+ *  - AC1: after the REAL English forget turn "forget Sara's locker code",
+ *    every content-bearing field (trace, live graph nodes, vector rows and
+ *    pending-consolidation queue) contains no forgotten plaintext; ledger and
+ *    tombstone metadata are checked against their ID/hash-only schemas.
  *  - AC2: the Egyptian Arabic forget turn "انسى كود الدولاب بتاع سارة" runs
- *    through the same real pipe and the combined scan is still clean.
+ *    through the same real pipe and the content-field scan is still clean.
  *  - AC3: a SUMMARY that was built from M1+M2 is re-derived to its remaining
  *    source after forgetting M1 (sourcesOf no longer lists M1); forgetting M2 —
  *    its last source — drops the summary entirely.
@@ -54,7 +54,7 @@ import java.io.File
  *    "remember Sara's locker code is 4471" over the real pipe lifts it and
  *    re-creates the memory.
  *  - AC5: with propagation disabled the forget is accepted but removes nothing —
- *    the byte scan still finds the content (proves the wiring is not a stub).
+ *    the content-field scan still finds the content (proves the wiring is not a stub).
  *  - AC6: the forget turn's trace record still exists with id/turnIndex/timings
  *    intact while its text fields are blanked.
  */
@@ -125,11 +125,9 @@ class ForgetProductionWiringTest {
     ).also { servers.add(it) }
 
     /**
-     * The FORGET byte-scan corpus: every memory/index/cache/queue/trace artifact
-     * a forgotten memory could have reached, PLUS the ledger and tombstone files
-     * (which hold ids/hashes only by construction). The memory index maps to the
-     * graph's live nodes, index/cache to the vector rows, the consolidation
-     * queue to the daemon's pending entries, and the trace to the trace file.
+     * Collect actual content-bearing fields from every memory/index/cache/queue/trace
+     * surface a forgotten memory could have reached. Numeric timestamps and hash
+     * fingerprints are verified as metadata, never searched as plaintext.
      */
     private fun traceContentFields(record: TurnTrace.TurnTraceRecord): List<String> = buildList {
         add(record.inputText)
