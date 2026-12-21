@@ -19,7 +19,7 @@
 
 ## Updates after baseline
 
-- PR #534 (head `c547be0f4b351cb645785c794069986ab1f01b61`, five files) was opened as a documentation/objective-only follow-up stacked on PR #530. It requires Claude to flag the live runtime evidence mismatch (`MODEL_READY`/`SERVICE_READY` versus `runtime_availability_verified=false`) and require a real generation test before claiming end-to-end runtime health. It is not merged or CI-verified.
+- PR #534 (head `af0ea22fe51799420906e2057850e204c6b5765d`, five files) was opened as a documentation/objective-only follow-up stacked on PR #530. It requires Claude to flag the live runtime evidence mismatch (`MODEL_READY`/`SERVICE_READY` versus `runtime_availability_verified=false`) and require a real generation test before claiming end-to-end runtime health. It is not merged or CI-verified.
 - The final expanded Android run #50767534706 has all six JVM shards and aggregate JVM evidence passing; the embedded runtime preparation and whole-repository source inventory jobs are still running. The final v3 Live Control v2 service run #50767534698 passed 60 tests.
 
 ## Verified evidence so far
