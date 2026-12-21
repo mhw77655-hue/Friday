@@ -636,3 +636,26 @@ export function validateOwnerClaims(claims, { issuer, resource, ownerEmail, now 
   }
   return claims;
 }
+
+/**
+ * Safe diagnostic projection for rejected owner OAuth tokens.
+ * Deliberately excludes token material, email, subject and client_id values.
+ */
+export function ownerRejectionDiagnostic(reasonCode, claims) {
+  const rawAudience = claims && Object.prototype.hasOwnProperty.call(claims, "aud")
+    ? claims.aud
+    : null;
+  const audiences = rawAudience === null || rawAudience === undefined
+    ? []
+    : (Array.isArray(rawAudience) ? rawAudience : [rawAudience]);
+  return {
+    reason_code: typeof reasonCode === "string" && /^[a-z0-9_]{1,64}$/.test(reasonCode)
+      ? reasonCode
+      : "authorization_rejected",
+    aud: audiences.slice(0, 8).map(value =>
+      typeof value === "string" ? value.slice(0, 512) : "[non_string]"
+    ),
+    iss: typeof claims?.iss === "string" ? claims.iss.slice(0, 512) : null,
+    client_id_present: typeof claims?.client_id === "string" && claims.client_id.length > 0
+  };
+}
