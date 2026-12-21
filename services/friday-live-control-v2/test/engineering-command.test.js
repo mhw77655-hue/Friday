@@ -370,6 +370,10 @@ test("Claude workflow job, step and log inventory arguments are bounded and pagi
     "claude-github-artifact-02", revision, 1_800_000_000_000, "CLAUDE"
   ), /arguments_invalid/);
   assert.throws(() => buildEngineeringCommand(
+    "claude.github.actions.artifact_read", { artifact_id: 900, path: "folder\\\\secrets.txt" },
+    "claude-github-artifact-04", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
     "claude.github.actions.artifact_read", { artifact_id: 900, start_line: 1, end_line: 10 },
     "claude-github-artifact-03", revision, 1_800_000_000_000, "CLAUDE"
   ), /arguments_invalid/);
