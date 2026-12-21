@@ -124,3 +124,22 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 - Voice telemetry still has 13 STT failures, eight empty recognition results, five final transcripts, four accepted turns, and four delivered replies.
 - Latest phone snapshot remains app `1.0.1586` / versionCode `2586`, source `1ebd2dad98c6048010a3131dd045d860634641d5`; inference service ready but zero active models.
 - Latest snapshot free storage: 4,107,575,296 bytes; previous snapshot: 4,224,942,080 bytes. These are snapshots at different times, not proof of a specific folder consuming the difference.
+
+## Step 14 — Repair the exact PR #523 compiler failures (without merging)
+
+- Rechecked actual PR #523 head: `42cfd452aba840d99093894b35237de34ad9af3e`; exact-head run #50447622042 failed.
+- Captured two compiler errors from JVM shard logs:
+  - `GgufToAsmbinConverter.kt:85:41`: Int passed where Long was required (`writeZeroes(output, HEADER_BYTES)`).
+  - `GgufToAsmbinConverter.kt:388:50`: two-argument `ByteArray.indexOf` does not exist.
+- Fixed header length conversion to Long; replaced the unsupported search with a bounded byte scan; added a test for extra tokenizer-merge separators.
+- Fix commits: `09c138edafb19be0efffbf37ef996717ab4ad830`, `e123e0fc480b3d52adc4d5ba0e95141aecf820f7`.
+- Updated PR #523 body to disclose the exact failure and fixes. The new head has no observed Actions run yet; source fixes are not CI-verified.
+- PR #523 remains draft and unmerged. Current branch is 254 commits ahead / 116 behind main; no merge attempted.
+
+## Step 15 — Latest PR #540 CI progress
+
+- Current PR #540 head: `510d135fa94f16eaee1b5366f04d6d46eb603fb2`.
+- Exact-head run [50926628680](https://github.com/mhw77655-hue/Friday/actions/runs/50926628680) is in progress.
+- All six JVM shards and aggregate JVM evidence have passed.
+- Whole-repository source audit and OmniRoute runtime-preparation jobs remain in progress at last check.
+- No debug APK, disposable phone twin, signed release, or physical installation is yet verified for this head.
