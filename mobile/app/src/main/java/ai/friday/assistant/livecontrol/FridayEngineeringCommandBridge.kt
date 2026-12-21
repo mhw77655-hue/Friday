@@ -1494,6 +1494,7 @@ internal object FridayEngineeringCommandBridge {
         val helperDiagnostics = shizukuHelperDiagnosticsProjection(identity)
         return projection
             .put("voice_turn_lifecycle", VoiceTurnLifecycleDiagnostics.snapshotJson())
+            .put("update_channel", ai.friday.assistant.update.FridayUpdateStateStore(context).inspectionSnapshot())
             .put("shizuku_telemetry_available", kernel != null)
             .put("shizuku_telemetry_age_ms", kernel?.ageMs ?: JSONObject.NULL)
             .put("shizuku_available_memory_mb", kernel?.availableMemoryMb ?: JSONObject.NULL)
