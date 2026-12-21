@@ -29,13 +29,20 @@ async function readRpcResponse(response) {
 }
 
 test("real CLAUDE MCP server initializes and lists tools over Streamable HTTP", async () => {
-  const mcp = createMcpServer({ actor: "CLAUDE" });
-  const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
-  await mcp.connect(transport);
-
   const server = createServer(async (request, response) => {
+    let mcp;
+    let transport;
     try {
       const body = await readBody(request);
+      // Match production's stateless handler: each HTTP POST gets a fresh
+      // CLAUDE server and Streamable HTTP transport.
+      mcp = createMcpServer({ actor: "CLAUDE" });
+      transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+      await mcp.connect(transport);
+      response.on("close", () => {
+        void transport.close();
+        void mcp.close();
+      });
       await transport.handleRequest(request, response, body);
     } catch (error) {
       if (!response.headersSent) response.writeHead(500, { "content-type": "text/plain; charset=utf-8" });
@@ -108,6 +115,5 @@ test("real CLAUDE MCP server initializes and lists tools over Streamable HTTP", 
     ]);
   } finally {
     await new Promise(resolve => server.close(resolve));
-    await mcp.close();
   }
 });
