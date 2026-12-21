@@ -915,6 +915,7 @@ class GitHubDevelopmentRepositoryClientTest {
     }
 
     @Test fun `Claude GitHub inventory paginates every repository audit resource and redacts comments`() {
+        val historySha = "5".repeat(40)
         val server = MockWebServer()
         val secret = "github_pat_" + "x".repeat(40)
         val responses = listOf(
@@ -931,7 +932,8 @@ class GitHubDevelopmentRepositoryClientTest {
             """{"total_count":1,"artifacts":[{"id":9,"name":"phone-twin","size_in_bytes":200,"expired":false,"workflow_run":{"id":77,"head_branch":"feature/test","head_sha":"$sha2"}}]}""",
             """[{"filename":"src/A.kt","status":"modified","additions":1,"deletions":2,"changes":3,"patch":"@@ -1 +1 @@\n-old\n+new"}]""",
             """[{"sha":"$sha4","commit":{"message":"Fix audit wiring","author":{"login":"developer"}},"html_url":"https://github.com/commit/$sha4"}]""",
-            """[{"id":10,"user":{"login":"developer"},"body":"commit comment","created_at":"2026-12-21T00:00:00Z","path":"src/A.kt","line":12,"commit_id":"$sha4"}]"""
+            """[{"id":10,"user":{"login":"developer"},"body":"commit comment","created_at":"2026-12-21T00:00:00Z","path":"src/A.kt","line":12,"commit_id":"$sha4"}]""",
+            """[{"sha":"$historySha","commit":{"message":"Historical commit","author":{"login":"developer"}},"html_url":"https://github.com/commit/$historySha"}]"""
         )
         responses.forEach { server.enqueue(MockResponse().setResponseCode(200).setBody(it)) }
         server.start()
@@ -952,6 +954,7 @@ class GitHubDevelopmentRepositoryClientTest {
             val files = client.readRepositoryInventory("pull_files", number = 43)
             val commits = client.readRepositoryInventory("pull_commits", number = 43)
             val commitComments = client.readRepositoryInventory("commit_comments", sha = sha4)
+            val history = client.readRepositoryInventory("commits")
 
             assertEquals("main", branches.getJSONArray("items").getJSONObject(0).getString("name"))
             assertEquals(2, branches.getInt("page"))
@@ -972,6 +975,8 @@ class GitHubDevelopmentRepositoryClientTest {
             assertEquals("src/A.kt", files.getJSONArray("items").getJSONObject(0).getString("filename"))
             assertEquals(sha4, commits.getJSONArray("items").getJSONObject(0).getString("sha"))
             assertEquals("commit comment", commitComments.getJSONArray("items").getJSONObject(0).getString("body"))
+            assertEquals(historySha, history.getJSONArray("items").getJSONObject(0).getString("sha"))
+            assertEquals("Historical commit", history.getJSONArray("items").getJSONObject(0).getString("message"))
 
             val expectedPaths = listOf(
                 "/repos/mhw77655-hue/Friday/branches?per_page=10&page=2",
@@ -987,7 +992,8 @@ class GitHubDevelopmentRepositoryClientTest {
                 "/repos/mhw77655-hue/Friday/actions/runs/77/artifacts?per_page=20&page=1",
                 "/repos/mhw77655-hue/Friday/pulls/43/files?per_page=20&page=1",
                 "/repos/mhw77655-hue/Friday/pulls/43/commits?per_page=20&page=1",
-                "/repos/mhw77655-hue/Friday/commits/$sha4/comments?per_page=20&page=1"
+                "/repos/mhw77655-hue/Friday/commits/$sha4/comments?per_page=20&page=1",
+                "/repos/mhw77655-hue/Friday/commits?per_page=20&page=1"
             )
             val requests = (0 until expectedPaths.size).map { server.takeRequest() }
             assertEquals(expectedPaths, requests.map { it.path })
