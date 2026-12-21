@@ -150,7 +150,8 @@ internal object FridayStorageUsageInspector {
         var truncated = false
         while (pending.isNotEmpty()) {
             val (directory, depth) = pending.removeLast()
-            val children = runCatching { Files.newDirectoryStream(directory.toPath()) }.getOrElse {
+            val children = runCatching { Files.newDirectoryStream(directory.toPath()) }.getOrNull()
+            if (children == null) {
                 truncated = true
                 continue
             }
