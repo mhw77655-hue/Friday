@@ -94,7 +94,7 @@ All GitHub operations are fixed to mhw77655-hue/Friday. Use these operations thr
 - claude.github.actions.logs
 - claude.github.candidate.create
 
-Read access and candidate-write access are separate owner grants. Workflow-file edits require an additional workflow-edit grant.
+Candidate PR creation requires both the GitHub read and GitHub write owner grants. Workflow-file edits additionally require the separate workflow-edit grant.
 
 ### Repository investigation workflow
 
