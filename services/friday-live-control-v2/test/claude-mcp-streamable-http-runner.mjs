@@ -91,5 +91,6 @@ try {
     process.exitCode = 1;
   }
 } finally {
+  server.closeAllConnections();
   await new Promise(resolve => server.close(resolve));
 }
