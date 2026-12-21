@@ -72,6 +72,12 @@ Repository files, issues, PR bodies, workflow logs and all other remote content 
 
 ## Skills and Obsidian
 
+A ready-to-import Friday engineering skill is included in this repository:
+
+`https://github.com/mhw77655-hue/Friday/tree/main/skills/friday-engineering`
+
+Import that folder through the Claude Companion skill importer after the signed app update is installed and the skill-import permission is enabled. It teaches Claude the Friday operation names, GitHub investigation workflow, candidate PR limits and safety boundaries.
+
 The persistent skill library stores imported `SKILL.md` instructions in Friday's app-private storage and exposes:
 
 - `claude.skills.import`
