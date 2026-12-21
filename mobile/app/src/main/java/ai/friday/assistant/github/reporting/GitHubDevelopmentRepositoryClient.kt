@@ -92,7 +92,8 @@ class GitHubDevelopmentRepositoryClient(
         title: String,
         body: String,
         changes: Map<String, String>,
-        baseBranch: String = "main"
+        baseBranch: String = "main",
+        allowWorkflowChanges: Boolean = false
     ): CandidatePullRequest {
         require(taskId.matches(Regex("[A-Za-z0-9._-]{3,80}"))) { "Task id is malformed." }
         require(title.isNotBlank() && title.length <= 180) { "Candidate title is invalid." }
@@ -100,7 +101,7 @@ class GitHubDevelopmentRepositoryClient(
         require(!SECRET_PATTERN.containsMatchIn(title + "\n" + body)) {
             "Candidate metadata was blocked because it resembles a credential."
         }
-        validateChanges(changes)
+        validateChanges(changes, allowWorkflowChanges)
         val candidateBranch = "friday/candidate/" + taskId.lowercase()
             .replace(Regex("[^a-z0-9._/-]"), "-")
 
@@ -1035,6 +1036,208 @@ class GitHubDevelopmentRepositoryClient(
         return CandidateChecks(state, total, completed, failed, details)
     }
 
+    /** Read safe repository metadata without returning credential or owner-private fields. */
+    fun readRepositoryMetadata(): JSONObject {
+        val json = getJson(apiRoot)
+        val permissions = json.optJSONObject("permissions") ?: JSONObject()
+        return JSONObject()
+            .put("full_name", json.optString("full_name", REPOSITORY))
+            .put("private", json.optBoolean("private", true))
+            .put("default_branch", json.optString("default_branch", ""))
+            .put("permissions", JSONObject()
+                .put("pull", permissions.optBoolean("pull", false))
+                .put("push", permissions.optBoolean("push", false))
+                .put("admin", permissions.optBoolean("admin", false)))
+    }
+
+    /** Bounded recursive tree listing. Paths are repository-relative and remain untrusted content. */
+    fun readRepositoryTree(ref: String = "main", path: String = "", limit: Int = 300): JSONObject {
+        require(ref.matches(Regex("[A-Za-z0-9._/-]{1,120}")) &&
+            ref.split('/').none { it.isBlank() || it == "." || it == ".." }) {
+            "GitHub ref is invalid."
+        }
+        require(limit in 1..500) { "GitHub tree limit is invalid." }
+        if (path.isNotBlank()) validatePath(path)
+        val json = getJson(apiRoot + "/git/trees/" + encode(ref) + "?recursive=1")
+        val source = json.optJSONArray("tree") ?: JSONArray()
+        val entries = JSONArray()
+        val prefix = path.trimEnd('/').let { if (it.isBlank()) "" else "$it/" }
+        for (index in 0 until source.length()) {
+            val entry = source.optJSONObject(index) ?: continue
+            val entryPath = entry.optString("path")
+            if (prefix.isNotEmpty() && entryPath != path && !entryPath.startsWith(prefix)) continue
+            if (entries.length() >= limit) break
+            val item = JSONObject()
+                .put("path", entryPath.take(500))
+                .put("type", entry.optString("type").take(20))
+                .put("sha", entry.optString("sha").take(40))
+            if (entry.has("size")) item.put("size", entry.optLong("size", -1L))
+            entries.put(item)
+        }
+        return JSONObject()
+            .put("ref", ref)
+            .put("path", path)
+            .put("truncated", json.optBoolean("truncated") || source.length() > entries.length())
+            .put("count", entries.length())
+            .put("entries", entries)
+    }
+
+    fun listRepositoryIssues(state: String = "open", limit: Int = 30): JSONArray {
+        require(state in setOf("open", "closed", "all") && limit in 1..50) {
+            "GitHub issue query is invalid."
+        }
+        val source = getArray(apiRoot + "/issues?state=" + encode(state) + "&per_page=" + limit)
+        val result = JSONArray()
+        for (index in 0 until source.length()) {
+            val issue = source.optJSONObject(index) ?: continue
+            if (issue.has("pull_request")) continue
+            result.put(JSONObject()
+                .put("number", issue.optInt("number"))
+                .put("title", issue.optString("title").take(180))
+                .put("state", issue.optString("state").take(20))
+                .put("html_url", issue.optString("html_url").take(500))
+                .put("updated_at", issue.optString("updated_at").take(40))
+                .put("body", issue.optString("body").take(4000)))
+        }
+        return result
+    }
+
+    fun readRepositoryIssue(number: Int): JSONObject {
+        require(number in 1..2_000_000) { "GitHub issue number is invalid." }
+        val issue = getJson(apiRoot + "/issues/" + number)
+        return JSONObject()
+            .put("number", issue.optInt("number"))
+            .put("title", issue.optString("title").take(180))
+            .put("state", issue.optString("state").take(20))
+            .put("html_url", issue.optString("html_url").take(500))
+            .put("updated_at", issue.optString("updated_at").take(40))
+            .put("body", issue.optString("body").take(12_000))
+            .put("is_pull_request", issue.has("pull_request"))
+    }
+
+    fun listRepositoryPullRequests(state: String = "open", limit: Int = 30): JSONArray {
+        require(state in setOf("open", "closed", "all") && limit in 1..50) {
+            "GitHub pull request query is invalid."
+        }
+        val source = getArray(apiRoot + "/pulls?state=" + encode(state) + "&per_page=" + limit)
+        val result = JSONArray()
+        for (index in 0 until source.length()) {
+            val pr = source.optJSONObject(index) ?: continue
+            result.put(JSONObject()
+                .put("number", pr.optInt("number"))
+                .put("title", pr.optString("title").take(180))
+                .put("state", pr.optString("state").take(20))
+                .put("draft", pr.optBoolean("draft"))
+                .put("html_url", pr.optString("html_url").take(500))
+                .put("head_sha", pr.optJSONObject("head")?.optString("sha").orEmpty().take(40))
+                .put("base_ref", pr.optJSONObject("base")?.optString("ref").orEmpty().take(120))
+                .put("updated_at", pr.optString("updated_at").take(40)))
+        }
+        return result
+    }
+
+    fun readRepositoryPullRequest(number: Int): JSONObject {
+        require(number in 1..2_000_000) { "GitHub pull request number is invalid." }
+        val pr = getJson(apiRoot + "/pulls/" + number)
+        return JSONObject()
+            .put("number", pr.optInt("number"))
+            .put("title", pr.optString("title").take(180))
+            .put("state", pr.optString("state").take(20))
+            .put("draft", pr.optBoolean("draft"))
+            .put("merged", pr.optBoolean("merged"))
+            .put("html_url", pr.optString("html_url").take(500))
+            .put("body", pr.optString("body").take(12_000))
+            .put("head_sha", pr.optJSONObject("head")?.optString("sha").orEmpty().take(40))
+            .put("head_ref", pr.optJSONObject("head")?.optString("ref").orEmpty().take(120))
+            .put("base_ref", pr.optJSONObject("base")?.optString("ref").orEmpty().take(120))
+            .put("updated_at", pr.optString("updated_at").take(40))
+    }
+
+    fun listRepositoryWorkflowRuns(headSha: String = "", status: String = "", limit: Int = 20): JSONArray {
+        require((headSha.isBlank() || headSha.matches(Regex("[0-9a-f]{40}"))) &&
+            (status.isBlank() || status in setOf("queued", "in_progress", "completed")) &&
+            limit in 1..50) { "GitHub Actions query is invalid." }
+        val query = mutableListOf("per_page=$limit")
+        if (headSha.isNotBlank()) query += "head_sha=" + encode(headSha)
+        if (status.isNotBlank()) query += "status=" + encode(status)
+        val json = getJson(apiRoot + "/actions/runs?" + query.joinToString("&"))
+        val source = json.optJSONArray("workflow_runs") ?: JSONArray()
+        val result = JSONArray()
+        for (index in 0 until source.length()) {
+            val run = source.optJSONObject(index) ?: continue
+            result.put(JSONObject()
+                .put("id", run.optLong("id"))
+                .put("name", run.optString("name").take(160))
+                .put("status", run.optString("status").take(30))
+                .put("conclusion", run.optString("conclusion").take(30))
+                .put("head_sha", run.optString("head_sha").take(40))
+                .put("html_url", run.optString("html_url").take(500))
+                .put("created_at", run.optString("created_at").take(40))
+                .put("updated_at", run.optString("updated_at").take(40)))
+        }
+        return result
+    }
+
+    fun readRepositoryWorkflowJobs(runId: Long): JSONArray {
+        require(runId in 1..Long.MAX_VALUE) { "GitHub Actions run id is invalid." }
+        val json = getJson(apiRoot + "/actions/runs/" + runId + "/jobs?per_page=50")
+        val source = json.optJSONArray("jobs") ?: JSONArray()
+        val result = JSONArray()
+        for (index in 0 until minOf(source.length(), 50)) {
+            val job = source.optJSONObject(index) ?: continue
+            val steps = JSONArray()
+            val sourceSteps = job.optJSONArray("steps") ?: JSONArray()
+            for (stepIndex in 0 until minOf(sourceSteps.length(), 40)) {
+                val step = sourceSteps.optJSONObject(stepIndex) ?: continue
+                steps.put(JSONObject()
+                    .put("name", step.optString("name").take(160))
+                    .put("status", step.optString("status").take(30))
+                    .put("conclusion", step.optString("conclusion").take(30)))
+            }
+            result.put(JSONObject()
+                .put("id", job.optLong("id"))
+                .put("name", job.optString("name").take(160))
+                .put("status", job.optString("status").take(30))
+                .put("conclusion", job.optString("conclusion").take(30))
+                .put("html_url", job.optString("html_url").take(500))
+                .put("steps", steps))
+        }
+        return result
+    }
+
+    fun readRepositoryWorkflowJobLogs(jobId: Long): JSONObject {
+        require(jobId > 0) { "GitHub Actions job id is invalid." }
+        val response = request(apiRoot + "/actions/jobs/" + jobId + "/logs", "GET", null)
+        response.use { result ->
+            if (!result.isSuccessful) throw IOException(apiError(result.code, "read workflow job logs"))
+            val bytes = result.body?.bytes() ?: ByteArray(0)
+            require(bytes.size <= 4 * 1024 * 1024) { "GitHub workflow log archive exceeds the bounded download size." }
+            val zip = ZipInputStream(ByteArrayInputStream(bytes))
+            val output = ByteArrayOutputStream()
+            var total = 0
+            var entry = zip.nextEntry
+            while (entry != null) {
+                output.write(("\\n===== " + entry.name.take(180) + " =====\\n").toByteArray(StandardCharsets.UTF_8))
+                val buffer = ByteArray(8192)
+                while (true) {
+                    val count = zip.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    if (total > 512 * 1024) throw IOException("GitHub workflow logs exceed the bounded extraction size.")
+                    output.write(buffer, 0, count)
+                }
+                zip.closeEntry()
+                entry = zip.nextEntry
+            }
+            val raw = output.toString("UTF-8").takeLast(48 * 1024)
+            val redacted = SECRET_PATTERN.replace(raw, "[REDACTED]")
+            return JSONObject()
+                .put("job_id", jobId)
+                .put("truncated", raw.length >= 48 * 1024 || total >= 512 * 1024)
+                .put("logs", redacted)
+        }
+    }
+
     private fun getRef(branch: String): String {
         val json = getJson(apiRoot + "/git/ref/heads/" + encodePath(branch))
         return validSha(json.optJSONObject("object")?.optString("sha").orEmpty(), "branch")
@@ -1187,7 +1390,7 @@ class GitHubDevelopmentRepositoryClient(
         .header("X-GitHub-Api-Version", "2022-11-28")
         .header("User-Agent", "Friday-Android-Development")
 
-    private fun validateChanges(changes: Map<String, String>) {
+    private fun validateChanges(changes: Map<String, String>, allowWorkflowChanges: Boolean = false) {
         require(changes.isNotEmpty() && changes.size <= MAX_FILES) {
             "A candidate must contain between 1 and " + MAX_FILES + " changed files."
         }
@@ -1198,8 +1401,11 @@ class GitHubDevelopmentRepositoryClient(
                 path.startsWith("mobile/app/src/test/java/") ||
                 path.startsWith("mobile/app/src/androidTest/java/") ||
                 path.startsWith("mobile/app/src/main/assets/friday/") ||
-                path.startsWith("docs/") || path.startsWith(".ralph/")
-            ) { "This publisher only accepts bounded app source, test, asset and documentation paths." }
+                path.startsWith("services/friday-live-control-v2/src/") ||
+                path.startsWith("services/friday-live-control-v2/test/") ||
+                path.startsWith("docs/") || path.startsWith(".ralph/") ||
+                (allowWorkflowChanges && path.startsWith(".github/workflows/"))
+            ) { "This publisher only accepts bounded Friday source, test, asset, documentation and explicitly approved workflow paths." }
             require(!path.contains("keystore", ignoreCase = true) &&
                 !path.contains("secret", ignoreCase = true) &&
                 !path.endsWith(".jks", ignoreCase = true) &&
