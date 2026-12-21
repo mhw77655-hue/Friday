@@ -108,7 +108,7 @@ internal object ClaudeCompanionPolicy {
             "claude.github.read_commit", "claude.github.issues.list", "claude.github.issues.read",
             "claude.github.pulls.list", "claude.github.pulls.read", "claude.github.actions.runs",
             "claude.github.actions.jobs", "claude.github.actions.logs" -> grants.githubRead
-            "claude.github.candidate.create" -> grants.githubWrite &&
+            "claude.github.candidate.create" -> grants.githubRead && grants.githubWrite &&
                 (!args.optBoolean("allow_workflow_changes", false) || grants.githubWorkflowWrite)
             "claude.friday.memory.query", "claude.friday.memory.history" -> grants.memoryRead
             "claude.friday.memory.add_fact" -> grants.memoryWrite
