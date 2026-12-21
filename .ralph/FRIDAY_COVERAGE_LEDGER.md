@@ -186,6 +186,17 @@ All seven failed Live Control v2 runs in the latest-100 Actions sample were exam
 
 A name/path inventory found 46 Markdown candidates across `.ralph`, `docs`, the APK-bundled plan and `vault`, including the archived pre-reform delivery plan, REA/architecture/control-plane specs, six Objective 1 plans/reports, brain brief, continuous directive, vision and Companion Core/JARVIS specs. These have been found by path, but only the authority documents above and selected Claude/REA/update docs have been read. The remaining 46-file set is not yet fully content-examined. The archived plan is historical only, not an active roadmap. The canonical build plan is only a pointer. The runtime objective ledger is available on phone but its full persisted record is paginated/truncated and not yet completely enumerated.
 
+## Repository size and large-file leads
+
+- GitHub reports repository size **234,673 KB**; recursive tree has 1,482 blobs. The largest tracked blobs are:
+  - local Sherpa ONNX AAR: 56,655,608 bytes (54.03 MiB)
+  - root `jniLibs/arm64-v8a/libonnxruntime.so`: 25,831,632 bytes (24.63 MiB)
+  - Arabic textbook PDF: 21,418,918 bytes (20.43 MiB)
+  - four root ZIP files named `New Folder 1/2/3.zip` and `New folder.zip`: about 14.37–19.08 MiB each
+  - root Sherpa JNI/C API libraries: about 4.1–4.4 MiB each
+- The Sherpa AAR is referenced by the local Maven repository and appears production-required. The root `jniLibs` directory is separate from `mobile/app/src/main/jniLibs`; its packaging reachability has not yet been proved. The PDF and four ZIP archives have not been opened or classified, and their production reachability is not examined. Do not delete or rewrite history until exact file contents and production references are verified.
+- The repo contains historical forensic reports, generated device-report JSON files, archived plans and a 223 KB repair-progress document. These are potential history/repository bloat, but some may be owner evidence; classify before cleanup. A current tree size is not Git history packfile size, so historical blob duplication remains unmeasured.
+
 ## Expanded GitHub/repository inventory
 
 - Recursive Git tree for baseline `main=f76a0fb2691575b0096259492c15f3cb9f031407`: **1,816 tree entries, 1,482 tracked blobs**, not truncated. Top-level blob counts: mobile 1,148; vault 69; docs 58; tools 38; .ralph 24; services 20; .github 18; runtime 15; research 11; remaining files across other roots. Extension counts include 1,118 Kotlin files, 176 Markdown, 43 Python, 24 JSON, 17 YAML, 13 JavaScript, 11 XML and 8 shell scripts. This is a file inventory, not a content audit.
