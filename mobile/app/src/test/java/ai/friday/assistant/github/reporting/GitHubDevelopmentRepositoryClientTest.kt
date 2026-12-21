@@ -843,7 +843,7 @@ class GitHubDevelopmentRepositoryClientTest {
     @Test fun `Claude repository metadata and tree reads return bounded safe fields`() {
         val server = MockWebServer()
         server.enqueue(MockResponse().setResponseCode(200).setBody(
-            """{"full_name":"mhw77655-hue/Friday","private":false,"default_branch":"main","permissions":{"pull":true,"push":true,"admin":false},"owner":{"email":"must-not-return"}}"""
+            """{"full_name":"mhw77655-hue/Friday","private":false,"visibility":"public","default_branch":"main","size":12345,"language":"Kotlin","license":{"key":"apache-2.0","name":"Apache License 2.0","spdx_id":"Apache-2.0","url":"https://api.github.com/licenses/apache-2.0"},"archived":false,"disabled":false,"fork":false,"open_issues_count":17,"stargazers_count":2,"watchers_count":2,"subscribers_count":1,"created_at":"2020-01-01T00:00:00Z","updated_at":"2026-12-21T00:00:00Z","pushed_at":"2026-12-21T00:00:00Z","topics":["android","assistant"],"permissions":{"pull":true,"push":true,"admin":false},"owner":{"email":"must-not-return"}}"""
         ))
         server.enqueue(MockResponse().setResponseCode(200).setBody(
             """{"truncated":false,"tree":[{"path":"CLAUDE.md","type":"blob","sha":"$sha1","size":120},{"path":"docs/CLAUDE_COMPANION.md","type":"blob","sha":"$sha2","size":500}]}"""
@@ -855,6 +855,11 @@ class GitHubDevelopmentRepositoryClientTest {
             val metadata = client.readRepositoryMetadata()
             assertEquals("mhw77655-hue/Friday", metadata.getString("full_name"))
             assertEquals("main", metadata.getString("default_branch"))
+            assertEquals(12345L, metadata.getLong("size_kb"))
+            assertEquals("Apache-2.0", metadata.getJSONObject("license").getString("spdx_id"))
+            assertEquals("Kotlin", metadata.getString("language"))
+            assertEquals("android", metadata.getJSONArray("topics").getString(0))
+            assertEquals(17, metadata.getInt("open_issues_count"))
             assertTrue(metadata.getJSONObject("permissions").getBoolean("push"))
             assertFalse(metadata.has("owner"))
             val tree = client.readRepositoryTree(ref = "main", path = "docs", limit = 10)
