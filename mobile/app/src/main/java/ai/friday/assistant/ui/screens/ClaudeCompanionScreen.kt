@@ -92,7 +92,7 @@ fun ClaudeCompanionScreen() {
     var githubVerificationMessage by remember { mutableStateOf("") }
     DisposableEffect(showGitHubTokenEntry) {
         val window = context.findActivity()?.window
-        val alreadySecure = (window?.attributes?.flags ?: 0) and WindowManager.LayoutParams.FLAG_SECURE != 0
+        val alreadySecure = ((window?.attributes?.flags ?: 0) and WindowManager.LayoutParams.FLAG_SECURE) != 0
         if (showGitHubTokenEntry) window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         onDispose {
             if (showGitHubTokenEntry && !alreadySecure) {
