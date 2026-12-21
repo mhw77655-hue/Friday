@@ -74,3 +74,35 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 - Observed = directly returned by the GitHub or Friday phone tools in this session.
 - Inferred = interpretation or hypothesis based on observed evidence.
 - No tokens, credentials, emails, private filenames or user content are recorded here.
+
+## Step 8 — Audit the model memory admission gate before changing it
+
+- Main source `NanoSymbioticPolicy.kt` sets a minimum OS reserve of 1,536 MB, and computes the effective reserve as the maximum of the Android floor, 20% of physical RAM, Android low-memory threshold + 512 MB, and learned/adaptive reserves.
+- The source comments record why a 512–768 MB reserve was raised: on the 7.23 GiB test handset, system apps were killed with MemFree around 170 MiB while MemAvailable was around 1.86 GiB.
+- The same code charges a separate 512 MB native worker allowance.
+- This is a deliberate safety policy, not an unexplained constant. I did not lower it. The current handset has only 2,136 MB raw available RAM, so it cannot fit the 428 MB model + worker + OS reserve at the current snapshot.
+- The current live snapshot also reports thermal level 2 and 10% battery while not charging; the model admission path explicitly refuses model loads at thermal level >= 2. No load attempt was made.
+
+## Step 9 — Verify signed-release pipeline and version identity
+
+- Latest signed release tag observed: `friday-v1.0.1178` (published 2026-12-07).
+- Release workflow run [50793451257](https://github.com/mhw77655-hue/Friday/actions/runs/50793451257) completed successfully for source `1ebd2dad98c6048010a3131dd045d860634641d5`.
+- Its logs show a production-signed candidate with versionCode `2586`; the preserved artifact is `friday-signed-release-1586` (~184.4 MB artifact archive).
+- The candidate was intentionally not published: the one-time auto-publish path was restricted to the exact approved Live Control recovery source, and the run reported that Android product source had changed after that approved source. This was a policy hold, not a signing/build failure.
+- The release workflow has permanent signing secrets configured (values remain redacted); it supports owner-dispatched publication. The installed phone reports versionCode 2586 and source revision matching that candidate.
+
+## Step 10 — Hardening the storage scanner
+
+- Updated PR #540 to enumerate directories through `Files.newDirectoryStream` instead of allocating full `File.listFiles()` arrays before applying the 50,000-entry bound.
+- The scanner now classifies entries with `NOFOLLOW_LINKS` file/directory checks, keeps symlink exclusion, and reports incomplete scans rather than pretending to have complete totals.
+- Bounded stale-partial cleanup now also uses streaming directory enumeration and a 50,000-entry cap.
+- New PR head after these changes: `1fe84ba931b2cf3719bdc46a5ae1de94766836c6`.
+- Fresh CI was queued for commit `530e087c5f981800301858506edcc23cc8c64885`; the final cleanup commit `1fe84ba...` still needs its own fresh CI evidence.
+
+## Step 11 — Remaining verification
+
+- PR #540 remains draft and unmerged.
+- The earlier successful CI run applies only to `aa68f34a...`, not the later scanner hardening commits.
+- Await fresh CI for the latest head before declaring this stage verified.
+- On-device storage totals from the new scanner still require a signed build install and a fresh phone snapshot.
+- Exact duplicate cleanup remains unperformed; the imported 396.7 MB candidate must pass full SHA-256 verification and must not be selected or loaded before any removal.
