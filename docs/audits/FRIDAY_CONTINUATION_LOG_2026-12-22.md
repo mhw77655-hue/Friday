@@ -113,3 +113,14 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 - Correction: the 351.8 MB CI artifact is an outer preparation ZIP containing native libraries for both ABIs, Node headers, and the 125 MB compressed `omniroute-runtime.zip` asset. It is not a measured extracted-runtime size.
 - Added CI-only size reporting to `scripts/prepare_omniroute_android.sh`: staged runtime total, node_modules total, top-level directory sizes, largest staged files, and ABI/native-header sizes.
 - The measurement change is on PR #540's branch and requires a fresh successful runtime-preparation job before reporting actual uncompressed sizes.
+
+## Step 13 — Reassess Builder and objective execution from the phone
+
+- Live `builder.status`: planning is `WAITING_FOR_CLOUD_RESOURCE`; zero eligible no-additional-payment Builder resources are registered.
+- `cloud_execution_authorized=false`, `local_execution_authorized=false`, worker inactive (scheduled only), blocker `no_cloud_builder_resource_available`.
+- The objective ledger reports seven objectives: A–E `UNASSESSED`; F–G `REASSESSMENT_REQUIRED`. Ledger state is `OBJECTIVE_ASSESSMENTS_QUEUED_AWAITING_DECOMPOSITION`.
+- This is an observed Builder infrastructure/configuration blocker, not proof that Friday's code-generation logic itself is defective. No paid service or new vendor was introduced.
+- Live diagnostics report one classified ModelManager load failure (`RESOURCE_EXHAUSTION`) and five native crashes: four `ai.friday.assistant:omniroute`, one `ai.friday.assistant:voice`. Android exit classification says `NATIVE_CRASH`, not low-memory kill.
+- Voice telemetry still has 13 STT failures, eight empty recognition results, five final transcripts, four accepted turns, and four delivered replies.
+- Latest phone snapshot remains app `1.0.1586` / versionCode `2586`, source `1ebd2dad98c6048010a3131dd045d860634641d5`; inference service ready but zero active models.
+- Latest snapshot free storage: 4,107,575,296 bytes; previous snapshot: 4,224,942,080 bytes. These are snapshots at different times, not proof of a specific folder consuming the difference.
