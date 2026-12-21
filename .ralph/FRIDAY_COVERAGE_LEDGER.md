@@ -17,6 +17,28 @@
 - Expected Claude v5 MCP manifest hash in PR #530: `8b20ec6e2e82402b7b6d104bef3c0f5e6d44ffde784e63d03ef66c076bbdf59b` (argument-contract version 3). It is covered by matching service and Android policy tests, but the live backend manifest has not yet been verified against it.
 - No signed candidate from PR #530 has been produced or installed. `release.yml` automatically builds a production-signed candidate after a successful mainline `build` workflow, but keeps `publish_release=false`; publishing to GitHub Releases is owner-dispatched. The connected GitHub tools do not expose workflow dispatch, so publication cannot be triggered from this session. Do not bypass signing or install a debug APK.
 
+## CI inventory artifact examined (run #50767534706)
+
+The source-audit artifact was downloaded and inspected, not merely inventoried:
+- Artifact `friday-whole-repository-source-audit`, artifact ID `17423023793`, 123,190 compressed bytes; archive contains seven files: main audit JSON/Markdown, self-audit JSON/Markdown, source inventory TSV, source-test map TSV and summary.
+- Tracked code/config inventory: **1,225 files / 221,993 lines**.
+- Production Kotlin whole-file vision scan: **637 files**.
+- Python syntax compile: **43 files**; shell syntax checks: **8 scripts**.
+- Main vision report: **342 deviations / 616 observations / 0 model calls**. Breakdown: 238 `named_wire`, 60 `flat_threshold`, 32 `fixed_classification`, 12 `meaning_arbiter`.
+- Auditor self-audit: **7 deviations / 6 observations** in `.ralph/audit.py`; it flags fixed numeric checks (six uses of 2 and one of 8). The report itself says it is a text scan, not semantic/call-graph proof.
+- The source-test candidate map lists 637 production Kotlin files: 260 `symbol-reference`, 230 `filename`, **147 unmapped**. It explicitly warns candidate mapping is not execution coverage. No execution coverage can be inferred from this table.
+- The 342 main-report deviations are heuristic findings against `VISION.md` Section 13, not verified defects. They include dependency-injection names, constants/limits and enum classifications; each must be reviewed against Section 4 and actual production call paths before changing code. The report says Section 12 (known deviations) was not read by the scan; no automatic remediation is justified.
+- This artifact proves the CI inventory and scan ran, but does not mean all 1,225 files, tests, build modules, dependencies, plans or runtime call paths have been manually audited.
+
+## Updated live phone / backend mismatch
+
+- Phone snapshot is fresh and connected/enrolled; still app `1.0.1516`, versionCode `2516`, source `8d4d127ff443ea2ead08c17008d1226f9a953bfb`.
+- Live app capability manifest remains v4, hash `f09c7e777a5147403fcad87f8889c28173655f8970218dd18d70da01cca3d2a3`, source revision still `8d4d127ff443ea2ead08c17008d1226f9a953bfb`; expected new Claude v5 inventory manifest has not reached the phone/backend.
+- Live capability says `runtime_availability_verified=false`, while inspection snapshot reports `MODEL_READY` and `SERVICE_READY`; its own semantics say those indicate model-tier/activation availability, not proof of a loaded model. Treat this as unresolved; no end-to-end generation test was run.
+- Snapshot newly confirms Android API 34, available memory 2,619,699,200 bytes and storage 3,114,295,296 bytes. Speech-recognition checks for en-US and ar-EG both return `CHECK_ERROR`; STT failure count is 13 with last code `PLATFORM_RECOGNIZER_ERROR`. This is a measured failure signal, not yet a diagnosed cause. Voice runtime reports host/state readiness only, not end-to-end audio quality.
+- Snapshot says three GGUF files in the verified catalog-plus-private-vault inventory (one catalog and two imported files), but this does not prove model generation health.
+- The live Railway production service is still on main with last observed successful deployment `3a42aa34-0cd7-4f84-8fe0-7669129a5048`; it has not deployed PR #530's v5 manifest.
+
 ## Updates after baseline
 
 - PR #534 (head `af0ea22fe51799420906e2057850e204c6b5765d`, five files) was opened as a documentation/objective-only follow-up stacked on PR #530. It requires Claude to flag the live runtime evidence mismatch (`MODEL_READY`/`SERVICE_READY` versus `runtime_availability_verified=false`) and require a real generation test before claiming end-to-end runtime health. It is not merged or CI-verified.
