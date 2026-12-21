@@ -107,7 +107,7 @@ test("Claude v5 GitHub inventory is paginated, read-only and covers all audit re
   for (const resource of [
     "branches", "issues", "pulls", "issue_comments", "pull_reviews",
     "pull_review_comments", "releases", "workflows", "workflow_runs",
-    "artifacts", "run_artifacts", "pull_files", "pull_commits", "commit_comments"
+    "artifacts", "run_artifacts", "pull_files", "pull_commits", "commit_comments", "commits"
   ]) {
     const resourceArgs = resource === "issue_comments" || resource === "pull_reviews" ||
       resource === "pull_review_comments" || resource === "pull_files" || resource === "pull_commits"
