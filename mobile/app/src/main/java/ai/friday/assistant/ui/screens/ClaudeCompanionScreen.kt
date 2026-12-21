@@ -237,7 +237,7 @@ fun ClaudeCompanionScreen() {
                 )
                 PermissionSwitch(
                     title = "Allow Claude to prepare candidate changes and PRs",
-                    detail = "Creates bounded candidate branches and pull requests. It cannot merge or publish releases.",
+                    detail = "Requires GitHub read access too. Creates bounded candidate branches and pull requests; it cannot merge or publish releases.",
                     checked = githubWriteEnabled,
                     onChange = { store.setGitHubWriteEnabled(it); githubWriteEnabled = it }
                 )
