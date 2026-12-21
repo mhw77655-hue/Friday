@@ -2013,7 +2013,6 @@ internal object FridayEngineeringCommandBridge {
         "claude.friday.runtime.status" to "runtime.status",
         "claude.friday.diagnostics.status" to "diagnostics.status",
         "claude.friday.diagnostics.failures" to "diagnostics.failures",
-        "claude.friday.diagnostics.trace" to "diagnostics.trace",
         "claude.friday.diagnostics.process_exits" to "diagnostics.process_exits",
         "claude.friday.events.observe" to "events.observe",
         "claude.friday.memory.query" to "memory.query",
