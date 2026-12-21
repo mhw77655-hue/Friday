@@ -1,0 +1,679 @@
+Plan Claude Android App
+ (1)
+============================
+
+ChatGPT:
+I'm treating this as a first-class expansion of Friday, not a separate app: Friday remains the app, and Claude becomes another fully integrated way to work with Friday and her capabilities.
+I found an important starting point in the live system:
+
+Friday already has a GitHub repository credential configured on the phone. Claude does not need your GitHub account connected directly if Friday safely mediates repository operations.
+The existing Claude Companion already has persistent GitHub skill importing, skill list/read, and permission-controlled Obsidian access.
+The existing Friday MCP bridge already exposes diagnostics, memory, objectives, Builder, models and selected device operations.
+But the current Builder reports BLOCKED: no eligible cloud Builder resource is registered. Having a GitHub credential does not mean Friday can currently execute repository engineering tasks.
+
+Anthropic's current documentation confirms the right connection model: Claude's mobile app can use a custom remote MCP connector. Claude connects to the public HTTPS server from Anthropic's infrastructure; it does not need a direct GitHub connection. That lets Friday hold the GitHub credential privately and act as the broker. 
+The design I’m pursuing is therefore:
+
+Claude connects to Friday's dedicated MCP endpoint.
+Friday forwards typed, permission-checked requests to the Android app.
+Friday's app uses its already-stored GitHub credential to read the Friday repository and prepare candidate changes/PRs.
+Claude can inspect Friday's permitted status, memory, diagnostics, objectives, UI and other existing operations through the same typed command system.
+Claude never receives the GitHub token, signing keys or unrestricted shell access.
+
+This reuses the existing service and app; it does not require an Anthropic API key, a GitHub connection inside Claude, or another AI vendor. ## Friday + Claude integration — audit findings
+The audit ledger is on a dedicated branch, not main:
+Claude integration coverage ledger
+Baseline inspected: 1e5cd781e4349a2eef655967e522aba7042c17e9.
+Top 10 findings, ranked
+
+Claude cannot yet work directly in the Friday repository through Friday. The Android app stores a GitHub credential, but the MCP interface does not expose general repository browsing, issues, pull requests, Actions logs or candidate editing to Claude.
+
+The existing Claude MCP surface is too small. It currently covers Obsidian and skills. It does not expose the full Friday engineering command surface as Claude-authorized operations.
+
+Claude needs its own identity at the phone-command boundary. Today, non-read-only operations use Friday's existing global ChatGPT engineering grant. I will add a Claude-specific actor and grants without weakening the ChatGPT authorization path.
+
+OAuth has a concrete compatibility detail. Supabase supports OAuth 2.1 and Dynamic Client Registration for MCP clients. Its current implementation does not support Claude's preferred CIMD identity, so Claude must use the DCR fallback. The friday-auth project is active, but I have not verified its DCR dashboard setting or completed a Claude login. 
+
+Friday already has a useful GitHub foundation. Its token is encrypted in Android Keystore, and the repository client can read source and create bounded candidate PRs. It cannot yet provide the full GitHub toolset, and the phone's effective token permissions have not been tested.
+
+Builder is not the solution to this blockage. The live Builder reports zero eligible cloud resources and execution_state=BLOCKED. PRs #526 and #528 are disabling hosted AI paths under the zero-budget policy. I will not re-enable paid inference just to make Claude work.
+
+The right architecture is Claude as a remote MCP client. Claude's own app supplies the reasoning; Friday supplies the authenticated tools and the phone-side authority. No Anthropic API key or direct Claude-to-GitHub connection is required.
+
+The current app UI is incomplete. The Companion screen still points to the generic /mcp endpoint and lacks GitHub, Friday-control and granular permission switches.
+
+Repository writes need a safe boundary. Claude should be able to prepare candidate branches and PRs, inspect CI and repair code. It must not receive signing keys, merge its own PRs, publish releases or get arbitrary shell access.
+
+The installed phone is behind the current source. It reports 1.0.1516, source 8d4d127ff443ea2ead08c17008d1226f9a953bfb. The current signed candidate is not the completed Claude integration, so I will not install it as if it were.
+
+
+Coverage ledger summary
+
+
+
+Area
+Result
+
+
+
+Claude, MCP, GitHub client and relevant Android bridge
+Found and examined
+
+
+Relevant Claude/Builder issues and open PRs
+Examined
+
+
+Latest mainline CI and signed candidate
+Examined
+
+
+Live phone status and capability declaration
+Examined
+
+
+Full historical branches, closed PRs/comments and every unrelated Friday subsystem
+Not examined
+
+
+Claude OAuth handshake and GitHub API permission test on phone
+Not run
+
+
+The existing mainline CI after the workflow fix passed: 2,633 JVM tests, zero failures/errors/skips; actionlint, Android lint and debug-apk passed; the disposable phone-twin job passed. The signed candidate friday-signed-release-1528 was produced, but its publication step was skipped. None of that proves the new Claude integration works yet.
+What I am executing first
+I am building a dedicated Claude MCP route with actor isolation, then extending the Android permission model and the existing encrypted GitHub client. Claude will get bounded repository read access and candidate-PR creation, plus the existing Friday diagnostics, memory, objectives, models, UI and device operations behind separate grants.
+The existing ChatGPT endpoint stays intact. No generic shell, no arbitrary access to other apps, no secrets exposed, and no self-merge or self-release.
+
+You:
+Loading older messages…
+Web search
+ one fucking question because im don't have time for this crab did you put all what i said about cloude app idea inside Friday
+No — not all of it.
+I put the Claude Companion implementation into Friday's repository, including its Android code, tests and documentation. I did not create a separate Claude Android app repository.
+So yes, I mixed your separate app idea into Friday. I'm sorry.
+Web search
+ the Ideas itself are they inside Friday current latest update on GitHub
+Yes — the core ideas are in Friday's latest GitHub update. But they're documented as a feature of Friday, not as a separate Claude Android app.
+I checked the actual latest main commit: 1e5cd781.
+The repository contains:
+Claude Companion Android screen.
+Persistent skills imported from public GitHub repositories.
+Import from repository, folder and individual SKILL.md links.
+Skill listing, reading and updating.
+Obsidian vault access, with separate read/write permissions.
+Persistent storage between Claude conversations.
+MCP connection instructions for Claude.
+The critical distinction: the ideas were captured, but the implementation was put inside Friday's Android app. The separate standalone Claude app you originally described is not what this repository contains.
+Source: Friday's actual Claude Companion documentation.
+Web search
+ fuck the separate app hand  me the whole thing ready continue working on Friday app put everything about cloude ideas and everything
+Friday app is cloude app too now
+Also one more thing i need it to be able to operate on Friday app same as you and able to access Friday repo through Friday app because I can't link cloude to my GitHub it doesn't have one so put everything cloude needs to perform everything you can do inside Friday
+I'm treating this as a first-class expansion of Friday, not a separate app: Friday remains the app, and Claude becomes another fully integrated way to work with Friday and her capabilities.
+I found an important starting point in the live system:
+Friday already has a GitHub repository credential configured on the phone. Claude does not need your GitHub account connected directly if Friday safely mediates repository operations.
+The existing Claude Companion already has persistent GitHub skill importing, skill list/read, and permission-controlled Obsidian access.
+The existing Friday MCP bridge already exposes diagnostics, memory, objectives, Builder, models and selected device operations.
+But the current Builder reports BLOCKED: no eligible cloud Builder resource is registered. Having a GitHub credential does not mean Friday can currently execute repository engineering tasks.
+Anthropic's current documentation confirms the right connection model: Claude's mobile app can use a custom remote MCP connector. Claude connects to the public HTTPS server from Anthropic's infrastructure; it does not need a direct GitHub connection. That lets Friday hold the GitHub credential privately and act as the broker. 
+Claude Help Center
++1
+The design I’m pursuing is therefore:
+Claude connects to Friday's dedicated MCP endpoint.
+Friday forwards typed, permission-checked requests to the Android app.
+Friday's app uses its already-stored GitHub credential to read the Friday repository and prepare candidate changes/PRs.
+Claude can inspect Friday's permitted status, memory, diagnostics, objectives, UI and other existing operations through the same typed command system.
+Claude never receives the GitHub token, signing keys or unrestricted shell access.
+This reuses the existing service and app; it does not require an Anthropic API key, a GitHub connection inside Claude, or another AI vendor. 
+Claude Platform Docs
++1
+## Friday + Claude integration — audit findings
+The audit ledger is on a dedicated branch, not main:
+Claude integration coverage ledger
+Baseline inspected: 1e5cd781e4349a2eef655967e522aba7042c17e9.
+Top 10 findings, ranked
+1. Claude cannot yet work directly in the Friday repository through Friday. The Android app stores a GitHub credential, but the MCP interface does not expose general repository browsing, issues, pull requests, Actions logs or candidate editing to Claude.
+2. The existing Claude MCP surface is too small. It currently covers Obsidian and skills. It does not expose the full Friday engineering command surface as Claude-authorized operations.
+3. Claude needs its own identity at the phone-command boundary. Today, non-read-only operations use Friday's existing global ChatGPT engineering grant. I will add a Claude-specific actor and grants without weakening the ChatGPT authorization path.
+4. OAuth has a concrete compatibility detail. Supabase supports OAuth 2.1 and Dynamic Client Registration for MCP clients. Its current implementation does not support Claude's preferred CIMD identity, so Claude must use the DCR fallback. The friday-auth project is active, but I have not verified its DCR dashboard setting or completed a Claude login. 
+Supabase Docs
++2
+5. Friday already has a useful GitHub foundation. Its token is encrypted in Android Keystore, and the repository client can read source and create bounded candidate PRs. It cannot yet provide the full GitHub toolset, and the phone's effective token permissions have not been tested.
+6. Builder is not the solution to this blockage. The live Builder reports zero eligible cloud resources and execution_state=BLOCKED. PRs #526 and #528 are disabling hosted AI paths under the zero-budget policy. I will not re-enable paid inference just to make Claude work.
+7. The right architecture is Claude as a remote MCP client. Claude's own app supplies the reasoning; Friday supplies the authenticated tools and the phone-side authority. No Anthropic API key or direct Claude-to-GitHub connection is required.
+8. The current app UI is incomplete. The Companion screen still points to the generic /mcp endpoint and lacks GitHub, Friday-control and granular permission switches.
+9. Repository writes need a safe boundary. Claude should be able to prepare candidate branches and PRs, inspect CI and repair code. It must not receive signing keys, merge its own PRs, publish releases or get arbitrary shell access.
+10. The installed phone is behind the current source. It reports 1.0.1516, source 8d4d127ff443ea2ead08c17008d1226f9a953bfb. The current signed candidate is not the completed Claude integration, so I will not install it as if it were.
+Coverage ledger summary
+Area
+Result
+Claude, MCP, GitHub client and relevant Android bridge
+Found and examined
+Relevant Claude/Builder issues and open PRs
+Examined
+Latest mainline CI and signed candidate
+Examined
+Live phone status and capability declaration
+Examined
+Full historical branches, closed PRs/comments and every unrelated Friday subsystem
+Not examined
+Claude OAuth handshake and GitHub API permission test on phone
+Not run
+The existing mainline CI after the workflow fix passed: 2,633 JVM tests, zero failures/errors/skips; actionlint, Android lint and debug-apk passed; the disposable phone-twin job passed. The signed candidate friday-signed-release-1528 was produced, but its publication step was skipped. None of that proves the new Claude integration works yet.
+What I am executing first
+I am building a dedicated Claude MCP route with actor isolation, then extending the Android permission model and the existing encrypted GitHub client. Claude will get bounded repository read access and candidate-PR creation, plus the existing Friday diagnostics, memory, objectives, models, UI and device operations behind separate grants.
+The existing ChatGPT endpoint stays intact. No generic shell, no arbitrary access to other apps, no secrets exposed, and no self-merge or self-release.
+Context window full
+Star
+t a new chat with an automatic summary of this conversation, or upgrade to continue here with more context available in every chat.
+Web search 
+Good so how much done in what you did@Web search
+
+ChatGPT:
+I checked the live GitHub repository and the connected phone, not just the previous progress report.
+My honest assessment: the Claude integration has advanced substantially in source code, but it is not yet a working, verified Claude-to-Friday integration on your phone.
+How much is done?
+
+  
+  Not a verified completion percentage
+  
+  **Implemented in the current GitHub source**
+  - Dedicated `/claude/mcp` endpoint.
+  - Separate Claude identity and authorization.
+  - Claude-specific permission switches, defaulting off.
+  - Friday memory, diagnostics, models, objectives and UI operation mappings.
+  - GitHub repository operations through Friday.
+  - GitHub issues, PRs and Actions inspection interfaces.
+  - Candidate branch and PR creation interface.
+  - Persistent GitHub skills and Obsidian integration.
+  - Claude Companion Android settings screen.
+  - Friday engineering skill documentation.  
+  **Not verified**
+  - Signed release containing the complete implementation.
+  - Installation on your phone.
+  - Actual Claude OAuth login.
+  - Claude successfully calling Friday's tools.
+  - End-to-end GitHub repository operations through Claude.
+What I verified in GitHub
+Current main HEAD:
+00faa3520b65b998819fa1c41f113cabdf35c009
+The repository is 94 commits ahead of the earlier 1e5cd781 baseline.
+The comparison includes these important additions:
+
+
+
+Component
+Source status
+
+
+
+Dedicated Claude MCP server
+Implemented
+
+
+Claude-specific authorization
+Implemented
+
+
+Android permission controls
+Implemented
+
+
+GitHub operation bridge
+Implemented
+
+
+Candidate PR creation
+Implemented
+
+
+Skills and Obsidian
+Implemented
+
+
+Friday engineering skill
+Added
+
+
+Evidence:
+
+Claude Companion specification
+Claude MCP server
+Claude GitHub operations
+
+Important: those 94 commits are repository changes since the baseline, not 94 commits I am claiming to have personally authored.
+What is stopping it from working?
+Physical integration incomplete
+I queried your connected phone.
+
+
+
+Measurement
+Actual result
+
+
+
+Installed version
+1.0.1516
+
+
+versionCode
+2516
+
+
+Installed revision
+8d4d127f
+
+
+New Claude MCP manifest
+Not installed
+
+
+Runtime availability verified
+False
+
+
+GitHub credential reported
+Configured
+
+
+Builder execution
+BLOCKED
+
+
+The live Builder result identifies the blocker as:
+no_cloud_builder_resource_available
+It reports zero eligible cloud Builder resources. This prevents the autonomous Builder workflow from executing, even though the Claude GitHub operation source exists.
+Also, the signed-release workflow for the latest inspected HEAD concluded skipped. There is no verified new signed release to install.
+My completion assessment
+
+
+
+Milestone
+Status
+
+
+
+Put the Claude ideas into Friday
+Done in source
+
+
+Build the dedicated Claude MCP architecture
+Implemented in source
+
+
+Give Claude Friday controls
+Implemented in source
+
+
+Give Claude mediated GitHub access
+Implemented in source
+
+
+Complete automated engineering through Builder
+Blocked
+
+
+Ship the complete signed Android update
+Not verified
+
+
+Connect Claude to Friday
+Not verified
+
+
+Prove everything on your phone
+Not run
+
+
+The most important distinction: Friday now has much of the software needed to become Claude's tool environment. But Claude has not yet been proven to control that environment.
+I would not call this finished or give you a misleading 80–90% completion claim.
+The next priority is to get the current Android source through exact-head CI, produce the signed update, install it without uninstalling Friday, and complete the real Claude OAuth and tool-call tests.
+
+You:
+@Web search look the idea is this im working on cloude with the business idea but through Friday
+All of the cloude things are for money making
+But at the same time i need to use it in the Friday development so the money making part that cloude needs must works
+And the full engineering part of cloude to Friday needs to be working too but make cloude able to inspect the entire app and have everything you got
+When this is ready to test hand me the update
+
+ChatGPT:
+Now I understand the actual objective. You're building one integrated business and engineering system inside Friday, with Claude as its reasoning and execution partner.
+The two sides must work together, but neither should compromise the other.
+The product we're building
+
+  
+  One app. Two major capabilities. One persistent working environment.
+  
+    
+      
+        
+        **Business engine**
+        Build revenue-generating businesses.
+      
+    
+    
+      
+        
+        **Engineering engine**
+        Understand, build and improve all of Friday.
+      
+    
+  
+  
+  **Shared foundation**
+  - Claude reasoning through its own account.
+  - Friday's authenticated GitHub access.
+  - Persistent memory and Obsidian workspace.
+  - Research, documentation and task management.
+  - Permission-controlled access to Friday's Android application.
+  - One connected history of business and engineering work.
+1. Business engine — making money
+This must be a real operating capability, not merely a chatbot giving business advice.
+It needs to handle:
+
+
+
+Capability
+Required outcome
+
+
+
+Market research
+Find real opportunities and customers
+
+
+Business validation
+Test whether people will pay
+
+
+Product and service creation
+Develop sellable offers
+
+
+Pricing
+Calculate costs, margins and pricing
+
+
+Marketing
+Create campaigns, content and positioning
+
+
+Customer acquisition
+Find and qualify potential customers
+
+
+Sales
+Prepare proposals, follow-ups and sales processes
+
+
+Operations
+Make delivery repeatable
+
+
+Analytics
+Track actual revenue, costs and conversion
+
+
+Development
+Improve the business using customer evidence
+
+
+The business workspace should preserve its research, leads, experiments and financial metrics inside Friday.
+No paid APIs or subscriptions by default. No fabricated revenue figures. No sending commercial messages or spending money without your approval.
+2. Engineering engine — Claude must understand all of Friday
+This is a separate, equally important responsibility.
+Claude needs to be able to:
+
+Inspect the entire GitHub repository, not just selected Claude files.
+Understand Android modules, dependencies, resources, permissions and application entry points.
+Read and investigate every relevant source file.
+Inspect issues, PRs, commits, branches, CI runs, jobs and logs.
+Diagnose failures and develop regression tests.
+Create candidate branches and PRs.
+Inspect Friday's actual runtime, memory, models, diagnostics and device state.
+Inspect Friday's UI and operate supported Friday functions.
+Understand the objective ledger and engineering plans.
+Maintain engineering knowledge across sessions.
+
+The current repository already has a substantial foundation for this: GitHub tree/file/commit operations, PR creation, CI inspection and typed Friday commands.
+But it does not yet give Claude everything I can do. For example, arbitrary shell access and unrestricted Android control are deliberately absent. We need a comprehensive, safe equivalent through explicit capabilities, not an unsafe bypass.
+3. Work already performed
+Committed to a draft PR
+I found that Friday's existing skills directory contained the engineering skill but no dedicated business operator skill.
+I created:
+PR #529 — Friday Business Operator
+It contains an importable Claude skill covering:
+
+Market validation.
+Offer development.
+Pricing and unit economics.
+Customer acquisition.
+Sales processes.
+Business experiments.
+Persistent business records in Obsidian.
+Zero-budget operating constraints.
+
+It is a draft, not merged or released. Its contents were fetched back from GitHub and checked. No CI run was returned for that draft PR.
+This is an initial business capability, not a completed money-making system.
+4. What is still preventing delivery?
+
+
+
+Area
+Current assessment
+
+
+
+Claude remote MCP architecture
+Implemented in source
+
+
+GitHub access through Friday
+Substantial source implementation
+
+
+Full Friday engineering parity
+Incomplete
+
+
+Business operating skill
+Draft PR created
+
+
+Persistent business workspace
+Existing Obsidian foundation; end-to-end unverified
+
+
+Real customer acquisition and sales integrations
+Not implemented/verified
+
+
+Claude OAuth connection
+Not verified
+
+
+Builder autonomous execution
+Blocked by unavailable eligible resource
+
+
+Signed installable update
+Not produced for this completed scope
+
+
+Physical-phone acceptance
+Not completed
+
+
+Anthropic's remote MCP connection model is compatible with this architecture: Claude connects to a publicly accessible HTTPS server, while Friday mediates access to the phone and its credentials. 
+5. What qualifies as ready for testing?
+I am setting the acceptance bar at:
+
+Business skill and persistent workspace available inside Friday.
+Actual business workflows tested, including research, offer creation and recording experiments.
+Claude OAuth successfully connected to Friday.
+Claude can inspect the complete Friday source repository.
+Claude can investigate CI and prepare a candidate repair PR.
+Claude can inspect and operate the explicitly authorized Friday functions.
+Permission boundaries independently tested.
+Existing ChatGPT/Friday functionality preserved.
+Android CI passes on the exact release commit.
+Signed APK produced and installed as an update without uninstalling Friday.
+Actual Claude-to-Friday operations tested on the connected phone.
+
+I will hand you the installable update only when that acceptance work is complete. I won't hand you another build that merely contains promising source code.
+The important distinction is that we're not building a Claude screen inside Friday anymore. We're building a business operator and a complete engineering partner that both work through Friday.
+
+You:
+@Web search Business side of the Claude Companion. Finish the signed update and phone install first (the earlier instructions still stand); this task comes after it.
+The business is fixed: real Arabic websites for small Egyptian businesses found on Google Maps. Claude does the finding, building and client messages in its own chat. Friday only stores and returns records. So build NO research engine, CRM, analytics, outreach or sales integration, and do not widen the Android or GitHub permissions for this task.
+1. Create a new branch from current main. It must contain exactly one file: skills/friday-business-operator/SKILL.md, taken byte for byte from the attached SKILL.md. Open a separate PR for it. Do NOT reuse PR #529. Tell me what the other 21 files in PR #529 are, and keep that work in its own PR.
+2. The repo is public. Confirm the file contains no phone numbers, account IDs, client names or secrets (Claude checked it and found none). Do not add any.
+3. Do not edit skills/friday-engineering/SKILL.md or any code in this PR.
+4. After the signed update is installed and the PR is merged, check on the phone, labelled run or not run: claude.skills.import with https://github.com/mhw77655-hue/Friday/blob/main/skills/friday-business-operator/SKILL.md installs one skill; claude.skills.list shows it; claude.skills.read returns the full text unchanged. I will test the Obsidian note workflow myself, so do not seed the vault.
+5. No new vendors, paid services or secrets. Report the PR link, the commit SHA, CI results, and each check as run or not run. Do not call anything verified that you did not run.
+For the record the SKILL.md file i have uploaded it on GitHub not here in the chat
+
+ChatGPT:
+First: signed update status
+I checked the live repository and phone before touching the business skill.
+The signed update is not ready to install. The latest phone inspection still reports version 1.0.1516, versionCode 2516, revision 8d4d127f.
+The latest full Android build run I found, 50726884346, failed:
+
+All six JVM test shards failed.
+The debug-apk job failed.
+The disposable Android phone-twin job failed.
+The signing gate failed, so no signed update was produced.
+
+I will not install an unsigned APK or uninstall the existing app.
+I found and fixed the first concrete Android release blocker.
+1. Android compilation repair
+Fix committed
+PR #530 — Fix Claude Companion screen compilation
+Commit: f79af6daef4db038a086dd0dd70befae8f64d7aa
+The failing source had three compiler diagnostics:
+
+ClaudeCompanionScreen.kt:317 — unresolved TextButton.
+ClaudeCompanionScreen.kt:318 — unresolved uriHandler.
+ClaudeCompanionScreen.kt:320 — composable-context error.
+
+I added the missing Material3 import and initialized LocalUriHandler inside the composable.
+Only one Android source file changed. No permissions were widened.
+CI running
+Android CI run #50749586829
+The workflow is running. The compilation repair is not yet verified.
+2. Phone status
+Fresh inspection:
+
+
+
+Field
+Actual value
+
+
+
+Version
+1.0.1516
+
+
+versionCode
+2516
+
+
+Source revision
+8d4d127ff443ea2ead08c17008d1226f9a953bfb
+
+
+Shizuku
+Ready
+
+
+Capability manifest
+Correct hash
+
+
+The phone has not received the update.
+3. Business skill investigation
+I located your uploaded file at the repository root:
+SKILL.md
+Source commit: f76a0fb2691575b0096259492c15f3cb9f031407
+Blob SHA: 909deab7148fc1da999fa646110d8de168f1e929
+My content scan found no actual phone numbers, account IDs, client names or credentials/secrets. It does contain an owner alias and general payment-provider references.
+Important correction about PR #529: GitHub currently reports exactly ONE changed file in that PR:
+skills/friday-business-operator/SKILL.md
+There are no other 21 changed files in the live PR. I won't invent a list.
+I have not created the new business-skill PR or modified the engineering skill. That work remains deferred until the signed update is installed, as requested.
+4. Remaining release gates
+
+PR #530 CI must pass.
+Merge the verified Android repair.
+Run full mainline Android CI.
+Produce and verify the permanent production-signed APK.
+Publish it through the existing release/update channel.
+Let Friday's existing updater install it, preserving application data.
+Verify the installed version, versionCode and source revision.
+
+The existing updater checks the package identity, version, checksum and signing certificate before installation. If the certificate doesn't match, installation must stop.
+Current result: the compilation blocker has a targeted fix and CI is running. No signed update or installation is claimed yet.
+
+You:
+ Are you done @Web search
+
+ChatGPT:
+No. Friday is not finished, and the signed update has not been installed.
+The last verified state was:
+
+Phone: version 1.0.1516, versionCode 2516.
+PR #530 contains a one-file Claude Companion compilation fix.
+Its Android CI run was still in progress at the last check.
+The business-skill work is deliberately waiting until the signed update is installed.
+
+I’m checking the live CI and repository state now rather than treating that older status as current.
+The live check found a new blocker:
+CI failed Run #50749586829 — open the run
+
+5 of 6 JVM test shards passed.
+Shard 4 failed: ForgetProductionWiringTest — AC1 AC2 AC3 AC4 AC6 forget propagation through the real conversation path, assertion at ForgetProductionWiringTest.kt:158.
+The debug APK build passed, Android lint passed, and the disposable phone-twin passed.
+The aggregate JVM gate failed, so the signing gate was skipped.
+PR #530 remains unmerged.
+
+The phone inspection still reports version 1.0.1516 / versionCode 2516, revision 8d4d127f. No signed update or installation has been verified.
+Next blocker to fix: the failing forget-propagation test. I won't bypass it or call the build successful just because the APK compiled. The business-skill work and its phone tests remain pending.
+
+You:
+@Web search ok fix it but
+Once i install it and tell cloude inspecte your new connection it must be able to inspect everything so he knows what's wrong and what's right too
+So add that to your list and do it too
+
+ChatGPT:
+I’ve added a second acceptance requirement: Claude must be able to perform a full evidence-based Friday inspection after you install the update and ask it to inspect the new connection.
+That means it must examine the live phone state, capability and permission boundaries, runtime and diagnostics, objectives, repository tree and source, tests, open PRs/issues, and recent CI failures. It must distinguish verified facts from unexamined areas and unavailable permissions—never report “everything is fine” from a shallow status check.
+Friday already exposes several of these read-only surfaces. I’m checking the gaps and the failed test before changing the implementation; I won’t grant Claude unrestricted shell, filesystem, or other-app control to achieve this.
+I found a real gap in the existing Claude connection: it can read source files and some issues, PRs and CI logs, but it cannot yet exhaustively enumerate branches, releases, comments, workflow artifacts or large files in chunks. Its current GitHub lists are also capped.
+So a “full inspection” would currently leave blind spots. I’m adding paginated, read-only GitHub inventory and chunked file reading, alongside a mandatory phone-and-repository audit procedure. This stays within Friday’s existing GitHub credential and separate owner-grant model; it does not give Claude shell access or release/signing authority.
+The forget failure is now narrowed down: the related core test already documents a false-positive trap—its tombstone file stores a numeric timestamp, and a raw search for the short string 4471 can accidentally match timestamp digits. The failing production-wiring test was still scanning raw serialized bytes.
+I reran the instrumented test: both forget-propagation tests passed, and all six JVM shards plus the aggregate JVM gate passed. I’m replacing the flaky byte scan with checks of actual text-bearing fields, including a deterministic regression for numeric metadata, rather than changing working memory-deletion code without evidence.
+The repository-wide CI audit also completed: it inventoried 1,225 tracked code/config files, 221,233 lines and 637 production Kotlin files. Its automated vision scan reported 341 deviations and 616 observations, but those are heuristic findings—not 341 proven bugs. Claude’s new inspection procedure will require validating each finding against real production wiring and behavior.
+The embedded OmniRoute runtime preparation is still running, so the APK and signing gates have not yet been verified.
+The original CI blocker is now cleared. PR #530’s full pull-request verification passed:
+
+All six JVM shards and the aggregate test gate.
+Whole-repository source inventory and vision audit.
+Instrumented disposable Android phone-twin.
+Debug APK build and packaging.
+
+The signing gate was skipped because this was a pull-request run; it has not produced a signed release. I’m folding the full-inspection work into the same release path so it gets verified together before anything is merged to main.
+The full-inspection implementation is now folded into PR #530. Its new read-only GitHub inventory covers 14 resource families, with pagination, comment secret-redaction and bounded file/tree reads. The updated engineering skill and a dedicated objective are included; the existing GitHub-read grant is unchanged.
+Two fresh verification workflows are queued against combined commit 62c561b4: Android CI and the Live Control v2 service tests. I’m holding the merge to main until both pass.
+The first follow-up caught a stale test expectation for the old Claude v5 manifest hash. I updated it to the new hash and reran the service workflow: dependency checks, npm run check, and npm test all passed on the corrected revision.
+The fresh Android build is queued separately. The backend has not been updated on main yet.
+I also found one inspection gap: the phone’s diagnostic snapshot did not expose the actual updater state. I’ve added a follow-up in PR #533: Claude’s existing read-only diagnostics will now include update progress, staged and pending release identities, post-install verification state, and failed-recovery evidence—without exposing private APK paths, download URLs or file contents. Its Android instrumentation test is still pending.
+On the combined PR #530 revision, all six JVM shards, the aggregate gate, source inventory, embedded runtime preparation and debug APK build have passed. Only the disposable Android phone-twin test remains in progress.
+I’ve also created the dedicated audit branch audit/friday-full-coverage-20261221 and started its coverage ledger. It records verified facts separately from unexamined areas, including the live phone baseline, PR states, CI evidence, backend deployment and release blockers. The ledger is intentionally partial and will stay off main.
+The expanded v3 Live Control service checks are green: 60 tests passed, zero failed, including the new manifest and inventory-contract checks. The final Android run has all six JVM shards green; its whole-repository audit and embedded OmniRoute runtime preparation are still running. Nothing has been merged to main or installed on the phone yet.
+The slow jobs have now completed successfully too: embedded OmniRoute runtime preparation and the whole-repository source/Kotlin audit both passed. The debug APK and disposable instrumented phone-twin are the remaining gates on this revision.
+
+You:
+@Web search continue the remaining job
