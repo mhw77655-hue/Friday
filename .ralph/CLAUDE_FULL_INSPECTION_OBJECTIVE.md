@@ -11,7 +11,7 @@ After the signed Friday update is installed and the owner asks Claude to inspect
 - Live connection identity: installed version/versionCode/source revision, snapshot freshness, deployed MCP manifest hash/version and operation list, backend deployment revision where exposed, and owner-grant boundaries.
 - Phone read surfaces: tasks, objectives, system graph, model/runtime state, diagnostics, failures, process exits, recent events, and privacy-safe updater state (staged/pending candidate identities, progress, post-install health check and failed-recovery evidence).
 - Repository: size/license/lifecycle metadata; every branch, issue, pull request, issue comment, review, inline review comment, commit comment, release/asset, workflow, recent run/job/log, artifact and repository commit history.
-- Source tree: every directory, module/package, native/build file, manifest, permission, resource, plan, spec, objective/ledger, documentation file and test.
+- Source tree: every directory, module/package, native/build file, manifest, permission, resource, dependency manifest/lockfile, plan, spec, objective/ledger, documentation file and test; record dependency versions/licenses and identify referenced external repositories/services, marking inaccessible dependencies not examined.
 - Tests: assertion, failure sensitivity, fixture/stub versus real integration, and reachability from the shipped production entry point.
 - Cross-checks: installed revision versus live main, CI run SHA versus tested source, and source-only versus CI-only versus phone-verified status.
 
