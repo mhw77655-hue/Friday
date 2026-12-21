@@ -51,6 +51,9 @@ Supported `resource` values:
 - `issue_comments`, `pull_reviews`, `pull_review_comments`, `commit_comments`
 - `releases`, `workflows`, `workflow_runs`, `artifacts`, `run_artifacts`
 - `pull_files`, `pull_commits`, `commits` (full repository commit history)
+- `run_jobs` (requires `run_id`) and `job_steps` (requires `job_id`) to paginate every workflow job and every step; do not rely on the legacy `claude.github.actions.jobs` convenience response, which is capped.
+
+Use `claude.github.actions.logs` with `job_id` and optional paired `start_line`/`end_line` (maximum 500 lines per request) to read the complete job log in bounded chunks. Continue until `has_more=false`; if the log archive exceeds the extraction cap, record it as not examined.
 
 Exercise every supported resource family against the live repository using Friday's actual encrypted credential, then use `page` and `per_page` until `has_more=false`. For array endpoints without a total count, request subsequent pages until one returns no items. Record 401/403/404/rate-limit failures as exact access gaps; never infer permission from a configured-token indicator. Iterate comments and reviews for every relevant issue and PR; do not assume the issue/PR summary contains the discussion. Enumerate all releases and artifacts, including their workflow-run/head-SHA metadata.
 
