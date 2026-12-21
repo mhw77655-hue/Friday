@@ -15,7 +15,7 @@ https://friday-inspection-production.up.railway.app/claude/mcp
 
 Create the custom connector on claude.ai web under Customize → Connectors → Add → Custom → Web. Select OAuth and Automatic registration (DCR), then complete Friday owner sign-in. The connector syncs to Claude mobile; mobile cannot create the custom connector directly. Enable it in each mobile conversation from + → Connectors. Do not select Claude's published CIMD identity for this Supabase authorization server. DCR must be enabled in the existing Supabase project under Authentication → OAuth Server. A configured URL is not proof of a working connection.
 
-Do not ask the owner to connect GitHub inside Claude. Friday uses its existing Android Keystore-backed credential for the fixed repository mhw77655-hue/Friday. The credential is never returned to you.
+Do not ask the owner to connect GitHub inside Claude. Friday uses its Android Keystore-backed credential for the fixed repository mhw77655-hue/Friday. If the credential is not configured, tell the owner to paste a fine-grained token into the masked GitHub token field on Friday's Claude Companion screen; never ask for it in chat. Restrict the token to that one repository with Metadata read, Contents read/write, Pull requests read/write, Issues read and Actions read. Workflows read/write is only needed for the separate workflow-edit grant. The credential is never returned to you.
 
 ## First checks
 
