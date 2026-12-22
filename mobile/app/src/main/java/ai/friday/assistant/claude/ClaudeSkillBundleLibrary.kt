@@ -244,6 +244,26 @@ internal class ClaudeSkillBundleLibrary(
         ensureDirectory(root)
         val bundleRoot = File(root, bundle.id)
         ensureContained(root, bundleRoot)
+        val existingManifest = if (bundleRoot.exists()) {
+            runCatching { loadManifest(bundle.id) }.getOrNull()
+                ?: throw IllegalStateException("skill_bundle_existing_state_invalid")
+        } else null
+        val existingCount = root.listFiles().orEmpty().count { directory ->
+            directory.isDirectory && directory.name.matches(ID_PATTERN) &&
+                runCatching { loadManifest(directory.name) }.isSuccess
+        }
+        require(existingManifest != null || existingCount < MAX_INSTALLED_BUNDLES) {
+            "skill_bundle_installed_count_limit"
+        }
+        val installedBytes = root.listFiles().orEmpty().sumOf { directory ->
+            if (!directory.isDirectory || !directory.name.matches(ID_PATTERN)) 0L
+            else runCatching { loadManifest(directory.name).optLong("total_bytes", 0L) }.getOrDefault(0L)
+        }
+        val previousBytes = existingManifest?.optLong("total_bytes", 0L) ?: 0L
+        val nextBytes = bundle.manifest.optLong("total_bytes", 0L)
+        require(installedBytes - previousBytes + nextBytes <= MAX_INSTALLED_BYTES) {
+            "skill_bundle_installed_storage_limit"
+        }
         ensureDirectory(bundleRoot)
         val versions = File(bundleRoot, "versions")
         ensureContained(bundleRoot, versions)
@@ -429,6 +449,8 @@ internal class ClaudeSkillBundleLibrary(
         private const val MAX_FILES_PER_BUNDLE = 64
         private const val MAX_BUNDLE_BYTES = 256 * 1024
         private const val MAX_IMPORT_BYTES = 512 * 1024
+        private const val MAX_INSTALLED_BUNDLES = 50
+        private const val MAX_INSTALLED_BYTES = 4 * 1024 * 1024
         private const val MAX_SKILLS_PER_IMPORT = 10
         private val ID_PATTERN = Regex("^[a-f0-9]{24}$")
         private val REGULAR_FILE_MODES = setOf("100644", "100755")
