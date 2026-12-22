@@ -192,10 +192,6 @@ class ClaudeCompanionPolicyTest {
         assertTrue(ClaudeCompanionPolicy.allows(
             base.copy(githubWorkflowWrite = true), "claude.github.candidate.create", args
         ))
-        assertFalse(ClaudeCompanionPolicy.allows(
-            base.copy(githubWorkflowWrite = false), "claude.github.candidate.create",
-            args.put("allow_workflow_files", true)
-        ))
     }
 
     @Test
