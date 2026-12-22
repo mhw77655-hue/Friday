@@ -1,0 +1,116 @@
+name: Apply owner-reviewed patch
+
+on:
+  workflow_dispatch:
+    inputs:
+      base_ref:
+        description: Existing branch or tag to patch (never main).
+        required: true
+        type: string
+        default: main
+      target_branch:
+        description: New branch name; must start with claude-patch/.
+        required: true
+        type: string
+      patch_base64:
+        description: Base64-encoded unified git patch (maximum decoded size 256 KiB).
+        required: true
+        type: string
+      allow_workflow_files:
+        description: Explicitly allow changes under .github/workflows/.
+        required: false
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  apply-patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Validate request and checkout base
+        env:
+          BASE_REF: ${{ inputs.base_ref }}
+          TARGET_BRANCH: ${{ inputs.target_branch }}
+        run: |
+          set -euo pipefail
+          git check-ref-format --branch "$BASE_REF" >/dev/null
+          [[ "$BASE_REF" != "main" ]] || { echo "::error::Patching main directly is forbidden."; exit 1; }
+          [[ "$BASE_REF" != "master" ]] || { echo "::error::Patching master directly is forbidden."; exit 1; }
+          [[ "$TARGET_BRANCH" =~ ^claude-patch/[a-z0-9][a-z0-9-]{2,50}$ ]] || {
+            echo "::error::Target branch must match claude-patch/<lowercase-slug>."; exit 1;
+          }
+          [[ "$BASE_REF" != "$TARGET_BRANCH" ]] || { echo "::error::Base and target branch must differ."; exit 1; }
+      - name: Checkout requested base
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.base_ref }}
+          fetch-depth: 1
+      - name: Apply bounded unified patch without executing it
+        env:
+          PATCH_BASE64: ${{ inputs.patch_base64 }}
+          TARGET_BRANCH: ${{ inputs.target_branch }}
+          ALLOW_WORKFLOW_FILES: ${{ inputs.allow_workflow_files }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import base64, os, pathlib, re, subprocess, sys
+          raw = os.environ["PATCH_BASE64"].strip()
+          if not re.fullmatch(r"[A-Za-z0-9+/=\r\n]+", raw):
+              raise SystemExit("patch_base64 contains invalid characters")
+          try:
+              patch = base64.b64decode(raw, validate=True)
+          except Exception as exc:
+              raise SystemExit(f"invalid base64 patch: {type(exc).__name__}")
+          if not patch or len(patch) > 256 * 1024:
+              raise SystemExit("decoded patch must be between 1 byte and 256 KiB")
+          patch_path = pathlib.Path(os.environ["RUNNER_TEMP"]) / "owner.patch"
+          patch_path.write_bytes(patch)
+          subprocess.run(["git", "apply", "--check", str(patch_path)], check=True)
+          subprocess.run(["git", "apply", "--whitespace=error", str(patch_path)], check=True)
+          subprocess.run(["git", "switch", "-c", os.environ["TARGET_BRANCH"]], check=True)
+          subprocess.run(["git", "add", "-A"], check=True)
+          names = subprocess.check_output(["git", "diff", "--cached", "--name-only", "-z"]).decode().split("\0")
+          names = [n for n in names if n]
+          if not names:
+              raise SystemExit("patch produced no changes")
+          allow_workflows = os.environ["ALLOW_WORKFLOW_FILES"].lower() == "true"
+          forbidden = []
+          for name in names:
+              p = pathlib.PurePosixPath(name)
+              if p.is_absolute() or ".." in p.parts or name.startswith(".git/"):
+                  forbidden.append(name)
+              if not allow_workflows and (name == ".github/workflows" or name.startswith(".github/workflows/")):
+                  forbidden.append(name + " (workflow edits require explicit owner approval)")
+              if name in {"local.properties"} or name.endswith((".jks", ".keystore", ".p12")):
+                  forbidden.append(name + " (credential/signing material)")
+              if p.name.startswith(".env") or "secret" in p.name.lower():
+                  forbidden.append(name + " (possible secret material)")
+          if forbidden:
+              raise SystemExit("patch touches forbidden paths: " + ", ".join(forbidden))
+          print("Validated changed paths:")
+          print("\n".join(names))
+          PY
+      - name: Commit and push isolated candidate branch
+        env:
+          TARGET_BRANCH: ${{ inputs.target_branch }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore: apply owner-reviewed patch"
+          git push origin "HEAD:refs/heads/$TARGET_BRANCH"
+      - name: Open pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_REF: ${{ inputs.base_ref }}
+          TARGET_BRANCH: ${{ inputs.target_branch }}
+        run: |
+          set -euo pipefail
+          gh pr create --base "$BASE_REF" --head "$TARGET_BRANCH" \
+            --title "Owner-reviewed patch: ${TARGET_BRANCH#claude-patch/}" \
+            --body "Created by the bounded patch workflow. The patch was applied as data only; no patch content was executed. Review all changes and CI before merging."
