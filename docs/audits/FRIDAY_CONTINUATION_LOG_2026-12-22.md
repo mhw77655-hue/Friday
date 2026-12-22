@@ -429,3 +429,15 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 - Service source is `mhw77655-hue/Friday` branch `main`, root directory `/services/friday-live-control-v2`, with watch pattern `services/friday-live-control-v2/**`; it uses `npm start`, healthcheck `/health`, and the existing production domain `friday-inspection-production.up.railway.app`.
 - Observed no staged Railway changes. Latest successful deployment before these PRs: `32df71fe-dd53-46c1-9c67-c93bc8dc81b7` (2026-12-21 21:10 UTC).
 - Therefore merging a verified service PR into `main` will trigger the already-configured Railway source deployment. No separate service or paid vendor is needed. I will poll the resulting deployment and run a verifier after merge; no production deployment has been triggered by this read-only inspection.
+
+
+## Step 40 — Recover the current production-signed APK candidate (install still pending)
+
+- Observed main at `59e96b609255d27d54fd0849f6f0772ee28e0c04`; release workflow [#50972260721](https://github.com/mhw77655-hue/Friday/actions/runs/50972260721) completed successfully.
+- Downloaded workflow artifact `friday-signed-release-1587` (artifact ID `17511324431`) and inspected its metadata/checksum.
+- Candidate identity: package `ai.friday.assistant`, versionName `1.0.1587`, versionCode `2587`, source commit `59e96b609255d27d54fd0849f6f0772ee28e0c04`.
+- CI's Android `apksigner verify` passed APK Signature Scheme v2 with one RSA-4096 signer. Certificate SHA-256: `FD84811F911585D8152DC2BFFF700D8FCE36D5A07DF392BE89F91D5646A6D1B8`, matching the pinned production certificate. APK SHA-256: `ebf358fae2ab5d695da2c35d65e3ca4ca928ed8897ca4d54f1f167c529f30dcb`. APK size: 201,724,673 bytes.
+- Release workflow deliberately withheld publication because this source is not the specifically approved Live Control recovery commit; `PUBLISH_RELEASE=false`. I did not bypass that release guard or create a manual release.
+- Copied the verified APK, metadata and matching checksum into the current working container as `/mnt/data/Friday-1.0.1587.apk`, `/mnt/data/Friday-1.0.1587-metadata.json`, and `/mnt/data/Friday-1.0.1587.sha256`; rechecked the APK SHA-256 after copying.
+- Fresh phone inspection before this candidate showed installed `1.0.1586`, versionCode `2586`, source `1ebd2dad`. Thus the candidate is a higher same-signature in-place update, but no install is claimed.
+- The connected Friday MCP tool surface has no package-install action, and the GitHub connector exposes no workflow-dispatch action. I cannot truthfully report a remote install or publish through the protected workflow. The signed APK is available for direct owner installation; post-install verification must then confirm versionCode 2587 and source identity.
