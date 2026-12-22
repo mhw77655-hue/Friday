@@ -86,6 +86,54 @@ class GitHubDevelopmentRepositoryClient(
         return CandidatePullRequest(branch, commit, pr.first, pr.second)
     }
 
+    /**
+     * Dispatch Friday's fixed owner-reviewed patch workflow. The workflow itself
+     * validates the unified patch, confines paths and opens a PR; this method
+     * never writes repository contents directly and never executes patch text.
+     */
+    fun dispatchOwnerReviewedPatch(
+        baseRef: String,
+        targetBranch: String,
+        patchBase64: String,
+        allowWorkflowFiles: Boolean = false
+    ): JSONObject {
+        require(baseRef.matches(Regex("[A-Za-z0-9._/-]{1,120}")) &&
+            baseRef != "main" && baseRef != "master" &&
+            baseRef.split("/").none { it.isBlank() || it == "." || it == ".." }
+        ) { "Patch base must be an existing non-main work branch." }
+        require(targetBranch.matches(Regex("claude-patch/[a-z0-9][a-z0-9-]{2,50}"))) {
+            "Patch target branch name is invalid."
+        }
+        val patch = runCatching { Base64.getDecoder().decode(patchBase64) }.getOrNull()
+            ?: throw IllegalArgumentException("Patch must be valid base64.")
+        require(patch.isNotEmpty() && patch.size <= 32 * 1024 &&
+            Base64.getEncoder().encodeToString(patch) == patchBase64
+        ) { "Decoded patch must be between 1 byte and 32 KiB." }
+        val inputs = JSONObject()
+            .put("base_ref", baseRef)
+            .put("target_branch", targetBranch)
+            .put("patch_base64", patchBase64)
+            .put("allow_workflow_files", allowWorkflowFiles.toString())
+        val payload = JSONObject().put("ref", "main").put("inputs", inputs)
+        val response = request(
+            apiRoot + "/actions/workflows/apply-owner-patch.yml/dispatches",
+            "POST",
+            payload.toString()
+        )
+        response.use {
+            if (it.code != 204) throw IOException(apiError(it.code, "dispatch owner-reviewed patch workflow"))
+        }
+        return JSONObject()
+            .put("status", "dispatch_accepted")
+            .put("workflow", "apply-owner-patch.yml")
+            .put("base_ref", baseRef)
+            .put("target_branch", targetBranch)
+            .put("decoded_patch_bytes", patch.size)
+            .put("allow_workflow_files", allowWorkflowFiles)
+            .put("patch_content_returned", false)
+            .put("execution_performed", false)
+    }
+
     /** Publish a bounded candidate. Never writes directly to main and never merges. */
     fun publishCandidate(
         taskId: String,
