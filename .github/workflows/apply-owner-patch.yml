@@ -100,7 +100,7 @@ jobs:
               for name in match.groups():
                   candidate = pathlib.PurePosixPath(name)
                   if candidate.is_absolute() or any(part in {".", ".."} for part in candidate.parts) or \
-                     candidate.parts[0] == ".git" or "\\" in name:
+                     ".git" in candidate.parts or "\\" in name:
                       raise SystemExit("patch contains an unsafe repository path")
                   if name.startswith(".github/workflows/"):
                       raise SystemExit("workflow files require the separate direct candidate-write path")
