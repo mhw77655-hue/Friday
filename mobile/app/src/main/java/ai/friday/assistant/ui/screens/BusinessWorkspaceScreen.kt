@@ -213,6 +213,7 @@ fun BusinessWorkspaceScreen() {
 
             "Inbox" -> {
                 Text("Business Inbox", style = BusinessHeading)
+                TextButton(onClick = { scope.launch { refresh() } }) { Text("Refresh inbox") }
                 Text("Only content you explicitly share to “Friday Business Inbox” or notification sources you allow appears here.", style = FridayType.Technical.copy(color = FridayColors.TextSecondary))
                 if (inbox.isEmpty()) EmptyBusinessState("Nothing shared yet. Use Android Share → Friday Business Inbox.")
                 inbox.forEach { item ->
