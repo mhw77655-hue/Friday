@@ -91,13 +91,14 @@ internal class ClaudeSkillBundleLibrary(
 
         for (skillRoot in skillRoots) {
             val prefix = if (skillRoot.isEmpty()) "" else "$skillRoot/"
-            val selected = entries.asSequence()
-                .filter { it.type == "blob" && it.mode in REGULAR_FILE_MODES }
-                .filter { it.path.startsWith(prefix) && it.path != skillRoot }
+            val scoped = entries.filter { it.type == "blob" && it.path.startsWith(prefix) && it.path != skillRoot }
+            val selected = scoped.asSequence()
+                .filter { it.mode in REGULAR_FILE_MODES }
                 .filter { safeRepositoryPath(if (skillRoot.isEmpty()) it.path else it.path.removePrefix(prefix)) }
                 .filter { it.size in 1..MAX_FILE_BYTES }
                 .sortedBy { it.path }
                 .toList()
+            skippedFiles += (scoped.size - selected.size).coerceAtLeast(0)
             val requiredSkillPath = if (skillRoot.isEmpty()) SKILL else "$skillRoot/$SKILL"
             require(selected.any { it.path == requiredSkillPath }) { "skill_bundle_missing_skill_md" }
             require(selected.size <= MAX_FILES_PER_BUNDLE) { "skill_bundle_file_count_exceeded" }
