@@ -351,3 +351,29 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 - Commit: `7214c1d7557045213750bdc4fa525573670efa0a`.
 - Latest path/mode hardening run [#50967464211](https://github.com/mhw77655-hue/Friday/actions/runs/50967464211) was still in progress at the last check; the new size-alignment commit should trigger a fresh PR run. No result claimed yet.
 - The Claude operation router still needs an explicit patch-dispatch path, using the existing workflow-write consent. The workflow being present in a PR is not equivalent to Claude being able to call it.
+
+
+## Step 34 — Close Claude's patch-workflow and skill-bundle gaps (verification in progress)
+
+### Owner-reviewed patch workflow access (PR #543)
+
+- Extended the existing `claude.github.candidate.create` typed contract with a bounded patch-dispatch mode, preserving the original bounded candidate/PR mode.
+- The Android client dispatches only the fixed `apply-owner-patch.yml` workflow through GitHub's Actions dispatch endpoint. It sends a base64 unified patch, a non-main base branch, a constrained `claude-patch/<slug>` target and an explicit workflow-file flag. The patch is treated as data; Android does not execute it or write repository files directly.
+- Added independent Android enforcement: patch dispatch requires GitHub read + write + the separate workflow-write consent. The optional workflow-file edit flag is only honored with that grant. Service validation independently enforces the same branch and decoded 32 KiB patch limits.
+- Added tests for the 32 KiB bound, base64 canonicality, main-branch rejection, branch naming, unexpected arguments, 204 dispatch handling and the distinct permission grant.
+- PR #543 current head: `937f7318bde196737bb1a64d47bf625244af0515`. Service CI [#50969985520](https://github.com/mhw77655-hue/Friday/actions/runs/50969985520) passed; Android CI [#50969985549](https://github.com/mhw77655-hue/Friday/actions/runs/50969985549) was still in progress at this log update.
+- The real dispatch smoke test remains blocked until the workflow definition is on `main`; the PR remains draft and no dispatch or deployment has occurred.
+
+### Complete persistent skill folders (PR #546)
+
+- Replaced the prior SKILL.md-only limitation for folder/repository imports with a separate complete-bundle importer. Existing single-file SKILL.md imports remain available.
+- Imported scripts, references and assets are stored as inert data only. No script, hook, binary or MCP server is executed or registered.
+- Limits: 10 skills/import, 64 files/skill, 32 KiB/file, 256 KiB/bundle, 512 KiB/import, 50 installed bundles and 4 MiB total persisted bundle storage.
+- Import accepts regular Git blobs only (100644/100755); symlinks/submodules, hidden/unsafe paths and sensitive filename patterns are skipped. File bytes are SHA-256 recorded and verified on read.
+- Version updates are staged in a private directory and activated through an atomic current-version pointer; failed downloads cannot expose a partial active bundle. Old versions are cleaned only after the pointer switches.
+- Added typed MCP operations: `claude.skills.bundle.import`, `claude.skills.bundle.list_files`, `claude.skills.bundle.read_file`, and paginated `claude.skills.bundle.export` (one file per page to remain within response limits). Existing `claude.skills.list` now includes bundles.
+- Updated the Companion UI to import folder bundles by default while retaining SKILL.md-only import for explicit `/blob/` links.
+- Updated the V4/V5 manifest hashes to V4 `663441ad0c7635523dadcc41ec64404e8ee0c9fc3e73c3ea21f19e5c3ecef1c0` and V5 `96de78213a1a9e2c108a617973010917f85aa5c56ea80c199dec9cdadf8da88f`.
+- Added Android instrumentation cases for restart persistence, duplicate import, version update, partial download failure, path traversal, symlink/hidden-file skipping, oversize rejection and paged export. The V5 manifest JUnit tests were also moved inside their test class; previously those methods were outside the class and were not JUnit test methods.
+- PR #546 current head: `431df18de8f7d82ce940eeb9f22caf19168265e3`. Service CI [#50970973730](https://github.com/mhw77655-hue/Friday/actions/runs/50970973730) passed; Android CI [#50970973743](https://github.com/mhw77655-hue/Friday/actions/runs/50970973743) was still in progress at this log update.
+- Both PRs remain draft. No Railway deployment, APK install or physical-phone verification is claimed.
