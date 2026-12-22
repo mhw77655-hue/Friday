@@ -241,7 +241,7 @@ class BusinessLedgerDatabase(context: Context) :
         require(sourcePackage.isNotBlank() && sourcePackage.length <= 200)
         val body = listOf(title.trim(), text.trim()).filter { it.isNotBlank() }.joinToString("\n")
         require(body.isNotBlank() && body.toByteArray(Charsets.UTF_8).size <= MAX_NOTIFICATION_BYTES)
-        val digest = sha256("$sourcePackage\n$body".toByteArray(Charsets.UTF_8))
+        val digest = sha256("$sourcePackage\n$eventKey\n$body".toByteArray(Charsets.UTF_8))
         return insertInbox(
             kind = "NOTIFICATION", body = body, mediaPath = null, mimeType = null,
             sourcePackage = sourcePackage, sha256 = digest, possiblePayment = looksLikePayment(body)
