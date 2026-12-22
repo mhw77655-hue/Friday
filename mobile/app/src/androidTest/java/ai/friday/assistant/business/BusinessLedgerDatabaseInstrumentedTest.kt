@@ -87,6 +87,22 @@ class BusinessLedgerDatabaseInstrumentedTest {
     }
 
     @Test
+    fun explicitlySharedTextIsSavedToInboxAndDeduplicated() = kotlinx.coroutines.runBlocking {
+        val intent = android.content.Intent(android.content.Intent.ACTION_SEND)
+            .setType("text/plain")
+            .putExtra(android.content.Intent.EXTRA_TEXT, "Client asks for a new landing page.")
+        val repository = BusinessShareIntakeRepository(context)
+        val first = repository.importSharedIntent(intent)
+        val second = BusinessShareIntakeRepository(context).importSharedIntent(intent)
+        assertEquals(1, first.textCount)
+        assertEquals(1, second.textCount)
+        assertEquals(first.inboxIds.single(), second.inboxIds.single())
+        val database = BusinessLedgerDatabase(context)
+        assertEquals(1, database.listInbox().size)
+        database.close()
+    }
+
+    @Test
     fun paymentNotificationIsOnlyUnverifiedInboxEvidenceUntilOwnerConfirms() {
         val database = BusinessLedgerDatabase(context)
         database.addNotificationInbox(
