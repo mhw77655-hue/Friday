@@ -498,3 +498,11 @@ This section supersedes earlier statements in this ledger that there was no sign
 - PR #548 now carries a test-only reliability correction: split the credential-store and wake-callback waits and raise each bounded timeout to 15 seconds. This preserves both assertions and makes the failure stage identifiable.
 - PR #548 also includes the patch workflow, OAuth discovery/401/400 diagnostics, and production-route test for 401 + WWW-Authenticate resource metadata, matching metadata GET 200 and mismatched Host 421.
 - Latest PR #548 head at this update: `15d18b3893541d516c82fcc82bd4c03947a7617f`. Dedicated service CI #50984051252 passed; Android build #50984051235 is in progress. No merge, Railway deployment or signed release yet.
+
+
+### Claude 401 diagnosis refinement
+
+- Railway's 105 `/claude/mcp` HTTP 401 rows split by user agent and response bytes: 78 Claude-User responses were 32 bytes, 22 were 26 bytes; node probes 3×26 bytes and python-httpx 2×26 bytes.
+- The live route emits a 32-byte `{"error":"invalid_access_token"}` body when a bearer token fails Supabase claims/owner-claim validation, and a 26-byte `{"error":"oauth_required"}` body when no bearer token is present. Thus 78 Claude requests had invalid tokens and 22 were unauthenticated challenge probes. This is byte-for-byte consistent with the source response bodies.
+- Zero 403 responses means no observed owner-email mismatch; some requests passed ownerOnly (38×200, 6×202). Exact failed claim among Supabase signature/issuer/audience/role/client_id/expiry remains unknown because old logs dropped structured diagnostics.
+- The 13 HTTP 400 responses were 198 bytes each, not the route's 26-byte invalid-request body, consistent with MCP transport-level errors. The new PR #548 request-stage log will identify their RPC method/status.
