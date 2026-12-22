@@ -16,6 +16,12 @@ class FridayClaudeCompanionCommandPolicyTest {
         assertTrue(FridayEngineeringCommandBridge.isManifestHashAllowedForCommand(
             hash, "claude.skills.import", JSONObject()
         ))
+        assertTrue(FridayEngineeringCommandBridge.isManifestHashAllowedForCommand(
+            hash, "claude.skills.bundle.import", JSONObject()
+        ))
+        assertTrue(FridayEngineeringCommandBridge.isManifestHashAllowedForCommand(
+            hash, "claude.skills.bundle.read_file", JSONObject()
+        ))
         assertFalse(FridayEngineeringCommandBridge.isManifestHashAllowedForCommand(
             hash, "memory.query", JSONObject()
         ))
@@ -27,9 +33,10 @@ class FridayClaudeCompanionCommandPolicyTest {
     @Test
     fun mutatingClaudeOperationsRequireEngineeringGrantButReadsDoNot() {
         listOf("claude.obsidian.status", "claude.obsidian.list", "claude.obsidian.search",
-            "claude.obsidian.read", "claude.skills.list", "claude.skills.read")
+            "claude.obsidian.read", "claude.skills.list", "claude.skills.read",
+            "claude.skills.bundle.list_files", "claude.skills.bundle.read_file", "claude.skills.bundle.export")
             .forEach { assertFalse(FridayEngineeringCommandBridge.requiresStandingEngineeringAuthorization(it)) }
-        listOf("claude.obsidian.create", "claude.obsidian.update", "claude.skills.import")
+        listOf("claude.obsidian.create", "claude.obsidian.update", "claude.skills.import", "claude.skills.bundle.import")
             .forEach { assertTrue(FridayEngineeringCommandBridge.requiresStandingEngineeringAuthorization(it)) }
     }
 
@@ -50,7 +57,7 @@ class FridayClaudeCompanionCommandPolicyTest {
     @Test
     fun v5ManifestOnlyAuthorizesClaudeScopedFridayAndGithubOperations() {
         val hash = FridayEngineeringCommandBridge.CLAUDE_COMPANION_MANIFEST_V5_HASH
-        assertEquals("8b20ec6e2e82402b7b6d104bef3c0f5e6d44ffde784e63d03ef66c076bbdf59b", hash)
+        assertEquals("96de78213a1a9e2c108a617973010917f85aa5c56ea80c199dec9cdadf8da88f", hash)
         assertTrue(FridayEngineeringCommandBridge.isManifestHashAllowedForCommand(
             hash, "claude.github.read_file", JSONObject().put("path", "CLAUDE.md")
         ))
@@ -75,7 +82,7 @@ class FridayClaudeCompanionCommandPolicyTest {
     fun ClaudeActorIsIncludedInCommandIdentityWithoutChangingLegacyIdentity() {
         val arguments = JSONObject().put("path", "CLAUDE.md")
         val legacy = FridayEngineeringCommandBridge.commandIdentityPayload(
-            "claude.github.read_file", arguments, "f09c7e777a5147403fcad87f8889c28173655f8970218dd18d70da01cca3d2a3",
+            "claude.github.read_file", arguments, "663441ad0c7635523dadcc41ec64404e8ee0c9fc3e73c3ea21f19e5c3ecef1c0",
             "166b3ecfb4609005446e7476cee5062d3adf7dac", "claude-github-read-0001"
         )
         val claude = FridayEngineeringCommandBridge.commandIdentityPayload(
