@@ -13,7 +13,8 @@ import org.json.JSONObject
 internal object ClaudeBusinessOperations {
     fun execute(context: Context, operation: String, args: JSONObject): JSONObject {
         val db = BusinessLedgerDatabase(context.applicationContext)
-        return when (operation) {
+        return try {
+            when (operation) {
             "claude.business.dashboard" -> {
                 requireOnlyKeys(args, setOf("limit"))
                 val limit = optionalInt(args, "limit", 20, 1, 50)
@@ -108,9 +109,10 @@ internal object ClaudeBusinessOperations {
                 if (leadId != null) require(db.getLead(leadId) != null) { "business_lead_not_found" }
                 val id = db.addInboxText(requiredString(args, "text", BusinessLedgerDatabase.MAX_INBOX_TEXT_BYTES), "claude_companion")
                 if (leadId != null) db.attachInboxToLead(id, leadId)
+                val saved = db.getInboxItem(id) ?: throw IllegalStateException("business_inbox_item_missing_after_write")
                 JSONObject().put("created", true).put("inbox_item_id", id)
-                    .put("status", "NEEDS_REVIEW")
-                    .put("lead_id", leadId ?: JSONObject.NULL)
+                    .put("status", saved.status).put("possible_payment", saved.possiblePayment)
+                    .put("lead_id", saved.leadId ?: JSONObject.NULL)
             }
             "claude.business.messages.draft" -> {
                 requireOnlyKeys(args, setOf("lead_id", "channel", "recipient", "body"))
@@ -145,6 +147,9 @@ internal object ClaudeBusinessOperations {
                     .put("status", "NEEDS_OWNER_PUBLISH").put("published", false)
             }
             else -> throw IllegalArgumentException("claude_business_operation_not_supported")
+            }
+        } finally {
+            db.close()
         }
     }
 
