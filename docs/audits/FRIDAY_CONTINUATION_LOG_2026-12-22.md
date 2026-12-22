@@ -526,3 +526,11 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 - No bearer token, request body, OAuth claims, email, client ID, resource identifier or tool arguments are logged. Existing ownerOnly rejection diagnostics remain separate.
 - This does not claim to explain the historical 400; it makes the next Claude reconnect observable without exposing secrets.
 - The diagnostic change is part of the latest PR #548 head and requires fresh service + Android CI before merge.
+
+
+## Step 48 — Reject unsafe patch paths before touching the checkout
+
+- Reviewed the patch workflow's order of operations and found it originally ran `git apply` before the post-apply staged-path allowlist. That meant a patch targeting repository metadata such as `.git/config` could potentially alter the temporary runner checkout before the later rejection.
+- Added a preflight parser over UTF-8 unified diff headers before `git apply`: every file path must be unambiguous, relative, contain no dot/dot-dot path segments or backslashes, must not target the `.git` directory, and must not target `.github/workflows/**`.
+- The existing post-apply staged-file validation remains as a second independent check for allowed prefixes, sensitive file names/extensions, regular-file modes, binary content, per-file size and aggregate size.
+- Latest branch head after this hardening: `31575ef8e54ff8dc4ae054a3b60d7079d72adc29`; fresh CI is required.
