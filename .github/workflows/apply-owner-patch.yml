@@ -72,6 +72,9 @@ jobs:
           PATCH_BASE64: ${{ inputs.patch_base64 }}
           TARGET_BRANCH: ${{ inputs.target_branch }}
           ALLOW_WORKFLOW_FILES: ${{ inputs.allow_workflow_files }}
+          TASK_ID: ${{ inputs.task_id }}
+          PR_TITLE: ${{ inputs.pull_request_title }}
+          PR_BODY: ${{ inputs.pull_request_body }}
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -185,8 +188,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BASE_REF: ${{ inputs.base_ref }}
           TARGET_BRANCH: ${{ inputs.target_branch }}
+          TASK_ID: ${{ inputs.task_id }}
+          PR_TITLE: ${{ inputs.pull_request_title }}
+          PR_BODY: ${{ inputs.pull_request_body }}
         run: |
           set -euo pipefail
           gh pr create --base "$BASE_REF" --head "$TARGET_BRANCH" \
-            --title "Owner-reviewed patch: ${TARGET_BRANCH#claude-patch/}" \
-            --body "Created by the bounded patch workflow. The patch was applied as data only; no patch content was executed. Review all changes and CI before merging."
+            --title "$PR_TITLE" \
+            --body "$PR_BODY
+
+          Task ID: $TASK_ID
+
+          Created by the bounded patch workflow. Patch content was applied as data only and was not executed."
