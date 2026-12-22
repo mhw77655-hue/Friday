@@ -554,3 +554,12 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 - Five GET requests to `/.well-known/oauth-protected-resource/claude/mcp` returned 200. Supabase auth logs show OAuth authorization-code/refresh activity for the Claude OAuth clients and successful custom token-hook execution.
 - Thus the connector is not simply disconnected: some authenticated MCP requests completed (200/202), while repeated 401s and 400s also occurred. The 401 reason cannot be reconstructed from old logs because the diagnostic JSON was dropped; the latest 400 cannot be an ownerOnly rejection because ownerOnly returns 401/403. The route maps pre-transport JSON SyntaxError to 400, while the MCP transport can also return protocol-level 400; exact source remains unknown.
 - No 200 response proves that `tools/list` specifically succeeded because the old deployment did not log JSON-RPC stage. The new stage logger in PR #548 is intended to settle that on the next request.
+
+
+## Step 50 — Remove unnecessary non-main-base restriction from patch workflow
+
+- Code review found the initial patch workflow required an existing non-main base branch, which forced Claude to create a separate preliminary branch before it could create the actual patch PR.
+- This restriction was unnecessary: the workflow never pushes to `base_ref`; it checks out that base, creates a new `claude-patch/*` branch, applies the patch there, pushes only that new branch and opens a PR against the selected base.
+- Updated Android validation, server-side argument validation, workflow validation and tests to allow `main` as the PR base while preserving the isolated target branch and the no-direct-main-push invariant.
+- Added positive tests for `base_ref=main` and kept traversal rejection (`../main`) as a negative case.
+- Latest PR #548 head after this correction: `a4bd250998f19d9bbac8a11e160e95194d753f91`; fresh CI required.
