@@ -20,7 +20,7 @@ class BusinessNotificationCaptureStore(context: Context) {
 
     fun recordObservedPackage(packageName: String) {
         if (packageName.isBlank() || packageName.length > 200) return
-        val next = (observedPackages() + packageName).toList().sorted().takeLast(MAX_OBSERVED_PACKAGES)
+        val next = (observedPackages().filterNot { it == packageName } + packageName).takeLast(MAX_OBSERVED_PACKAGES)
         prefs.edit().putStringSet(KEY_OBSERVED, next.toSet()).apply()
     }
 
