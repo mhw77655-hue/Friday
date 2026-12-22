@@ -4,16 +4,15 @@ on:
   workflow_dispatch:
     inputs:
       base_ref:
-        description: Existing branch or tag to patch (never main).
+        description: Existing branch or tag to patch (never main). No default; choose an existing work branch.
         required: true
         type: string
-        default: main
       target_branch:
         description: New branch name; must start with claude-patch/.
         required: true
         type: string
       patch_base64:
-        description: Base64-encoded unified git patch (maximum decoded size 256 KiB).
+        description: Base64-encoded unified git patch (maximum decoded size 48 KiB).
         required: true
         type: string
       allow_workflow_files:
@@ -66,8 +65,8 @@ jobs:
               patch = base64.b64decode(raw, validate=True)
           except Exception as exc:
               raise SystemExit(f"invalid base64 patch: {type(exc).__name__}")
-          if not patch or len(patch) > 256 * 1024:
-              raise SystemExit("decoded patch must be between 1 byte and 256 KiB")
+          if not patch or len(patch) > 48 * 1024:
+              raise SystemExit("decoded patch must be between 1 byte and 48 KiB")
           patch_path = pathlib.Path(os.environ["RUNNER_TEMP"]) / "owner.patch"
           patch_path.write_bytes(patch)
           subprocess.run(["git", "apply", "--check", str(patch_path)], check=True)
