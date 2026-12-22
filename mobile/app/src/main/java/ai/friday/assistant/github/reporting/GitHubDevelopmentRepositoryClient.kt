@@ -92,11 +92,17 @@ class GitHubDevelopmentRepositoryClient(
      * never writes repository contents directly and never executes patch text.
      */
     fun dispatchOwnerReviewedPatch(
+        taskId: String,
+        title: String,
+        body: String,
         baseRef: String,
         targetBranch: String,
         patchBase64: String,
         allowWorkflowFiles: Boolean = false
     ): JSONObject {
+        require(taskId.matches(Regex("[A-Za-z0-9._-]{8,80}"))) { "Task id is malformed." }
+        require(title.isNotBlank() && title.length <= 160) { "Pull request title is invalid." }
+        require(body.isNotBlank() && body.length <= 8_000) { "Pull request body is invalid." }
         require(baseRef.matches(Regex("[A-Za-z0-9._/-]{1,120}")) &&
             baseRef != "main" && baseRef != "master" &&
             baseRef.split("/").none { it.isBlank() || it == "." || it == ".." }
@@ -110,6 +116,9 @@ class GitHubDevelopmentRepositoryClient(
             Base64.getEncoder().encodeToString(patch) == patchBase64
         ) { "Decoded patch must be between 1 byte and 32 KiB." }
         val inputs = JSONObject()
+            .put("task_id", taskId)
+            .put("pull_request_title", title)
+            .put("pull_request_body", body)
             .put("base_ref", baseRef)
             .put("target_branch", targetBranch)
             .put("patch_base64", patchBase64)
