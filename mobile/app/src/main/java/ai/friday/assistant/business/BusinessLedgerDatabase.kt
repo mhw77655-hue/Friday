@@ -310,6 +310,15 @@ class BusinessLedgerDatabase(context: Context) :
         ).use { if (it.moveToFirst()) it.toInboxItem() else null }
     }
 
+    fun getInboxItem(inboxId: Long): BusinessInboxItem? {
+        require(inboxId > 0)
+        return readableDatabase.rawQuery(
+            "SELECT id,kind,body,media_path,mime_type,source_package,sha256,possible_payment,status,lead_id,created_at " +
+                "FROM inbox_items WHERE id = ?",
+            arrayOf(inboxId.toString())
+        ).use { if (it.moveToFirst()) it.toInboxItem() else null }
+    }
+
     fun listInbox(limit: Int = 100): List<BusinessInboxItem> {
         require(limit in 1..200)
         return readableDatabase.rawQuery(
