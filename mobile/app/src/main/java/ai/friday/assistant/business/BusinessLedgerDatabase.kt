@@ -98,10 +98,13 @@ data class BusinessSiteContentDraft(
 class BusinessLedgerDatabase(context: Context) :
     SQLiteOpenHelper(context.applicationContext, DATABASE_NAME, null, SCHEMA_VERSION) {
 
+    init {
+        setWriteAheadLoggingEnabled(true)
+    }
+
     override fun onConfigure(db: SQLiteDatabase) {
         super.onConfigure(db)
         db.setForeignKeyConstraintsEnabled(true)
-        db.enableWriteAheadLogging()
     }
 
     override fun onCreate(db: SQLiteDatabase) {
@@ -232,7 +235,8 @@ class BusinessLedgerDatabase(context: Context) :
     fun addNotificationInbox(
         sourcePackage: String,
         title: String,
-        text: String
+        text: String,
+        eventKey: String = ""
     ): Long {
         require(sourcePackage.isNotBlank() && sourcePackage.length <= 200)
         val body = listOf(title.trim(), text.trim()).filter { it.isNotBlank() }.joinToString("\n")
