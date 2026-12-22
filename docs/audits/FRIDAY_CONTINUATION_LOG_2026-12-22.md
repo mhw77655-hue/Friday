@@ -546,3 +546,11 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 - Railway shows `FRIDAY_OWNER_EMAIL` is configured, but the connected Railway OAuth tool redacts variable values. I cannot compare its exact value with the consent email from this connection. Do not claim this equality is confirmed. It must be verified by an ownerOnly success/rejection diagnostic after the next Claude request, or by an owner-side check without exposing the email.
 - The historical 400 on `/claude/mcp` still has no response_details or matching request-stage logs, so its exact cause remains unproven. New logging will distinguish authorization rejection, invalid JSON, request size, and MCP JSON-RPC method/status after deployment.
 - Latest PR #548 head after the logging fix: `f08414312cda3329220220a8e87815d9c31bc5a8`; fresh service and Android CI required.
+
+
+### Step 49a — Quantify real Claude MCP traffic (last 24 hours)
+
+- Railway HTTP rows for `POST /claude/mcp` with user agent `Claude-User` show both successful and rejected requests on the old deployment. A 24-hour aggregate counted HTTP 200: 38, HTTP 202: 6, HTTP 400: 13, HTTP 401: 105, HTTP 403: 0.
+- Five GET requests to `/.well-known/oauth-protected-resource/claude/mcp` returned 200. Supabase auth logs show OAuth authorization-code/refresh activity for the Claude OAuth clients and successful custom token-hook execution.
+- Thus the connector is not simply disconnected: some authenticated MCP requests completed (200/202), while repeated 401s and 400s also occurred. The 401 reason cannot be reconstructed from old logs because the diagnostic JSON was dropped; the latest 400 cannot be an ownerOnly rejection because ownerOnly returns 401/403. The route maps pre-transport JSON SyntaxError to 400, while the MCP transport can also return protocol-level 400; exact source remains unknown.
+- No 200 response proves that `tools/list` specifically succeeded because the old deployment did not log JSON-RPC stage. The new stage logger in PR #548 is intended to settle that on the next request.
