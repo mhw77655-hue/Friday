@@ -506,3 +506,11 @@ This section supersedes earlier statements in this ledger that there was no sign
 - The live route emits a 32-byte `{"error":"invalid_access_token"}` body when a bearer token fails Supabase claims/owner-claim validation, and a 26-byte `{"error":"oauth_required"}` body when no bearer token is present. Thus 78 Claude requests had invalid tokens and 22 were unauthenticated challenge probes. This is byte-for-byte consistent with the source response bodies.
 - Zero 403 responses means no observed owner-email mismatch; some requests passed ownerOnly (38×200, 6×202). Exact failed claim among Supabase signature/issuer/audience/role/client_id/expiry remains unknown because old logs dropped structured diagnostics.
 - The 13 HTTP 400 responses were 198 bytes each, not the route's 26-byte invalid-request body, consistent with MCP transport-level errors. The new PR #548 request-stage log will identify their RPC method/status.
+
+
+### Claude traffic detail and last-hour check
+
+- The 105 MCP 401s split by response body length: 78 Claude-User responses were 32 bytes (`invalid_access_token`); 22 were 26 bytes (`oauth_required`); 3 node and 2 python-httpx probes were also 26 bytes. This maps directly to the two 401 bodies in `server.js`.
+- 78 invalid-token responses mean bearer tokens were supplied but failed Supabase `getClaims` or one of the preserved claim checks. Exact claim remains unknown until the new single-string JSON diagnostic deploys.
+- There were 0 HTTP 403, so no observed owner-email mismatch; 38×200 and 6×202 show some Claude requests passed owner authorization.
+- Last-hour window 04:50–05:50 UTC: no Railway requests to `/claude/mcp`, no protected-resource metadata requests, no 421 host rejections, and no Supabase auth events for the three active Claude OAuth clients. No new Claude reconnect/verification occurred during that window.
