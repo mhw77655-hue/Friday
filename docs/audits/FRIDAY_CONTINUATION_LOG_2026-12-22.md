@@ -684,3 +684,10 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 - There were zero HTTP 403 responses, so no observed `owner_access_denied` email mismatch. 38 HTTP 200 and 6 HTTP 202 requests still show that some Claude tokens passed owner authorization.
 - The exact sub-check for the 78 invalid tokens remains unknown because the old Railway logger discarded the diagnostic object. The new single-string JSON rejection logger in PR #548 is the necessary next evidence point.
 - The 13 HTTP 400 responses had `tx_bytes=198`, not the 26-byte pre-transport invalid-request body, which is consistent with an MCP transport-level error response; exact RPC method/stage remains unknown until the new request-stage log is deployed.
+
+
+### Step 49f — Correlate invalid-token responses with OAuth refresh activity
+
+- Supabase auth logs for the active Claude OAuth clients show 34 `refresh_token` login events during 20:38–21:15 UTC on 2026-12-21, plus two `authorization_code` events. Two client registrations accounted for 17 refresh events each; one cluster contains repeated refreshes seconds apart.
+- This is correlated with the burst of 401 `invalid_access_token` responses, but the logs do not expose the token claims or a request-to-client mapping. It may be a refresh/retry loop or repeated client reconnects; neither is proven.
+- Do not alter token expiry, refresh-token rotation, or audience policy based on this correlation. The new Railway reason-code log must first show whether failures are Supabase token verification, audience, issuer, role/client_id, expiry, or another preserved claim check.
