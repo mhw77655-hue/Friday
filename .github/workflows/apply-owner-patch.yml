@@ -91,6 +91,24 @@ jobs:
               raise SystemExit(f"invalid base64 patch: {type(exc).__name__}")
           if not patch or len(patch) > 32 * 1024:
               raise SystemExit("decoded patch must be between 1 byte and 32 KiB")
+          patch_text = patch.decode("utf-8")
+          patch_paths = []
+          for line in patch_text.splitlines():
+              if not line.startswith("diff --git "):
+                  continue
+              match = re.fullmatch(r"diff --git a/([^ \\t]+) b/([^ \\t]+)", line)
+              if not match:
+                  raise SystemExit("patch contains an unsupported or ambiguous path")
+              for name in match.groups():
+                  candidate = pathlib.PurePosixPath(name)
+                  if candidate.is_absolute() or any(part in {".", ".."} for part in candidate.parts) or \\
+                     candidate.parts[0] == ".git" or "\\\\" in name:
+                      raise SystemExit("patch contains an unsafe repository path")
+                  if name.startswith(".github/workflows/"):
+                      raise SystemExit("workflow files require the separate direct candidate-write path")
+                  patch_paths.append(name)
+          if not patch_paths:
+              raise SystemExit("patch contains no supported file changes")
           patch_path = pathlib.Path(os.environ["RUNNER_TEMP"]) / "owner.patch"
           patch_path.write_bytes(patch)
           subprocess.run(["git", "apply", "--check", str(patch_path)], check=True)
