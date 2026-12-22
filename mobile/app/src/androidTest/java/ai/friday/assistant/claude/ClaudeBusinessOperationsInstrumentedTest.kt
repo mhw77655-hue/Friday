@@ -84,6 +84,37 @@ class ClaudeBusinessOperationsInstrumentedTest {
     }
 
     @Test
+    fun dashboardReportsFullLedgerFunnelAndOwnerConfirmedMoneyWithoutCustomerIdentifiers() {
+        val database = BusinessLedgerDatabase(context)
+        val leadId = database.createLead("Metrics customer")
+        database.addInboxText("Please send a quote")
+        database.createMessageDraft(leadId, "WHATSAPP", "+201001234567", "Quote draft")
+        val paymentId = database.createPayment(leadId, 12_500, "EGP", "Cash", "PRIVATE-REF")
+        database.scheduleFollowUp(leadId, System.currentTimeMillis() - 1_000, "Call customer")
+        assertTrue(database.confirmPaymentReceived(paymentId))
+
+        val metrics = database.summaryMetrics()
+        assertEquals(1, metrics.getInt("total_leads"))
+        assertEquals(1, metrics.getJSONObject("leads_by_stage").getInt("LEAD"))
+        assertEquals(1, metrics.getInt("inbox_needs_review"))
+        assertEquals(1, metrics.getInt("draft_messages"))
+        assertEquals(1, metrics.getInt("open_followups"))
+        assertEquals(1, metrics.getInt("overdue_followups"))
+        val payments = metrics.getJSONArray("payments_by_status_and_currency")
+        assertEquals(1, payments.length())
+        assertEquals("CONFIRMED_BY_OWNER", payments.getJSONObject(0).getString("status"))
+        assertEquals(12_500L, payments.getJSONObject(0).getLong("amount_minor"))
+        assertFalse(metrics.toString().contains("Metrics customer"))
+        assertFalse(metrics.toString().contains("PRIVATE-REF"))
+        database.close()
+
+        val dashboard = ClaudeBusinessOperations.execute(
+            context, "claude.business.dashboard", JSONObject()
+        )
+        assertEquals(1, dashboard.getJSONObject("metrics").getInt("total_leads"))
+    }
+
+    @Test
     fun malformedOrUnknownArgumentsAreRejected() {
         assertTrue(runCatching {
             ClaudeBusinessOperations.execute(
