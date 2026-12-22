@@ -135,6 +135,26 @@ class ClaudeCompanionPolicyTest {
     }
 
     @Test
+    fun businessWorkspaceUsesSeparateReadAndWriteConsent() {
+        val master = ClaudeCompanionGrantSnapshot(enabled = true)
+        assertFalse(ClaudeCompanionPolicy.allows(master, "claude.business.dashboard"))
+        assertFalse(ClaudeCompanionPolicy.allows(master, "claude.business.leads.create"))
+
+        val read = master.copy(businessRead = true)
+        assertTrue(ClaudeCompanionPolicy.allows(read, "claude.business.dashboard"))
+        assertFalse(ClaudeCompanionPolicy.allows(read, "claude.business.messages.draft"))
+
+        val write = master.copy(businessWrite = true)
+        assertFalse(ClaudeCompanionPolicy.allows(write, "claude.business.dashboard"))
+        assertTrue(ClaudeCompanionPolicy.allows(write, "claude.business.leads.create"))
+        assertTrue(ClaudeCompanionPolicy.allows(write, "claude.business.leads.update"))
+        assertTrue(ClaudeCompanionPolicy.allows(write, "claude.business.inbox.add_text"))
+        assertTrue(ClaudeCompanionPolicy.allows(write, "claude.business.messages.draft"))
+        assertTrue(ClaudeCompanionPolicy.allows(write, "claude.business.followups.schedule"))
+        assertTrue(ClaudeCompanionPolicy.allows(write, "claude.business.sites.content_draft"))
+    }
+
+    @Test
     fun ClaudeSkillBundleImportAndReadOperationsUseIndependentConsent() {
         val master = ClaudeCompanionGrantSnapshot(enabled = true)
         val bundleId = "0123456789abcdef01234567"
