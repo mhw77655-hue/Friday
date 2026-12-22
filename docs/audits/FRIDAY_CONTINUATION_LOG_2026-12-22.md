@@ -626,3 +626,11 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 - Corrected the source literals: raw regex now excludes actual spaces/tabs, the conditional uses one Python line-continuation backslash, the backslash check tests for one literal backslash, and the body check tests NUL.
 - Ran a local Python sanity check against ordinary source paths, `.git/config`, traversal paths and `.github/workflows/**`; ordinary paths passed and unsafe paths were rejected.
 - Commit `66ffd71530415365660f8111c91b50e06f1c7738` has fresh service CI #50983224567 in progress and Android build #50983224590 queued. No workflow dispatch has yet been attempted.
+
+
+## Step 55 — Repair the 421 integration test's Host-header injection
+
+- Service CI #50983224567 ran the new production-route test. The unauthenticated initialize challenge and protected-resource metadata assertions passed; the final wrong-host assertion expected 421 but received 200.
+- Inspection confirmed production `hostAllowed` compares the actual `request.headers.host` to `PUBLIC_HOST`. Node's Fetch API did not transmit the attempted override of the forbidden Host header, so the test had not actually sent a mismatched host. This was a test-harness defect, not a server host-allowlist failure.
+- Replaced the wrong-host request with Node's `http.request`, which explicitly sends the Host header, preserving the 421 assertion.
+- New test head: `b36ec4ab774effea2eec36c895d67dc0a672b28c`; fresh service CI required.
