@@ -12,7 +12,7 @@ on:
         required: true
         type: string
       patch_base64:
-        description: Base64-encoded unified git patch (maximum decoded size 44 KiB).
+        description: Base64-encoded unified git patch (maximum decoded size 32 KiB).
         required: true
         type: string
       allow_workflow_files:
@@ -68,8 +68,8 @@ jobs:
               patch = base64.b64decode(raw, validate=True)
           except Exception as exc:
               raise SystemExit(f"invalid base64 patch: {type(exc).__name__}")
-          if not patch or len(patch) > 44 * 1024:
-              raise SystemExit("decoded patch must be between 1 byte and 44 KiB")
+          if not patch or len(patch) > 32 * 1024:
+              raise SystemExit("decoded patch must be between 1 byte and 32 KiB")
           patch_path = pathlib.Path(os.environ["RUNNER_TEMP"]) / "owner.patch"
           patch_path.write_bytes(patch)
           subprocess.run(["git", "apply", "--check", str(patch_path)], check=True)
