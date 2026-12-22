@@ -147,7 +147,9 @@ function oauthChallenge({
 }
 
 function logOwnerRejection(reasonCode, claims) {
-  console.warn("[ownerOnly] OAuth request rejected", ownerRejectionDiagnostic(reasonCode, claims));
+  console.warn("[ownerOnly] OAuth request rejected " + JSON.stringify(
+    ownerRejectionDiagnostic(reasonCode, claims)
+  ));
 }
 
 async function ownerOnly(request, response, {
@@ -814,11 +816,11 @@ const httpServer = http.createServer(async (request, response) => {
       const rpcMethod = typeof body?.method === "string" &&
         ["initialize", "notifications/initialized", "tools/list", "tools/call"].includes(body.method)
         ? body.method : "other";
-      response.once("finish", () => console.info("[claude-mcp] request", {
+      response.once("finish", () => console.info("[claude-mcp] request " + JSON.stringify({
         http_method: request.method,
         rpc_method: rpcMethod,
         status: response.statusCode
-      }));
+      })));
       audit("claude_mcp_request");
       const mcp = createMcpServer({ actor: "CLAUDE" });
       const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
@@ -837,12 +839,12 @@ const httpServer = http.createServer(async (request, response) => {
     if (requestPath === "/claude/mcp") {
       const code = status === 400 ? "invalid_json" :
         status === 413 ? "request_too_large" : "internal_error";
-      console.warn("[claude-mcp] request failed", {
+      console.warn("[claude-mcp] request failed " + JSON.stringify({
         http_method: request.method,
         stage: "pre_transport",
         status,
         code
-      });
+      }));
     }
     return sendJson(response, status, { error: status === 500 ? "internal_error" : "invalid_request" });
   }
