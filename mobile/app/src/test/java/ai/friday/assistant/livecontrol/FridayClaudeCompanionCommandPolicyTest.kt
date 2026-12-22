@@ -51,8 +51,6 @@ class FridayClaudeCompanionCommandPolicyTest {
             "memory.query", JSONObject()
         ))
     }
-}
-
 
     @Test
     fun v5ManifestOnlyAuthorizesClaudeScopedFridayAndGithubOperations() {
@@ -69,6 +67,9 @@ class FridayClaudeCompanionCommandPolicyTest {
         ))
         assertTrue(FridayEngineeringCommandBridge.isManifestHashAllowedForCommand(
             hash, "claude.friday.ui.act", JSONObject()
+        ))
+        assertTrue(FridayEngineeringCommandBridge.isManifestHashAllowedForCommand(
+            hash, "claude.skills.bundle.export", JSONObject().put("bundle_id", "0123456789abcdef01234567")
         ))
         assertFalse(FridayEngineeringCommandBridge.isManifestHashAllowedForCommand(
             hash, "memory.query", JSONObject()
@@ -94,3 +95,4 @@ class FridayClaudeCompanionCommandPolicyTest {
         assertTrue(claude.startsWith("{\"operation\":\"claude.github.read_file\",\"actor\":\"CLAUDE\",\"arguments\":"))
         assertFalse(legacy == claude)
     }
+}
