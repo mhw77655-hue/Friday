@@ -171,6 +171,9 @@ object FridayInspectionSnapshotProvider {
         inferenceRuntime: ai.friday.assistant.model.ModelBackendRuntimeSnapshot? = null
     ): FridayInspectionSnapshot {
         val host = AndroidHostSnapshot.capture(context.applicationContext, BuildConfig.SOURCE_REVISION)
+        val storageUsage = runCatching {
+            FridayStorageUsageInspector.capture(context.applicationContext).toJson()
+        }.getOrNull()
         val developmentDirectory = java.io.File(context.applicationContext.filesDir, "friday-development")
         val hostBootstrap = runCatching {
             org.json.JSONObject(java.io.File(developmentDirectory, "host-bootstrap.json").readText(Charsets.UTF_8))
@@ -381,7 +384,8 @@ object FridayInspectionSnapshotProvider {
                 sourceRevision = host.sourceRevision
             ),
             managedOperation = modelLibrary.operationState.value,
-            engineeringCommandQueue = FridayEngineeringQueueSnapshot.capture(context.applicationContext)
+            engineeringCommandQueue = FridayEngineeringQueueSnapshot.capture(context.applicationContext),
+            storageUsage = storageUsage
         )
     }
 
