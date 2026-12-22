@@ -165,7 +165,7 @@ test("Claude owner-reviewed patch dispatch mode is bounded and never read-only",
   const args = {
     task_id: "patch-task-01", title: "Apply reviewed patch", body: "Owner-approved test patch",
     base_ref: "feature/work", target_branch: "claude-patch/test-patch",
-    patch_base64: patch, allow_workflow_files: false
+    patch_base64: patch
   };
   assert.equal(claudeCommand("claude.github.candidate.create", args).manifest_hash, CLAUDE_MCP_MANIFEST_HASH);
   for (const invalid of [
@@ -174,6 +174,7 @@ test("Claude owner-reviewed patch dispatch mode is bounded and never read-only",
     { ...args, target_branch: "feature/not-prefixed" },
     { ...args, patch_base64: "not-base64!" },
     { ...args, patch_base64: Buffer.alloc(32 * 1024 + 1, 1).toString("base64") },
+    { ...args, allow_workflow_files: true },
     { ...args, extra: true },
     { ...args, changes: { "docs/a.md": "x" } }
   ]) {
