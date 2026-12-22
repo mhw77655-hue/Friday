@@ -22,6 +22,52 @@ class GitHubDevelopmentRepositoryClientTest {
     private val sha3 = "3".repeat(40)
     private val sha4 = "4".repeat(40)
 
+    @Test fun `owner reviewed patch dispatch sends only bounded workflow inputs`() {
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setResponseCode(204))
+        server.start()
+        try {
+            val apiRoot = server.url("/repos/mhw77655-hue/Friday").toString().trimEnd('/')
+            val patch = "diff --git a/docs/a.md b/docs/a.md\\n"
+            val encoded = Base64.getEncoder().encodeToString(patch.toByteArray())
+            val result = GitHubDevelopmentRepositoryClient(token, OkHttpClient(), apiRoot)
+                .dispatchOwnerReviewedPatch("feature/work", "claude-patch/test-patch", encoded, false)
+            assertEquals("dispatch_accepted", result.optString("status"))
+            val request = server.takeRequest()
+            assertEquals("POST", request.method)
+            assertEquals("/repos/mhw77655-hue/Friday/actions/workflows/apply-owner-patch.yml/dispatches", request.path)
+            assertEquals("Bearer " + token, request.getHeader("Authorization"))
+            val payload = JSONObject(request.body.readUtf8())
+            assertEquals("main", payload.optString("ref"))
+            val inputs = payload.getJSONObject("inputs")
+            assertEquals("feature/work", inputs.optString("base_ref"))
+            assertEquals("claude-patch/test-patch", inputs.optString("target_branch"))
+            assertEquals(encoded, inputs.optString("patch_base64"))
+            assertEquals("false", inputs.optString("allow_workflow_files"))
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test fun `owner reviewed patch dispatch rejects main and oversized patches before network`() {
+        val server = MockWebServer()
+        server.start()
+        try {
+            val apiRoot = server.url("/repos/mhw77655-hue/Friday").toString().trimEnd('/')
+            val client = GitHubDevelopmentRepositoryClient(token, OkHttpClient(), apiRoot)
+            val oversized = Base64.getEncoder().encodeToString(ByteArray(32 * 1024 + 1))
+            assertTrue(runCatching {
+                client.dispatchOwnerReviewedPatch("main", "claude-patch/test-patch", "ZGlmZg==")
+            }.isFailure)
+            assertTrue(runCatching {
+                client.dispatchOwnerReviewedPatch("feature/work", "claude-patch/test-patch", oversized)
+            }.isFailure)
+            assertEquals(0, server.requestCount)
+        } finally {
+            server.shutdown()
+        }
+    }
+
     @Test fun `candidate is committed to an isolated branch and opened as a pull request`() {
         val server = MockWebServer()
         server.enqueue(MockResponse().setResponseCode(404).setBody("""{"message":"Not Found"}"""))
