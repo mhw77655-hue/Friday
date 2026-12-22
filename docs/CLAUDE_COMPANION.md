@@ -30,6 +30,7 @@ The Claude master switch is off by default. Each higher-impact permission is als
 - GitHub Actions workflow edits (separate extra grant)
 - Obsidian read and write
 - GitHub skill import
+- Business Workspace read and write (separate grants)
 
 Status, objectives, tasks, diagnostics and other bounded read operations require the Claude master switch. The ChatGPT engineering grant is not inherited or required for the Claude actor. Existing Android subsystem checks remain in force.
 
@@ -46,6 +47,9 @@ The typed Claude surface maps to Friday's existing command executor; it does not
 | Phone UI | `claude.friday.ui.snapshot`, `claude.friday.ui.act` |
 | Device inventory | `claude.friday.device.packages.scan`, `claude.friday.device.packages.page` |
 | Builder | `claude.friday.builder.status`, `claude.friday.builder.kick` |
+| Business Workspace | `claude.business.dashboard`, `claude.business.leads.create/update`, `claude.business.inbox.add_text`, `claude.business.messages.draft`, `claude.business.followups.schedule`, `claude.business.sites.content_draft` |
+
+Business tools use Friday's local SQLite ledger and require independent read/write grants. The read-only dashboard is bounded. Write operations create or update local records and drafts only; they cannot send messages, publish content, accept orders, charge customers, confirm payments, or access private WhatsApp storage. Owner approval remains mandatory for external actions.
 
 The UI operator remains restricted to Friday's own package. It cannot use a generic shell or operate other applications. The Builder status must be checked before a kick; a permission grant does not manufacture a missing worker or cloud resource.
 
@@ -64,6 +68,8 @@ The repository scope is fixed to `mhw77655-hue/Friday`. Claude calls Friday's ph
 | `claude.github.pulls.list/read` | Summary PR view and full PR detail |
 | `claude.github.actions.runs/jobs/logs` | Summary workflow runs, jobs and bounded redacted logs |
 | `claude.github.candidate.create` | Create a bounded candidate branch, commit and pull request |
+
+The Claude Companion screen exposes separate Business Workspace read and write switches, both off by default. The owner must enable them independently.
 
 The Claude Companion screen can store a fine-grained GitHub token locally through a masked field. Restrict the token to mhw77655-hue/Friday. Read-only use needs Metadata read, Contents read, Pull requests read, Issues read and Actions read. Candidate PR creation needs Contents read/write and Pull requests read/write. Add Workflows read/write only if workflow edits are explicitly needed. Friday encrypts the token with a non-exportable Android Keystore key; the screen's **Verify Friday repository access** action checks the credential locally and reports repository read/push access without returning the token. The token is never included in MCP arguments or results and must never be pasted into Claude/chat. Candidate changes are limited to 12 files, 24 KiB per file and 36 KiB per request. The default path allowlist covers Friday Android source/tests, Live Control service source/tests, docs and `.ralph`. Workflow files require the separate workflow-edit grant. Secret-like content and unsafe paths are rejected.
 
