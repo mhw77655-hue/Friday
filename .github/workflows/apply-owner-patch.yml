@@ -3,6 +3,18 @@ name: Apply owner-reviewed patch
 on:
   workflow_dispatch:
     inputs:
+      task_id:
+        description: Bounded owner task identifier for traceability.
+        required: true
+        type: string
+      pull_request_title:
+        description: Title for the review pull request.
+        required: true
+        type: string
+      pull_request_body:
+        description: Body for the review pull request (maximum 8000 characters).
+        required: true
+        type: string
       base_ref:
         description: Existing remote branch to patch (never main). No default; choose an existing work branch.
         required: true
@@ -33,6 +45,9 @@ jobs:
     steps:
       - name: Validate request and checkout base
         env:
+          TASK_ID: ${{ inputs.task_id }}
+          PR_TITLE: ${{ inputs.pull_request_title }}
+          PR_BODY: ${{ inputs.pull_request_body }}
           BASE_REF: ${{ inputs.base_ref }}
           TARGET_BRANCH: ${{ inputs.target_branch }}
         run: |
@@ -61,6 +76,15 @@ jobs:
           set -euo pipefail
           python3 - <<'PY'
           import base64, os, pathlib, re, subprocess, sys
+          task_id = os.environ["TASK_ID"]
+          title = os.environ["PR_TITLE"]
+          body = os.environ["PR_BODY"]
+          if not re.fullmatch(r"[A-Za-z0-9._-]{8,80}", task_id):
+              raise SystemExit("task_id is invalid")
+          if not title.strip() or len(title) > 160 or any(ord(c) < 32 for c in title):
+              raise SystemExit("pull_request_title is invalid")
+          if not body.strip() or len(body) > 8000 or "\\x00" in body:
+              raise SystemExit("pull_request_body is invalid")
           raw = os.environ["PATCH_BASE64"].strip()
           if not re.fullmatch(r"[A-Za-z0-9+/=\r\n]+", raw):
               raise SystemExit("patch_base64 contains invalid characters")
