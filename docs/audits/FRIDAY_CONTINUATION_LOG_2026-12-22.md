@@ -412,3 +412,12 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 - Exact compiler output: `BusinessLedgerDatabase.kt` had unresolved reference `File` at lines 228, 229 and 548; the resulting overload/type-inference errors also appeared at lines 212, 250, 550 and 553. The root cause was the missing `java.io.File` import after adding private media-path and SHA-256 validation.
 - Added `import java.io.File` in commit `ba334c3b722a577bb86a02215708d0c446112e5a`. This is a source correction, not yet a verified fix; a fresh CI run for that exact head is pending.
 - No retry of the failed run is being treated as verification. The failed run is retained as evidence and the new commit will be evaluated independently.
+
+
+## Step 38 — Complete privacy controls and follow-up notification lifecycle
+
+- Added owner-controlled deletion for Business Inbox items. Deleting an image removes its private file only when its canonical parent is the app's `business-media` directory; dependent site-content drafts cascade away and linked payment evidence is detached by the database foreign key.
+- Added an explicit inbox refresh action so newly captured notifications become visible without restarting Friday.
+- Added a regression assertion that deleting an image removes the private file and its dependent site-content draft.
+- Fixed follow-up notification lifecycle: when no reminders are due, the WorkManager task now cancels the previous persistent summary notification rather than leaving stale information visible.
+- Current Business Workspace head: `9a7e9708906e9b21f071e3c881b3d1d3fa525098`. The previous run #50973195775 is for its parent head `2db7d53a37c05228b5ff142597a60945053a5330`; it is not accepted as verification of these final changes. A fresh run for the latest head is pending.
