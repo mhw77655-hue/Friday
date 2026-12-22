@@ -36,7 +36,7 @@ class BusinessShareIntakeRepository(context: Context) {
             ensureMediaRoot()
             val uris = collectUris(intent)
             require(uris.size <= MAX_IMAGES_PER_SHARE) { "business_share_image_count_exceeded" }
-            val caption = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty().trim()
+            val caption = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString().orEmpty().trim()
             require(caption.toByteArray(Charsets.UTF_8).size <= BusinessLedgerDatabase.MAX_INBOX_TEXT_BYTES) {
                 "business_share_text_too_large"
             }
@@ -117,6 +117,7 @@ class BusinessShareIntakeRepository(context: Context) {
                 }
             }
             require(copied > 0L) { "business_share_image_empty" }
+            require(mediaRoot.usableSpace >= MIN_FREE_BYTES) { "business_share_free_space_reserve" }
         } catch (failure: Throwable) {
             temporary.delete()
             throw failure
