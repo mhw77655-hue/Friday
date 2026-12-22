@@ -158,13 +158,14 @@ internal object ClaudeGitHubOperations {
                             "github_patch_size_or_encoding_invalid"
                         }
                         client.dispatchOwnerReviewedPatch(
+                            taskId = taskId,
+                            title = title,
+                            body = body,
                             baseRef = baseRef,
                             targetBranch = targetBranch,
                             patchBase64 = patchBase64,
                             allowWorkflowFiles = args.optBoolean("allow_workflow_files", false)
-                        ).put("task_id", taskId)
-                            .put("title", title)
-                            .put("body_recorded", true)
+                        )
                     } else {
                         val allowed = setOf(
                             "task_id", "title", "body", "changes", "base_branch", "allow_workflow_changes"
