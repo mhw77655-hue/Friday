@@ -41,14 +41,20 @@ class GgufToAsmbinConverterGoldenTest {
         val source = GgufInspector.inspectForNativeConversion(sourceFile)
         assertEquals("qwen3", source.architecture)
         assertEquals(3, source.version)
+        assertEquals(151_643L, source.metadataLongs["tokenizer.ggml.bos_token_id"])
+        assertEquals(151_645L, source.metadataLongs["tokenizer.ggml.eos_token_id"])
         val directory = Files.createTempDirectory("friday-kotlin-asmbin-golden").toFile()
         try {
             val output = File(directory, "qwen3-0.6b-kotlin.asmbin")
-            val converted = GgufToAsmbinConverter.convertQwen3Q8_0(
-                sourceFile = sourceFile,
-                source = source,
-                destination = output
-            )
+            val converted = try {
+                GgufToAsmbinConverter.convertQwen3Q8_0(
+                    sourceFile = sourceFile,
+                    source = source,
+                    destination = output
+                )
+            } catch (failure: IllegalArgumentException) {
+                throw AssertionError("Kotlin converter rejected the pinned Qwen3 artifact: ${failure.message}", failure)
+            }
             assertEquals(referenceFile.length(), converted.bytes)
             assertEquals(643_469_504L, converted.bytes)
             val referenceDigest = sha256(referenceFile)
