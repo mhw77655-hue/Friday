@@ -29,28 +29,35 @@ class BusinessShareIntakeRepository(context: Context) {
     private val mediaRoot = File(app.filesDir, MEDIA_DIRECTORY)
 
     suspend fun importSharedIntent(intent: Intent): BusinessShareImportResult = withContext(Dispatchers.IO) {
-        require(intent.action in setOf(Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE)) {
-            "business_share_action_unsupported"
+        try {
+            require(intent.action in setOf(Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE)) {
+                "business_share_action_unsupported"
+            }
+            ensureMediaRoot()
+            val uris = collectUris(intent)
+            require(uris.size <= MAX_IMAGES_PER_SHARE) { "business_share_image_count_exceeded" }
+            val caption = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty().trim()
+            require(caption.toByteArray(Charsets.UTF_8).size <= BusinessLedgerDatabase.MAX_INBOX_TEXT_BYTES) {
+                "business_share_text_too_large"
+            }
+            val inboxIds = mutableListOf<Long>()
+            var imageCount = 0
+            for (uri in uris) {
+                val mime = app.contentResolver.getType(uri).orEmpty().lowercase()
+                require(mime in ALLOWED_IMAGE_MIME_TYPES) { "business_share_image_type_unsupported" }
+                inboxIds += importImage(uri, mime, caption)
+                imageCount++
+            }
+            var textCount = 0
+            if (caption.isNotBlank()) {
+                inboxIds += db.addInboxText(caption)
+                textCount = 1
+            }
+            require(inboxIds.isNotEmpty()) { "business_share_contains_no_supported_content" }
+            BusinessShareImportResult(inboxIds.distinct(), imageCount, textCount)
+        } finally {
+            db.close()
         }
-        ensureMediaRoot()
-        val uris = collectUris(intent)
-        require(uris.size <= MAX_IMAGES_PER_SHARE) { "business_share_image_count_exceeded" }
-        val caption = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty().trim()
-        val inboxIds = mutableListOf<Long>()
-        var imageCount = 0
-        for (uri in uris) {
-            val mime = app.contentResolver.getType(uri).orEmpty()
-            require(mime.startsWith("image/")) { "business_share_accepts_images_only" }
-            inboxIds += importImage(uri, mime, caption)
-            imageCount++
-        }
-        var textCount = 0
-        if (caption.isNotBlank()) {
-            inboxIds += db.addInboxText(caption)
-            textCount = 1
-        }
-        require(inboxIds.isNotEmpty()) { "business_share_contains_no_supported_content" }
-        BusinessShareImportResult(inboxIds.distinct(), imageCount, textCount)
     }
 
     private fun collectUris(intent: Intent): List<Uri> = when (intent.action) {
@@ -73,6 +80,7 @@ class BusinessShareIntakeRepository(context: Context) {
         else -> emptyList()
     }
 
+    @Synchronized
     private fun importImage(uri: Uri, mimeType: String, caption: String): Long {
         val declaredSize = querySize(uri)
         val currentBytes = mediaRoot.listFiles().orEmpty().filter { it.isFile && !it.name.endsWith(".part") }
@@ -188,5 +196,9 @@ class BusinessShareIntakeRepository(context: Context) {
         private const val MAX_LIBRARY_BYTES = 200L * 1024 * 1024
         private const val MIN_FREE_BYTES = 64L * 1024 * 1024
         private const val MAX_IMAGES_PER_SHARE = 10
+        private val ALLOWED_IMAGE_MIME_TYPES = setOf(
+            "image/jpeg", "image/jpg", "image/png", "image/webp", "image/gif",
+            "image/heic", "image/heif", "image/avif"
+        )
     }
 }
