@@ -111,8 +111,13 @@ internal object ClaudeCompanionPolicy {
             "claude.github.issues.list", "claude.github.issues.read",
             "claude.github.pulls.list", "claude.github.pulls.read", "claude.github.actions.runs",
             "claude.github.actions.jobs", "claude.github.actions.logs" -> grants.githubRead
-            "claude.github.candidate.create" -> grants.githubRead && grants.githubWrite &&
-                (!args.optBoolean("allow_workflow_changes", false) || grants.githubWorkflowWrite)
+            "claude.github.candidate.create" -> {
+                val requiresWorkflowGrant = args.has("patch_base64") ||
+                    args.optBoolean("allow_workflow_changes", false) ||
+                    args.optBoolean("allow_workflow_files", false)
+                grants.githubRead && grants.githubWrite &&
+                    (!requiresWorkflowGrant || grants.githubWorkflowWrite)
+            }
             "claude.friday.memory.query", "claude.friday.memory.history" -> grants.memoryRead
             "claude.friday.memory.add_fact" -> grants.memoryWrite
             "claude.friday.ui.snapshot", "claude.friday.ui.act" -> grants.fridayUi
