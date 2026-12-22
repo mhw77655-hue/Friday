@@ -354,7 +354,10 @@ internal object FridayEngineeringCommandBridge {
         "claude.obsidian.search",
         "claude.obsidian.read",
         "claude.skills.list",
-        "claude.skills.read"
+        "claude.skills.read",
+        "claude.skills.bundle.list_files",
+        "claude.skills.bundle.read_file",
+        "claude.skills.bundle.export"
     )
 
     private suspend fun execute(context: Context, commandId: String, bytes: ByteArray): JSONObject {
@@ -461,7 +464,11 @@ internal object FridayEngineeringCommandBridge {
             "claude.obsidian.update",
             "claude.skills.list",
             "claude.skills.read",
-            "claude.skills.import" -> ClaudeCompanionOperations.execute(context, operation, args)
+            "claude.skills.import",
+            "claude.skills.bundle.import",
+            "claude.skills.bundle.list_files",
+            "claude.skills.bundle.read_file",
+            "claude.skills.bundle.export" -> ClaudeCompanionOperations.execute(context, operation, args)
             "runtime.refresh_inventory" -> {
                 // Backward-compatible package inventory transport for already
                 // connected MCP clients whose published operation enum has not
