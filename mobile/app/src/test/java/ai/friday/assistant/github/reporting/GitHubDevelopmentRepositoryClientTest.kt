@@ -31,7 +31,7 @@ class GitHubDevelopmentRepositoryClientTest {
             val patch = "diff --git a/docs/a.md b/docs/a.md\\n"
             val encoded = Base64.getEncoder().encodeToString(patch.toByteArray())
             val result = GitHubDevelopmentRepositoryClient(token, OkHttpClient(), apiRoot)
-                .dispatchOwnerReviewedPatch("patch-task-01", "Patch test title", "Patch test body", "feature/work", "claude-patch/test-patch", encoded, false)
+                .dispatchOwnerReviewedPatch("patch-task-01", "Patch test title", "Patch test body", "feature/work", "claude-patch/test-patch", encoded)
             assertEquals("dispatch_accepted", result.optString("status"))
             val request = server.takeRequest()
             assertEquals("POST", request.method)
@@ -46,7 +46,6 @@ class GitHubDevelopmentRepositoryClientTest {
             assertEquals("feature/work", inputs.optString("base_ref"))
             assertEquals("claude-patch/test-patch", inputs.optString("target_branch"))
             assertEquals(encoded, inputs.optString("patch_base64"))
-            assertEquals("false", inputs.optString("allow_workflow_files"))
         } finally {
             server.shutdown()
         }
