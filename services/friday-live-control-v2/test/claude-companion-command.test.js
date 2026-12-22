@@ -168,8 +168,10 @@ test("Claude owner-reviewed patch dispatch mode is bounded and never read-only",
     patch_base64: patch
   };
   assert.equal(claudeCommand("claude.github.candidate.create", args).manifest_hash, CLAUDE_MCP_MANIFEST_HASH);
+  assert.equal(claudeCommand("claude.github.candidate.create", { ...args, base_ref: "main" }).manifest_hash,
+    CLAUDE_MCP_MANIFEST_HASH);
   for (const invalid of [
-    { ...args, base_ref: "main" },
+    { ...args, base_ref: "../main" },
     { ...args, base_ref: "../main" },
     { ...args, target_branch: "feature/not-prefixed" },
     { ...args, patch_base64: "not-base64!" },
