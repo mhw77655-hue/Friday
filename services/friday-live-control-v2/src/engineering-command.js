@@ -18,7 +18,9 @@ const ENGINEERING_V3_READ_ONLY_OPERATIONS = new Set([
 export const CLAUDE_COMPANION_OPERATIONS = new Set([
   "claude.obsidian.status", "claude.obsidian.list", "claude.obsidian.search",
   "claude.obsidian.read", "claude.obsidian.create", "claude.obsidian.update",
-  "claude.skills.list", "claude.skills.read", "claude.skills.import"
+  "claude.skills.list", "claude.skills.read", "claude.skills.import",
+  "claude.skills.bundle.import", "claude.skills.bundle.list_files",
+  "claude.skills.bundle.read_file", "claude.skills.bundle.export"
 ]);
 export const CLAUDE_COMPANION_READ_ONLY_OPERATIONS = new Set([
   "claude.obsidian.status", "claude.obsidian.list", "claude.obsidian.search",
@@ -79,6 +81,22 @@ export const CLAUDE_COMPANION_ARGUMENT_CONTRACTS = Object.freeze({
   "claude.skills.import": Object.freeze({
     required: Object.freeze(["repository_url"]), optional: Object.freeze([]),
     limits: Object.freeze({ repository_url: 500 })
+  }),
+  "claude.skills.bundle.import": Object.freeze({
+    required: Object.freeze(["repository_url"]), optional: Object.freeze([]),
+    limits: Object.freeze({ repository_url: 500 })
+  }),
+  "claude.skills.bundle.list_files": Object.freeze({
+    required: Object.freeze(["bundle_id"]), optional: Object.freeze([]),
+    limits: Object.freeze({ bundle_id: 24 })
+  }),
+  "claude.skills.bundle.read_file": Object.freeze({
+    required: Object.freeze(["bundle_id", "path"]), optional: Object.freeze([]),
+    limits: Object.freeze({ bundle_id: 24, path: 400 })
+  }),
+  "claude.skills.bundle.export": Object.freeze({
+    required: Object.freeze(["bundle_id"]), optional: Object.freeze(["cursor"]),
+    limits: Object.freeze({ bundle_id: 24, cursor: Object.freeze([0, 64]) })
   })
 });
 export const ENGINEERING_ARGUMENT_CONTRACTS_V4 = Object.freeze({
@@ -340,9 +358,46 @@ function validateClaudeCompanionArguments(operation, args, argumentKeys) {
       if (!isGithubSkillUrl(args.repository_url)) throw new Error("engineering_command_arguments_invalid");
       break;
     }
+    case "claude.skills.bundle.import": {
+      text("repository_url", 500, true);
+      if (!isGithubSkillUrl(args.repository_url) || args.repository_url.includes("/blob/")) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+      break;
+    }
+    case "claude.skills.bundle.list_files":
+      text("bundle_id", 24, true);
+      if (!/^[a-f0-9]{24}$/.test(args.bundle_id)) throw new Error("engineering_command_arguments_invalid");
+      break;
+    case "claude.skills.bundle.read_file":
+      text("bundle_id", 24, true);
+      text("path", 400, true);
+      if (!/^[a-f0-9]{24}$/.test(args.bundle_id) || !safeSkillBundlePath(args.path)) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+      break;
+    case "claude.skills.bundle.export":
+      text("bundle_id", 24, true);
+      if (!/^[a-f0-9]{24}$/.test(args.bundle_id) ||
+          (Object.hasOwn(args, "cursor") &&
+           (!Number.isSafeInteger(args.cursor) || args.cursor < 0 || args.cursor > 64))) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+      break;
     default:
       throw new Error("engineering_operation_not_allowlisted");
   }
+}
+
+function safeSkillBundlePath(value) {
+  if (typeof value !== "string" || value.length < 1 || value.length > 400 ||
+      value.startsWith("/") || value.includes("\\\\") || value.includes("%")) return false;
+  const parts = value.split("/");
+  return parts.length <= 16 && parts.every(part =>
+    /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,119}$/.test(part) && !part.startsWith(".") &&
+    !part.toLowerCase().startsWith(".env") && !/secret|credential|token/i.test(part) &&
+    !/\\.(?:pem|jks|keystore|p12)$/i.test(part)
+  );
 }
 
 function safeRepositoryPath(value) {
