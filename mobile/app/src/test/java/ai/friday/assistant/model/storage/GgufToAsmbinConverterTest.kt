@@ -140,8 +140,8 @@ class GgufToAsmbinConverterTest {
                     "qwen3.attention.head_count_kv" to 1L,
                     "qwen3.attention.key_length" to headDim.toLong(),
                     "qwen3.context_length" to 4096L,
-                    "tokenizer.ggml.bos_token_id" to 151645L,
-                    "tokenizer.ggml.eos_token_id" to 151643L
+                    "tokenizer.ggml.bos_token_id" to 151_643L,
+                    "tokenizer.ggml.eos_token_id" to 151_645L
                 ),
                 metadataFloats = mapOf(
                     "qwen3.attention.layer_norm_rms_epsilon" to 1.0e-6f,
@@ -161,6 +161,8 @@ class GgufToAsmbinConverterTest {
             assertEquals(2, fields.getInt(4))
             assertEquals(dim, fields.getInt(8))
             assertEquals(vocab, fields.getInt(32))
+            assertEquals(151_643, fields.getInt(48))
+            assertEquals(151_645, fields.getInt(52))
             val tokenizerOffset = fields.getLong(64)
             assertEquals(128L, tokenizerOffset)
             val tokenizerHeader = ByteArray(32)
