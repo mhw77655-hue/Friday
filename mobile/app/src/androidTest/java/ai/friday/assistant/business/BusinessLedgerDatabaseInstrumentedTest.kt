@@ -23,6 +23,7 @@ class BusinessLedgerDatabaseInstrumentedTest {
     @After
     fun tearDown() {
         context.deleteDatabase("friday-business-ledger.db")
+        File(context.filesDir, "business-media").deleteRecursively()
     }
 
     @Test
@@ -38,8 +39,12 @@ class BusinessLedgerDatabaseInstrumentedTest {
             leadId, "Customer site", "https://example.test", "CUSTOM"
         )
         val textId = database.addInboxText("Please update the home page")
+        val mediaRoot = File(context.filesDir, "business-media").apply { mkdirs() }
+        val mediaFile = File(mediaRoot, "test.jpg").apply { writeBytes("photo-bytes".toByteArray()) }
+        val digest = MessageDigest.getInstance("SHA-256").digest(mediaFile.readBytes())
+            .joinToString("") { "%02x".format(it) }
         val imageId = database.addInboxMedia(
-            "/private/business-media/test.jpg", "image/jpeg", "a".repeat(64), "New product photo"
+            mediaFile.absolutePath, "image/jpeg", digest, "New product photo"
         )
         assertEquals(textId, database.addInboxText("Please update the home page"))
         assertTrue(database.attachInboxToLead(textId, leadId))
