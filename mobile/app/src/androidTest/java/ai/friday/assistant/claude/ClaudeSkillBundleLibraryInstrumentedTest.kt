@@ -112,7 +112,7 @@ class ClaudeSkillBundleLibraryInstrumentedTest {
         val updateTree = JSONObject()
             .put("truncated", false)
             .put("sha", updatedTreeSha)
-            .put("tree", org.json.JSONArray().put(entry("skills/pdf/SKILL.md", 16)))
+            .put("tree", org.json.JSONArray().put(entry("skills/pdf/SKILL.md", 14)))
         server.enqueue(MockResponse().setResponseCode(200).setBody(updateTree.toString()))
         server.enqueue(MockResponse().setResponseCode(200).setBody("updated skill\n"))
         val updated = library().importFromGitHub(skillUrl)
