@@ -665,3 +665,9 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
   - `production Claude MCP route challenges unauthenticated initialize and serves matching resource metadata`
 - The production-route test covers the 401 challenge, exact resource metadata URL, metadata JSON response and 421 host mismatch. The separate MCP transport test covers initialize and tools/list with the real CLAUDE actor. This verifies the MCP layer locally in CI, not the external Claude client session.
 - Android build #50984051235 remains in progress; its full emulator result is still the next gate.
+
+
+### Step 57a — Extend patch preflight to nested Git metadata directories
+
+- Tightened the preflight path check from rejecting only a top-level `.git` component to rejecting `.git` as any path component. This prevents a patch from introducing nested repository metadata inside otherwise allowed `skills/` or `docs/` trees.
+- New PR #548 head: `e2924db6567cf82c6fee1a6d74efd5703bce63e4`; fresh CI required.
