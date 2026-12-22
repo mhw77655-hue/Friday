@@ -413,3 +413,14 @@ This section supersedes older live-state values above where the exact source/rev
 - PR #540 run [#50928680651](https://github.com/mhw77655-hue/Friday/actions/runs/50928680651) completed SUCCESS, including all six JVM shards, source audit, runtime preparation, emulator instrumentation and debug APK packaging. Physical phone storage verification remains not examined/not run.
 - PR #541 service run #50928557160 and full repository run #50928557091 both completed SUCCESS. The follow-up Railway deployment and visibility of JSON rejection diagnostics remain not examined.
 - PRs #540/#541/#542 and original PR #523 remain open/draft; no merges were performed.
+
+### 2026-12-22 fresh phone and real-model QEMU evidence
+
+- Fresh connected phone is enrolled/online, app 1.0.1586 / versionCode 2586 / source `1ebd2dad98c6048010a3131dd045d860634641d5`; current main is `0b79f77d...`. Phone is stale relative to all open candidate PRs.
+- Fresh snapshot: model runtime DEGRADED, inference service SERVICE_READY, zero active models/generations, active provider HEURISTIC fallback, bootstrap WAITING_FOR_HOST_CAPACITY.
+- Catalog Qwen3 0.6B Q4_K_M is installed/verified at 396,704,416 bytes. Two imported files are present at 1,270,808,032 and 396,704,416 bytes; full digest equality of the same-size duplicate is not established.
+- Safe `models.load_model` probe for catalog `qwen3-0.6b` was rejected by resource governor: 2,507 MB minimum required vs 2,365 MB available (142 MB shortfall). No model loaded and no protected reserve was weakened.
+- The 2B imported model is preflight-blocked (3,526 MB required vs 2,931 MB host); imported 0.6B size-matched model was preflight-admitted at 1,536 context in a separate sample, but this is not proof the catalog resident load can currently be admitted.
+- Phone: 1 classified resource-exhaustion failure; 5 native crash records (4 OmniRoute, 1 voice); 13 STT failures, 8 empty recognition results, 4 reply-delivered voice turns. CPU metric unreadable; PSI unavailable; thermal normal; battery 11% charging; 4,012,969,984 bytes available storage. Voice remains frozen during the current brain stage unless it blocks the integrated turn.
+- Correction to PR #542 CI evidence: the separate `debug-apk` job #157226259940 did run the real pinned Qwen3 Q8_0 golden with `FRIDAY_LLAMA_CPP_GOLDEN=true`. Model size 639,446,688 bytes at pinned revision; SHA verified. Actual tensor Q8 row/dequantization tests passed; raw GGUF mapping rejected; QEMU first-token top-1 matched llama.cpp (151667), relative-spread error 0.013591271 < 0.05.
+- Python reference `.asmbin` was 643,469,504 bytes; its real-model golden passed with the same logits result. This is not proof of Kotlin converter parity: Android Kotlin converter remains covered only by synthetic fixture tests. Android worker launch instrumentation remains skipped; physical phone load remains not examined/not run.
