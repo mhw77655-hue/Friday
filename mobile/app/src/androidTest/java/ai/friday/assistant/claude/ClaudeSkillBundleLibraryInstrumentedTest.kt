@@ -41,7 +41,7 @@ class ClaudeSkillBundleLibraryInstrumentedTest {
         enqueueTree(
             entry("skills/pdf/SKILL.md", 19),
             entry("skills/pdf/references/guide.md", 12),
-            entry("skills/pdf/scripts/check.py", 10, mode = "100755")
+            entry("skills/pdf/scripts/check.py", 11, mode = "100755")
         )
         server.enqueue(MockResponse().setResponseCode(200).setBody("skill instructions\n"))
         server.enqueue(MockResponse().setResponseCode(200).setBody("guide notes\n"))
@@ -73,7 +73,7 @@ class ClaudeSkillBundleLibraryInstrumentedTest {
         val exported = restarted.exportNext(id, 0)
         assertEquals(1, exported.getJSONArray("files").length())
         assertTrue(exported.has("next_cursor"))
-        assertEquals(3, server.requestCount)
+        assertEquals(4, server.requestCount)
     }
 
     @Test
