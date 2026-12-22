@@ -220,3 +220,27 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 3. Make CI run the pinned real-model golden test rather than silently skipping it; prove ARM64 worker launch on an ARM64-capable test target.
 4. Re-run exact-head CI and inspect test evidence before any merge decision.
 5. Only after the brain path is verified, resume physical signed-release/storage checks. No debug APK is suitable for an in-place phone update.
+
+## Step 24 — Fresh connected-phone inspection and safe model admission probe
+
+- Live phone connection is fresh and enrolled. App reports version `1.0.1586`, versionCode `2586`, source revision `1ebd2dad98c6048010a3131dd045d860634641d5`; main is `0b79f77d...`. The phone has not installed any of the current PR candidates.
+- Fresh privacy-minimised snapshot: model runtime `degraded`; inference service `SERVICE_READY`; zero active models and zero active generations; active provider is HEURISTIC fallback, not neural generation. Model bootstrap state is `WAITING_FOR_HOST_CAPACITY`.
+- Device reports 3 GGUF files: 1 catalog asset and 2 imported. Catalog Qwen3 0.6B Q4_K_M is present, verified and 396,704,416 bytes. Imported files are 1,270,808,032 bytes and 396,704,416 bytes; their reported hashes are prefixes only, not full digest proof.
+- `models.status` confirms only HEURISTIC is available as an active provider. Resident/reasoning tiers are not loaded. External provider runtime status is empty; that endpoint explicitly does not describe in-app inference.
+- Imported 2B Qwen3.5 model preflight is blocked: 1,447 MB estimated resident weights, 3,526 MB required including worker allowance and Android reserve, host 2,931 MB. No load attempted for that model.
+- Imported 0.6B file (same byte length and SHA prefix as catalog asset) preflight was admitted at 1,536 tokens with 2,569 MB required and host 2,925 MB. It is only size-matched / prefix-matched in this report; full digest equality is not established and no duplicate was deleted.
+- Fresh `models.load_model` request for catalog `qwen3-0.6b` was submitted through the existing policy-enforced command. It was safely rejected by the resource governor: resident estimate 428 MB (205 direct + 218 Q8-converted + 6 auxiliary), minimum-context request still required **2,507 MB**, while host availability at the load check was **2,365 MB** — a **142 MB shortfall**. No model loaded; no reserve or worker allowance was weakened.
+- The fresh snapshot's earlier ActivityManager sample showed 3,085,680,640 bytes available; memory fell before the load admission sample. This is why a previous snapshot alone is not a reliable admission guarantee.
+- Other phone evidence: system available storage 4,012,969,984 bytes; effective admission headroom 875 MB; Android reserve remains 1,536 MB and worker allowance 512 MB; battery 11% and charging; thermal normal; CPU metric unreadable; PSI unavailable; no OOM kills in the reported 15-minute window.
+- Failure/event history: 1 classified retryable ModelManager resource-exhaustion failure; 5 recorded native crashes (4 OmniRoute, 1 voice); speech recognizer reports 13 failures and 8 empty recognition results, with 4 reply-delivered voice turns. Voice is not expanded during the current brain stage unless it blocks the integrated turn.
+- This admission attempt proves the present Q4_K_M model cannot safely load at the observed memory point even at the policy's minimum 512-token context. The next brain work must reduce anonymous resident weight through the verified native artifact path, not reduce the 1,536 MB reserve or 512 MB worker allowance.
+
+## Step 25 — Correct the real-model golden evidence
+
+- Deeper inspection of the separate `debug-apk` job [#157226259940](https://github.com/mhw77655-hue/Friday/actions/runs/50929794689) shows `FRIDAY_LLAMA_CPP_GOLDEN=true`; the prior log entry that said the real model golden was skipped was incorrect and is superseded by this correction.
+- The pinned 639,446,688-byte Qwen3 0.6B Q8_0 model was fetched at revision `23749fefcc72300e3a2ad315e1317431b06b590a` and SHA-256 verified.
+- Actual Q8_0 tensor first/last row checks passed; dequantization and byte-layout comparisons were exact; raw GGUF mmap was rejected.
+- QEMU AArch64 real-model first-token logits: llama.cpp top-1 = worker top-1 = 151667; max absolute error 0.66467762; reference spread 48.9047432; relative-spread error **0.013591271** versus 0.05 limit; clear lead true.
+- Python reference converter produced `.asmbin` size **643,469,504 bytes**, SHA-256 `6b81346b82853014e449d5947fab92eec3d526b3176708b4ed4954aab3f7bf41`. The same real-model golden passed on that native artifact with the same top-1 and relative error.
+- Scope limitation: the QEMU golden used the Python reference converter, not Android's Kotlin `GgufToAsmbinConverter`. Kotlin converter has synthetic-model unit coverage only. Byte-for-byte parity and real-model output from the Kotlin converter remain unverified. Android ARM64 worker launch instrumentation was skipped; QEMU is not a physical Android sandbox.
+- PR #542 description updated to reflect this exact evidence and to require Kotlin/Python artifact parity before merge.
