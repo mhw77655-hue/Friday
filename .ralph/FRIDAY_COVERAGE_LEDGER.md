@@ -471,3 +471,14 @@ This section supersedes earlier statements in this ledger that there was no sign
 - PR #543: closed as superseded by #548.
 - PR #548: open, draft, verification pending.
 - PR #523: still draft; do not merge while memory accounting under-counts.
+
+
+### 2026-12-22 Claude OAuth / MCP live evidence update
+
+- Supabase live SQL confirms the access-token hook recognizes Claude OAuth clients by client name and exact Claude redirect URI, then writes the exact resource `https://friday-inspection-production.up.railway.app/claude/mcp` into `claims.aud`. Non-Claude OAuth clients receive `https://friday-inspection-production.up.railway.app/mcp`. The validator accepts string or array aud and exact-matches the resource.
+- Supabase auth logs show Claude authorization-code and refresh-token activity with successful hook execution. This proves the hook is running, not that every issued token passed Railway's owner check.
+- Railway observed five successful GETs to Claude protected-resource metadata (HTTP 200). In the last 24h, `POST /claude/mcp` counts were HTTP 200: 38, 202: 6, 400: 13, 401: 105, 403: 0. Some MCP requests therefore completed, but this does not prove `tools/list` returned the expected tool names because old logs lacked JSON-RPC stage.
+- Historical `ownerOnly` rejection logs were truncated to the first console argument by Railway; the reason/aud/iss object was discarded. PR #548 changes logging to one JSON-serialized string, and adds safe stage/status logs for `initialize`, `notifications/initialized`, `tools/list` and `tools/call`. The next post-deploy request will be diagnosable without logging secrets.
+- One latest POST at 04:33 UTC returned 400. Since ownerOnly returns only 401/403, this 400 occurred after owner authorization; it may be pre-transport invalid JSON or an MCP transport 400. Exact stage is unknown until new diagnostics deploy.
+- Railway lists `FRIDAY_OWNER_EMAIL` as configured but redacts its value to this OAuth-connected tool. Exact comparison with the consent email is not verified.
+- PR #548 latest diagnostic code is draft and CI pending; no new service deployment or Claude tool-list acceptance yet.
