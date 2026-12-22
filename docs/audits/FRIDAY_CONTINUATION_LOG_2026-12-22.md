@@ -449,3 +449,13 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 - The gate listed `mobile/app/build.gradle.kts` and multiple Android instrumentation files as post-recovery changes. The workflow's comparison scope includes all `mobile/` paths, so this refusal is consistent with its conservative policy.
 - The workflow's manual `workflow_dispatch` input `publish_release` is owner-only and defaults false for physical-device acceptance. No workflow-dispatch action is exposed in the connected GitHub tools, so I did not bypass the guard by creating a release directly.
 - The APK remains a verified signed candidate for direct owner installation; it is not a published GitHub Release and does not yet contain the pending Claude/business PRs.
+
+
+## Step 41 — Freeze pending feature branches until baseline phone acceptance
+
+- Fresh live phone status still reports installed app `1.0.1586`, versionCode `2586`, source `1ebd2dad`; the signed baseline candidate is `1.0.1587`/2587. The connected Friday tool surface has no install command, so no remote install is claimed.
+- PR #546 skill bundles: six JVM shards, source audit, runtime preparation and debug APK all passed in run #50970973743; disposable Android instrumentation is still running.
+- PR #543 GitHub patch workflow: six JVM shards, source audit and runtime preparation passed; service tests passed in run #50972871479; debug APK and disposable Android instrumentation are still running in #50972871481.
+- PR #547 Business Workspace: all six JVM shards passed in run #50973406002; source audit and runtime preparation are still running; Android instrumentation has not started yet.
+- All three PRs remain open and draft. None is merged. No Railway deployment has occurred.
+- To preserve the requested order (signed baseline update and phone acceptance before the business-side rollout), no further changes or merges are being made to these feature branches until the baseline candidate is installed and verified.
