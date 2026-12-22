@@ -618,3 +618,11 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 - The test asserts HTTP 401, the exact Claude `resource_metadata` URL in `WWW-Authenticate`, a successful matching protected-resource metadata GET with the Supabase auth-server URL, and HTTP 421 for a mismatched Host header.
 - This is a local production-route test; it does not make an external OAuth request or weaken owner checks. The existing real MCP server test continues to assert initialize, notifications/initialized and the seven tool names.
 - New test commit: `47e0833e038fcd815fc3bc0052d45ea84372ebc7`; fresh service and Android CI required.
+
+
+## Step 54 — Correct and sanity-check patch preflight Python escapes
+
+- A direct source inspection of the newly added workflow preflight found over-escaped Python literals in the diff-header regex, line continuation, backslash check and NUL check. This could make the workflow's preflight invalid or reject ordinary filenames.
+- Corrected the source literals: raw regex now excludes actual spaces/tabs, the conditional uses one Python line-continuation backslash, the backslash check tests for one literal backslash, and the body check tests NUL.
+- Ran a local Python sanity check against ordinary source paths, `.git/config`, traversal paths and `.github/workflows/**`; ordinary paths passed and unsafe paths were rejected.
+- Commit `66ffd71530415365660f8111c91b50e06f1c7738` has fresh service CI #50983224567 in progress and Android build #50983224590 queued. No workflow dispatch has yet been attempted.
