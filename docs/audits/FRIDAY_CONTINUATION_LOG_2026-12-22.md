@@ -421,3 +421,11 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 - Added a regression assertion that deleting an image removes the private file and its dependent site-content draft.
 - Fixed follow-up notification lifecycle: when no reminders are due, the WorkManager task now cancels the previous persistent summary notification rather than leaving stale information visible.
 - Current Business Workspace head: `9a7e9708906e9b21f071e3c881b3d1d3fa525098`. The previous run #50973195775 is for its parent head `2db7d53a37c05228b5ff142597a60945053a5330`; it is not accepted as verification of these final changes. A fresh run for the latest head is pending.
+
+
+## Step 39 — Verify the existing Railway production deployment path (read-only)
+
+- Observed Railway project `Friday Live Inspection`, production environment, service `friday-live-control-v2`.
+- Service source is `mhw77655-hue/Friday` branch `main`, root directory `/services/friday-live-control-v2`, with watch pattern `services/friday-live-control-v2/**`; it uses `npm start`, healthcheck `/health`, and the existing production domain `friday-inspection-production.up.railway.app`.
+- Observed no staged Railway changes. Latest successful deployment before these PRs: `32df71fe-dd53-46c1-9c67-c93bc8dc81b7` (2026-12-21 21:10 UTC).
+- Therefore merging a verified service PR into `main` will trigger the already-configured Railway source deployment. No separate service or paid vendor is needed. I will poll the resulting deployment and run a verifier after merge; no production deployment has been triggered by this read-only inspection.
