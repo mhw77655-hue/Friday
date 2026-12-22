@@ -261,7 +261,7 @@ test("routes Shizuku accessibility and isolated second-screen controls through t
 });
 
 
-test("Claude endpoint emits an actor-bound v5 command identity without changing the ChatGPT command contract", () => {
+test("Claude endpoint emits an actor-bound v6 command identity without changing the ChatGPT command contract", () => {
   const command = buildEngineeringCommand(
     "claude.github.read_file",
     { path: "CLAUDE.md", ref: "main" },
@@ -281,7 +281,7 @@ test("Claude endpoint emits an actor-bound v5 command identity without changing 
   assert.notEqual(command.command_id, chatgptCommand.command_id);
   assert.equal(command.manifest_hash, CLAUDE_MCP_MANIFEST_HASH);
   assert.equal(command.identity_sha256, createHash("sha256").update(identityPayload).digest("hex"));
-  assert.equal(CLAUDE_MCP_MANIFEST_HASH, "96de78213a1a9e2c108a617973010917f85aa5c56ea80c199dec9cdadf8da88f");
+  assert.equal(CLAUDE_MCP_MANIFEST_HASH, "4cb026e06abff8907a8518feea0a25bb6d94a16437cc2b0f8fc22b17b1a5340d");
   assert.ok(CLAUDE_MCP_OPERATIONS.has("claude.friday.ui.act"));
   assert.ok(CLAUDE_MCP_OPERATIONS.has("claude.github.candidate.create"));
   assert.ok(CLAUDE_MCP_READ_ONLY_OPERATIONS.has("claude.github.read_file"));
