@@ -82,23 +82,41 @@ jobs:
               raise SystemExit("patch produced no changes")
           allow_workflows = os.environ["ALLOW_WORKFLOW_FILES"].lower() == "true"
           allowed_prefixes = (
-              "mobile/app/src/main/java/", "mobile/app/src/test/java/",
-              "mobile/app/src/androidTest/java/", "mobile/app/src/main/assets/friday/",
-              "services/friday-live-control-v2/src/", "services/friday-live-control-v2/test/",
-              "docs/", ".ralph/"
+              "mobile/app/src/main/java/", "mobile/app/src/main/res/",
+              "mobile/app/src/main/assets/friday/", "mobile/app/src/test/",
+              "mobile/app/src/androidTest/", "mobile/gradle/", "gradle/",
+              "buildSrc/", "services/friday-live-control-v2/", "scripts/",
+              "tools/", "docs/", ".ralph/"
           )
+          allowed_exact = {
+              "AndroidManifest.xml", "mobile/app/src/main/AndroidManifest.xml",
+              "mobile/app/build.gradle.kts", "mobile/build.gradle.kts",
+              "mobile/settings.gradle.kts", "build.gradle.kts",
+              "settings.gradle.kts", "gradle.properties", "mobile/gradle.properties",
+              "README.md", "CONTRIBUTING.md", "SECURITY.md", ".gitignore"
+          }
           forbidden = []
+          if len(names) > 50:
+              raise SystemExit("patch changes too many files (maximum 50)")
+          total_bytes = 0
           for name in names:
               p = pathlib.PurePosixPath(name)
-              if p.is_absolute() or ".." in p.parts or name.startswith(".git/"):
+              if p.is_absolute() or ".." in p.parts or name.startswith(".git/") or "\\" in name:
                   forbidden.append(name + " (unsafe path)")
-              if not name.startswith(allowed_prefixes) and not (
+              if name not in allowed_exact and not name.startswith(allowed_prefixes) and not (
                   allow_workflows and name.startswith(".github/workflows/")
               ):
-                  forbidden.append(name + " (path is outside the approved source/test/docs scope)")
-              if name == "local.properties" or name.endswith((".jks", ".keystore", ".p12", ".pem")):
+                  forbidden.append(name + " (path is outside the approved source/config/test/docs scope)")
+              lower_name = p.name.lower()
+              if name == "local.properties" or lower_name in {
+                  "google-services.json", "credentials.json", "service-account.json",
+                  ".npmrc", ".netrc", "id_rsa", "id_ed25519"
+              } or lower_name.startswith("firebase-adminsdk"):
                   forbidden.append(name + " (credential/signing material)")
-              if p.name.startswith(".env") or "secret" in p.name.lower():
+              if name.endswith((".jks", ".keystore", ".p12", ".pem", ".p8",
+                                ".mobileprovision", ".provisionprofile")):
+                  forbidden.append(name + " (credential/signing material)")
+              if lower_name.startswith(".env") or "secret" in lower_name or "credential" in lower_name:
                   forbidden.append(name + " (possible secret material)")
           index_entries = subprocess.check_output(["git", "ls-files", "-s", "-z"]).decode().split("\0")
           for entry in index_entries:
@@ -106,8 +124,17 @@ jobs:
                   continue
               metadata, indexed_path = entry.split("\t", 1)
               mode = metadata.split(" ", 1)[0]
-              if indexed_path in names and mode not in {"100644", "100755"}:
+              if indexed_path not in names:
+                  continue
+              if mode not in {"100644", "100755"}:
                   forbidden.append(indexed_path + " (only regular files are allowed; symlinks/submodules are blocked)")
+                  continue
+              blob = subprocess.check_output(["git", "show", ":" + indexed_path])
+              total_bytes += len(blob)
+              if len(blob) > 1024 * 1024 or b"\0" in blob:
+                  forbidden.append(indexed_path + " (binary or over-1-MiB files are not accepted)")
+          if total_bytes > 5 * 1024 * 1024:
+              forbidden.append("staged files exceed the 5 MiB total limit")
           if forbidden:
               raise SystemExit("patch touches forbidden paths: " + ", ".join(sorted(set(forbidden))))
           print("Validated changed paths:")
