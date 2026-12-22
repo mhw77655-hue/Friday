@@ -87,6 +87,10 @@ class BusinessLedgerDatabaseInstrumentedTest {
         assertEquals("OPENED_IN_EXTERNAL_APP", restarted.listMessageDrafts().first().status)
         assertEquals("CONFIRMED_BY_OWNER", restarted.listPayments().first().status)
         assertEquals(1, restarted.listSiteContentDrafts().count { it.id == siteDraftId })
+        val storedMediaPath = restarted.listInbox().first { it.id == imageId }.mediaPath!!
+        assertTrue(restarted.deleteInboxItem(imageId))
+        assertTrue(restarted.listSiteContentDrafts().isEmpty())
+        assertFalse(File(storedMediaPath).exists())
         restarted.close()
     }
 
