@@ -23,21 +23,32 @@ const claudeCommand = (operation, args = {}) => buildEngineeringCommand(
 
 test("Claude companion operations use the independently versioned v4 manifest", () => {
   assert.equal(CLAUDE_COMPANION_MANIFEST_HASH, "f09c7e777a5147403fcad87f8889c28173655f8970218dd18d70da01cca3d2a3");
-  assert.equal(CLAUDE_COMPANION_OPERATIONS.size, 9);
+  assert.equal(CLAUDE_COMPANION_OPERATIONS.size, 13);
+  console.log("CLAUDE_COMPANION_MANIFEST_HASH", CLAUDE_COMPANION_MANIFEST_HASH);
+  console.log("CLAUDE_MCP_MANIFEST_HASH", CLAUDE_MCP_MANIFEST_HASH);
   for (const operation of CLAUDE_COMPANION_OPERATIONS) {
     const args = operation === "claude.obsidian.read" ? { path: "Notes/test.md" } :
       operation === "claude.skills.read" ? { skill_id: "0123456789abcdef01234567" } :
-      operation === "claude.skills.import" ? { repository_url: "https://github.com/owner/repo" } :
+      operation === "claude.skills.import" || operation === "claude.skills.bundle.import"
+        ? { repository_url: "https://github.com/owner/repo" } :
+      operation === "claude.skills.bundle.list_files" ? { bundle_id: "0123456789abcdef01234567" } :
+      operation === "claude.skills.bundle.read_file"
+        ? { bundle_id: "0123456789abcdef01234567", path: "scripts/check.py" } :
+      operation === "claude.skills.bundle.export"
+        ? { bundle_id: "0123456789abcdef01234567", cursor: 0 } :
       operation === "claude.obsidian.search" ? { query: "Friday" } :
       operation === "claude.obsidian.create" || operation === "claude.obsidian.update"
         ? { path: "Notes/test.md", content: "hello" } : {};
     assert.equal(command(operation, args).manifest_hash, CLAUDE_COMPANION_MANIFEST_HASH);
   }
   for (const operation of ["claude.obsidian.status", "claude.obsidian.list", "claude.obsidian.search",
-    "claude.obsidian.read", "claude.skills.list", "claude.skills.read"]) {
+    "claude.obsidian.read", "claude.skills.list", "claude.skills.read",
+    "claude.skills.bundle.list_files", "claude.skills.bundle.read_file",
+    "claude.skills.bundle.export"]) {
     assert.ok(CLAUDE_COMPANION_READ_ONLY_OPERATIONS.has(operation));
   }
-  for (const operation of ["claude.obsidian.create", "claude.obsidian.update", "claude.skills.import"]) {
+  for (const operation of ["claude.obsidian.create", "claude.obsidian.update", "claude.skills.import",
+    "claude.skills.bundle.import"]) {
     assert.ok(!CLAUDE_COMPANION_READ_ONLY_OPERATIONS.has(operation));
   }
 });
@@ -72,6 +83,31 @@ test("accepts repository, folder and single-file GitHub skill URLs", () => {
   ]) {
     assert.equal(command("claude.skills.import", { repository_url }).manifest_hash,
       CLAUDE_COMPANION_MANIFEST_HASH, repository_url);
+  }
+});
+
+test("Claude full skill bundles expose bounded typed list/read/export operations", () => {
+  const id = "0123456789abcdef01234567";
+  assert.equal(command("claude.skills.bundle.import", {
+    repository_url: "https://github.com/anthropics/skills/tree/main/skills/pdf"
+  }).manifest_hash, CLAUDE_COMPANION_MANIFEST_HASH);
+  assert.equal(command("claude.skills.bundle.list_files", { bundle_id: id }).manifest_hash,
+    CLAUDE_COMPANION_MANIFEST_HASH);
+  assert.equal(command("claude.skills.bundle.read_file", {
+    bundle_id: id, path: "references/guide.md"
+  }).manifest_hash, CLAUDE_COMPANION_MANIFEST_HASH);
+  assert.equal(command("claude.skills.bundle.export", { bundle_id: id, cursor: 0 }).manifest_hash,
+    CLAUDE_COMPANION_MANIFEST_HASH);
+  for (const invalid of [
+    ["claude.skills.bundle.import", { repository_url: "https://github.com/owner/repo/blob/main/SKILL.md" }],
+    ["claude.skills.bundle.list_files", { bundle_id: "../bad" }],
+    ["claude.skills.bundle.read_file", { bundle_id: id, path: "../outside.md" }],
+    ["claude.skills.bundle.read_file", { bundle_id: id, path: ".env" }],
+    ["claude.skills.bundle.read_file", { bundle_id: id, path: "references/client-secret.txt" }],
+    ["claude.skills.bundle.export", { bundle_id: id, cursor: -1 }],
+    ["claude.skills.bundle.export", { bundle_id: id, cursor: 65 }]
+  ]) {
+    assert.throws(() => command(invalid[0], invalid[1]), /arguments_invalid/);
   }
 });
 
