@@ -243,6 +243,9 @@ fun BusinessWorkspaceScreen() {
                             } else {
                                 item.leadId?.let { id -> Text("Linked to: ${leads.firstOrNull { it.id == id }?.name ?: "customer"}", style = FridayType.Technical) }
                             }
+                            TextButton(onClick = {
+                                runTask { withContext(Dispatchers.IO) { database.deleteInboxItem(item.id) } }
+                            }) { Text("Delete this inbox item") }
                             if (item.kind == "IMAGE" && sites.isNotEmpty()) {
                                 Text("Create a site-content draft (publishing stays manual):", style = FridayType.Technical)
                                 sites.filter { item.leadId == null || it.leadId == item.leadId }.forEach { site ->
