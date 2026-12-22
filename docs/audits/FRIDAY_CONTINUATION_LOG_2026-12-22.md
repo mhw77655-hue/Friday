@@ -180,3 +180,22 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 - Current head: `e7ffaab54d50a33a69b11ac3f9dbf7b3cce4bef6`.
 - Run [#50928680651](https://github.com/mhw77655-hue/Friday/actions/runs/50928680651): source audit, runtime preparation and all six JVM shards passed.
 - Disposable Android phone-twin instrumentation is still running; debug APK job is queued. No final CI conclusion, signed candidate, physical phone install or device-side storage report yet.
+
+## Step 20 — Rebase the brain candidate without overwriting Claude work
+
+- The original PR #523 branch diverged from current main by 254 commits ahead / 116 behind and had three overlapping files.
+- Compared current-main changes since PR #523's merge base against the PR's 45-file diff. Only three files overlapped: the canonical delivery plan, its APK-bundled mirror, and `FridayEngineeringCommandBridge.kt`.
+- Applied the PR's exact hunks to the current-main versions of those three files; copied the 42 non-overlapping PR blobs unchanged. Verified the merged bridge retains Claude and model operations.
+- Created new branch `work/brain-demand-paged-dense-weights-rebased` directly on current main and opened draft PR #542. The new branch is one commit ahead, zero behind, with 45 changed files.
+- PR #542 exact-head run [#50929794689](https://github.com/mhw77655-hue/Friday/actions/runs/50929794689) is in progress; all six JVM shards have passed, while whole-repo source audit and AArch64/OmniRoute runtime preparation remain in progress.
+- Original PR #523 remains draft and unmerged; its body now states the exact compile failure, source repair and branch divergence.
+
+## Step 21 — Confirm the native conversion gap in the production path
+
+- `GgufToAsmbinConverter` is bounded-memory: it writes one Q8_0 row at a time, writes F32 norm vectors and tokenizer data, hashes the finished file, then atomically promotes it.
+- Native worker patch permits mmap only when `ME_FMT=MF_ASMBIN`, `ME_TYPE=Q8_0`, no repack/group mask, contiguous segment layout and exact byte equality. Raw GGUF Q8_0 is explicitly rejected for mmap; Q4_K stays anonymous until conversion.
+- The converter's native header is version 2, 128 bytes, 64-byte aligned, and includes tensor offsets/strides, tokenizer offsets and total file size.
+- Critical gap: `ResidentModelBootstrapWorker` still verifies the raw GGUF and calls `ModelManager.request` without a native artifact path. `NanoAwareAarch64AsmBackend` still inspects and passes the raw GGUF to the worker; it explicitly documents the install-time converter and SHA-256-verified artifact path are not shipped.
+- Thus the native mmap code and converter are not reachable from the real production model-load path. No file-backed memory credit is granted (the current `ModelWorkingSetEstimate` constructor requires zero file-backed bytes), which is fail-closed but yields no demand-paging memory benefit.
+- The branch pins Qwen3 0.6B Q8_0 at 639,446,688 bytes; the current phone has Q4_K_M at 396,704,416 bytes. Installing the Q8_0 source and retaining its converted artifact would add about 1.28 GB; this storage trade-off must be resolved before phone installation.
+- No model load was attempted. The phone's latest preflight reports 2,190 MB available against 2,507 MB required; shortfall 317 MB. Battery 12% charging, thermal normal.
