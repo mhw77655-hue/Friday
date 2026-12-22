@@ -5,8 +5,6 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -104,7 +102,9 @@ class BusinessLedgerDatabaseInstrumentedTest {
         val leadId = database.createLead("Safe customer")
         assertTrue(runCatching { database.createSite(leadId, "Bad site", "javascript:alert(1)") }.isFailure)
         assertTrue(runCatching { database.createPayment(leadId, -1) }.isFailure)
-        assertFalse(database.updateLead(leadId, "Safe customer", "", "", "ADMIN", ""))
+        assertTrue(runCatching {
+            database.updateLead(leadId, "Safe customer", "", "", "ADMIN", "")
+        }.isFailure)
         database.close()
     }
 }
