@@ -109,13 +109,13 @@ class BusinessLedgerDatabase(context: Context) :
     }
 
     override fun onCreate(db: SQLiteDatabase) {
-        SCHEMA.forEach(db::execSQL)
+        SCHEMA.forEach { statement -> db.execSQL(statement) }
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         db.beginTransaction()
         try {
-            if (oldVersion < 1) SCHEMA.forEach(db::execSQL)
+            if (oldVersion < 1) SCHEMA.forEach { statement -> db.execSQL(statement) }
             // Future schema changes must add forward-only ALTER TABLE migrations.
             db.setTransactionSuccessful()
         } finally {
