@@ -491,3 +491,14 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 - Removed the inaccurate `body_recorded=true` result marker.
 - Updated PR #548's description to state the actual security boundary: credential/signing file paths, symlinks, submodules, binaries and oversized content are rejected, but this is not a comprehensive scan for secrets embedded in ordinary source text. Code review remains mandatory.
 - Latest integrated head: `2b18bb9c759c0ee004b9d702aef809c0f8f99c9d`. Service workflow run #50979550136 passed; fresh Android build run #50979550282 was in progress at last check. Earlier run #50979163750 and parent-head run #50979481226 are not accepted as verification of the latest head.
+
+
+## Step 45 — Correct the patch workflow's GitHub permission boundary
+
+- Checked GitHub's current REST documentation: `POST /repos/{owner}/{repo}/actions/workflows/{workflow_id}/dispatches` requires fine-grained token repository permission `Actions: write`. GitHub's GITHUB_TOKEN permission model does not include a Workflows scope; GitHub's guidance/community documentation confirms a workflow-run GITHUB_TOKEN cannot push workflow-file changes, which require a user/app credential with Workflows permission. Sources: GitHub REST workflows docs and fine-grained permission matrix.
+- Found the initial patch workflow allowed `.github/workflows/**` when a boolean input was true, but its runner pushes with `GITHUB_TOKEN`. This could fail at the push boundary for workflow-file edits even though the user token could dispatch the workflow.
+- Narrowed the patch workflow to reject `.github/workflows/**` unconditionally. Direct workflow-file edits remain on the existing GitHub API candidate-write path, gated by the separate owner grant and the token's Workflows permission.
+- Removed the unsupported `allow_workflow_files` input from workflow YAML, Android client/operation, argument contracts and tests. Kept the high-impact workflow-level grant for patch dispatch and direct workflow edits.
+- Updated Claude Companion's token setup instructions: Actions: write is required for patch workflow dispatch; Workflows: write is required only for direct workflow-file edits. Updated the UI permission switch label to reflect both functions.
+- This avoids adding a new token secret to Railway or the workflow runner, preserving the existing encrypted-on-phone GitHub credential model.
+- Latest branch head after this correction: `d7eceef9a167dfda28aa7e8b4f7da6df8931cc44`. Fresh CI is required; previous head results are not accepted.
