@@ -27,11 +27,6 @@ on:
         description: Base64-encoded unified git patch (maximum decoded size 32 KiB).
         required: true
         type: string
-      allow_workflow_files:
-        description: Explicitly allow changes under .github/workflows/.
-        required: false
-        type: boolean
-        default: false
 
 permissions: {}
 
@@ -71,7 +66,6 @@ jobs:
         env:
           PATCH_BASE64: ${{ inputs.patch_base64 }}
           TARGET_BRANCH: ${{ inputs.target_branch }}
-          ALLOW_WORKFLOW_FILES: ${{ inputs.allow_workflow_files }}
           TASK_ID: ${{ inputs.task_id }}
           PR_TITLE: ${{ inputs.pull_request_title }}
           PR_BODY: ${{ inputs.pull_request_body }}
@@ -107,7 +101,6 @@ jobs:
           names = [n for n in names if n]
           if not names:
               raise SystemExit("patch produced no changes")
-          allow_workflows = os.environ["ALLOW_WORKFLOW_FILES"].lower() == "true"
           allowed_prefixes = (
               "mobile/app/src/main/java/", "mobile/app/src/main/res/",
               "mobile/app/src/main/cpp/", "mobile/app/src/main/jni/",
@@ -135,9 +128,7 @@ jobs:
               if p.is_absolute() or ".." in p.parts or name.startswith(".git/") or "\\" in name:
                   forbidden.append(name + " (unsafe path)")
               root_doc = len(p.parts) == 1 and p.suffix.lower() in {".md", ".txt"}
-              if name not in allowed_exact and not root_doc and not name.startswith(allowed_prefixes) and not (
-                  allow_workflows and name.startswith(".github/workflows/")
-              ):
+              if name not in allowed_exact and not root_doc and not name.startswith(allowed_prefixes):
                   forbidden.append(name + " (path is outside the approved source/config/test/docs scope)")
               lower_parts = [part.lower() for part in p.parts]
               lower_name = p.name.lower()
