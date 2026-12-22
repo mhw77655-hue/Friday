@@ -28,6 +28,13 @@ export const CLAUDE_COMPANION_READ_ONLY_OPERATIONS = new Set([
   "claude.skills.bundle.list_files", "claude.skills.bundle.read_file",
   "claude.skills.bundle.export"
 ]);
+
+export const CLAUDE_BUSINESS_OPERATIONS = new Set([
+  "claude.business.dashboard", "claude.business.leads.create", "claude.business.leads.update",
+  "claude.business.inbox.add_text", "claude.business.messages.draft",
+  "claude.business.followups.schedule", "claude.business.sites.content_draft"
+]);
+export const CLAUDE_BUSINESS_READ_ONLY_OPERATIONS = new Set(["claude.business.dashboard"]);
 export const ENGINEERING_OPERATIONS = new Set([
   ...ENGINEERING_V3_OPERATIONS, ...CLAUDE_COMPANION_OPERATIONS
 ]);
@@ -105,6 +112,39 @@ export const ENGINEERING_ARGUMENT_CONTRACTS_V4 = Object.freeze({
   ...ENGINEERING_ARGUMENT_CONTRACTS, ...CLAUDE_COMPANION_ARGUMENT_CONTRACTS
 });
 
+export const CLAUDE_BUSINESS_ARGUMENT_CONTRACTS = Object.freeze({
+  "claude.business.dashboard": Object.freeze({
+    required: Object.freeze([]), optional: Object.freeze(["limit"]),
+    limits: Object.freeze({ limit: Object.freeze([1, 50]) })
+  }),
+  "claude.business.leads.create": Object.freeze({
+    required: Object.freeze(["name"]), optional: Object.freeze(["phone", "email", "notes"]),
+    limits: Object.freeze({ name: 160, phone: 64, email: 254, notes: 8000 })
+  }),
+  "claude.business.leads.update": Object.freeze({
+    required: Object.freeze(["lead_id", "name", "stage"]),
+    optional: Object.freeze(["phone", "email", "notes"]),
+    limits: Object.freeze({ lead_id: Number.MAX_SAFE_INTEGER, name: 160, stage: 16, phone: 64, email: 254, notes: 8000 })
+  }),
+  "claude.business.inbox.add_text": Object.freeze({
+    required: Object.freeze(["text"]), optional: Object.freeze(["lead_id"]),
+    limits: Object.freeze({ text: 32768, lead_id: Number.MAX_SAFE_INTEGER })
+  }),
+  "claude.business.messages.draft": Object.freeze({
+    required: Object.freeze(["channel", "recipient", "body"]), optional: Object.freeze(["lead_id"]),
+    limits: Object.freeze({ channel: 16, recipient: 254, body: 8192, lead_id: Number.MAX_SAFE_INTEGER })
+  }),
+  "claude.business.followups.schedule": Object.freeze({
+    required: Object.freeze(["lead_id", "due_at_epoch_ms"]), optional: Object.freeze(["note"]),
+    limits: Object.freeze({ lead_id: Number.MAX_SAFE_INTEGER, due_at_epoch_ms: Number.MAX_SAFE_INTEGER, note: 1000 })
+  }),
+  "claude.business.sites.content_draft": Object.freeze({
+    required: Object.freeze(["site_id", "inbox_item_id"]), optional: Object.freeze(["caption"]),
+    limits: Object.freeze({ site_id: Number.MAX_SAFE_INTEGER, inbox_item_id: Number.MAX_SAFE_INTEGER, caption: 2000 })
+  })
+});
+
+
 export const CLAUDE_FRIDAY_OPERATION_MAP = Object.freeze({
   "claude.friday.tasks.list": "tasks.list",
   "claude.friday.models.status": "models.status",
@@ -141,10 +181,11 @@ export const CLAUDE_GITHUB_OPERATIONS = new Set([
 ]);
 
 export const CLAUDE_MCP_OPERATIONS = new Set([
-  ...CLAUDE_COMPANION_OPERATIONS, ...CLAUDE_FRIDAY_OPERATIONS, ...CLAUDE_GITHUB_OPERATIONS
+  ...CLAUDE_COMPANION_OPERATIONS, ...CLAUDE_BUSINESS_OPERATIONS,
+  ...CLAUDE_FRIDAY_OPERATIONS, ...CLAUDE_GITHUB_OPERATIONS
 ]);
 export const CLAUDE_MCP_READ_ONLY_OPERATIONS = new Set([
-  ...CLAUDE_COMPANION_READ_ONLY_OPERATIONS,
+  ...CLAUDE_COMPANION_READ_ONLY_OPERATIONS, ...CLAUDE_BUSINESS_READ_ONLY_OPERATIONS,
   "claude.friday.tasks.list", "claude.friday.models.status", "claude.friday.runtime.status",
   "claude.friday.diagnostics.status", "claude.friday.diagnostics.failures",
   "claude.friday.diagnostics.process_exits",
@@ -221,6 +262,7 @@ const CLAUDE_GITHUB_ARGUMENT_CONTRACTS = Object.freeze({
 });
 export const CLAUDE_MCP_ARGUMENT_CONTRACTS = Object.freeze({
   ...CLAUDE_COMPANION_ARGUMENT_CONTRACTS,
+  ...CLAUDE_BUSINESS_ARGUMENT_CONTRACTS,
   ...CLAUDE_FRIDAY_ARGUMENT_CONTRACTS,
   ...CLAUDE_GITHUB_ARGUMENT_CONTRACTS
 });
@@ -249,12 +291,12 @@ export const CLAUDE_COMPANION_MANIFEST_HASH = createHash("sha256")
   .digest("hex");
 
 const claudeMcpManifestPayload = JSON.stringify({
-  manifest_version: 5,
+  manifest_version: 6,
   command_schema: "friday-engineering-command-v2",
   parent_manifest_hash: CLAUDE_COMPANION_MANIFEST_HASH,
   operations: [...CLAUDE_MCP_OPERATIONS].sort(),
   read_only: [...CLAUDE_MCP_READ_ONLY_OPERATIONS].sort(),
-  argument_contract_version: "claude_mcp_arguments_v3"
+  argument_contract_version: "claude_mcp_arguments_v4"
 });
 export const CLAUDE_MCP_MANIFEST_HASH = createHash("sha256")
   .update(claudeMcpManifestPayload)
@@ -410,6 +452,64 @@ function safeRepositoryPath(value) {
     part.length > 0 && part.length <= 120 && part !== "." && part !== ".." &&
     [...part].every(character => character.charCodeAt(0) >= 0x20 && character !== ":")
   );
+}
+
+function validateClaudeBusinessArguments(operation, args, argumentKeys) {
+  const contract = CLAUDE_BUSINESS_ARGUMENT_CONTRACTS[operation];
+  const allowed = [...contract.required, ...contract.optional];
+  if (contract.required.some(key => !Object.hasOwn(args, key)) ||
+      argumentKeys.some(key => !allowed.includes(key))) {
+    throw new Error("engineering_command_arguments_invalid");
+  }
+  const text = (key, maximum, required = false) => {
+    if (!Object.hasOwn(args, key)) return;
+    if (typeof args[key] !== "string" || Buffer.byteLength(args[key], "utf8") > maximum ||
+        (required && args[key].trim().length === 0)) {
+      throw new Error("engineering_command_arguments_invalid");
+    }
+  };
+  const positiveInteger = key => {
+    if (!Number.isSafeInteger(args[key]) || args[key] < 1) {
+      throw new Error("engineering_command_arguments_invalid");
+    }
+  };
+  switch (operation) {
+    case "claude.business.dashboard":
+      if (Object.hasOwn(args, "limit") &&
+          (!Number.isSafeInteger(args.limit) || args.limit < 1 || args.limit > 50)) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+      break;
+    case "claude.business.leads.create":
+      text("name", 160, true); text("phone", 64); text("email", 254); text("notes", 8000);
+      break;
+    case "claude.business.leads.update":
+      positiveInteger("lead_id"); text("name", 160, true); text("stage", 16, true);
+      text("phone", 64); text("email", 254); text("notes", 8000);
+      if (!["LEAD", "CONTACTED", "PROPOSAL", "CUSTOMER", "PAUSED", "CLOSED"].includes(args.stage)) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+      break;
+    case "claude.business.inbox.add_text":
+      text("text", 32768, true);
+      if (Object.hasOwn(args, "lead_id")) positiveInteger("lead_id");
+      break;
+    case "claude.business.messages.draft":
+      text("channel", 16, true); text("recipient", 254, true); text("body", 8192, true);
+      if (!["WHATSAPP", "SMS", "EMAIL"].includes(args.channel)) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+      if (Object.hasOwn(args, "lead_id")) positiveInteger("lead_id");
+      break;
+    case "claude.business.followups.schedule":
+      positiveInteger("lead_id"); positiveInteger("due_at_epoch_ms"); text("note", 1000);
+      break;
+    case "claude.business.sites.content_draft":
+      positiveInteger("site_id"); positiveInteger("inbox_item_id"); text("caption", 2000);
+      break;
+    default:
+      throw new Error("engineering_operation_not_allowlisted");
+  }
 }
 
 function validateClaudeGitHubArguments(operation, args, argumentKeys) {
@@ -640,6 +740,8 @@ export function buildEngineeringCommand(
   const validationOperation = CLAUDE_FRIDAY_OPERATION_MAP[operation] || operation;
   if (CLAUDE_COMPANION_OPERATIONS.has(operation)) {
     validateClaudeCompanionArguments(operation, args, argumentKeys);
+  } else if (CLAUDE_BUSINESS_OPERATIONS.has(operation)) {
+    validateClaudeBusinessArguments(operation, args, argumentKeys);
   } else if (CLAUDE_GITHUB_OPERATIONS.has(operation)) {
     validateClaudeGitHubArguments(operation, args, argumentKeys);
   }
