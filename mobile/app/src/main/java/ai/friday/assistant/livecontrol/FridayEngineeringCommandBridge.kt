@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.AtomicFile
 import ai.friday.assistant.BuildConfig
 import ai.friday.assistant.claude.ClaudeCompanionOperations
+import ai.friday.assistant.claude.ClaudeBusinessOperations
 import ai.friday.assistant.claude.ClaudeCompanionStore
 import ai.friday.assistant.claude.ClaudeGitHubOperations
 import ai.friday.assistant.diagnostics.ProcessExitDiagnostics
@@ -357,7 +358,8 @@ internal object FridayEngineeringCommandBridge {
         "claude.skills.read",
         "claude.skills.bundle.list_files",
         "claude.skills.bundle.read_file",
-        "claude.skills.bundle.export"
+        "claude.skills.bundle.export",
+        "claude.business.dashboard"
     )
 
     private suspend fun execute(context: Context, commandId: String, bytes: ByteArray): JSONObject {
@@ -410,6 +412,9 @@ internal object FridayEngineeringCommandBridge {
             }
             if (operation.startsWith("claude.github.")) {
                 return ClaudeGitHubOperations.execute(context, operation, args)
+            }
+            if (operation.startsWith("claude.business.")) {
+                return ClaudeBusinessOperations.execute(context, operation, args)
             }
         } else if (requiresStandingEngineeringAuthorization(operation)) {
             require(FridayLiveControlStore(context).isEngineeringControlEnabled()) {
@@ -1952,6 +1957,7 @@ internal object FridayEngineeringCommandBridge {
     private const val ENGINEERING_MANIFEST_V3_HASH = "391a33664e45e65ba6112412c8df60a2ccd513ce72c51b03ab0d87b2aee9322d"
     internal const val CLAUDE_COMPANION_MANIFEST_V4_HASH = "663441ad0c7635523dadcc41ec64404e8ee0c9fc3e73c3ea21f19e5c3ecef1c0"
     internal const val CLAUDE_COMPANION_MANIFEST_V5_HASH = "96de78213a1a9e2c108a617973010917f85aa5c56ea80c199dec9cdadf8da88f"
+    internal const val CLAUDE_COMPANION_MANIFEST_V6_HASH = "4cb026e06abff8907a8518feea0a25bb6d94a16437cc2b0f8fc22b17b1a5340d"
     private const val MAX_COMMANDS_PER_CYCLE = 8
     private const val MAX_REQUEST_BYTES = 48 * 1024L
     private const val MAX_RESPONSE_BYTES = 64 * 1024
@@ -1985,6 +1991,9 @@ internal object FridayEngineeringCommandBridge {
         operation: String,
         args: JSONObject
     ): Boolean {
+        if (value == CLAUDE_COMPANION_MANIFEST_V6_HASH) {
+            return operation in CLAUDE_MCP_MANIFEST_V6_OPERATIONS
+        }
         if (value == CLAUDE_COMPANION_MANIFEST_V5_HASH) {
             return operation in CLAUDE_MCP_MANIFEST_V5_OPERATIONS
         }
@@ -2062,5 +2071,10 @@ internal object FridayEngineeringCommandBridge {
         "claude.github.issues.list", "claude.github.issues.read",
         "claude.github.pulls.list", "claude.github.pulls.read", "claude.github.actions.runs",
         "claude.github.actions.jobs", "claude.github.actions.logs", "claude.github.candidate.create"
+    )
+    private val CLAUDE_MCP_MANIFEST_V6_OPERATIONS = CLAUDE_MCP_MANIFEST_V5_OPERATIONS + setOf(
+        "claude.business.dashboard", "claude.business.leads.create", "claude.business.leads.update",
+        "claude.business.inbox.add_text", "claude.business.messages.draft",
+        "claude.business.followups.schedule", "claude.business.sites.content_draft"
     )
 }
