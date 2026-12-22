@@ -263,6 +263,14 @@ class BusinessLedgerDatabase(context: Context) :
         sha256: String,
         possiblePayment: Boolean
     ): Long {
+        val existingId = readableDatabase.rawQuery(
+            "SELECT id FROM inbox_items WHERE sha256 = ?", arrayOf(sha256)
+        ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else null }
+        if (existingId != null) return existingId
+        val currentCount = readableDatabase.rawQuery(
+            "SELECT COUNT(*) FROM inbox_items", null
+        ).use { cursor -> cursor.moveToFirst(); cursor.getInt(0) }
+        require(currentCount < MAX_INBOX_ITEMS) { "business_inbox_capacity_reached" }
         val values = ContentValues().apply {
             put("kind", kind)
             put("body", body)
@@ -524,6 +532,7 @@ class BusinessLedgerDatabase(context: Context) :
         const val MAX_INBOX_TEXT_BYTES = 32 * 1024
         const val MAX_NOTIFICATION_BYTES = 8 * 1024
         const val MAX_MESSAGE_BYTES = 8 * 1024
+        private const val MAX_INBOX_ITEMS = 5_000
         const val MAX_CAPTION_CHARS = 1_000
         private const val MAX_PAYMENT_MINOR = 9_000_000_000_000L
         private val LEAD_STAGES = setOf("LEAD", "CONTACTED", "PROPOSAL", "CUSTOMER", "PAUSED", "CLOSED")
