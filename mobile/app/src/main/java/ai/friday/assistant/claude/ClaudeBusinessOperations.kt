@@ -109,7 +109,7 @@ internal object ClaudeBusinessOperations {
                 val id = db.addInboxText(requiredString(args, "text", BusinessLedgerDatabase.MAX_INBOX_TEXT_BYTES), "claude_companion")
                 if (leadId != null) db.attachInboxToLead(id, leadId)
                 JSONObject().put("created", true).put("inbox_item_id", id)
-                    .put("status", "NEEDS_REVIEW").put("possible_payment", true)
+                    .put("status", "NEEDS_REVIEW")
                     .put("lead_id", leadId ?: JSONObject.NULL)
             }
             "claude.business.messages.draft" -> {
