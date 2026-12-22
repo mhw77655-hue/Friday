@@ -441,3 +441,11 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 - Copied the verified APK, metadata and matching checksum into the current working container as `/mnt/data/Friday-1.0.1587.apk`, `/mnt/data/Friday-1.0.1587-metadata.json`, and `/mnt/data/Friday-1.0.1587.sha256`; rechecked the APK SHA-256 after copying.
 - Fresh phone inspection before this candidate showed installed `1.0.1586`, versionCode `2586`, source `1ebd2dad`. Thus the candidate is a higher same-signature in-place update, but no install is claimed.
 - The connected Friday MCP tool surface has no package-install action, and the GitHub connector exposes no workflow-dispatch action. I cannot truthfully report a remote install or publish through the protected workflow. The signed APK is available for direct owner installation; post-install verification must then confirm versionCode 2587 and source identity.
+
+
+### Step 40a — Verify why automatic publication was correctly withheld
+
+- Read the exact signed-release job log. The one-time publication gate did not fail signature verification; it refused automatic publication because product/build inputs changed after approved recovery commit `b6645516120ec98d1562189546abaec57d320add`.
+- The gate listed `mobile/app/build.gradle.kts` and multiple Android instrumentation files as post-recovery changes. The workflow's comparison scope includes all `mobile/` paths, so this refusal is consistent with its conservative policy.
+- The workflow's manual `workflow_dispatch` input `publish_release` is owner-only and defaults false for physical-device acceptance. No workflow-dispatch action is exposed in the connected GitHub tools, so I did not bypass the guard by creating a release directly.
+- The APK remains a verified signed candidate for direct owner installation; it is not a published GitHub Release and does not yet contain the pending Claude/business PRs.
