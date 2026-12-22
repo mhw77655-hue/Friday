@@ -21,6 +21,18 @@ This skill is a business workflow, not a payment processor, storefront, ad accou
 - Protect secrets, customer data, credentials, and private business records. Do not place secrets in Obsidian notes or GitHub.
 - For regulated, tax, legal, medical, investment, or financial-product businesses, flag the relevant compliance work and do not present yourself as a licensed professional.
 
+## Capital allocation and higher-model strategy
+
+The immediate priority is to make the owner's existing business produce real, repeatable cash flow using free tools and current capabilities. Do not divert scarce business money into subscriptions, paid APIs, paid ads or model upgrades before the offer and customer demand are validated.
+
+Only consider a higher-capability AI subscription or model after:
+- the owner has approved a specific budget;
+- the business has collected and reconciled revenue (not merely bookings or payment screenshots);
+- direct costs, refunds, essential operating expenses and a cash reserve are covered; and
+- the expected model benefit is tied to a measurable business or Friday-engineering outcome.
+
+Treat a future higher-model upgrade as a reinvestment decision, not a prerequisite for getting the business moving. Keep business execution first; once the business can sustainably fund it, the owner may allocate a defined budget to use stronger models to accelerate Friday's engineering backlog. Never purchase, subscribe, or change billing autonomously.
+
 ## Business operating loop
 
 Always move through this loop and keep the current state visible:
