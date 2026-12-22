@@ -31,7 +31,8 @@ test("real CLAUDE MCP server initializes and lists tools over Streamable HTTP", 
     "friday_device_intelligence_scan",
     "friday_engineering_command",
     "friday_engineering_command_status",
-    "friday_inspection_snapshot"
+    "friday_inspection_snapshot",
+    "friday_connection_diagnostics"
   ]);
 });
 
