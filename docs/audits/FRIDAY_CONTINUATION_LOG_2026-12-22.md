@@ -278,3 +278,15 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 - New exact-commit Actions run [#50940631900](https://github.com/mhw77655-hue/Friday/actions/runs/50940631900) was observed `in_progress` at the time of this log update. Compilation, Kotlin/Python real-model parity, worker build, and full verification remain unverified until that run completes.
 - The prior run also showed the actual AArch64 worker golden command reached the real pinned Qwen3 test and reported matching llama.cpp top-1 with relative-spread error 0.013591271. That does not clear the Kotlin compile failure or establish app production integration.
 - PR #542 remains draft. PR #523 remains draft and unmerged. No APK release, model download, or phone install was performed.
+
+
+## Step 28 — Confirm the production bootstrap still does not consume .asmbin
+
+- Inspected the full current PR #542 `ResidentModelBootstrapWorker.doWork()`, `ModelPathResolver`, `OfflineModelLibrary`, and AArch64 backend source at branch `work/brain-demand-paged-dense-weights-rebased`.
+- Observed: bootstrap verifies the installed resident GGUF, calls `GgufInspector.inspect(modelFile)`, estimates the GGUF working set, then calls `manager.request(... modelId = "friday-resident:latest")`. It does not invoke `GgufToAsmbinConverter.convertQwen3Q8_0`, does not verify/select an .asmbin artifact, and does not pass a converted artifact path to the worker.
+- Observed: `ModelPathResolver` maps resident aliases to `Qwen3-0.6B-Q8_0.gguf`; no native artifact selection is visible in that resolver.
+- Consequence: QEMU worker golden and Kotlin/Python conversion parity alone cannot make the production Android path use converted weights. This is a separate integration blocker.
+- No speculative production wiring was committed in this step: the inspected API boundary does not yet establish the complete native artifact metadata/loader contract, and wiring it without that contract risks an unusable model path or incorrect memory accounting.
+- PR #542's repaired-head workflow [#50940649681](https://github.com/mhw77655-hue/Friday/actions/runs/50940649681) was still in progress when checked: source audit, six JVM shards, instrumented emulator and debug APK jobs had not completed. Runtime preparation had passed. No final CI conclusion is claimed.
+- The earlier attempted workflow run [#50940631900](https://github.com/mhw77655-hue/Friday/actions/runs/50940631900) was cancelled; it is not evidence of a pass or fail.
+- No merge, signed release, APK install, model deletion, or phone-side change was performed.
