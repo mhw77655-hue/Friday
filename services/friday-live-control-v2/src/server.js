@@ -196,13 +196,15 @@ function oauthChallenge({
   return "Bearer " + parameters.join(", ");
 }
 
-function logOwnerRejection(reasonCode, claims) {
+function logOwnerRejection(reasonCode, claims, resource) {
   const diagnostic = ownerRejectionDiagnostic(reasonCode, claims);
-  recordClaudeMcpDiagnostic({
-    stage: "authorization",
-    status: reasonCode === "owner_access_denied" ? 403 : 401,
-    ...diagnostic
-  });
+  if (resource === `https://${PUBLIC_HOST}/claude/mcp`) {
+    recordClaudeMcpDiagnostic({
+      stage: "authorization",
+      status: reasonCode === "owner_access_denied" ? 403 : 401,
+      ...diagnostic
+    });
+  }
   console.warn("[ownerOnly] OAuth request rejected " + JSON.stringify(diagnostic));
 }
 
@@ -214,7 +216,7 @@ async function ownerOnly(request, response, {
 } = {}) {
   const token = bearerToken(request);
   if (!token || !supabase) {
-    logOwnerRejection(!token ? "token_missing" : "supabase_client_unavailable", null);
+    logOwnerRejection(!token ? "token_missing" : "supabase_client_unavailable", null, resource);
     if (challenge) response.setHeader("www-authenticate", oauthChallenge({ resourceMetadataPath }));
     sendJson(response, 401, { error: "oauth_required" });
     return null;
@@ -222,7 +224,7 @@ async function ownerOnly(request, response, {
   const { data, error } = await supabase.auth.getClaims(token);
   const claims = data?.claims;
   if (error || !claims) {
-    logOwnerRejection("token_verification_failed", claims);
+    logOwnerRejection("token_verification_failed", claims, resource);
     if (challenge) response.setHeader("www-authenticate", oauthChallenge({ invalid: true, resourceMetadataPath }));
     sendJson(response, 401, { error: "invalid_access_token" });
     return null;
