@@ -482,3 +482,10 @@ This section supersedes earlier statements in this ledger that there was no sign
 - One latest POST at 04:33 UTC returned 400. Since ownerOnly returns only 401/403, this 400 occurred after owner authorization; it may be pre-transport invalid JSON or an MCP transport 400. Exact stage is unknown until new diagnostics deploy.
 - Railway lists `FRIDAY_OWNER_EMAIL` as configured but redacts its value to this OAuth-connected tool. Exact comparison with the consent email is not verified.
 - PR #548 latest diagnostic code is draft and CI pending; no new service deployment or Claude tool-list acceptance yet.
+
+
+### Additional discovered integration gap
+
+- The merged Business Workspace database exposes leads, sites, inbox, message drafts, payments, follow-ups and site-content drafts locally.
+- The live Claude operation allowlist contains no `claude.business.*` operations. Claude therefore cannot yet read/write the Business Workspace through MCP. This is a separate next objective after the patch-workflow PR and signed Android release.
+- Plan: add explicit business-read and business-write grants; expose bounded sanitized reads (never raw media paths); gate record/draft mutations; keep actual message sending, payment movement and website publishing behind separate explicit actions.
