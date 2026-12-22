@@ -120,7 +120,7 @@ internal object ClaudeGitHubOperations {
                     if (args.has("patch_base64")) {
                         val allowed = setOf(
                             "task_id", "title", "body", "base_ref", "target_branch",
-                            "patch_base64", "allow_workflow_files"
+                            "patch_base64"
                         )
                         require(args.keys().asSequence().all { it in allowed }) {
                             "command_argument_keys_invalid"
@@ -136,9 +136,6 @@ internal object ClaudeGitHubOperations {
                             title.isNotBlank() && title.length <= 160 &&
                             body.isNotBlank() && body.length <= 8_000) {
                             "github_patch_task_metadata_invalid"
-                        }
-                        require(!args.has("allow_workflow_files") || args.opt("allow_workflow_files") is Boolean) {
-                            "github_patch_workflow_consent_invalid"
                         }
                         val baseRef = args.optString("base_ref")
                         val targetBranch = args.optString("target_branch")
@@ -163,8 +160,7 @@ internal object ClaudeGitHubOperations {
                             body = body,
                             baseRef = baseRef,
                             targetBranch = targetBranch,
-                            patchBase64 = patchBase64,
-                            allowWorkflowFiles = args.optBoolean("allow_workflow_files", false)
+                            patchBase64 = patchBase64
                         )
                     } else {
                         val allowed = setOf(
