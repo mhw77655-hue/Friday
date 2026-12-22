@@ -103,7 +103,9 @@ internal object ClaudeCompanionPolicy {
             "claude.obsidian.status", "claude.skills.list", "claude.skills.read" -> true
             "claude.obsidian.list", "claude.obsidian.search", "claude.obsidian.read" -> grants.obsidianRead
             "claude.obsidian.create", "claude.obsidian.update" -> grants.obsidianWrite
-            "claude.skills.import" -> grants.skillImport
+            "claude.skills.import", "claude.skills.bundle.import" -> grants.skillImport
+            "claude.skills.bundle.list_files", "claude.skills.bundle.read_file",
+            "claude.skills.bundle.export" -> true
             "claude.github.status", "claude.github.tree", "claude.github.read_file",
             "claude.github.read_commit", "claude.github.inventory",
             "claude.github.issues.list", "claude.github.issues.read",
@@ -655,7 +657,10 @@ internal object ClaudeCompanionOperations {
                 "claude.skills.list" -> {
                     requireEnabled(context)
                     requireOnlyKeys(args, emptySet())
-                    ClaudeSkillLibrary(context).listInstalled()
+                    val legacy = ClaudeSkillLibrary(context).listInstalled()
+                    val bundles = ClaudeSkillBundleLibrary(context).listInstalled()
+                    legacy.put("bundle_count", bundles.optInt("count"))
+                        .put("bundles", bundles.optJSONArray("bundles") ?: JSONArray())
                 }
                 "claude.skills.read" -> {
                     requireEnabled(context)
@@ -668,6 +673,38 @@ internal object ClaudeCompanionOperations {
                     require(store.isSkillImportEnabled()) { "skill_import_consent_required" }
                     requireOnlyKeys(args, setOf("repository_url"))
                     ClaudeSkillLibrary(context).importFromGitHub(requiredString(args, "repository_url", 500))
+                }
+                "claude.skills.bundle.import" -> {
+                    val store = ClaudeCompanionStore(context)
+                    require(store.isEnabled()) { "claude_companion_disabled" }
+                    require(store.isSkillImportEnabled()) { "skill_import_consent_required" }
+                    requireOnlyKeys(args, setOf("repository_url"))
+                    ClaudeSkillBundleLibrary(context).importFromGitHub(
+                        requiredString(args, "repository_url", 500)
+                    )
+                }
+                "claude.skills.bundle.list_files" -> {
+                    requireEnabled(context)
+                    requireOnlyKeys(args, setOf("bundle_id"))
+                    ClaudeSkillBundleLibrary(context).listFiles(
+                        requiredString(args, "bundle_id", 24)
+                    )
+                }
+                "claude.skills.bundle.read_file" -> {
+                    requireEnabled(context)
+                    requireOnlyKeys(args, setOf("bundle_id", "path"))
+                    ClaudeSkillBundleLibrary(context).readFile(
+                        requiredString(args, "bundle_id", 24),
+                        requiredString(args, "path", 400)
+                    )
+                }
+                "claude.skills.bundle.export" -> {
+                    requireEnabled(context)
+                    requireOnlyKeys(args, setOf("bundle_id", "cursor"))
+                    ClaudeSkillBundleLibrary(context).exportNext(
+                        requiredString(args, "bundle_id", 24),
+                        optionalInt(args, "cursor", 0, 0, 64)
+                    )
                 }
                 else -> throw IllegalArgumentException("claude_operation_not_supported")
             }
