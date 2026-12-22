@@ -588,3 +588,11 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 - The current `claude.*` operation allowlist contains no `claude.business.*` operations. Therefore PR #547 delivers the local Business Workspace UI/database, but Claude cannot yet read or modify that ledger through its MCP engineering command.
 - This is a real integration gap, not a failing test. Do not claim the Business Workspace is already accessible to Claude.
 - Next objective after PR #548 and the signed Android release: add explicit business-read and business-write grants, expose bounded/sanitized read operations (never raw private media paths), and add owner-gated record/draft operations. Actual WhatsApp sending, payment movement and website publishing remain out of scope without separate explicit action gates.
+
+
+### Step 51a — Verification update
+
+- The stale main-base guard fix was committed as `246f33573fe76f0137aa97aaf019a3a56303db14`.
+- Service CI run #50982144373 completed SUCCESS for that exact head, including the previously failing owner-reviewed patch dispatch contract test.
+- Android build run #50982144366 is still in progress: six JVM shards, whole-repository source audit and embedded runtime preparation were running with no failures reported at last poll.
+- The separate mainline build for merged PRs #546/#547, run #50978916094, has all six JVM shards, source audit, runtime preparation, aggregate JVM evidence and debug APK complete successfully; disposable Android emulator boot/instrumentation remains in progress.
