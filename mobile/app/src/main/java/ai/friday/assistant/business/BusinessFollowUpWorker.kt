@@ -24,25 +24,28 @@ class BusinessFollowUpWorker(
     parameters: WorkerParameters
 ) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result {
-        val due = runCatching { BusinessLedgerDatabase(applicationContext).dueFollowUps() }
-            .getOrElse { return Result.retry() }
+        val due = runCatching {
+            val database = BusinessLedgerDatabase(applicationContext)
+            try { database.dueFollowUps() } finally { database.close() }
+        }.getOrElse { return Result.retry() }
         if (due.isEmpty()) return Result.success()
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(applicationContext, Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED) {
             return Result.success()
         }
+        if (!NotificationManagerCompat.from(applicationContext).areNotificationsEnabled()) return Result.success()
         createChannel()
         val names = due.take(3).joinToString(", ") { it.leadName }.take(180)
         val intent = Intent(applicationContext, MainActivity::class.java)
             .putExtra(EXTRA_OPEN_BUSINESS, true)
-            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         val pending = PendingIntent.getActivity(
             applicationContext, 7311, intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
-            .setSmallIcon(ai.friday.assistant.R.drawable.ic_stat_friday)
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle("${due.size} business follow-up(s) due")
             .setContentText(names.ifBlank { "Open Friday Business Workspace to review." })
             .setStyle(NotificationCompat.BigTextStyle().bigText(names))
@@ -50,7 +53,7 @@ class BusinessFollowUpWorker(
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .build()
-        NotificationManagerCompat.from(applicationContext).notify(NOTIFICATION_ID, notification)
+        runCatching { NotificationManagerCompat.from(applicationContext).notify(NOTIFICATION_ID, notification) }
         return Result.success()
     }
 
