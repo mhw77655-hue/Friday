@@ -79,6 +79,15 @@ If the owner has enabled Claude Companion and the Obsidian read/write grants, us
 
 Read existing notes before creating them. Update rather than duplicate. If Obsidian access is unavailable or disabled, provide ready-to-save Markdown and clearly say it was not persisted.
 
+## Reference playbooks
+
+Read the relevant bundled reference before making a material recommendation:
+- references/egypt-small-business-market-context.md — dated Egypt channel and payments context, with explicit survey limitations.
+- references/daily-business-operator-playbook.md — daily lead handling, offer, content and weekly operating loop.
+- references/metrics-and-unit-economics.md — funnel definitions, contribution, break-even and experiment scorecards.
+
+Do not present a general Egypt statistic as evidence about this owner's particular business. Validate the actual customer segment, locality, offer and channel first.
+
 ## Required response format for business work
 
 For each substantive business task, report:
