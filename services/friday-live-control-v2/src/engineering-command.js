@@ -580,7 +580,7 @@ function validateClaudeGitHubArguments(operation, args, argumentKeys) {
         if (Object.hasOwn(args, "changes") || !Object.hasOwn(args, "base_ref") ||
             !Object.hasOwn(args, "target_branch") ||
             !/^[A-Za-z0-9._/-]{1,120}$/.test(args.base_ref) ||
-            args.base_ref === "main" || args.base_ref === "master" ||
+
             args.base_ref.split("/").some(part => !part || part === "." || part === "..") ||
             !/^claude-patch\/[a-z0-9][a-z0-9-]{2,50}$/.test(args.target_branch) ||
             args.base_ref === args.target_branch ||
