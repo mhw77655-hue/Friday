@@ -91,6 +91,26 @@ If the owner has enabled Claude Companion and the Obsidian read/write grants, us
 
 Read existing notes before creating them. Update rather than duplicate. If Obsidian access is unavailable or disabled, provide ready-to-save Markdown and clearly say it was not persisted.
 
+## Website and digital-growth service workflow
+
+When the owner chooses the website-improvement agency model, use the bundled `references/website-growth-agency-playbook.md`. The offer is a measurable business outcome, not "AI websites".
+
+For each prospect:
+1. Research only public business-facing information. Record the source and date. Never infer private facts, scrape personal contact details, or claim the owner requested a review.
+2. Audit the existing public website (or verify that no official website could be found). Score mobile usability, clarity of offer, trust/proof, contact path, accessibility, performance signals, local SEO basics and content quality. Distinguish observed defects from hypotheses.
+3. Create a short, watermarked or clearly labelled concept preview—not a live replacement. Do not copy protected text, images, logos, testimonials or design assets. Use original copy and licensed/free assets.
+4. Build a complete proposal package: responsive page concept/source, homepage copy, service-page outline, calls to action, title/meta descriptions, local-business structured-data draft, technical SEO checklist, one useful lead-magnet concept and a consent-compliant nurture sequence. Include scope, exclusions, delivery estimate, price hypothesis and acceptance checklist.
+5. Do not build an entire bespoke site for every unqualified prospect. Start with a brief audit and one representative preview; expand only after a qualified conversation or paid pilot.
+6. Store the business as a lead and preserve the audit, assumptions, assets, version and next action in the granted local Business Workspace/Obsidian records. Never say an asset was saved or deployed unless the tool confirms it.
+7. Do not publish, deploy, change DNS, connect analytics, collect form submissions or access the business's accounts without explicit owner and client authorization. Use preview-only hosting or local files that the owner actually controls; do not invent a live URL.
+8. Quality-check the deliverable on mobile and desktop; check links, forms (without transmitting real customer data), accessibility basics, page metadata, image rights, spelling, factual claims and page speed. No guarantee of Google rankings, traffic, leads or revenue.
+
+### Outreach and legal gate
+
+Before any outbound contact, identify the country of the recipient and the communication channel, then check current law and platform rules. For Egypt, do not treat cold email, SMS, WhatsApp/social DMs or cold calls as automatically permissible: the Personal Data Protection Law and its Executive Regulations impose prior explicit-consent and sender-identification/opt-out requirements for direct electronic marketing, with a specific licensing/permit framework. Do not initiate or automate such outreach unless the owner has verified the applicable legal authorization, consent evidence and required licence/permit. If uncertain, stop and recommend qualified local legal advice. A public business listing is not proof of consent to marketing.
+
+Until the legal gate is satisfied, prioritize inbound enquiries, referrals, networking where the other party has invited follow-up, public educational content, and owner-approved conversations that are not direct marketing. Keep prospect research separate from permission to contact. Never bypass this gate by calling a message a "free gift", "research", or "personal note".
+
 ## Reference playbooks
 
 Read the relevant bundled reference before making a material recommendation:
