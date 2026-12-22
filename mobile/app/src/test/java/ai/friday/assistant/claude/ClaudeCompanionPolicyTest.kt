@@ -135,6 +135,30 @@ class ClaudeCompanionPolicyTest {
     }
 
     @Test
+    fun ClaudeSkillBundleImportAndReadOperationsUseIndependentConsent() {
+        val master = ClaudeCompanionGrantSnapshot(enabled = true)
+        val bundleId = "0123456789abcdef01234567"
+        assertFalse(ClaudeCompanionPolicy.allows(
+            master, "claude.skills.bundle.import",
+            JSONObject().put("repository_url", "https://github.com/owner/repo/tree/main/skill")
+        ))
+        assertTrue(ClaudeCompanionPolicy.allows(
+            master.copy(skillImport = true), "claude.skills.bundle.import",
+            JSONObject().put("repository_url", "https://github.com/owner/repo/tree/main/skill")
+        ))
+        assertTrue(ClaudeCompanionPolicy.allows(
+            master, "claude.skills.bundle.list_files", JSONObject().put("bundle_id", bundleId)
+        ))
+        assertTrue(ClaudeCompanionPolicy.allows(
+            master, "claude.skills.bundle.read_file",
+            JSONObject().put("bundle_id", bundleId).put("path", "references/guide.md")
+        ))
+        assertTrue(ClaudeCompanionPolicy.allows(
+            master, "claude.skills.bundle.export", JSONObject().put("bundle_id", bundleId)
+        ))
+    }
+
+    @Test
     fun ClaudeWorkflowEditsRequireBothRepositoryWriteAndWorkflowSpecificConsent() {
         val candidateArgs = JSONObject()
             .put("allow_workflow_changes", true)
