@@ -55,10 +55,17 @@ class MainThreadLivenessMonitorInstrumentedTest {
             // rather than assuming the emulator scheduler runs within 160ms.
             val recoveryDeadline = SystemClock.elapsedRealtime() + 2_000L
             while (
-                surface.currentFailures.value.any {
-                    it.subsystem == MainThreadLivenessMonitor.SUBSYSTEM &&
-                        it.operation == MainThreadLivenessMonitor.OPERATION
-                } &&
+                (
+                    surface.currentFailures.value.any {
+                        it.subsystem == MainThreadLivenessMonitor.SUBSYSTEM &&
+                            it.operation == MainThreadLivenessMonitor.OPERATION
+                    } ||
+                    surface.recentRecoveryEvents.value.none {
+                        it.subsystem == MainThreadLivenessMonitor.SUBSYSTEM &&
+                            it.operation == MainThreadLivenessMonitor.OPERATION &&
+                            it.result == RecoveryResult.SUCCESS
+                    }
+                ) &&
                 SystemClock.elapsedRealtime() < recoveryDeadline
             ) {
                 Thread.sleep(20)
