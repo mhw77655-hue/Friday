@@ -71,7 +71,6 @@
             android:name=".business.BusinessShareIntakeActivity"
             android:exported="true"
             android:excludeFromRecents="true"
-            android:grantUriPermissions="true"
             android:label="Friday Business Inbox"
             android:theme="@android:style/Theme.Translucent.NoTitleBar">
             <intent-filter>
