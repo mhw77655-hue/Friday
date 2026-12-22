@@ -713,3 +713,10 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 
 - On latest PR #548 head `e2924db6567cf82c6fee1a6d74efd5703bce63e4`, Android build #50984531291 has all six JVM shards and aggregate JVM evidence SUCCESS.
 - Whole-repository source inventory/Kotlin audit and embedded OmniRoute runtime preparation remain in progress. Disposable emulator instrumentation has not started yet.
+
+
+### Step 49h — Verify the Supabase Claude-client discriminator actually matches stored values
+
+- Read the live token-hook function and checked the `auth.oauth_clients.redirect_uris` column type/value. It is `text`, and all three active Claude client records store the exact string `https://claude.ai/api/mcp/auth_callback`; the hook's exact equality comparison returns true for all three.
+- Therefore the hook's client-name + redirect-URI discriminator is not failing because of a JSON-array/text mismatch. It correctly recognizes the active Claude client registrations.
+- The hook also requires a non-empty string `claims.client_id`; the 38 successful MCP responses prove that condition was met for at least some issued tokens. The 78 invalid-token responses still require the new per-reason log to identify which claim/verification check fails.
