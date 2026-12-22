@@ -167,10 +167,13 @@ class BusinessLedgerDatabase(context: Context) :
         return writableDatabase.update("leads", values, "id = ?", arrayOf(leadId.toString())) == 1
     }
 
-    fun listLeads(): List<BusinessLead> = readableDatabase.rawQuery(
-        "SELECT id,name,phone,email,stage,notes,next_follow_up_at,created_at,updated_at FROM leads ORDER BY updated_at DESC",
-        null
-    ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.toLead()) } }
+    fun listLeads(limit: Int = 100): List<BusinessLead> {
+        require(limit in 1..200)
+        return readableDatabase.rawQuery(
+            "SELECT id,name,phone,email,stage,notes,next_follow_up_at,created_at,updated_at FROM leads ORDER BY updated_at DESC LIMIT ?",
+            arrayOf(limit.toString())
+        ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.toLead()) } }
+    }.use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.toLead()) } }
 
     fun getLead(leadId: Long): BusinessLead? = readableDatabase.rawQuery(
         "SELECT id,name,phone,email,stage,notes,next_follow_up_at,created_at,updated_at FROM leads WHERE id = ?",
@@ -197,10 +200,13 @@ class BusinessLedgerDatabase(context: Context) :
         })
     }
 
-    fun listSites(): List<BusinessSite> = readableDatabase.rawQuery(
-        "SELECT id,lead_id,title,url,platform,status,created_at,updated_at FROM sites ORDER BY updated_at DESC",
-        null
-    ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.toSite()) } }
+    fun listSites(limit: Int = 100): List<BusinessSite> {
+        require(limit in 1..200)
+        return readableDatabase.rawQuery(
+            "SELECT id,lead_id,title,url,platform,status,created_at,updated_at FROM sites ORDER BY updated_at DESC LIMIT ?",
+            arrayOf(limit.toString())
+        ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.toSite()) } }
+    }
 
     @Synchronized
     fun addInboxText(text: String, sourcePackage: String? = null): Long {
@@ -520,10 +526,13 @@ class BusinessLedgerDatabase(context: Context) :
         })
     }
 
-    fun listSiteContentDrafts(): List<BusinessSiteContentDraft> = readableDatabase.rawQuery(
-        "SELECT id,site_id,inbox_item_id,caption,status,created_at FROM site_content_drafts ORDER BY created_at DESC",
-        null
-    ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.toSiteContentDraft()) } }
+    fun listSiteContentDrafts(limit: Int = 100): List<BusinessSiteContentDraft> {
+        require(limit in 1..200)
+        return readableDatabase.rawQuery(
+            "SELECT id,site_id,inbox_item_id,caption,status,created_at FROM site_content_drafts ORDER BY created_at DESC LIMIT ?",
+            arrayOf(limit.toString())
+        ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.toSiteContentDraft()) } }
+    }
 
     private fun Cursor.toLead() = BusinessLead(
         getLong(0), getString(1), getString(2), getString(3), getString(4), getString(5),
