@@ -115,7 +115,7 @@ export const ENGINEERING_ARGUMENT_CONTRACTS_V4 = Object.freeze({
 export const CLAUDE_BUSINESS_ARGUMENT_CONTRACTS = Object.freeze({
   "claude.business.dashboard": Object.freeze({
     required: Object.freeze([]), optional: Object.freeze(["limit"]),
-    limits: Object.freeze({ limit: Object.freeze([1, 50]) })
+    limits: Object.freeze({ limit: Object.freeze([1, 20]) })
   }),
   "claude.business.leads.create": Object.freeze({
     required: Object.freeze(["name"]), optional: Object.freeze(["phone", "email", "notes"]),
@@ -476,7 +476,7 @@ function validateClaudeBusinessArguments(operation, args, argumentKeys) {
   switch (operation) {
     case "claude.business.dashboard":
       if (Object.hasOwn(args, "limit") &&
-          (!Number.isSafeInteger(args.limit) || args.limit < 1 || args.limit > 50)) {
+          (!Number.isSafeInteger(args.limit) || args.limit < 1 || args.limit > 20)) {
         throw new Error("engineering_command_arguments_invalid");
       }
       break;
