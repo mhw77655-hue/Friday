@@ -392,3 +392,15 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 - Added Android instrumentation tests for DB restart persistence, relational operations, payment review, explicit text-share intake/deduplication, notification consent and notification event deduplication.
 - Current branch head: `eb4a2968585185495e3d938da568959501c1ceee`. Latest CI [#50972326853](https://github.com/mhw77655-hue/Friday/actions/runs/50972326853) was queued at this log update. Older run #50972242616 was testing a prior head and is not accepted as verification.
 - PR #547 remains draft. No phone installation, real WhatsApp send, Vodafone Cash capture, CMS publish or physical-device verification is claimed.
+
+
+## Step 36 — Expand Claude's safe patch coverage to native/configuration and project knowledge files
+
+- Reviewed the patch workflow's path allowlist against the actual repository root inventory. The earlier list omitted native source, Android resources, project runtime/manifest code and several engineering documentation areas.
+- Expanded the approved scope to Android Java/Kotlin, resources, C++/JNI source, tests, Gradle/buildSrc, service code, scripts/tools, runtime, manifest, formal/governance/research/standards, builder requests, skills, docs, .ralph and root Markdown/text documentation.
+- Kept the Obsidian `vault/`, local Maven repository, prebuilt JNI libraries, binary archives and third-party vendor tree outside the patch surface. Imported Obsidian access remains through its dedicated tools.
+- Retained explicit workflow-file consent; no workflow can be changed unless the owner workflow-write grant is enabled and `allow_workflow_files=true` is passed.
+- Hardened staged-file validation: maximum 50 files, maximum 1 MiB per file, 5 MiB aggregate, regular Git blobs only, no NUL-containing binary blobs, no symlinks/submodules, no traversal/backslashes, and blocks for environment files, credentials, signing material and secret/credential path segments.
+- PR #543 current head: `c4fc65e2e62fa355b097e4500c03802955f41234`. Service test [#50972801605](https://github.com/mhw77655-hue/Friday/actions/runs/50972801605) passed; Android CI [#50972801601](https://github.com/mhw77655-hue/Friday/actions/runs/50972801601) was in progress.
+- PR #546 (skill bundles) Android CI [#50970973743](https://github.com/mhw77655-hue/Friday/actions/runs/50970973743) was still in progress after source audit and all six JVM shards passed.
+- PR #547 (Business Workspace) current head: `f5b3b330109552558d29c59c4721dab39ca72986`; latest CI [#50972674110](https://github.com/mhw77655-hue/Friday/actions/runs/50972674110) was in progress. No PR merged, no service deployment and no physical-phone installation is claimed.
