@@ -54,7 +54,7 @@ class GgufToAsmbinConverterGoldenTest {
             val referenceDigest = sha256(referenceFile)
             assertEquals(referenceDigest, converted.sha256)
             assertEquals(referenceDigest, sha256(output))
-            assertEquals(64, converted.sha256.length())
+            assertEquals(64, converted.sha256.length)
         } finally {
             directory.deleteRecursively()
         }
