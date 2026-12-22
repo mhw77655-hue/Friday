@@ -11,6 +11,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
+import java.security.MessageDigest
 
 @RunWith(AndroidJUnit4::class)
 class BusinessLedgerDatabaseInstrumentedTest {
@@ -19,6 +21,7 @@ class BusinessLedgerDatabaseInstrumentedTest {
     @Before
     fun setUp() {
         context.deleteDatabase("friday-business-ledger.db")
+        File(context.filesDir, "business-media").deleteRecursively()
     }
 
     @After
