@@ -707,3 +707,9 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 - Railway HTTP 421 host rejections: zero rows.
 - Supabase auth logs: zero events for the three active Claude OAuth clients. Two token-refresh events at 05:11:45 and 05:11:57 belonged to other OAuth clients, not Claude.
 - Therefore there was no new Claude connector traffic in the last hour. The previous 24-hour traffic and its 401/400 distribution remain the last observed Claude activity. PR #548 is not deployed yet, so its new diagnostics have not had a chance to capture a fresh Claude request.
+
+
+### Step 57c — Android CI progress
+
+- On latest PR #548 head `e2924db6567cf82c6fee1a6d74efd5703bce63e4`, Android build #50984531291 has all six JVM shards and aggregate JVM evidence SUCCESS.
+- Whole-repository source inventory/Kotlin audit and embedded OmniRoute runtime preparation remain in progress. Disposable emulator instrumentation has not started yet.
