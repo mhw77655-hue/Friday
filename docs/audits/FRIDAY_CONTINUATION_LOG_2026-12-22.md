@@ -342,3 +342,12 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 - PR #543 remains draft. Its earlier head passed CI run #50959764047. The latest workflow hardening at head `8efd9a84c2883ec55119f2f8555ea5c3e4ba3711` is still being verified by run [#50967464211](https://github.com/mhw77655-hue/Friday/actions/runs/50967464211); the earlier run #50967438203 was cancelled when the newer commit run superseded it. No pass is claimed for the latest head.
 - No patch workflow dispatch test has been attempted because the workflow is not yet on default branch. GitHub documents that workflow_dispatch requires the workflow definition on the default branch.
 - No production APK was installed and no physical phone verification was performed.
+
+
+## Step 33 — Align patch workflow payload size with the real Android command envelope
+
+- Traced the existing Android engineering-command transport and observed `MAX_REQUEST_BYTES = 48 * 1024` in `FridayEngineeringCommandBridge.kt`. The original patch workflow accepted 44 KiB decoded patches, which require roughly 58.7 KiB of base64 before JSON/command envelope overhead. Therefore the full advertised 44 KiB patch could not pass through the current phone-to-cloud command transport.
+- Corrected the workflow's documented and enforced maximum decoded patch size from 44 KiB to 32 KiB. A 32 KiB decoded patch requires about 43.7 KiB base64, leaving a small but real margin for JSON fields. This does not change the Android command limit or bypass its resource guard.
+- Commit: `7214c1d7557045213750bdc4fa525573670efa0a`.
+- Latest path/mode hardening run [#50967464211](https://github.com/mhw77655-hue/Friday/actions/runs/50967464211) was still in progress at the last check; the new size-alignment commit should trigger a fresh PR run. No result claimed yet.
+- The Claude operation router still needs an explicit patch-dispatch path, using the existing workflow-write consent. The workflow being present in a PR is not equivalent to Claude being able to call it.
