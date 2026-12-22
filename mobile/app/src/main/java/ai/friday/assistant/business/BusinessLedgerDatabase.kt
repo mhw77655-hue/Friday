@@ -173,7 +173,7 @@ class BusinessLedgerDatabase(context: Context) :
             "SELECT id,name,phone,email,stage,notes,next_follow_up_at,created_at,updated_at FROM leads ORDER BY updated_at DESC LIMIT ?",
             arrayOf(limit.toString())
         ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.toLead()) } }
-    }.use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.toLead()) } }
+
 
     fun getLead(leadId: Long): BusinessLead? = readableDatabase.rawQuery(
         "SELECT id,name,phone,email,stage,notes,next_follow_up_at,created_at,updated_at FROM leads WHERE id = ?",
