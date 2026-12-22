@@ -609,3 +609,12 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 - Grouping the 105 HTTP 401 responses by user agent shows: Claude-User 100, node 3, python-httpx 2. Therefore the large 401 count is predominantly genuine Claude connector traffic, not only our own probes.
 - The route maps `owner_access_denied` (email mismatch) to HTTP 403; the 24-hour query has zero 403 responses. Along with 38 HTTP 200 and 6 HTTP 202 responses, there is no evidence that `FRIDAY_OWNER_EMAIL` mismatch is the cause. At least some Claude tokens passed all owner checks.
 - The 401 responses map to missing/invalid bearer token or other token-claim failures (issuer, audience, role/client_id, expiry); the exact reason cannot be recovered from old truncated logs. Some may be expected unauthenticated discovery/initialize probes, but the high count means this must be confirmed by the new reason-code log, not assumed.
+
+
+## Step 53 — Add a production-route OAuth challenge regression test
+
+- The existing MCP integration test exercised `createMcpServer({ actor: "CLAUDE" })` and Streamable HTTP initialize/notifications/tools-list, but it bypassed the production HTTP route and `ownerOnly`.
+- Added a second service integration test that starts the real `server.js` with a local test host and no Supabase credential, then sends an unauthenticated JSON-RPC initialize request to `/claude/mcp`.
+- The test asserts HTTP 401, the exact Claude `resource_metadata` URL in `WWW-Authenticate`, a successful matching protected-resource metadata GET with the Supabase auth-server URL, and HTTP 421 for a mismatched Host header.
+- This is a local production-route test; it does not make an external OAuth request or weaken owner checks. The existing real MCP server test continues to assert initialize, notifications/initialized and the seven tool names.
+- New test commit: `47e0833e038fcd815fc3bc0052d45ea84372ebc7`; fresh service and Android CI required.
