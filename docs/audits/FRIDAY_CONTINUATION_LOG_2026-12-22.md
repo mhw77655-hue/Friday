@@ -596,3 +596,9 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 - Service CI run #50982144373 completed SUCCESS for that exact head, including the previously failing owner-reviewed patch dispatch contract test.
 - Android build run #50982144366 is still in progress: six JVM shards, whole-repository source audit and embedded runtime preparation were running with no failures reported at last poll.
 - The separate mainline build for merged PRs #546/#547, run #50978916094, has all six JVM shards, source audit, runtime preparation, aggregate JVM evidence and debug APK complete successfully; disposable Android emulator boot/instrumentation remains in progress.
+
+
+### Step 49c — Host rejection check
+
+- Railway HTTP query for status 421 on `friday-live-control-v2` over the same 24-hour window returned zero rows. No evidence of `host_not_allowed` in that period.
+- Since requests did reach `/claude/mcp` and the protected-resource metadata path, this was not a complete host-routing outage.
