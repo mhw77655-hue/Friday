@@ -25,7 +25,11 @@ import java.util.concurrent.TimeUnit
  * then activated by atomically replacing a small current.json pointer. A failed
  * import cannot leave a half-written active version.
  */
-internal class ClaudeSkillBundleLibrary(context: Context) {
+internal class ClaudeSkillBundleLibrary(
+    context: Context,
+    private val apiBaseUrl: String = "https://api.github.com/repos",
+    private val rawBaseUrl: String = "https://raw.githubusercontent.com"
+) {
     private val app = context.applicationContext
     private val root = File(app.filesDir, "claude-skill-bundles")
     private val client = OkHttpClient.Builder()
@@ -46,7 +50,7 @@ internal class ClaudeSkillBundleLibrary(context: Context) {
         val source = ClaudeSkillImportPolicy.parseSource(url)
         require(!source.isFile) { "skill_bundle_requires_folder_or_repository_url" }
         val repo = source.repository
-        val api = "https://api.github.com/repos/" + repo.owner + "/" + repo.repository
+        val api = apiBaseUrl.trimEnd('/') + "/" + repo.owner + "/" + repo.repository
         val branch = source.branch ?: defaultBranch(api)
         val tree = JSONObject(getText("$api/git/trees/$branch?recursive=1", MAX_TREE_BYTES))
         require(!tree.optBoolean("truncated", true)) { "skill_repository_tree_truncated" }
@@ -354,7 +358,7 @@ internal class ClaudeSkillBundleLibrary(context: Context) {
     }
 
     private fun rawUrl(repo: ClaudeGitHubRepository, branch: String, path: String): String =
-        "https://raw.githubusercontent.com/" + repo.owner + "/" + repo.repository + "/" + branch +
+        rawBaseUrl.trimEnd('/') + "/" + repo.owner + "/" + repo.repository + "/" + branch +
             "/" + Uri.encode(path, "/")
 
     private fun getText(url: String, maximum: Int): String =
