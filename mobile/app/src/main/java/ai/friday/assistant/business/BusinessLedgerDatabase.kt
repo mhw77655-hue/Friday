@@ -276,6 +276,15 @@ class BusinessLedgerDatabase(context: Context) :
         }
     }
 
+    fun findInboxBySha(digest: String): BusinessInboxItem? {
+        require(digest.matches(Regex("^[a-f0-9]{64}$")))
+        return readableDatabase.rawQuery(
+            "SELECT id,kind,body,media_path,mime_type,source_package,sha256,possible_payment,status,lead_id,created_at " +
+                "FROM inbox_items WHERE sha256 = ?",
+            arrayOf(digest)
+        ).use { if (it.moveToFirst()) it.toInboxItem() else null }
+    }
+
     fun listInbox(limit: Int = 100): List<BusinessInboxItem> {
         require(limit in 1..200)
         return readableDatabase.rawQuery(
@@ -374,17 +383,24 @@ class BusinessLedgerDatabase(context: Context) :
     fun scheduleFollowUp(leadId: Long, dueAt: Long, note: String = ""): Long {
         require(getLead(leadId) != null && dueAt > 0 && note.length <= 1_000)
         val now = System.currentTimeMillis()
-        return writableDatabase.insertOrThrow("followups", null, ContentValues().apply {
-            put("lead_id", leadId)
-            put("due_at", dueAt)
-            put("note", note.trim())
-            put("status", "OPEN")
-            put("created_at", now)
-        }).also {
-            writableDatabase.update(
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val id = db.insertOrThrow("followups", null, ContentValues().apply {
+                put("lead_id", leadId)
+                put("due_at", dueAt)
+                put("note", note.trim())
+                put("status", "OPEN")
+                put("created_at", now)
+            })
+            db.update(
                 "leads", ContentValues().apply { put("next_follow_up_at", dueAt); put("updated_at", now) },
                 "id = ?", arrayOf(leadId.toString())
             )
+            db.setTransactionSuccessful()
+            return id
+        } finally {
+            db.endTransaction()
         }
     }
 
@@ -445,7 +461,7 @@ class BusinessLedgerDatabase(context: Context) :
         require(caption.length <= MAX_CAPTION_CHARS)
         val db = writableDatabase
         val exists = db.rawQuery(
-            "SELECT COUNT(*) FROM sites s JOIN inbox_items i ON i.id=? WHERE s.id=? AND i.kind='IMAGE'",
+            "SELECT COUNT(*) FROM sites s JOIN inbox_items i ON i.id=? WHERE s.id=? AND i.kind='IMAGE' AND (i.lead_id IS NULL OR i.lead_id=s.lead_id)",
             arrayOf(inboxItemId.toString(), siteId.toString())
         ).use { it.moveToFirst(); it.getInt(0) > 0 }
         require(exists) { "business_site_or_image_not_found" }
