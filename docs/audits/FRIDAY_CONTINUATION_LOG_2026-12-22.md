@@ -510,3 +510,10 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 - Cause confirmed from the test fixture: it still sent `allow_workflow_files: false` after the patch contract intentionally stopped accepting that field. This was a stale test input, not a runtime implementation failure.
 - Removed the stale field from the valid fixture and added `allow_workflow_files: true` to the invalid-input cases, asserting the narrowed patch workflow rejects workflow-file edits.
 - Fresh runs for commit `14d3cf8dcf0dffd36ff976aec454971a606dc7fc`: service workflow #50980308583 and Android build #50980308517 queued at last check. The failing run and its exact diagnostic remain recorded; no blind retry was counted.
+
+
+### Step 46a — Make token verification honest about unobservable Actions permission
+
+- The existing Friday UI's repository verification checks repository metadata/push access; it cannot prove the fine-grained token has Actions:write.
+- Updated the result message to explicitly state that limitation and the exact extra permissions needed: Actions:write for workflow dispatch; Workflows:write for direct workflow-file edits.
+- This avoids presenting a successful repository push check as proof that workflow dispatch will work.
