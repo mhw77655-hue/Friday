@@ -602,3 +602,10 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 
 - Railway HTTP query for status 421 on `friday-live-control-v2` over the same 24-hour window returned zero rows. No evidence of `host_not_allowed` in that period.
 - Since requests did reach `/claude/mcp` and the protected-resource metadata path, this was not a complete host-routing outage.
+
+
+### Step 49d — Separate Claude 401 traffic from diagnostic probes
+
+- Grouping the 105 HTTP 401 responses by user agent shows: Claude-User 100, node 3, python-httpx 2. Therefore the large 401 count is predominantly genuine Claude connector traffic, not only our own probes.
+- The route maps `owner_access_denied` (email mismatch) to HTTP 403; the 24-hour query has zero 403 responses. Along with 38 HTTP 200 and 6 HTTP 202 responses, there is no evidence that `FRIDAY_OWNER_EMAIL` mismatch is the cause. At least some Claude tokens passed all owner checks.
+- The 401 responses map to missing/invalid bearer token or other token-claim failures (issuer, audience, role/client_id, expiry); the exact reason cannot be recovered from old truncated logs. Some may be expected unauthenticated discovery/initialize probes, but the high count means this must be confirmed by the new reason-code log, not assumed.
