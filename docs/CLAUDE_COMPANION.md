@@ -16,7 +16,7 @@ Create the custom connector on claude.ai web under **Customize â†’ Connectors â†
 
 ## Separate actor and consent
 
-The `/claude/mcp` route creates commands with `actor=CLAUDE` and the v5 Claude operation manifest. The existing `/mcp` ChatGPT endpoint retains its existing operation manifest and engineering authorization. The Android executor includes the actor in the command identity digest and rejects actor/operation mismatches.
+The `/claude/mcp` route creates commands with `actor=CLAUDE` and the v6 Claude operation manifest. The existing `/mcp` ChatGPT endpoint retains its existing operation manifest and engineering authorization. The Android executor includes the actor in the command identity digest and rejects actor/operation mismatches.
 
 The Claude master switch is off by default. Each higher-impact permission is also off by default:
 
@@ -116,7 +116,7 @@ Obsidian uses Android's Storage Access Framework to access the folder the owner 
 Source code and CI tests are not proof of a working Claude connector. Acceptance requires:
 
 1. A signed Friday APK containing the exact source revision is installed in-place over the existing app; never uninstall Friday.
-2. The phone reports the exact source revision and v5 Claude MCP manifest.
+2. The phone reports the exact source revision and v6 Claude MCP manifest.
 3. Claude completes the DCR OAuth flow and lists Friday's tools, including the new read-only GitHub inventory operation.
 4. Live tests succeed for Friday status, skill list/read/import, Obsidian permissions, GitHub tree pagination, large-file line chunks, all inventory resource families/pages, and the enabled Friday controls.
 5. Claude completes a full inspection and produces a coverage ledger with found / examined / not examined entries, source-revision comparison, CI evidence and permission gaps.
