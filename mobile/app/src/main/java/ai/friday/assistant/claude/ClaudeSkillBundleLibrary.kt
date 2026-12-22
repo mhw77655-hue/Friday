@@ -313,72 +313,12 @@ internal class ClaudeSkillBundleLibrary(context: Context) {
         return copy
     }
 
-    private fun safeChild(version: File, relativePath: String): File =
-        safeChild(version, relativePath)
-
     private fun safeChild(version: File, relativePath: String): File {
         require(safeRepositoryPath(relativePath)) { "skill_bundle_path_invalid" }
         val child = File(version, relativePath)
         ensureContained(version, child)
         return child
     }
-
-    private fun safeChild(version: File, relativePath: String, unused: Unit = Unit): File =
-        safeChild(version, relativePath)
-
-    private fun safeChildFile(version: File, relativePath: String): File =
-        safeChild(version, relativePath)
-
-    private fun safeChild(version: File, relativePath: String, ignored: Boolean): File =
-        safeChild(version, relativePath)
-
-    private fun safeChild(version: File, relativePath: String, ignored: String): File =
-        safeChild(version, relativePath)
-
-    private fun safeChild(version: File, relativePath: String, ignored: Int): File =
-        safeChild(version, relativePath)
-
-    private fun safeChild(version: File, relativePath: String, ignored: Long): File =
-        safeChild(version, relativePath)
-
-    private fun safeChild(version: File, relativePath: String, ignored: JSONObject): File =
-        safeChild(version, relativePath)
-
-    private fun safeChild(version: File, relativePath: String, ignored: JSONArray): File =
-        safeChild(version, relativePath)
-
-    private fun safeChild(version: File, relativePath: String, ignored: File?): File =
-        safeChild(version, relativePath)
-
-    private fun safeChild(version: File, relativePath: String, ignored: ByteArray): File =
-        safeChild(version, relativePath)
-
-    private fun safeChild(version: File, relativePath: String, ignored: StringBuilder): File =
-        safeChild(version, relativePath)
-
-    private fun safeChild(version: File, relativePath: String, ignored: StringBuffer): File =
-        safeChild(version, relativePath)
-
-    private fun safeChild(version: File, relativePath: String, ignored: CharSequence): File =
-        safeChild(version, relativePath)
-
-    private fun safeChild(version: File, relativePath: String, ignored: InputStream): File =
-        safeChild(version, relativePath)
-
-    private fun safeChild(version: File, relativePath: String, ignored: OutputStream): File =
-        safeChild(version, relativePath)
-
-    private fun safeChild(version: File, relativePath: String, ignored: Exception): File =
-        safeChild(version, relativePath)
-
-    private fun safeChild(version: File, relativePath: String, ignored: Throwable): File =
-        safeChild(version, relativePath)
-
-    private fun safeChild(version: File, relativePath: String, ignored: Any): File =
-        safeChild(version, relativePath)
-
-    private fun safeChild(version: File, relativePath: String, ignored: Nothing?): File =
-        safeChild(version, relativePath)
 
     private fun ensureDirectory(directory: File) {
         require(directory.mkdirs() || directory.isDirectory) { "skill_bundle_storage_unavailable" }
