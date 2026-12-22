@@ -3,6 +3,7 @@ package ai.friday.assistant.claude
 import android.content.Context
 import ai.friday.assistant.github.reporting.GitHubCredentialStore
 import ai.friday.assistant.github.reporting.GitHubDevelopmentRepositoryClient
+import java.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -116,38 +117,94 @@ internal object ClaudeGitHubOperations {
                     .put("jobs", client.readRepositoryWorkflowJobs(args.optLong("run_id", -1L)))
                 "claude.github.actions.logs" -> client.readRepositoryWorkflowJobLogs(args.optLong("job_id", -1L))
                 "claude.github.candidate.create" -> {
-                    val changesJson = args.optJSONObject("changes")
-                        ?: throw IllegalArgumentException("github_candidate_changes_required")
-                    require(changesJson.length() in 1..12) { "github_candidate_file_count_invalid" }
-                    val changes = linkedMapOf<String, String>()
-                    val keys = changesJson.keys()
-                    while (keys.hasNext()) {
-                        val filePath = keys.next()
-                        val source = changesJson.optString(filePath)
-                        require(source.isNotEmpty() && source.length <= MAX_CANDIDATE_FILE_CHARS) {
-                            "github_candidate_file_size_invalid"
+                    if (args.has("patch_base64")) {
+                        val allowed = setOf(
+                            "task_id", "title", "body", "base_ref", "target_branch",
+                            "patch_base64", "allow_workflow_files"
+                        )
+                        require(args.keys().asSequence().all { it in allowed }) {
+                            "command_argument_keys_invalid"
                         }
-                        changes[filePath] = source
+                        require(store.isGitHubReadEnabled() && store.isGitHubWriteEnabled() &&
+                            store.isGitHubWorkflowWriteEnabled()) {
+                            "claude_workflow_edit_permission_denied"
+                        }
+                        val taskId = args.optString("task_id")
+                        val title = args.optString("title")
+                        val body = args.optString("body")
+                        require(taskId.matches(Regex("^[A-Za-z0-9._-]{8,80}$")) &&
+                            title.isNotBlank() && title.length <= 160 &&
+                            body.isNotBlank() && body.length <= 8_000) {
+                            "github_patch_task_metadata_invalid"
+                        }
+                        require(!args.has("allow_workflow_files") || args.opt("allow_workflow_files") is Boolean) {
+                            "github_patch_workflow_consent_invalid"
+                        }
+                        val baseRef = args.optString("base_ref")
+                        val targetBranch = args.optString("target_branch")
+                        val patchBase64 = args.optString("patch_base64")
+                        val patchBytes = runCatching { Base64.getDecoder().decode(patchBase64) }.getOrNull()
+                            ?: throw IllegalArgumentException("github_patch_base64_invalid")
+                        require(baseRef.matches(Regex("^[A-Za-z0-9._/-]{1,120}$")) &&
+                            baseRef !in setOf("main", "master") &&
+                            baseRef.split("/").none { it.isBlank() || it == "." || it == ".." }) {
+                            "github_patch_base_ref_invalid"
+                        }
+                        require(targetBranch.matches(Regex("^claude-patch/[a-z0-9][a-z0-9-]{2,50}$"))) {
+                            "github_patch_target_branch_invalid"
+                        }
+                        require(patchBytes.isNotEmpty() && patchBytes.size <= 32 * 1024 &&
+                            Base64.getEncoder().encodeToString(patchBytes) == patchBase64) {
+                            "github_patch_size_or_encoding_invalid"
+                        }
+                        client.dispatchOwnerReviewedPatch(
+                            baseRef = baseRef,
+                            targetBranch = targetBranch,
+                            patchBase64 = patchBase64,
+                            allowWorkflowFiles = args.optBoolean("allow_workflow_files", false)
+                        ).put("task_id", taskId)
+                            .put("title", title)
+                            .put("body_recorded", true)
+                    } else {
+                        val allowed = setOf(
+                            "task_id", "title", "body", "changes", "base_branch", "allow_workflow_changes"
+                        )
+                        require(args.keys().asSequence().all { it in allowed }) {
+                            "command_argument_keys_invalid"
+                        }
+                        val changesJson = args.optJSONObject("changes")
+                            ?: throw IllegalArgumentException("github_candidate_changes_required")
+                        require(changesJson.length() in 1..12) { "github_candidate_file_count_invalid" }
+                        val changes = linkedMapOf<String, String>()
+                        val keys = changesJson.keys()
+                        while (keys.hasNext()) {
+                            val filePath = keys.next()
+                            val source = changesJson.optString(filePath)
+                            require(source.isNotEmpty() && source.length <= MAX_CANDIDATE_FILE_CHARS) {
+                                "github_candidate_file_size_invalid"
+                            }
+                            changes[filePath] = source
+                        }
+                        val allowWorkflowChanges = args.optBoolean("allow_workflow_changes", false)
+                        require(!allowWorkflowChanges || store.isGitHubWorkflowWriteEnabled()) {
+                            "claude_workflow_edit_permission_denied"
+                        }
+                        val result = client.publishCandidate(
+                            taskId = args.optString("task_id"),
+                            title = args.optString("title"),
+                            body = args.optString("body"),
+                            changes = changes,
+                            baseBranch = args.optString("base_branch", "main"),
+                            allowWorkflowChanges = allowWorkflowChanges
+                        )
+                        JSONObject()
+                            .put("branch", result.branch)
+                            .put("commit_sha", result.commitSha)
+                            .put("pull_request_number", result.number)
+                            .put("pull_request_url", result.url)
+                            .put("merged", false)
+                            .put("release_published", false)
                     }
-                    val allowWorkflowChanges = args.optBoolean("allow_workflow_changes", false)
-                    require(!allowWorkflowChanges || store.isGitHubWorkflowWriteEnabled()) {
-                        "claude_workflow_edit_permission_denied"
-                    }
-                    val result = client.publishCandidate(
-                        taskId = args.optString("task_id"),
-                        title = args.optString("title"),
-                        body = args.optString("body"),
-                        changes = changes,
-                        baseBranch = args.optString("base_branch", "main"),
-                        allowWorkflowChanges = allowWorkflowChanges
-                    )
-                    JSONObject()
-                        .put("branch", result.branch)
-                        .put("commit_sha", result.commitSha)
-                        .put("pull_request_number", result.number)
-                        .put("pull_request_url", result.url)
-                        .put("merged", false)
-                        .put("release_published", false)
                 }
                 else -> throw IllegalArgumentException("claude_github_operation_not_supported")
             }
