@@ -571,3 +571,12 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 - Inspection found a second server-side `main/master` rejection in the patch-mode validation branch that the earlier replacement had not removed. The Android client and workflow already allowed main; this stale validator line was the remaining blocker.
 - Removed only that redundant rejection. Path syntax, branch-existence check in the workflow, target branch prefix and traversal protections remain.
 - New head: `246f33573fe76f0137aa97aaf019a3a56303db14`. Fresh CI required; the failing run is not counted as verification.
+
+
+### Step 49b — Confirm the OAuth discovery and owner gate from live request traces
+
+- Railway recorded five successful GETs to `/.well-known/oauth-protected-resource/claude/mcp` (HTTP 200).
+- Supabase auth logs recorded GETs to `/.well-known/oauth-authorization-server` (HTTP 200), dynamic registration POSTs to `/oauth/clients/register` (HTTP 201), authorization requests (HTTP 302), consent completion (HTTP 200), token exchanges/refreshes (HTTP 200), and successful custom access-token hook executions.
+- Supabase documentation specifies the OAuth 2.1 authorization request requires `code_challenge` and `code_challenge_method=S256`; the current project logs show successful authorization-code exchanges. The actual discovery JSON body was not retrievable through the available web viewer, so the exact advertised metadata fields were not directly read from this project. Sources: Supabase OAuth 2.1 server docs and auth OpenAPI registration/token/authorize definitions.
+- The 38 HTTP 200 and 6 HTTP 202 Claude requests to `/claude/mcp` necessarily passed `ownerOnly` because the route checks owner authorization before handing requests to the MCP transport. Since `ownerOnly` compares the token email to `FRIDAY_OWNER_EMAIL`, this proves the owner-email check matched for those successful sessions. Railway redacts the configured variable value, so the address itself remains undisclosed/unreadable here.
+- The historical 401s still lack reason codes because Railway dropped the second console argument; the new JSON single-argument logger in PR #548 is needed to distinguish invalid audience, issuer, role/client_id, expiry or owner mismatch for future rejected requests.
