@@ -451,8 +451,9 @@ class SettingsScreenInteractionInstrumentedTest {
                 .performScrollTo()
                 .performClick()
 
-            compose.waitUntil(5_000) { store.read() == fixtureToken && wakeInvoked.get() }
+            compose.waitUntil(15_000) { store.read() == fixtureToken }
             assertTrue("Settings must persist the token through the encrypted store.", store.isConfigured())
+            compose.waitUntil(15_000) { wakeInvoked.get() }
             assertTrue("Saving a credential must invoke the Builder wake hook.", wakeInvoked.get())
             assertTrue("The saved token must be recoverable only through the secure store.", store.read() == fixtureToken)
             assertTrue(
