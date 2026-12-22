@@ -28,7 +28,10 @@ class BusinessFollowUpWorker(
             val database = BusinessLedgerDatabase(applicationContext)
             try { database.dueFollowUps() } finally { database.close() }
         }.getOrElse { return Result.retry() }
-        if (due.isEmpty()) return Result.success()
+        if (due.isEmpty()) {
+            NotificationManagerCompat.from(applicationContext).cancel(NOTIFICATION_ID)
+            return Result.success()
+        }
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(applicationContext, Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED) {
