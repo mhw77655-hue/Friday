@@ -97,6 +97,7 @@ data class BusinessSiteContentDraft(
  */
 class BusinessLedgerDatabase(context: Context) :
     SQLiteOpenHelper(context.applicationContext, DATABASE_NAME, null, SCHEMA_VERSION) {
+    private val appContext = context.applicationContext
 
     init {
         setWriteAheadLoggingEnabled(true)
@@ -222,8 +223,13 @@ class BusinessLedgerDatabase(context: Context) :
         sourcePackage: String? = null
     ): Long {
         require(mediaPath.isNotBlank() && mediaPath.length <= 2_048)
-        require(mimeType.startsWith("image/") && mimeType.length <= 100)
+        require(mimeType in ALLOWED_IMAGE_MIME_TYPES)
         require(digest.matches(Regex("^[a-f0-9]{64}$")))
+        val mediaRoot = File(appContext.filesDir, "business-media").canonicalFile
+        val mediaFile = File(mediaPath).canonicalFile
+        require(mediaFile.parentFile == mediaRoot && mediaFile.isFile &&
+            mediaFile.length() in 1..MAX_IMAGE_BYTES) { "business_media_path_invalid" }
+        require(sha256(mediaFile) == digest) { "business_media_digest_mismatch" }
         return insertInbox(
             kind = "IMAGE", body = caption.take(MAX_CAPTION_CHARS), mediaPath = mediaPath,
             mimeType = mimeType, sourcePackage = sourcePackage, sha256 = digest,
@@ -523,8 +529,25 @@ class BusinessLedgerDatabase(context: Context) :
         private val LEAD_STAGES = setOf("LEAD", "CONTACTED", "PROPOSAL", "CUSTOMER", "PAUSED", "CLOSED")
         private val SITE_PLATFORMS = setOf("CUSTOM", "WIX", "WORDPRESS", "GITHUB_PAGES", "OTHER")
         private val MESSAGE_CHANNELS = setOf("WHATSAPP", "SMS", "EMAIL")
+        private val ALLOWED_IMAGE_MIME_TYPES = setOf(
+            "image/jpeg", "image/jpg", "image/png", "image/webp", "image/gif",
+            "image/heic", "image/heif", "image/avif"
+        )
+        private const val MAX_IMAGE_BYTES = 25L * 1024 * 1024
         private fun sha256(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256")
             .digest(bytes).joinToString("") { "%02x".format(it) }
+        private fun sha256(file: File): String {
+            val digest = MessageDigest.getInstance("SHA-256")
+            file.inputStream().use { input ->
+                val buffer = ByteArray(32 * 1024)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    digest.update(buffer, 0, count)
+                }
+            }
+            return digest.digest().joinToString("") { "%02x".format(it) }
+        }
         private fun looksLikePayment(text: String): Boolean =
             PAYMENT_HINT.containsMatchIn(text)
         private val PAYMENT_HINT = Regex(
