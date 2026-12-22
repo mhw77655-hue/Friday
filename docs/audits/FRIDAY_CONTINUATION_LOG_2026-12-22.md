@@ -671,3 +671,16 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 
 - Tightened the preflight path check from rejecting only a top-level `.git` component to rejecting `.git` as any path component. This prevents a patch from introducing nested repository metadata inside otherwise allowed `skills/` or `docs/` trees.
 - New PR #548 head: `e2924db6567cf82c6fee1a6d74efd5703bce63e4`; fresh CI required.
+
+
+### Step 49e — Identify the actual 401 response class from byte-level HTTP evidence
+
+- Re-queried all 105 `POST /claude/mcp` HTTP 401 rows and grouped by user agent plus `tx_bytes`:
+  - Claude-User: 78 responses with `tx_bytes=32`, 22 with `tx_bytes=26`.
+  - node: 3 with `tx_bytes=26`.
+  - python-httpx: 2 with `tx_bytes=26`.
+- In the live route code, `sendJson(401, {error:"invalid_access_token"})` produces a 32-byte JSON body; `sendJson(401, {error:"oauth_required"})` produces a 26-byte JSON body. Railway `tx_bytes` matches those body lengths exactly.
+- Therefore 78 Claude requests carried a bearer token that was rejected as `invalid_access_token` (either Supabase `getClaims` verification failed or one of the preserved issuer/audience/role/client_id/expiry/owner-claim validations failed); 22 Claude requests were unauthenticated OAuth challenge probes. This is observed from exact byte counts + source response bodies, not a guess.
+- There were zero HTTP 403 responses, so no observed `owner_access_denied` email mismatch. 38 HTTP 200 and 6 HTTP 202 requests still show that some Claude tokens passed owner authorization.
+- The exact sub-check for the 78 invalid tokens remains unknown because the old Railway logger discarded the diagnostic object. The new single-string JSON rejection logger in PR #548 is the necessary next evidence point.
+- The 13 HTTP 400 responses had `tx_bytes=198`, not the 26-byte pre-transport invalid-request body, which is consistent with an MCP transport-level error response; exact RPC method/stage remains unknown until the new request-stage log is deployed.
