@@ -314,6 +314,33 @@ class BusinessLedgerDatabase(context: Context) :
     }
 
     @Synchronized
+    fun deleteInboxItem(inboxId: Long): Boolean {
+        require(inboxId > 0)
+        val item = readableDatabase.rawQuery(
+            "SELECT id,kind,body,media_path,mime_type,source_package,sha256,possible_payment,status,lead_id,created_at " +
+                "FROM inbox_items WHERE id = ?",
+            arrayOf(inboxId.toString())
+        ).use { if (it.moveToFirst()) it.toInboxItem() else null } ?: return false
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val deleted = db.delete("inbox_items", "id = ?", arrayOf(inboxId.toString())) == 1
+            if (!deleted) return false
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        item.mediaPath?.let { path ->
+            runCatching {
+                val mediaRoot = File(appContext.filesDir, "business-media").canonicalFile
+                val file = File(path).canonicalFile
+                if (file.parentFile == mediaRoot && file.isFile) file.delete()
+            }
+        }
+        return true
+    }
+
+    @Synchronized
     fun attachInboxToLead(inboxId: Long, leadId: Long): Boolean {
         require(getLead(leadId) != null) { "business_lead_not_found" }
         return writableDatabase.update(
