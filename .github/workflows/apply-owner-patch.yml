@@ -78,7 +78,7 @@ jobs:
               raise SystemExit("task_id is invalid")
           if not title.strip() or len(title) > 160 or any(ord(c) < 32 for c in title):
               raise SystemExit("pull_request_title is invalid")
-          if not body.strip() or len(body) > 8000 or "\\x00" in body:
+          if not body.strip() or len(body) > 8000 or "\x00" in body:
               raise SystemExit("pull_request_body is invalid")
           raw = os.environ["PATCH_BASE64"].strip()
           if not re.fullmatch(r"[A-Za-z0-9+/=\r\n]+", raw):
@@ -94,13 +94,13 @@ jobs:
           for line in patch_text.splitlines():
               if not line.startswith("diff --git "):
                   continue
-              match = re.fullmatch(r"diff --git a/([^ \\t]+) b/([^ \\t]+)", line)
+              match = re.fullmatch(r"diff --git a/([^ \t]+) b/([^ \t]+)", line)
               if not match:
                   raise SystemExit("patch contains an unsupported or ambiguous path")
               for name in match.groups():
                   candidate = pathlib.PurePosixPath(name)
-                  if candidate.is_absolute() or any(part in {".", ".."} for part in candidate.parts) or \\
-                     candidate.parts[0] == ".git" or "\\\\" in name:
+                  if candidate.is_absolute() or any(part in {".", ".."} for part in candidate.parts) or \
+                     candidate.parts[0] == ".git" or "\\" in name:
                       raise SystemExit("patch contains an unsafe repository path")
                   if name.startswith(".github/workflows/"):
                       raise SystemExit("workflow files require the separate direct candidate-write path")
