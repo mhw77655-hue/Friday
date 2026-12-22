@@ -319,3 +319,15 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 - PR #545 commits: `11ba28cc92af2ff33e67d6e6eee36fef9434c085` (watchdog recovery publication race test) and `5dce527152789e5c6f3af71207690f5c8f4cd338` (second runtime-toggle viewport synchronization). PR remains draft and unmerged.
 - Business workspace issue #544 remains open. Room is not currently a dependency in `mobile/app/build.gradle.kts`; existing Android persistence code uses `android.database.sqlite` directly. No database migration or customer data schema was introduced in this stage.
 - No deployment, phone install, signing, merge, or external business data transfer occurred.
+
+
+## Step 31 — Revalidate green CI and harden the owner patch workflow
+
+- Rechecked live GitHub state. PR #543 remains open/draft, head `cb620e382693f3c1c7600b1f9dba6efeed4a82bc` at initial check; PR #545 remains open/draft, head `5dce527152789e5c6f3af71207690f5c8f4cd338`.
+- Observed: CI run [#50959764047](https://github.com/mhw77655-hue/Friday/actions/runs/50959764047) completed successfully for PR #543 (all six JVM shards, source audit, Android instrumentation, debug APK). CI run [#50959606752](https://github.com/mhw77655-hue/Friday/actions/runs/50959606752) completed successfully for PR #545 (all six JVM shards, Android instrumentation, debug APK). The previous two instrumentation failures are therefore repaired at the disposable emulator/CI level, not yet physically verified.
+- Further security review of `.github/workflows/apply-owner-patch.yml` found its path validation blocked sensitive filenames and workflow edits without consent but did not constrain ordinary changed paths to the approved source/test/docs areas, and did not reject symlink/submodule entries. Hardened the workflow to allow only the same bounded Android/service source, test, Friday assets, docs and .ralph paths; .github/workflows remains conditional on the explicit boolean owner input. Added staged-index mode validation to allow only regular files (100644/100755), rejecting symlinks and submodules.
+- During that edit, inspection caught an escaping defect in the Python snippet: NUL/tab delimiters were initially represented as escaped backslash text rather than Python escape sequences. Corrected them and re-read the stored workflow to verify source now contains `split("\\0")` and `split("\\t", 1)` as Python source literals.
+- New workflow commits: `a5c81d93f65ef5c5f20085bf735b171686c3351a` (path/mode hardening), `8efd9a84c2883ec55119f2f8555ea5c3e4ba3711` (NUL/tab parsing correction).
+- Fresh CI runs [#50967438203](https://github.com/mhw77655-hue/Friday/actions/runs/50967438203) and [#50967464211](https://github.com/mhw77655-hue/Friday/actions/runs/50967464211) were queued for those commits at last check. No result is claimed.
+- Public GitHub documentation confirms workflow_dispatch cannot be triggered until its workflow file is on the default branch. Thus a real dispatch test remains blocked until PR #543 is reviewed and merged; this requirement is not bypassed.
+- No PR merged, no phone install, no signing, and no external business data transfer.
