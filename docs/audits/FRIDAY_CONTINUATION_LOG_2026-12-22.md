@@ -634,3 +634,12 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 - Inspection confirmed production `hostAllowed` compares the actual `request.headers.host` to `PUBLIC_HOST`. Node's Fetch API did not transmit the attempted override of the forbidden Host header, so the test had not actually sent a mismatched host. This was a test-harness defect, not a server host-allowlist failure.
 - Replaced the wrong-host request with Node's `http.request`, which explicitly sends the Host header, preserving the 421 assertion.
 - New test head: `b36ec4ab774effea2eec36c895d67dc0a672b28c`; fresh service CI required.
+
+
+## Step 56 — Repair the flaky GitHub credential UI instrumentation gate
+
+- Downloaded and inspected the mainline emulator evidence artifact from run #50978916094. The emulator booted successfully; the instrumentation suite ran 137 tests in 246 seconds and failed exactly one test: `SettingsScreenInteractionInstrumentedTest.settingsGitHubCredentialEntryEncryptsAndPersistsWithoutEchoingToken`.
+- Exact failure: `ComposeTimeoutException` after 5,000 ms at line 454, waiting for the conjunction `store.read() == fixtureToken && wakeInvoked.get()`. The same test passed in the earlier full emulator run for PR #546 (#50970973743), and it is unchanged by PR #546/#547, indicating a timing-sensitive test gate rather than a demonstrated production regression.
+- Split the combined wait into two independently diagnosable conditions (encrypted credential persistence, then Builder wake callback) and raised each bounded wait to 15 seconds. This preserves both assertions while distinguishing a storage failure from a callback failure.
+- Added the test-only reliability correction to PR #548 because GitHub credential persistence is part of the Claude GitHub integration. New head: `15d18b3893541d516c82fcc82bd4c03947a7617f`; fresh emulator CI required.
+- The mainline run's emulator boot step is reported as failed because instrumentation returned one failure; it is not a VM boot failure. The run's artifact confirms 136 tests passed, 1 failed, 1 skipped (AArch64 worker launch is skipped on x86 emulator). No production APK from this run is accepted.
