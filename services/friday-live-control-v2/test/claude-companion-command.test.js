@@ -4,6 +4,7 @@ import {
   CLAUDE_COMPANION_MANIFEST_HASH,
   CLAUDE_COMPANION_OPERATIONS,
   CLAUDE_COMPANION_READ_ONLY_OPERATIONS,
+  CLAUDE_BUSINESS_OPERATIONS,
   CLAUDE_GITHUB_OPERATIONS,
   CLAUDE_MCP_MANIFEST_HASH,
   CLAUDE_MCP_READ_ONLY_OPERATIONS,
@@ -131,8 +132,38 @@ test("rejects unsupported or unsafe GitHub skill URLs", () => {
 });
 
 
-test("Claude v5 GitHub inventory is paginated, read-only and covers all audit resources", () => {
-  assert.equal(CLAUDE_MCP_MANIFEST_HASH, "96de78213a1a9e2c108a617973010917f85aa5c56ea80c199dec9cdadf8da88f");
+test("Claude v6 MCP manifest includes the bounded business workspace tools", () => {
+  assert.equal(CLAUDE_MCP_MANIFEST_HASH, "4cb026e06abff8907a8518feea0a25bb6d94a16437cc2b0f8fc22b17b1a5340d");
+  assert.equal(CLAUDE_BUSINESS_OPERATIONS.size, 7);
+  const valid = [
+    ["claude.business.dashboard", { limit: 20 }],
+    ["claude.business.leads.create", { name: "Customer", phone: "+201000000000" }],
+    ["claude.business.leads.update", { lead_id: 1, name: "Customer", stage: "CONTACTED" }],
+    ["claude.business.inbox.add_text", { text: "Customer asked for a quote" }],
+    ["claude.business.messages.draft", { channel: "WHATSAPP", recipient: "+201000000000", body: "Hello" }],
+    ["claude.business.followups.schedule", { lead_id: 1, due_at_epoch_ms: 1800000000000 }],
+    ["claude.business.sites.content_draft", { site_id: 1, inbox_item_id: 2, caption: "New update" }]
+  ];
+  for (const [operation, args] of valid) {
+    assert.equal(claudeCommand(operation, args).manifest_hash, CLAUDE_MCP_MANIFEST_HASH);
+  }
+  assert.ok(CLAUDE_MCP_READ_ONLY_OPERATIONS.has("claude.business.dashboard"));
+  for (const operation of CLAUDE_BUSINESS_OPERATIONS) {
+    if (operation !== "claude.business.dashboard") assert.ok(!CLAUDE_MCP_READ_ONLY_OPERATIONS.has(operation));
+  }
+  for (const [operation, args] of [
+    ["claude.business.leads.update", { lead_id: 0, name: "Customer", stage: "CONTACTED" }],
+    ["claude.business.leads.update", { lead_id: 1, name: "Customer", stage: "INVENTED" }],
+    ["claude.business.inbox.add_text", { text: "ok", unexpected: true }],
+    ["claude.business.messages.draft", { channel: "WHATSAPP", recipient: "x", body: "" }],
+    ["claude.business.followups.schedule", { lead_id: 1, due_at_epoch_ms: 0 }],
+    ["claude.business.sites.content_draft", { site_id: 1 }],
+    ["claude.business.dashboard", { limit: 100 }]
+  ]) assert.throws(() => claudeCommand(operation, args), /arguments_invalid/);
+});
+
+test("Claude v6 GitHub inventory is paginated, read-only and covers all audit resources", () => {
+  assert.equal(CLAUDE_MCP_MANIFEST_HASH, "4cb026e06abff8907a8518feea0a25bb6d94a16437cc2b0f8fc22b17b1a5340d");
   assert.ok(CLAUDE_GITHUB_OPERATIONS.has("claude.github.inventory"));
   assert.ok(CLAUDE_MCP_READ_ONLY_OPERATIONS.has("claude.github.inventory"));
   const args = { resource: "branches", page: 2, per_page: 20 };
