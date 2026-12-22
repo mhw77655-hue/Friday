@@ -529,4 +529,4 @@ private fun EmptyBusinessState(message: String) {
 }
 
 private fun formatMoney(amountMinor: Long): String =
-    String.format(Locale.ROOT, "%.2f", amountMinor / 100.0)
+    BigDecimal.valueOf(amountMinor, 2).setScale(2).toPlainString()
