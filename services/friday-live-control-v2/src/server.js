@@ -631,8 +631,10 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
 }
 
 const httpServer = http.createServer(async (request, response) => {
+  let requestPath = "";
   try {
     const url = new URL(request.url || "/", "https://" + (request.headers.host || "localhost"));
+    requestPath = url.pathname;
     if (url.pathname !== "/health" && !hostAllowed(request)) {
       return sendJson(response, 421, { error: "host_not_allowed" });
     }
@@ -809,6 +811,14 @@ const httpServer = http.createServer(async (request, response) => {
       });
       if (!owner) return;
       const body = await readJson(request);
+      const rpcMethod = typeof body?.method === "string" &&
+        ["initialize", "notifications/initialized", "tools/list", "tools/call"].includes(body.method)
+        ? body.method : "other";
+      response.once("finish", () => console.info("[claude-mcp] request", {
+        http_method: request.method,
+        rpc_method: rpcMethod,
+        status: response.statusCode
+      }));
       audit("claude_mcp_request");
       const mcp = createMcpServer({ actor: "CLAUDE" });
       const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
@@ -824,6 +834,16 @@ const httpServer = http.createServer(async (request, response) => {
   } catch (error) {
     const status = error instanceof SyntaxError ? 400 :
       error?.message === "request_too_large" ? 413 : 500;
+    if (requestPath === "/claude/mcp") {
+      const code = status === 400 ? "invalid_json" :
+        status === 413 ? "request_too_large" : "internal_error";
+      console.warn("[claude-mcp] request failed", {
+        http_method: request.method,
+        stage: "pre_transport",
+        status,
+        code
+      });
+    }
     return sendJson(response, status, { error: status === 500 ? "internal_error" : "invalid_request" });
   }
 });
