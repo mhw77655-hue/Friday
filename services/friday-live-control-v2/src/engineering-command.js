@@ -24,7 +24,9 @@ export const CLAUDE_COMPANION_OPERATIONS = new Set([
 ]);
 export const CLAUDE_COMPANION_READ_ONLY_OPERATIONS = new Set([
   "claude.obsidian.status", "claude.obsidian.list", "claude.obsidian.search",
-  "claude.obsidian.read", "claude.skills.list", "claude.skills.read"
+  "claude.obsidian.read", "claude.skills.list", "claude.skills.read",
+  "claude.skills.bundle.list_files", "claude.skills.bundle.read_file",
+  "claude.skills.bundle.export"
 ]);
 export const ENGINEERING_OPERATIONS = new Set([
   ...ENGINEERING_V3_OPERATIONS, ...CLAUDE_COMPANION_OPERATIONS
