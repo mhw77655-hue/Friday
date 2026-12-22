@@ -377,3 +377,18 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 - Added Android instrumentation cases for restart persistence, duplicate import, version update, partial download failure, path traversal, symlink/hidden-file skipping, oversize rejection and paged export. The V5 manifest JUnit tests were also moved inside their test class; previously those methods were outside the class and were not JUnit test methods.
 - PR #546 current head: `431df18de8f7d82ce940eeb9f22caf19168265e3`. Service CI [#50970973730](https://github.com/mhw77655-hue/Friday/actions/runs/50970973730) passed; Android CI [#50970973743](https://github.com/mhw77655-hue/Friday/actions/runs/50970973743) was still in progress at this log update.
 - Both PRs remain draft. No Railway deployment, APK install or physical-phone verification is claimed.
+
+
+## Step 35 — Implement the local-first Business Workspace MVP (CI pending)
+
+- Created branch `feat/business-workspace-local-ledger-20261222` and draft PR #547.
+- Added a private SQLite ledger for leads, sites, share/notification inbox, message drafts, payments, follow-ups and site-content drafts. Database foreign keys are enabled; follow-up create/complete updates are transactional; EGP values are stored in integer minor units.
+- Added a dedicated `Friday Business Inbox` Android Sharesheet activity for explicit `ACTION_SEND` text and raster-image shares. It does not intercept ordinary Friday chat shares and does not scrape WhatsApp private storage. Image intake is bounded (25 MiB/file, 10 images/share, 200 MiB library, 64 MiB free-space reserve), SHA-256 verified/deduplicated, and stored in app-private `business-media`.
+- Added backup exclusions for the business SQLite database, WAL/SHM files and media in both cloud backup and device-transfer rules.
+- Added opt-in notification capture to the existing listener: globally disabled by default, and requires an explicit per-package allowlist. It stores only notification title/body from allowed apps as `NEEDS_REVIEW` evidence. Payment-like alerts are never converted to confirmed payments automatically; the owner must create a pending payment and explicitly confirm it.
+- Added a local message queue that opens a WhatsApp `wa.me` draft for manual review. Friday marks only `OPENED_IN_EXTERNAL_APP`; it never claims the message was sent.
+- Added 12-hour WorkManager follow-up scans. Scheduling is inexact under Android battery policy and notifications are skipped when permission/notifications are disabled.
+- Added Business Workspace UI tabs for leads, inbox, queue, payments, sites, follow-ups, capture settings and a limited workshop panel. The workshop only opens Termux if installed and the Android Accessibility settings; third-party app automation and a persistent Linux environment are not implemented yet. Site publishing remains a manual CMS step; Friday only prepares site-content drafts.
+- Added Android instrumentation tests for DB restart persistence, relational operations, payment review, explicit text-share intake/deduplication, notification consent and notification event deduplication.
+- Current branch head: `eb4a2968585185495e3d938da568959501c1ceee`. Latest CI [#50972326853](https://github.com/mhw77655-hue/Friday/actions/runs/50972326853) was queued at this log update. Older run #50972242616 was testing a prior head and is not accepted as verification.
+- PR #547 remains draft. No phone installation, real WhatsApp send, Vodafone Cash capture, CMS publish or physical-device verification is claimed.
