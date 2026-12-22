@@ -1985,7 +1985,9 @@ internal object FridayEngineeringCommandBridge {
             return operation in setOf(
                 "claude.obsidian.status", "claude.obsidian.list", "claude.obsidian.search",
                 "claude.obsidian.read", "claude.obsidian.create", "claude.obsidian.update",
-                "claude.skills.list", "claude.skills.read", "claude.skills.import"
+                "claude.skills.list", "claude.skills.read", "claude.skills.import",
+                "claude.skills.bundle.import", "claude.skills.bundle.list_files",
+                "claude.skills.bundle.read_file", "claude.skills.bundle.export"
             )
         }
         if (value == ENGINEERING_MANIFEST_V3_HASH) {
@@ -2034,6 +2036,8 @@ internal object FridayEngineeringCommandBridge {
         "claude.obsidian.status", "claude.obsidian.list", "claude.obsidian.search",
         "claude.obsidian.read", "claude.obsidian.create", "claude.obsidian.update",
         "claude.skills.list", "claude.skills.read", "claude.skills.import",
+        "claude.skills.bundle.import", "claude.skills.bundle.list_files",
+        "claude.skills.bundle.read_file", "claude.skills.bundle.export",
         "claude.friday.tasks.list", "claude.friday.models.status",
         "claude.friday.models.set_active_provider", "claude.friday.models.load_model",
         "claude.friday.models.unload_model", "claude.friday.models.refresh_health",
