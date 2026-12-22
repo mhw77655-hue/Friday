@@ -76,24 +76,40 @@ jobs:
           subprocess.run(["git", "apply", "--whitespace=error", str(patch_path)], check=True)
           subprocess.run(["git", "switch", "-c", os.environ["TARGET_BRANCH"]], check=True)
           subprocess.run(["git", "add", "-A"], check=True)
-          names = subprocess.check_output(["git", "diff", "--cached", "--name-only", "-z"]).decode().split("\0")
+          names = subprocess.check_output(["git", "diff", "--cached", "--name-only", "-z"]).decode().split("\\0")
           names = [n for n in names if n]
           if not names:
               raise SystemExit("patch produced no changes")
           allow_workflows = os.environ["ALLOW_WORKFLOW_FILES"].lower() == "true"
+          allowed_prefixes = (
+              "mobile/app/src/main/java/", "mobile/app/src/test/java/",
+              "mobile/app/src/androidTest/java/", "mobile/app/src/main/assets/friday/",
+              "services/friday-live-control-v2/src/", "services/friday-live-control-v2/test/",
+              "docs/", ".ralph/"
+          )
           forbidden = []
           for name in names:
               p = pathlib.PurePosixPath(name)
               if p.is_absolute() or ".." in p.parts or name.startswith(".git/"):
-                  forbidden.append(name)
-              if not allow_workflows and (name == ".github/workflows" or name.startswith(".github/workflows/")):
-                  forbidden.append(name + " (workflow edits require explicit owner approval)")
-              if name in {"local.properties"} or name.endswith((".jks", ".keystore", ".p12")):
+                  forbidden.append(name + " (unsafe path)")
+              if not name.startswith(allowed_prefixes) and not (
+                  allow_workflows and name.startswith(".github/workflows/")
+              ):
+                  forbidden.append(name + " (path is outside the approved source/test/docs scope)")
+              if name == "local.properties" or name.endswith((".jks", ".keystore", ".p12", ".pem")):
                   forbidden.append(name + " (credential/signing material)")
               if p.name.startswith(".env") or "secret" in p.name.lower():
                   forbidden.append(name + " (possible secret material)")
+          index_entries = subprocess.check_output(["git", "ls-files", "-s", "-z"]).decode().split("\\0")
+          for entry in index_entries:
+              if not entry:
+                  continue
+              metadata, indexed_path = entry.split("\\t", 1)
+              mode = metadata.split(" ", 1)[0]
+              if indexed_path in names and mode not in {"100644", "100755"}:
+                  forbidden.append(indexed_path + " (only regular files are allowed; symlinks/submodules are blocked)")
           if forbidden:
-              raise SystemExit("patch touches forbidden paths: " + ", ".join(forbidden))
+              raise SystemExit("patch touches forbidden paths: " + ", ".join(sorted(set(forbidden))))
           print("Validated changed paths:")
           print("\n".join(names))
           PY
