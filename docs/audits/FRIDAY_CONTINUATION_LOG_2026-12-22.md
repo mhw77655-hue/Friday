@@ -331,3 +331,14 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 - Fresh CI runs [#50967438203](https://github.com/mhw77655-hue/Friday/actions/runs/50967438203) and [#50967464211](https://github.com/mhw77655-hue/Friday/actions/runs/50967464211) were queued for those commits at last check. No result is claimed.
 - Public GitHub documentation confirms workflow_dispatch cannot be triggered until its workflow file is on the default branch. Thus a real dispatch test remains blocked until PR #543 is reviewed and merged; this requirement is not bypassed.
 - No PR merged, no phone install, no signing, and no external business data transfer.
+
+
+## Step 32 — Integrate the verified Android instrumentation regression tests
+
+- Inspected the complete two-file PR #545 patch. It changes only Android instrumentation test synchronization; no production runtime, permissions, service lifecycle or signing code is changed.
+- Verified PR #545's exact head `5dce527152789e5c6f3af71207690f5c8f4cd338` completed CI run [#50959606752](https://github.com/mhw77655-hue/Friday/actions/runs/50959606752) successfully: all six JVM shards, whole-repository source audit, embedded runtime preparation, disposable Android instrumentation and debug APK packaging passed.
+- Marked PR #545 ready for review after the diff review and merged with squash. Merge commit: `59e96b609255d27d54fd0849f6f0772ee28e0c04`.
+- PR #545 is now integrated into main. This is a test-only integration; it is not a phone application release and does not change installed app behavior.
+- PR #543 remains draft. Its earlier head passed CI run #50959764047. The latest workflow hardening at head `8efd9a84c2883ec55119f2f8555ea5c3e4ba3711` is still being verified by run [#50967464211](https://github.com/mhw77655-hue/Friday/actions/runs/50967464211); the earlier run #50967438203 was cancelled when the newer commit run superseded it. No pass is claimed for the latest head.
+- No patch workflow dispatch test has been attempted because the workflow is not yet on default branch. GitHub documents that workflow_dispatch requires the workflow definition on the default branch.
+- No production APK was installed and no physical phone verification was performed.
