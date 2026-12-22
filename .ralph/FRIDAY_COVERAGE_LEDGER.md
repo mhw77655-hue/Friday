@@ -489,3 +489,12 @@ This section supersedes earlier statements in this ledger that there was no sign
 - The merged Business Workspace database exposes leads, sites, inbox, message drafts, payments, follow-ups and site-content drafts locally.
 - The live Claude operation allowlist contains no `claude.business.*` operations. Claude therefore cannot yet read/write the Business Workspace through MCP. This is a separate next objective after the patch-workflow PR and signed Android release.
 - Plan: add explicit business-read and business-write grants; expose bounded sanitized reads (never raw media paths); gate record/draft mutations; keep actual message sending, payment movement and website publishing behind separate explicit actions.
+
+
+### 2026-12-22 mainline build correction and current patch PR verification
+
+- Mainline build run #50978916094 for merged PRs #546/#547 completed FAILURE, not success. The disposable Android emulator ran 137 tests; 135 passed, 1 was skipped (AArch64-only worker launch on x86), and 1 failed: `SettingsScreenInteractionInstrumentedTest.settingsGitHubCredentialEntryEncryptsAndPersistsWithoutEchoingToken` timed out after 5 seconds while waiting for both encrypted credential persistence and the Builder wake callback. The same test passed in PR #546's earlier full emulator run.
+- This failure correctly caused signed-release workflow run #50979034415 to be skipped; no post-merge signed APK exists yet.
+- PR #548 now carries a test-only reliability correction: split the credential-store and wake-callback waits and raise each bounded timeout to 15 seconds. This preserves both assertions and makes the failure stage identifiable.
+- PR #548 also includes the patch workflow, OAuth discovery/401/400 diagnostics, and production-route test for 401 + WWW-Authenticate resource metadata, matching metadata GET 200 and mismatched Host 421.
+- Latest PR #548 head at this update: `15d18b3893541d516c82fcc82bd4c03947a7617f`. Dedicated service CI #50984051252 passed; Android build #50984051235 is in progress. No merge, Railway deployment or signed release yet.
