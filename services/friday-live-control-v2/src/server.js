@@ -402,7 +402,7 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
   const operationSet = isClaude ? CLAUDE_MCP_OPERATIONS : ENGINEERING_OPERATIONS;
   const mcp = new McpServer({
     name: isClaude ? "friday-claude-companion" : "friday-live-control-v2",
-    version: isClaude ? "5.0.0" : "2.0.0"
+    version: isClaude ? "6.0.0" : "2.0.0"
   });
 
   mcp.registerTool("friday_live_status", {
@@ -453,7 +453,7 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
     const connection = deviceId ? connectedDevices.get(deviceId) : null;
     return {
       content: [{ type: "text", text: JSON.stringify({
-        manifest_version: isClaude ? 5 : 4,
+        manifest_version: isClaude ? 6 : 4,
         manifest_hash: isClaude ? CLAUDE_MCP_MANIFEST_HASH : CLAUDE_COMPANION_MANIFEST_HASH,
         v3_manifest_hash: ENGINEERING_MANIFEST_HASH,
         v4_manifest_hash: CLAUDE_COMPANION_MANIFEST_HASH,
