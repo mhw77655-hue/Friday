@@ -83,17 +83,21 @@ jobs:
           allow_workflows = os.environ["ALLOW_WORKFLOW_FILES"].lower() == "true"
           allowed_prefixes = (
               "mobile/app/src/main/java/", "mobile/app/src/main/res/",
+              "mobile/app/src/main/cpp/", "mobile/app/src/main/jni/",
               "mobile/app/src/main/assets/friday/", "mobile/app/src/test/",
               "mobile/app/src/androidTest/", "mobile/gradle/", "gradle/",
               "buildSrc/", "services/friday-live-control-v2/", "scripts/",
-              "tools/", "docs/", ".ralph/"
+              "tools/", "runtime/", "manifest/", "formal/", "governance/",
+              "research/", "standards/", "builder-requests/", "skills/",
+              "docs/", ".ralph/"
           )
           allowed_exact = {
-              "AndroidManifest.xml", "mobile/app/src/main/AndroidManifest.xml",
+              "mobile/app/src/main/AndroidManifest.xml",
               "mobile/app/build.gradle.kts", "mobile/build.gradle.kts",
               "mobile/settings.gradle.kts", "build.gradle.kts",
               "settings.gradle.kts", "gradle.properties", "mobile/gradle.properties",
-              "README.md", "CONTRIBUTING.md", "SECURITY.md", ".gitignore"
+              "gradlew", "gradlew.bat", "README.md", "CONTRIBUTING.md",
+              "SECURITY.md", ".gitignore"
           }
           forbidden = []
           if len(names) > 50:
@@ -103,10 +107,12 @@ jobs:
               p = pathlib.PurePosixPath(name)
               if p.is_absolute() or ".." in p.parts or name.startswith(".git/") or "\\" in name:
                   forbidden.append(name + " (unsafe path)")
-              if name not in allowed_exact and not name.startswith(allowed_prefixes) and not (
+              root_doc = len(p.parts) == 1 and p.suffix.lower() in {".md", ".txt"}
+              if name not in allowed_exact and not root_doc and not name.startswith(allowed_prefixes) and not (
                   allow_workflows and name.startswith(".github/workflows/")
               ):
                   forbidden.append(name + " (path is outside the approved source/config/test/docs scope)")
+              lower_parts = [part.lower() for part in p.parts]
               lower_name = p.name.lower()
               if name == "local.properties" or lower_name in {
                   "google-services.json", "credentials.json", "service-account.json",
@@ -116,7 +122,8 @@ jobs:
               if name.endswith((".jks", ".keystore", ".p12", ".pem", ".p8",
                                 ".mobileprovision", ".provisionprofile")):
                   forbidden.append(name + " (credential/signing material)")
-              if lower_name.startswith(".env") or "secret" in lower_name or "credential" in lower_name:
+              if any(part.startswith(".env") or "secret" in part or "credential" in part
+                     for part in lower_parts):
                   forbidden.append(name + " (possible secret material)")
           index_entries = subprocess.check_output(["git", "ls-files", "-s", "-z"]).decode().split("\0")
           for entry in index_entries:
