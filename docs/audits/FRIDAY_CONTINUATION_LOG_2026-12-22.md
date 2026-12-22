@@ -254,3 +254,16 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 - Commits on PR #542 branch: test file `b144f41d...`, worker-script invocation `68992ad8...`, SHA byte-format normalization `b378ca81...`.
 - New exact-head run [#50937350521](https://github.com/mhw77655-hue/Friday/actions/runs/50937350521) is queued/in progress on the latest branch head. Its result is not yet known; do not claim Kotlin/Python parity until the job executes and passes.
 - Updated PR #542 description and this audit log. No merge or device change.
+
+
+## Step 27 — Diagnose and repair the latest Kotlin golden-test compilation failure
+
+- Inspected exact PR #542 head and run [#50937392395](https://github.com/mhw77655-hue/Friday/actions/runs/50937392395), including all workflow jobs and raw logs.
+- All six JVM shards failed before executing their assigned tests because the shared test source did not compile. The exact compiler diagnostic was: `GgufToAsmbinConverterGoldenTest.kt:57:47 Expression 'length' of type 'Int' cannot be invoked as a function`.
+- Root cause observed in source: `converted.sha256.length()` called Kotlin's `String.length` property as a function. This is a source compile error, not six independent test failures.
+- Also confirmed the focused Builder, voice, AntiGem, memory and cognition regression steps failed downstream at the same `:compileDebugUnitTestKotlin` task; these are not independent evidence of product regressions.
+- First GitHub Contents update attempt returned HTTP 409 because the branch advanced between the file read and write. No blind retry: re-fetched the exact branch version and its current blob SHA, confirmed the failing expression was still present, then applied the one-token property-call correction.
+- Fix commit: `fc8df4a93c108bd8f31929b2545d0209bdafd619`. PR #542 now points to this exact head and remains draft.
+- CI run #50937392395 is still evidence of failure on the preceding head; the corrected commit has no associated workflow run yet at time of this log update. The repair is source-committed but not CI-verified.
+- The run's AArch64 worker-build step also reported failure in the job summary. Its underlying error has not yet been isolated from the available log excerpt; mark that subfinding NOT EXAMINED rather than attributing it to the Kotlin compile error.
+- No merge, release, model download, or physical-phone modification performed.
