@@ -395,8 +395,8 @@ fun ClaudeCompanionScreen() {
                     onChange = { store.setGitHubWriteEnabled(it); githubWriteEnabled = it }
                 )
                 PermissionSwitch(
-                    title = "Allow Claude to edit GitHub Actions workflows",
-                    detail = "Extra high-impact grant. Workflow edits are otherwise rejected.",
+                    title = "Allow Claude to use GitHub workflow-level writes",
+                    detail = "Separate high-impact grant. Enables bounded patch-workflow dispatch and separately gated workflow-file candidate edits. Patch dispatch needs Actions: write; direct workflow-file edits also need Workflows: write. Changes remain review-only PRs.",
                     checked = githubWorkflowWriteEnabled,
                     onChange = { store.setGitHubWorkflowWriteEnabled(it); githubWorkflowWriteEnabled = it }
                 )
