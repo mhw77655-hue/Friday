@@ -580,3 +580,11 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 - Supabase documentation specifies the OAuth 2.1 authorization request requires `code_challenge` and `code_challenge_method=S256`; the current project logs show successful authorization-code exchanges. The actual discovery JSON body was not retrievable through the available web viewer, so the exact advertised metadata fields were not directly read from this project. Sources: Supabase OAuth 2.1 server docs and auth OpenAPI registration/token/authorize definitions.
 - The 38 HTTP 200 and 6 HTTP 202 Claude requests to `/claude/mcp` necessarily passed `ownerOnly` because the route checks owner authorization before handing requests to the MCP transport. Since `ownerOnly` compares the token email to `FRIDAY_OWNER_EMAIL`, this proves the owner-email check matched for those successful sessions. Railway redacts the configured variable value, so the address itself remains undisclosed/unreadable here.
 - The historical 401s still lack reason codes because Railway dropped the second console argument; the new JSON single-argument logger in PR #548 is needed to distinguish invalid audience, issuer, role/client_id, expiry or owner mismatch for future rejected requests.
+
+
+## Step 52 — Identify the remaining Business Workspace ↔ Claude integration gap
+
+- Inspected the merged `BusinessLedgerDatabase` public API and the live Claude operation allowlist/dispatch. The local database supports leads, sites, inbox items, message drafts, payments, follow-ups and site-content drafts.
+- The current `claude.*` operation allowlist contains no `claude.business.*` operations. Therefore PR #547 delivers the local Business Workspace UI/database, but Claude cannot yet read or modify that ledger through its MCP engineering command.
+- This is a real integration gap, not a failing test. Do not claim the Business Workspace is already accessible to Claude.
+- Next objective after PR #548 and the signed Android release: add explicit business-read and business-write grants, expose bounded/sanitized read operations (never raw private media paths), and add owner-gated record/draft operations. Actual WhatsApp sending, payment movement and website publishing remain out of scope without separate explicit action gates.
