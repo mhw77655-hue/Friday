@@ -502,3 +502,11 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 - Updated Claude Companion's token setup instructions: Actions: write is required for patch workflow dispatch; Workflows: write is required only for direct workflow-file edits. Updated the UI permission switch label to reflect both functions.
 - This avoids adding a new token secret to Railway or the workflow runner, preserving the existing encrypted-on-phone GitHub credential model.
 - Latest branch head after this correction: `d7eceef9a167dfda28aa7e8b4f7da6df8931cc44`. Fresh CI is required; previous head results are not accepted.
+
+
+## Step 46 — Fix service contract regression after removing workflow-file patch mode
+
+- Observed service CI failure in run #50980165814, job `test`, subtest `Claude owner-reviewed patch dispatch mode is bounded and never read-only`, exact error `engineering_command_arguments_invalid` at `engineering-command.js:426`, called by `claude-companion-command.test.js:170`.
+- Cause confirmed from the test fixture: it still sent `allow_workflow_files: false` after the patch contract intentionally stopped accepting that field. This was a stale test input, not a runtime implementation failure.
+- Removed the stale field from the valid fixture and added `allow_workflow_files: true` to the invalid-input cases, asserting the narrowed patch workflow rejects workflow-file edits.
+- Fresh runs for commit `14d3cf8dcf0dffd36ff976aec454971a606dc7fc`: service workflow #50980308583 and Android build #50980308517 queued at last check. The failing run and its exact diagnostic remain recorded; no blind retry was counted.
