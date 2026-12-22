@@ -517,3 +517,12 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 - The existing Friday UI's repository verification checks repository metadata/push access; it cannot prove the fine-grained token has Actions:write.
 - Updated the result message to explicitly state that limitation and the exact extra permissions needed: Actions:write for workflow dispatch; Workflows:write for direct workflow-file edits.
 - This avoids presenting a successful repository push check as proof that workflow dispatch will work.
+
+
+## Step 47 — Add secret-safe MCP stage/status diagnostics for Claude
+
+- Railway evidence showed one old-deployment POST to `/claude/mcp` returning HTTP 400, but its response_details was empty and no matching app log was retained. The source maps pre-transport JSON parse errors to 400, while Streamable HTTP may also return protocol-level 4xx. The existing evidence cannot distinguish these cases.
+- Added diagnostics in PR #548 only: after owner authorization and JSON parsing, the server records HTTP method, an allowlisted JSON-RPC stage (`initialize`, `notifications/initialized`, `tools/list`, `tools/call`, or `other`) and final HTTP status. Pre-transport failures record only method, stage, status and a closed reason code (`invalid_json`, `request_too_large`, `internal_error`).
+- No bearer token, request body, OAuth claims, email, client ID, resource identifier or tool arguments are logged. Existing ownerOnly rejection diagnostics remain separate.
+- This does not claim to explain the historical 400; it makes the next Claude reconnect observable without exposing secrets.
+- The diagnostic change is part of the latest PR #548 head and requires fresh service + Android CI before merge.
