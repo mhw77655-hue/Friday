@@ -28,6 +28,7 @@ internal object ClaudeBusinessOperations {
                 JSONObject()
                     .put("storage", "on_device_sqlite")
                     .put("external_actions_performed", false)
+                    .put("metrics", db.summaryMetrics())
                     .put("counts", JSONObject()
                         .put("leads_returned", leads.size)
                         .put("inbox_returned", inbox.size)
