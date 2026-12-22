@@ -5288,6 +5288,42 @@ The dedicated Android Live Control v2 path is now proven end-to-end for authenti
 - Physical acceptance remains open: install a signed candidate, speak an actual English utterance and Egyptian Arabic utterance, verify transcript → cognition → reply → audible TTS, test interruption/return-to-idle, and capture per-process PSS and memory headroom. No release publication is authorized by this entry.
 
 
+## 52. 2026-12-22: enforce zero-budget, local-only inference and Builder execution
+
+### Owner constraint and precedence
+
+The current owner directive is zero-budget: no paid provider, vendor inference SDK/account, or hosted model API; use open-source and on-device inference. GitHub Actions remains the authorised build, test and signed-release transport. It is not an AI inference worker. Earlier proposals for ChatGPT Plan Seat, Anthropic API-key inference, OVH anonymous inference, subscription-provider routing and multiple hosted AI workers are superseded for current execution. The previously requested multi-Claude worker-pool idea remains deferred.
+
+The existing Railway/Supabase service is a separate remote MCP/OAuth control-plane dependency, not a model provider. It is still a cloud dependency and is retained only for the existing Claude MCP connection; its billing tier/charges were not independently verified in this audit. Do not enable a paid tier or add another hosted service. If the zero-cloud constraint is interpreted to prohibit even this control-plane relay, remote Claude MCP must be replaced with an on-device transport; that architectural conflict remains explicit and unresolved.
+
+### Live handset evidence at this revision
+
+- Installed Friday is 1.0.1587 / versionCode 2587, source revision `59e96b6`; current `main` is `1af744f7a8d78e57e0fa2fc1586e59d821be9300`. No signed artifact from this current main revision has been proven or installed.
+- Live Builder status is `WAITING_FOR_CLOUD_RESOURCE`; no eligible cloud resource is available and local source synthesis is not ready because a local model has not been admitted. Builder must remain blocked rather than falling back to a hosted model.
+- Live model status reports `HEURISTIC` as the only available provider. The Qwen3 0.6B Q4_K_M and Qwen3.5 2B candidates fail memory admission on the current handset. No successful neural generation is established by this evidence.
+- The phone's app capability manifest is older than current source and must not be treated as runtime proof. Capability claims require live evidence and explicit semantics.
+
+### Hosted Builder shutdown
+
+The previous `.github/workflows/opencode-builder.yml` started OpenCode through a local proxy that forwarded prompts and repository context to an OVHcloud hosted inference endpoint. The local loopback URL did not make the inference on-device. This violated the current privacy and zero-budget constraint.
+
+This revision hard-disables the hosted agent job, retains only a visible policy-notice workflow, removes the OVH proxy and its provider test, and adds a CI policy test. The policy test must prove the agent job remains disabled, no hosted endpoint or provider key is referenced, no proxy remains, and the workflow has no repository write authority. GitHub Actions may build, test, inspect source and publish signed artifacts; it may not call a hosted model for Friday reasoning or code generation.
+
+### In-app provider/runtime removal is a separate, unaccepted objective
+
+PR #528 proposes removing ChatGPT Plan Seat, Anthropic API-key inference, OVH guest inference, cloud-provider pools, subscription-provider UI and the embedded OmniRoute Node runtime while preserving local model import/inference and deterministic owner-approved phone actions. That direction is consistent with the current owner constraint, but PR #528 is not accepted as-is: its branch is stale and its exact-head build exposed unresolved `ChatGPTPlanAuth` references and a `PhoneCommandOrchestrator` signature mismatch. Rework the necessary changes on current main, preserve local inference, Claude MCP, owner approval and GitHub CI, and measure APK/app-storage impact before removing the embedded runtime. Do not merge the stale candidate or claim the app is already cloud-free.
+
+### Required gates
+
+1. No hosted model fallback, subscription seat or external inference API may be enabled.
+2. The local Builder remains blocked until a local neural model is safely admitted and local source synthesis is reachable from the production entry point, tested and verified on the physical handset.
+3. Any model-memory optimisation must preserve the Android reserve and worker allowance; no forced load or accounting credit without a verified native artifact.
+4. The signed-release gate remains closed until mainline source audit, JVM tests, Android emulator tests and release gate all pass; then verify the signed APK, versionCode, certificate and source revision on the handset.
+5. Claude GitHub repository editing remains a separate owner-approved candidate-PR path with a distinct workflow-write grant. It must not invoke a hosted model, write directly to main, or expose credentials to Claude.
+
+**Current status:** hosted Builder shutdown is a candidate change in this PR, not yet merged. Local neural inference, local Builder synthesis, the in-app cloud-provider/runtime removal, current-main signed release and physical-phone acceptance remain open. No cloud fallback is an intentional safety boundary, not a temporary failure to retry.
+ 
+
 ## Active execution instruction
 
 The owner has established a standing continuation rule: whenever he says **continue**, resume implementation from live repository/device evidence and follow the execution order, engineering loop and completion standard in [CONTINUOUS_COMPLETION_DIRECTIVE.md](CONTINUOUS_COMPLETION_DIRECTIVE.md). This instruction governs execution discipline; it does not replace or reorder the objectives and acceptance criteria in this canonical plan. Keep this plan and the objective ledger synchronized with verified work.

@@ -451,7 +451,16 @@ class SettingsScreenInteractionInstrumentedTest {
                 .performScrollTo()
                 .performClick()
 
-            compose.waitUntil(5_000) { store.read() == fixtureToken && wakeInvoked.get() }
+            val saveCompleted = runCatching {
+                // Android Keystore provisioning can be slow on a cold emulator.
+                // Keep the assertion strict, but retain the semantics tree if the
+                // encrypted save/callback does not complete within the bounded wait.
+                compose.waitUntil(20_000) { store.read() == fixtureToken && wakeInvoked.get() }
+            }
+            if (saveCompleted.isFailure) {
+                compose.onRoot().printToLog("GitHubCredentialSaveTimeout")
+            }
+            saveCompleted.getOrThrow()
             assertTrue("Settings must persist the token through the encrypted store.", store.isConfigured())
             assertTrue("Saving a credential must invoke the Builder wake hook.", wakeInvoked.get())
             assertTrue("The saved token must be recoverable only through the secure store.", store.read() == fixtureToken)
