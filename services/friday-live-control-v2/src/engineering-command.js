@@ -216,7 +216,7 @@ const CLAUDE_GITHUB_ARGUMENT_CONTRACTS = Object.freeze({
   "claude.github.candidate.create": Object.freeze({
     required: Object.freeze(["task_id", "title", "body"]),
     optional: Object.freeze(["base_branch", "allow_workflow_changes", "changes",
-      "base_ref", "target_branch", "patch_base64", "allow_workflow_files"]),
+      "base_ref", "target_branch", "patch_base64"]),
     limits: Object.freeze({
       task_id: 80, title: 160, body: 8000, base_branch: 120, base_ref: 120,
       target_branch: 64, patch_base64: 44 * 1024,
@@ -572,8 +572,7 @@ function validateClaudeGitHubArguments(operation, args, argumentKeys) {
           (Object.hasOwn(args, "base_branch") &&
            (!/^[A-Za-z0-9._/-]{1,120}$/.test(args.base_branch) ||
             args.base_branch.split("/").some(part => !part || part === "." || part === ".."))) ||
-          (Object.hasOwn(args, "allow_workflow_changes") && typeof args.allow_workflow_changes !== "boolean") ||
-          (Object.hasOwn(args, "allow_workflow_files") && typeof args.allow_workflow_files !== "boolean")) {
+          (Object.hasOwn(args, "allow_workflow_changes") && typeof args.allow_workflow_changes !== "boolean")) {
         throw new Error("engineering_command_arguments_invalid");
       }
       const patchMode = Object.hasOwn(args, "patch_base64");
