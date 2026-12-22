@@ -393,6 +393,14 @@ fun BusinessWorkspaceScreen() {
                     runCatching { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
                         .onFailure { Toast.makeText(context, "Accessibility settings unavailable.", Toast.LENGTH_SHORT).show() }
                 }, modifier = Modifier.fillMaxWidth()) { Text("Review Friday phone-control permission") }
+                Button(onClick = {
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://business.facebook.com/"))) }
+                        .onFailure { Toast.makeText(context, "Could not open Meta Business Suite.", Toast.LENGTH_SHORT).show() }
+                }, modifier = Modifier.fillMaxWidth()) { Text("Open Meta Business Suite") }
+                Button(onClick = {
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://business.google.com/"))) }
+                        .onFailure { Toast.makeText(context, "Could not open Google Business Profile.", Toast.LENGTH_SHORT).show() }
+                }, modifier = Modifier.fillMaxWidth()) { Text("Open Google Business Profile") }
                 val termuxIntent = remember { context.packageManager.getLaunchIntentForPackage("com.termux") }
                 Text("Linux workshop (optional Termux)", style = BusinessHeading)
                 Text(
