@@ -489,6 +489,13 @@ fun ClaudeCompanionScreen() {
                     enabled = enabled && importEnabled && !busy,
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Install Friday engineering skill") }
+                Button(
+                    onClick = {
+                        importSkills("https://github.com/mhw77655-hue/Friday/tree/main/skills/friday-business-operator")
+                    },
+                    enabled = enabled && importEnabled && !busy,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Install Friday Business Operator skill") }
                 Text(
                     "Complete bundles persist in Friday across conversations. Claude can list files, read individual files and export bundles in bounded pages through MCP. Imported scripts remain inert and are never run automatically. This does not install them into Anthropic's separate account-level Skills library.",
                     style = FridayType.Label,
