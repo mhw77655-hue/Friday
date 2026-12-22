@@ -76,7 +76,7 @@ jobs:
           subprocess.run(["git", "apply", "--whitespace=error", str(patch_path)], check=True)
           subprocess.run(["git", "switch", "-c", os.environ["TARGET_BRANCH"]], check=True)
           subprocess.run(["git", "add", "-A"], check=True)
-          names = subprocess.check_output(["git", "diff", "--cached", "--name-only", "-z"]).decode().split("\\0")
+          names = subprocess.check_output(["git", "diff", "--cached", "--name-only", "-z"]).decode().split("\0")
           names = [n for n in names if n]
           if not names:
               raise SystemExit("patch produced no changes")
@@ -100,11 +100,11 @@ jobs:
                   forbidden.append(name + " (credential/signing material)")
               if p.name.startswith(".env") or "secret" in p.name.lower():
                   forbidden.append(name + " (possible secret material)")
-          index_entries = subprocess.check_output(["git", "ls-files", "-s", "-z"]).decode().split("\\0")
+          index_entries = subprocess.check_output(["git", "ls-files", "-s", "-z"]).decode().split("\0")
           for entry in index_entries:
               if not entry:
                   continue
-              metadata, indexed_path = entry.split("\\t", 1)
+              metadata, indexed_path = entry.split("\t", 1)
               mode = metadata.split(" ", 1)[0]
               if indexed_path in names and mode not in {"100644", "100755"}:
                   forbidden.append(indexed_path + " (only regular files are allowed; symlinks/submodules are blocked)")
