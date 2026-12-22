@@ -311,8 +311,16 @@ class SettingsScreenInteractionInstrumentedTest {
         // The live-status copy expands after enabling the service, which can move
         // the switch below the viewport on a slow emulator. Re-scroll before the
         // second tap so the test exercises the real control rather than a clipped node.
+        compose.onNodeWithTag("friday_runtime_toggle").performScrollTo()
+        compose.waitUntil(5_000) {
+            runCatching {
+                compose.onNodeWithTag("friday_runtime_toggle").assertIsDisplayed()
+                compose.onNodeWithTag("friday_runtime_toggle").assertIsOn()
+                true
+            }.getOrDefault(false)
+        }
         compose.onNodeWithTag("friday_runtime_toggle")
-            .performScrollTo()
+            .assertIsDisplayed()
             .assertIsOn()
             .performTouchInput { click() }
         // The second transition crosses the foreground-service stop path. On
