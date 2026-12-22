@@ -137,6 +137,24 @@ class BusinessLedgerDatabaseInstrumentedTest {
     }
 
     @Test
+    fun notificationCaptureIsDisabledUntilBothGlobalAndPackageConsentAreSet() {
+        val preferences = context.getSharedPreferences("friday_business_notification_capture", Context.MODE_PRIVATE)
+        preferences.edit().clear().commit()
+        val store = BusinessNotificationCaptureStore(context)
+        assertFalse(store.isEnabled())
+        store.recordObservedPackage("com.whatsapp")
+        assertTrue("com.whatsapp" in store.observedPackages())
+        assertFalse(store.isPackageAllowed("com.whatsapp"))
+        store.setPackageAllowed("com.whatsapp", true)
+        assertTrue(store.isPackageAllowed("com.whatsapp"))
+        assertFalse(store.isEnabled())
+        store.setEnabled(true)
+        assertTrue(store.isEnabled())
+        assertTrue(store.isPackageAllowed("com.whatsapp"))
+        preferences.edit().clear().commit()
+    }
+
+    @Test
     fun invalidSiteUrlsAndUnsafePaymentAmountsAreRejected() {
         val database = BusinessLedgerDatabase(context)
         val leadId = database.createLead("Safe customer")
