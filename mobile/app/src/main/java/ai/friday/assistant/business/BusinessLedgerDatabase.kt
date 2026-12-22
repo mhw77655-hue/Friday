@@ -543,6 +543,56 @@ class BusinessLedgerDatabase(context: Context) :
         ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.toSiteContentDraft()) } }
     }
 
+    /** Aggregate-only metrics over the complete local ledger; no customer identifiers are returned. */
+    fun summaryMetrics(now: Long = System.currentTimeMillis()): JSONObject {
+        require(now > 0)
+        fun count(sql: String, args: Array<String> = emptyArray()): Int =
+            readableDatabase.rawQuery(sql, args).use { cursor ->
+                require(cursor.moveToFirst())
+                cursor.getInt(0)
+            }
+
+        val leadsByStage = JSONObject()
+        readableDatabase.rawQuery(
+            "SELECT stage,COUNT(*) FROM leads GROUP BY stage",
+            null
+        ).use { cursor ->
+            while (cursor.moveToNext()) leadsByStage.put(cursor.getString(0), cursor.getInt(1))
+        }
+
+        val paymentsByStatusAndCurrency = JSONArray()
+        readableDatabase.rawQuery(
+            "SELECT status,currency,COUNT(*),COALESCE(SUM(amount_minor),0) " +
+                "FROM payments GROUP BY status,currency ORDER BY status,currency",
+            null
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                paymentsByStatusAndCurrency.put(
+                    JSONObject().put("status", cursor.getString(0))
+                        .put("currency", cursor.getString(1))
+                        .put("count", cursor.getInt(2))
+                        .put("amount_minor", cursor.getLong(3))
+                )
+            }
+        }
+
+        return JSONObject()
+            .put("total_leads", count("SELECT COUNT(*) FROM leads"))
+            .put("leads_by_stage", leadsByStage)
+            .put("inbox_needs_review", count("SELECT COUNT(*) FROM inbox_items WHERE status='NEEDS_REVIEW'"))
+            .put("draft_messages", count("SELECT COUNT(*) FROM message_queue WHERE status='DRAFT'"))
+            .put("open_followups", count("SELECT COUNT(*) FROM followups WHERE status='OPEN'"))
+            .put("overdue_followups", count(
+                "SELECT COUNT(*) FROM followups WHERE status='OPEN' AND due_at <= ?",
+                arrayOf(now.toString())
+            ))
+            .put("sites", count("SELECT COUNT(*) FROM sites"))
+            .put("site_content_drafts_needing_owner_publish",
+                count("SELECT COUNT(*) FROM site_content_drafts WHERE status='NEEDS_OWNER_PUBLISH'"))
+            .put("payments_by_status_and_currency", paymentsByStatusAndCurrency)
+            .put("money_semantics", "amount_minor grouped by currency and payment status; only CONFIRMED_BY_OWNER is owner-confirmed receipt")
+    }
+
     private fun Cursor.toLead() = BusinessLead(
         getLong(0), getString(1), getString(2), getString(3), getString(4), getString(5),
         if (isNull(6)) null else getLong(6), getLong(7), getLong(8)
