@@ -459,3 +459,15 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 - PR #547 Business Workspace: all six JVM shards passed in run #50973406002; source audit and runtime preparation are still running; Android instrumentation has not started yet.
 - All three PRs remain open and draft. None is merged. No Railway deployment has occurred.
 - To preserve the requested order (signed baseline update and phone acceptance before the business-side rollout), no further changes or merges are being made to these feature branches until the baseline candidate is installed and verified.
+
+
+## Step 42 — Physical-device acceptance of the signed baseline and merge of verified features
+
+- Fresh live-control status now observes the enrolled phone on app `1.0.1587`, versionCode `2587`, source `59e96b609255d27d54fd0849f6f0772ee28e0c04`; snapshot was fresh (about 5 seconds old). This verifies the earlier signed baseline candidate was installed. This is the first confirmed phone acceptance in this continuation.
+- Device snapshot: Android API 34; network, battery, Shizuku, microphone permission, speech recognition and voice runtime report ready. Model runtime is unavailable; active model count is 0 and inference backend is service-ready without a loaded model. Installed GGUF count is 3 (1 catalog entry + 2 imported files). The neural brain remains a separate blocker.
+- PR #546 (complete skill-bundle persistence) passed all six JVM shards, source audit, runtime preparation, debug APK and disposable Android instrumentation in run #50970973743; marked ready and squash-merged as commit `1f240662d00e42d34ad534cff7512c43fff1dee0`.
+- PR #547 (local-first Business Workspace) passed all six JVM shards, source audit, runtime preparation, debug APK and disposable Android instrumentation in run #50973406002; marked ready and squash-merged as commit `1af744f7a8d78e57e0fa2fc1586e59d821be9300`.
+- Both merges are on main. Mainline build run #50978916094 and related Arabic textbook extraction run #50978916391 were still in progress at the time of inspection; no release build is claimed from these merges.
+- Original PR #543 became dirty after #546 changed shared Claude files. Rather than force-merge it, I created a fresh integration branch from the updated main, manually carried forward its nine-file patch-workflow diff, preserving the merged complete-skill description and policy. New PR #548 is open as draft.
+- PR #548's dedicated Friday Live Control v2 service workflow passed (#50979163864). Android build workflow #50979163750 was queued at last check; the result from old PR #543 is not counted for this integrated head.
+- The original PR #543 remains open pending supersession cleanup. No automatic patch dispatch test has been run; the new workflow definition must be on main before GitHub allows dispatch, and the existing device GitHub credential must have Actions write permission. No production patch execution is claimed.
