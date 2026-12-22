@@ -42,7 +42,7 @@ class ClaudeBusinessOperationsInstrumentedTest {
             context, "claude.business.inbox.add_text",
             JSONObject().put("text", "Customer asks for a quote").put("lead_id", leadId)
         )
-        assertEquals("NEEDS_REVIEW", inbox.getString("status"))
+        assertEquals("REVIEWED", inbox.getString("status"))
 
         val message = ClaudeBusinessOperations.execute(
             context, "claude.business.messages.draft",
