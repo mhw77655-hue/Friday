@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.documentfile.provider.DocumentFile
 import ai.friday.assistant.claude.ClaudeCompanionStore
 import ai.friday.assistant.claude.ClaudeSkillLibrary
+import ai.friday.assistant.claude.ClaudeSkillBundleLibrary
 import ai.friday.assistant.github.reporting.GitHubCredentialStore
 import ai.friday.assistant.github.reporting.GitHubDevelopmentRepositoryClient
 import ai.friday.assistant.livecontrol.FridayLiveControlRuntime
@@ -78,7 +79,10 @@ fun ClaudeCompanionScreen() {
     }
     var repositoryUrl by remember { mutableStateOf("") }
     var skillCount by remember {
-        mutableStateOf(runCatching { ClaudeSkillLibrary(context).listInstalled().optInt("count") }.getOrDefault(0))
+        mutableStateOf(runCatching {
+            ClaudeSkillLibrary(context).listInstalled().optInt("count") +
+                ClaudeSkillBundleLibrary(context).listInstalled().optInt("count")
+        }.getOrDefault(0))
     }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
@@ -151,15 +155,24 @@ fun ClaudeCompanionScreen() {
     fun importSkills(url: String) {
         repositoryUrl = url
         busy = true
-        message = "Inspecting public repository for compatible SKILL.md files…"
+        val singleFile = url.contains("/blob/")
+        message = if (singleFile) "Importing the selected SKILL.md instruction file…" else
+            "Inspecting the selected GitHub folder for complete, bounded skill bundles…"
         scope.launch {
             val result = runCatching {
-                ClaudeSkillLibrary(context).importFromGitHub(url)
+                if (singleFile) ClaudeSkillLibrary(context).importFromGitHub(url)
+                else ClaudeSkillBundleLibrary(context).importFromGitHub(url)
             }
             message = result.fold(
                 onSuccess = {
-                    skillCount = ClaudeSkillLibrary(context).listInstalled().optInt("count")
-                    "Imported " + it.optInt("installed_count") + " skill file(s). Review their instructions before use."
+                    skillCount = ClaudeSkillLibrary(context).listInstalled().optInt("count") +
+                        ClaudeSkillBundleLibrary(context).listInstalled().optInt("count")
+                    if (singleFile) {
+                        "Imported " + it.optInt("installed_count") + " SKILL.md instruction file(s)."
+                    } else {
+                        "Imported " + it.optInt("installed_count") +
+                            " complete skill bundle(s). Scripts and assets are stored as inert files; nothing was executed."
+                    }
                 },
                 onFailure = { failure ->
                     failure.message?.take(180) ?: "The repository could not be imported."
@@ -431,10 +444,10 @@ fun ClaudeCompanionScreen() {
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("SKILL LIBRARY", style = FridayType.Technical, color = FridayColors.CoreIdle)
-                Text(skillCount.toString() + " installed skills stored privately inside Friday.", style = FridayType.Body)
+                Text(skillCount.toString() + " installed skills and bundles stored privately inside Friday.", style = FridayType.Body)
                 PermissionSwitch(
                     title = "Allow skill imports from GitHub",
-                    detail = "Imports public repositories' SKILL.md files only. No shell, scripts, binaries or MCP servers are executed.",
+                    detail = "Imports complete public skill folders, including bounded scripts, references and assets as inert files. Nothing is executed; SKILL.md links remain instruction-only imports.",
                     checked = importEnabled,
                     onChange = {
                         store.setSkillImportEnabled(it)
@@ -445,7 +458,7 @@ fun ClaudeCompanionScreen() {
                     value = repositoryUrl,
                     onValueChange = { repositoryUrl = it },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Public GitHub repository URL") },
+                    label = { Text("Public GitHub repository or skill-folder URL") },
                     placeholder = { Text("https://github.com/owner/repository") },
                     singleLine = true,
                     enabled = !busy
@@ -454,7 +467,7 @@ fun ClaudeCompanionScreen() {
                     onClick = { importSkills(repositoryUrl) },
                     enabled = enabled && importEnabled && !busy && repositoryUrl.isNotBlank(),
                     modifier = Modifier.fillMaxWidth()
-                ) { Text(if (busy) "Importing…" else "Inspect and import skills") }
+                ) { Text(if (busy) "Importing…" else "Inspect and import skill bundle") }
                 Button(
                     onClick = {
                         importSkills("https://github.com/mhw77655-hue/Friday/tree/main/skills/friday-engineering")
@@ -463,7 +476,7 @@ fun ClaudeCompanionScreen() {
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Install Friday engineering skill") }
                 Text(
-                    "Installed skills remain in Friday across conversations and are exposed to Claude through MCP list/read operations. This does not install them into Anthropic's separate account-level Skills library.",
+                    "Complete bundles persist in Friday across conversations. Claude can list files, read individual files and export bundles in bounded pages through MCP. Imported scripts remain inert and are never run automatically. This does not install them into Anthropic's separate account-level Skills library.",
                     style = FridayType.Label,
                     color = FridayColors.TextSecondary
                 )
