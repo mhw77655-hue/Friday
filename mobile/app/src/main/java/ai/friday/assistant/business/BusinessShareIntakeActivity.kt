@@ -43,7 +43,8 @@ class BusinessShareIntakeActivity : ComponentActivity() {
             )
             startActivity(
                 Intent(this@BusinessShareIntakeActivity, MainActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    .putExtra(BusinessFollowUpWorker.EXTRA_OPEN_BUSINESS, true)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
             )
             finish()
         }
