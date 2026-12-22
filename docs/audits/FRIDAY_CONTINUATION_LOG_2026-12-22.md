@@ -649,3 +649,9 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 
 - PR #548 head `15d18b3893541d516c82fcc82bd4c03947a7617f`: dedicated service workflow #50984051252 completed SUCCESS.
 - Fresh Android build #50984051235 is in progress; it will rerun the complete emulator suite with separate 15-second persistence and callback waits.
+
+
+### Step 56b — Explain the skipped signed-release workflow
+
+- The signed-release workflow run #50979034415 was skipped because its triggering mainline build #50978916094 ultimately concluded FAILURE after the emulator instrumentation timeout above. The build's API status remained `in_progress` briefly while post-job cleanup completed; the release workflow's `workflow_run.conclusion == success` gate correctly withheld signing/publication.
+- This is not a separate release-workflow defect. The next successful mainline build should trigger the existing signed-candidate workflow automatically.
