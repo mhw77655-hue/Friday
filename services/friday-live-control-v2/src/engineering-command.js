@@ -391,12 +391,12 @@ function validateClaudeCompanionArguments(operation, args, argumentKeys) {
 
 function safeSkillBundlePath(value) {
   if (typeof value !== "string" || value.length < 1 || value.length > 400 ||
-      value.startsWith("/") || value.includes("\\\\") || value.includes("%")) return false;
+      value.startsWith("/") || value.includes("\\") || value.includes("%")) return false;
   const parts = value.split("/");
   return parts.length <= 16 && parts.every(part =>
     /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,119}$/.test(part) && !part.startsWith(".") &&
     !part.toLowerCase().startsWith(".env") && !/secret|credential|token/i.test(part) &&
-    !/\\.(?:pem|jks|keystore|p12)$/i.test(part)
+    !/\.(?:pem|jks|keystore|p12)$/i.test(part)
   );
 }
 
