@@ -563,3 +563,11 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 - Updated Android validation, server-side argument validation, workflow validation and tests to allow `main` as the PR base while preserving the isolated target branch and the no-direct-main-push invariant.
 - Added positive tests for `base_ref=main` and kept traversal rejection (`../main`) as a negative case.
 - Latest PR #548 head after this correction: `a4bd250998f19d9bbac8a11e160e95194d753f91`; fresh CI required.
+
+
+## Step 51 — Repair the remaining main-base guard found by CI
+
+- Latest service CI #50981910220 failed exactly one test: `Claude owner-reviewed patch dispatch mode is bounded and never read-only`, with `engineering_command_arguments_invalid` at `engineering-command.js:588`, called from the new positive assertion for `base_ref="main"`.
+- Inspection found a second server-side `main/master` rejection in the patch-mode validation branch that the earlier replacement had not removed. The Android client and workflow already allowed main; this stale validator line was the remaining blocker.
+- Removed only that redundant rejection. Path syntax, branch-existence check in the workflow, target branch prefix and traversal protections remain.
+- New head: `246f33573fe76f0137aa97aaf019a3a56303db14`. Fresh CI required; the failing run is not counted as verification.
