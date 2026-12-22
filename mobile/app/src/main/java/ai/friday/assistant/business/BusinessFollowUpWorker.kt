@@ -50,6 +50,7 @@ class BusinessFollowUpWorker(
             .setContentText(names.ifBlank { "Open Friday Business Workspace to review." })
             .setStyle(NotificationCompat.BigTextStyle().bigText(names))
             .setContentIntent(pending)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .build()
