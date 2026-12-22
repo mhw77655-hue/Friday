@@ -290,3 +290,19 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 - PR #542's repaired-head workflow [#50940649681](https://github.com/mhw77655-hue/Friday/actions/runs/50940649681) was still in progress when checked: source audit, six JVM shards, instrumented emulator and debug APK jobs had not completed. Runtime preparation had passed. No final CI conclusion is claimed.
 - The earlier attempted workflow run [#50940631900](https://github.com/mhw77655-hue/Friday/actions/runs/50940631900) was cancelled; it is not evidence of a pass or fail.
 - No merge, signed release, APK install, model deletion, or phone-side change was performed.
+
+
+## Step 29 — Continue Claude Companion / business workspace work and repair instrumentation regressions
+
+- Re-read the live PR #543 and its completed CI run [#50954088942](https://github.com/mhw77655-hue/Friday/actions/runs/50954088942). Observed: six JVM shards passed, source audit passed, debug APK built; disposable Android instrumentation failed with two test failures. The workflow itself was not the direct cause of those test failures.
+- Downloaded and inspected the run's `friday-failure-to-source-traces` artifact. It identifies two failed instrumentation tests and one expected voice crash fixture; the voice crash at `VoiceService.kt:424` is explicitly classified as expected test behavior, not a production crash.
+- Observed watchdog failure: `FailureSurface.recover()` calls `recomputePublished()` (which clears `currentFailures`) before it appends to `recentRecoveryEvents`. The test previously stopped waiting as soon as `currentFailures` cleared, then immediately asserted the recovery event existed. This is a real assertion/publication ordering race supported by the implementation order.
+- Observed Keep Friday Alive failure: the timeout occurred at the second toggle's wait-for-OFF assertion (test line 327). The second tap sequence called `performScrollTo()` and injected touch without the viewport visibility wait already used by the first tap. No production lifecycle defect is established from this log alone.
+- Created PR #545, draft, with test-only changes:
+  - Watchdog test waits for both incident closure and the successful recovery event.
+  - Runtime toggle test waits for the second switch to be visible and still ON before injecting the second touch.
+- PR #545 head: `5dce527152789e5c6f3af71207690f5c8f4cd338`. Its CI run [#50959606752](https://github.com/mhw77655-hue/Friday/actions/runs/50959606752) was queued when checked; no test pass is claimed.
+- Reconfirmed issue #544 acceptance criteria and source evidence. `ClaudeSkillLibrary` is app-private and persistent for imported SKILL.md only; its importer explicitly reports SKILL.md-only scope, with 24 KiB per file and 10 skills per import. It does not retain skill scripts/references/assets. Claude's GitHub write grant already has a separate `github_workflow_write` consent bit and policy gate for workflow changes; however, the new Actions patch-dispatch operation is not yet wired into Claude Companion's operation router/MCP tool definitions.
+- No CRM/Room business workspace implementation was found in the repository inventory; issue #544 remains the tracked acceptance specification, not an implementation.
+- PR #543 CI run #50954088942 failed because of the two Android instrumentation tests above; its debug APK job passed but the artifact is unverified and is not a release. PR #543 remains draft and unmerged.
+- No physical phone changes, signing, release, or business-data migrations were performed.
