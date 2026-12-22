@@ -72,6 +72,7 @@ fun BusinessWorkspaceScreen() {
     var payments by remember { mutableStateOf(emptyList<BusinessPayment>()) }
     var sites by remember { mutableStateOf(emptyList<BusinessSite>()) }
     var followUps by remember { mutableStateOf(emptyList<BusinessFollowUp>()) }
+    var contentDrafts by remember { mutableStateOf(emptyList<ai.friday.assistant.business.BusinessSiteContentDraft>()) }
     var observedPackages by remember { mutableStateOf(captureStore.observedPackages()) }
     var allowedPackages by remember { mutableStateOf(captureStore.allowedPackages()) }
     var captureEnabled by remember { mutableStateOf(captureStore.isEnabled()) }
@@ -101,7 +102,8 @@ fun BusinessWorkspaceScreen() {
                 drafts = database.listMessageDrafts(),
                 payments = database.listPayments(),
                 sites = database.listSites(),
-                followUps = database.listFollowUps()
+                followUps = database.listFollowUps(),
+                contentDrafts = database.listSiteContentDrafts()
             )
         }
         leads = snapshot.leads
@@ -110,6 +112,7 @@ fun BusinessWorkspaceScreen() {
         payments = snapshot.payments
         sites = snapshot.sites
         followUps = snapshot.followUps
+        contentDrafts = snapshot.contentDrafts
         observedPackages = captureStore.observedPackages()
         allowedPackages = captureStore.allowedPackages()
         captureEnabled = captureStore.isEnabled()
@@ -326,7 +329,6 @@ fun BusinessWorkspaceScreen() {
                     }
                 }
                 Text("Prepared site updates", style = BusinessHeading)
-                val contentDrafts = withRememberedSiteDrafts(database)
                 if (contentDrafts.isEmpty()) EmptyBusinessState("Share an image, link it to a customer, then prepare a draft from Inbox.")
                 contentDrafts.forEach { draft ->
                     Text("Site #${draft.siteId} • image #${draft.inboxItemId} • ${draft.status}", style = FridayType.Technical)
@@ -508,7 +510,8 @@ private data class Snapshot(
     val drafts: List<BusinessMessageDraft>,
     val payments: List<BusinessPayment>,
     val sites: List<BusinessSite>,
-    val followUps: List<BusinessFollowUp>
+    val followUps: List<BusinessFollowUp>,
+    val contentDrafts: List<ai.friday.assistant.business.BusinessSiteContentDraft>
 )
 
 @Composable
@@ -524,15 +527,6 @@ private fun SummaryPill(label: String, count: Int) {
 @Composable
 private fun EmptyBusinessState(message: String) {
     Text(message, style = FridayType.Technical.copy(color = FridayColors.TextSecondary))
-}
-
-@Composable
-private fun withRememberedSiteDrafts(database: BusinessLedgerDatabase): List<ai.friday.assistant.business.BusinessSiteContentDraft> {
-    var items by remember(database) { mutableStateOf(emptyList<ai.friday.assistant.business.BusinessSiteContentDraft>()) }
-    LaunchedEffect(database) {
-        items = withContext(Dispatchers.IO) { database.listSiteContentDrafts() }
-    }
-    return items
 }
 
 private fun formatMoney(amountMinor: Long): String =
