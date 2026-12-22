@@ -98,7 +98,10 @@ class MainActivity : ComponentActivity() {
         val showSetup = !setupPreferences.getBoolean("completed", false)
         setContent {
             FridayTheme {
-                FridayNavHost(showSetup = showSetup) {
+                val initialRoute = if (intent.getBooleanExtra(
+                    ai.friday.assistant.business.BusinessFollowUpWorker.EXTRA_OPEN_BUSINESS, false
+                )) "business" else "home"
+                FridayNavHost(showSetup = showSetup, initialRoute = initialRoute) {
                     setupPreferences.edit().putBoolean("completed", true).apply()
                     recreate()
                 }
