@@ -97,6 +97,25 @@ class BusinessLedgerDatabaseInstrumentedTest {
     }
 
     @Test
+    fun repeatedNotificationUpdatesDeduplicateButSeparateEventsRemainDistinct() {
+        val database = BusinessLedgerDatabase(context)
+        val first = database.addNotificationInbox(
+            "com.example.wallet", "Wallet", "EGP 100 received", eventKey = "notification-a"
+        )
+        val duplicate = database.addNotificationInbox(
+            "com.example.wallet", "Wallet", "EGP 100 received", eventKey = "notification-a"
+        )
+        val second = database.addNotificationInbox(
+            "com.example.wallet", "Wallet", "EGP 100 received", eventKey = "notification-b"
+        )
+        assertEquals(first, duplicate)
+        assertTrue(first != second)
+        assertEquals(2, database.listInbox().size)
+        assertTrue(database.listPayments().isEmpty())
+        database.close()
+    }
+
+    @Test
     fun invalidSiteUrlsAndUnsafePaymentAmountsAreRejected() {
         val database = BusinessLedgerDatabase(context)
         val leadId = database.createLead("Safe customer")
