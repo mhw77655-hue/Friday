@@ -124,6 +124,32 @@ test("Claude v5 GitHub inventory is paginated, read-only and covers all audit re
   assert.throws(() => claudeCommand("claude.github.inventory", { resource: "branches", per_page: 21 }), /arguments_invalid/);
 });
 
+test("Claude owner-reviewed patch dispatch mode is bounded and never read-only", () => {
+  assert.ok(CLAUDE_GITHUB_OPERATIONS.has("claude.github.candidate.create"));
+  assert.ok(!CLAUDE_MCP_READ_ONLY_OPERATIONS.has("claude.github.candidate.create"));
+  const patch = Buffer.from("diff --git a/docs/a.md b/docs/a.md\\n").toString("base64");
+  const args = {
+    task_id: "patch-task-01", title: "Apply reviewed patch", body: "Owner-approved test patch",
+    base_ref: "feature/work", target_branch: "claude-patch/test-patch",
+    patch_base64: patch, allow_workflow_files: false
+  };
+  assert.equal(claudeCommand("claude.github.candidate.create", args).manifest_hash, CLAUDE_MCP_MANIFEST_HASH);
+  for (const invalid of [
+    { ...args, base_ref: "main" },
+    { ...args, base_ref: "../main" },
+    { ...args, target_branch: "feature/not-prefixed" },
+    { ...args, patch_base64: "not-base64!" },
+    { ...args, patch_base64: Buffer.alloc(32 * 1024 + 1, 1).toString("base64") },
+    { ...args, extra: true },
+    { ...args, changes: { "docs/a.md": "x" } }
+  ]) {
+    assert.throws(() => claudeCommand("claude.github.candidate.create", invalid), /arguments_invalid|too_large/);
+  }
+  assert.throws(() => claudeCommand("claude.github.candidate.create", {
+    task_id: "patch-task-01", title: "x", body: "y", changes: {}
+  }), /arguments_invalid/);
+});
+
 test("Claude GitHub tree and file reads support bounded pagination and line ranges", () => {
   assert.equal(claudeCommand("claude.github.tree", { page: 2, limit: 80 }).manifest_hash,
     CLAUDE_MCP_MANIFEST_HASH);
