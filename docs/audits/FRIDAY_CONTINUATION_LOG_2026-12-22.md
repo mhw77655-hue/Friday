@@ -481,3 +481,13 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 - The old deployment emitted SIGTERM/npm shutdown lines while being replaced; those are from the removed deployment, not evidence of a current production crash.
 - Live phone engineering manifest still reports source revision `59e96b609255d27d54fd0849f6f0772ee28e0c04`, with runtime_availability_verified=false. It advertises bundle operation IDs from the server-side manifest, but this does not prove the installed app's implementation supports them. The phone capability description still says the installed importer is SKILL.md-only. Therefore the merged Android bundle implementation is not yet accepted on the phone.
 - External `/health` fetch through the web viewer was inaccessible; Railway's authoritative deployment status is SUCCESS. No direct post-deploy MCP initialize/tools/list handshake was possible through the available read-only tools.
+
+
+## Step 44 — Repair misleading patch-workflow task metadata
+
+- During code review of the new integrated PR #548, found that the Android operation validated task ID/title/body but only forwarded base branch, target branch, patch and workflow-file consent to GitHub. It then returned `body_recorded=true` even though the workflow created a generic PR and did not persist the supplied body. This was a real behavior/reporting defect.
+- Updated the fixed workflow inputs to carry task ID, pull-request title and body; validates their lengths/shape before patch application; uses them when opening the PR.
+- Updated `GitHubDevelopmentRepositoryClient.dispatchOwnerReviewedPatch` to validate and forward those fields, updated the Android operation callsite, and expanded the MockWebServer test to assert the exact metadata in the workflow-dispatch payload.
+- Removed the inaccurate `body_recorded=true` result marker.
+- Updated PR #548's description to state the actual security boundary: credential/signing file paths, symlinks, submodules, binaries and oversized content are rejected, but this is not a comprehensive scan for secrets embedded in ordinary source text. Code review remains mandatory.
+- Latest integrated head: `2b18bb9c759c0ee004b9d702aef809c0f8f99c9d`. Service workflow run #50979550136 passed; fresh Android build run #50979550282 was in progress at last check. Earlier run #50979163750 and parent-head run #50979481226 are not accepted as verification of the latest head.
