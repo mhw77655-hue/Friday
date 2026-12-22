@@ -244,3 +244,13 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 - Python reference converter produced `.asmbin` size **643,469,504 bytes**, SHA-256 `6b81346b82853014e449d5947fab92eec3d526b3176708b4ed4954aab3f7bf41`. The same real-model golden passed on that native artifact with the same top-1 and relative error.
 - Scope limitation: the QEMU golden used the Python reference converter, not Android's Kotlin `GgufToAsmbinConverter`. Kotlin converter has synthetic-model unit coverage only. Byte-for-byte parity and real-model output from the Kotlin converter remain unverified. Android ARM64 worker launch instrumentation was skipped; QEMU is not a physical Android sandbox.
 - PR #542 description updated to reflect this exact evidence and to require Kotlin/Python artifact parity before merge.
+
+## Step 26 — Add the missing real-model Kotlin converter parity gate
+
+- The real QEMU golden proved the native worker and Python reference converter, but did not execute Android's production Kotlin converter. This was a genuine test-coverage gap.
+- Added `GgufToAsmbinConverterGoldenTest`: when supplied with the pinned GGUF and Python reference .asmbin, it runs the Kotlin streaming converter, verifies the pinned source length/architecture, then requires exact output length and SHA-256 equality with the Python reference. Hashing is streaming; no 643 MB model-sized byte array is created.
+- Wired the test into `scripts/build_friday_asm_worker.sh` immediately after the Python reference .asmbin is generated, in the existing `FRIDAY_LLAMA_CPP_GOLDEN=true` job. It sets a required flag so missing inputs fail rather than silently skip.
+- Ordinary JVM shards skip the optional model-bound test when no large model is provisioned; the dedicated real-model job explicitly requires it.
+- Commits on PR #542 branch: test file `b144f41d...`, worker-script invocation `68992ad8...`, SHA byte-format normalization `b378ca81...`.
+- New exact-head run [#50937350521](https://github.com/mhw77655-hue/Friday/actions/runs/50937350521) is queued/in progress on the latest branch head. Its result is not yet known; do not claim Kotlin/Python parity until the job executes and passes.
+- Updated PR #542 description and this audit log. No merge or device change.
