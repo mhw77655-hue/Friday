@@ -22,7 +22,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -46,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import ai.friday.assistant.ui.theme.FridayColors
 import ai.friday.assistant.ui.theme.FridayType
 import kotlinx.coroutines.Dispatchers
@@ -53,6 +54,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.math.BigDecimal
 import java.util.Locale
+
+private val BusinessHeading = FridayType.Display.copy(fontSize = 20.sp, lineHeight = 26.sp)
 
 private val BUSINESS_TABS = listOf("Leads", "Inbox", "Queue", "Payments", "Sites", "Follow-ups", "Capture", "Workshop")
 
@@ -157,7 +160,7 @@ fun BusinessWorkspaceScreen() {
 
         when (tab) {
             "Leads" -> {
-                Text("Add a lead", style = FridayType.Heading)
+                Text("Add a lead", style = BusinessHeading)
                 OutlinedTextField(leadName, { leadName = it }, label = { Text("Customer / business name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(leadPhone, { leadPhone = it }, label = { Text("Phone (international format for WhatsApp)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(leadEmail, { leadEmail = it }, label = { Text("Email (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
@@ -174,12 +177,12 @@ fun BusinessWorkspaceScreen() {
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Save lead on this phone") }
                 HorizontalDivider()
-                Text("Pipeline", style = FridayType.Heading)
+                Text("Pipeline", style = BusinessHeading)
                 if (leads.isEmpty()) EmptyBusinessState("No leads yet. Add your first customer above.")
                 leads.forEach { lead ->
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(lead.name, style = FridayType.Heading)
+                            Text(lead.name, style = BusinessHeading)
                             Text(listOf(lead.phone, lead.email).filter { it.isNotBlank() }.joinToString(" • ").ifBlank { "No contact details" }, style = FridayType.Technical)
                             Text("Stage: ${lead.stage}", style = FridayType.Technical.copy(color = FridayColors.TextSecondary))
                             if (lead.notes.isNotBlank()) Text(lead.notes, style = FridayType.Body)
@@ -207,7 +210,7 @@ fun BusinessWorkspaceScreen() {
             }
 
             "Inbox" -> {
-                Text("Business Inbox", style = FridayType.Heading)
+                Text("Business Inbox", style = BusinessHeading)
                 Text("Only content you explicitly share to “Friday Business Inbox” or notification sources you allow appears here.", style = FridayType.Technical.copy(color = FridayColors.TextSecondary))
                 if (inbox.isEmpty()) EmptyBusinessState("Nothing shared yet. Use Android Share → Friday Business Inbox.")
                 inbox.forEach { item ->
@@ -256,7 +259,7 @@ fun BusinessWorkspaceScreen() {
             }
 
             "Queue" -> {
-                Text("Owner-approved send queue", style = FridayType.Heading)
+                Text("Owner-approved send queue", style = BusinessHeading)
                 Text("Friday prepares the message. You review it in WhatsApp and press Send yourself. Opening WhatsApp is not proof of delivery.", style = FridayType.Technical.copy(color = FridayColors.TextSecondary))
                 if (drafts.isEmpty()) EmptyBusinessState("No messages drafted yet. Create one from a lead.")
                 drafts.forEach { draft ->
@@ -287,13 +290,13 @@ fun BusinessWorkspaceScreen() {
             }
 
             "Payments" -> {
-                Text("Payments ledger", style = FridayType.Heading)
+                Text("Payments ledger", style = BusinessHeading)
                 Text("All alerts start as pending evidence. Only your explicit confirmation marks money received.", style = FridayType.Technical.copy(color = FridayColors.TextSecondary))
                 if (payments.isEmpty()) EmptyBusinessState("No payment records yet. Record a pending payment from a reviewed inbox item.")
                 payments.forEach { payment ->
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("${formatMoney(payment.amountMinor)} ${payment.currency}", style = FridayType.Heading)
+                            Text("${formatMoney(payment.amountMinor)} ${payment.currency}", style = BusinessHeading)
                             Text("${payment.provider} • ${payment.reference}", style = FridayType.Technical)
                             Text("Status: ${payment.status}", style = FridayType.Label)
                             if (payment.status == "PENDING") {
@@ -307,12 +310,12 @@ fun BusinessWorkspaceScreen() {
             }
 
             "Sites" -> {
-                Text("Websites and content drafts", style = FridayType.Heading)
+                Text("Websites and content drafts", style = BusinessHeading)
                 if (sites.isEmpty()) EmptyBusinessState("Add a website to a customer from the Leads tab.")
                 sites.forEach { site ->
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text(site.title, style = FridayType.Heading)
+                            Text(site.title, style = BusinessHeading)
                             Text(site.url, style = FridayType.Technical)
                             Text("${site.platform} • ${site.status}", style = FridayType.Label)
                             TextButton(onClick = {
@@ -322,7 +325,7 @@ fun BusinessWorkspaceScreen() {
                         }
                     }
                 }
-                Text("Prepared site updates", style = FridayType.Heading)
+                Text("Prepared site updates", style = BusinessHeading)
                 val contentDrafts = withRememberedSiteDrafts(database)
                 if (contentDrafts.isEmpty()) EmptyBusinessState("Share an image, link it to a customer, then prepare a draft from Inbox.")
                 contentDrafts.forEach { draft ->
@@ -332,13 +335,13 @@ fun BusinessWorkspaceScreen() {
             }
 
             "Follow-ups" -> {
-                Text("Follow-up reminders", style = FridayType.Heading)
+                Text("Follow-up reminders", style = BusinessHeading)
                 Text("Friday checks these locally every 12 hours with WorkManager. Timing is approximate and depends on Android battery policy.", style = FridayType.Technical.copy(color = FridayColors.TextSecondary))
                 if (followUps.isEmpty()) EmptyBusinessState("No follow-ups scheduled. Use “Remind tomorrow” on a lead.")
                 followUps.forEach { follow ->
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp)) {
-                            Text(follow.leadName, style = FridayType.Heading)
+                            Text(follow.leadName, style = BusinessHeading)
                             Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(follow.dueAt)), style = FridayType.Technical)
                             Text(follow.note, style = FridayType.Body)
                             TextButton(onClick = {
@@ -350,7 +353,7 @@ fun BusinessWorkspaceScreen() {
             }
 
             "Capture" -> {
-                Text("Notification capture", style = FridayType.Heading)
+                Text("Notification capture", style = BusinessHeading)
                 Text("Disabled by default. Friday records message text only from packages you explicitly allow. This can include personal notification content, so allow only business accounts.", style = FridayType.Technical.copy(color = FridayColors.TextSecondary))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Capture allowed app notifications", modifier = Modifier.weight(1f), style = FridayType.Body)
@@ -359,7 +362,8 @@ fun BusinessWorkspaceScreen() {
                         captureEnabled = it
                     })
                 }
-                Text("Observed notification apps", style = FridayType.Heading)
+                Text("Observed notification apps", style = BusinessHeading)
+                TextButton(onClick = { scope.launch { refresh() } }) { Text("Refresh observed apps") }
                 if (observedPackages.isEmpty()) EmptyBusinessState("No notification sources observed yet. Enable Notification Access in Android Settings.")
                 observedPackages.sorted().forEach { packageName ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -382,14 +386,14 @@ fun BusinessWorkspaceScreen() {
             }
 
             "Workshop" -> {
-                Text("Hands and Linux workshop", style = FridayType.Heading)
+                Text("Hands and Linux workshop", style = BusinessHeading)
                 Text("Friday can open apps and prepare actions, but this build does not auto-click, publish or send anything in third-party apps. Every external send remains a manual approval.", style = FridayType.Technical.copy(color = FridayColors.TextSecondary))
                 Button(onClick = {
                     runCatching { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
                         .onFailure { Toast.makeText(context, "Accessibility settings unavailable.", Toast.LENGTH_SHORT).show() }
                 }, modifier = Modifier.fillMaxWidth()) { Text("Review Friday phone-control permission") }
                 val termuxIntent = remember { context.packageManager.getLaunchIntentForPackage("com.termux") }
-                Text("Linux workshop (optional Termux)", style = FridayType.Heading)
+                Text("Linux workshop (optional Termux)", style = BusinessHeading)
                 Text(
                     if (termuxIntent != null) "Termux is installed. Friday will open it; shell commands are not executed automatically."
                     else "Termux is not installed. No Windows emulation or paid Linux service is required.",
@@ -511,7 +515,7 @@ private data class Snapshot(
 private fun SummaryPill(label: String, count: Int) {
     Card {
         Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
-            Text(count.toString(), style = FridayType.Heading)
+            Text(count.toString(), style = BusinessHeading)
             Text(label, style = FridayType.Technical)
         }
     }
