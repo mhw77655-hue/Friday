@@ -80,6 +80,28 @@ class FridayClaudeCompanionCommandPolicyTest {
     }
 
     @Test
+    fun v6ManifestAddsOnlyTheDeclaredBusinessWorkspaceOperations() {
+        val hash = FridayEngineeringCommandBridge.CLAUDE_COMPANION_MANIFEST_V6_HASH
+        assertEquals("4cb026e06abff8907a8518feea0a25bb6d94a16437cc2b0f8fc22b17b1a5340d", hash)
+        assertTrue(FridayEngineeringCommandBridge.isManifestHashAllowedForCommand(
+            hash, "claude.business.dashboard", JSONObject().put("limit", 20)
+        ))
+        assertTrue(FridayEngineeringCommandBridge.isManifestHashAllowedForCommand(
+            hash, "claude.business.leads.create", JSONObject().put("name", "Customer")
+        ))
+        assertTrue(FridayEngineeringCommandBridge.isManifestHashAllowedForCommand(
+            hash, "claude.business.messages.draft", JSONObject()
+        ))
+        assertFalse(FridayEngineeringCommandBridge.isManifestHashAllowedForCommand(
+            hash, "arbitrary.shell", JSONObject()
+        ))
+        assertFalse(FridayEngineeringCommandBridge.isManifestHashAllowedForCommand(
+            FridayEngineeringCommandBridge.CLAUDE_COMPANION_MANIFEST_V5_HASH,
+            "claude.business.dashboard", JSONObject()
+        ))
+    }
+
+    @Test
     fun ClaudeActorIsIncludedInCommandIdentityWithoutChangingLegacyIdentity() {
         val arguments = JSONObject().put("path", "CLAUDE.md")
         val legacy = FridayEngineeringCommandBridge.commandIdentityPayload(
