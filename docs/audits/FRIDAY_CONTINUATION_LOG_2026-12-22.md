@@ -306,3 +306,16 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 - No CRM/Room business workspace implementation was found in the repository inventory; issue #544 remains the tracked acceptance specification, not an implementation.
 - PR #543 CI run #50954088942 failed because of the two Android instrumentation tests above; its debug APK job passed but the artifact is unverified and is not a release. PR #543 remains draft and unmerged.
 - No physical phone changes, signing, release, or business-data migrations were performed.
+
+
+## Step 30 — Harden the bounded patch workflow and trace its actual Claude integration gap
+
+- Re-read PR #543 workflow source after the failed CI. Observed: the six JVM shards, source inventory/audit and debug APK build succeeded; Android instrumentation failed separately. The workflow-dispatch job itself has not been manually executed.
+- Found a correctness defect in the patch workflow input contract: it described `base_ref` as a branch or tag, but the final `gh pr create --base` operation requires a branch. Narrowed the input description to an existing remote branch and added an explicit `git ls-remote --heads` existence check before checkout. Commit: `cb620e382693f3c1c7600b1f9dba6efeed4a82bc`.
+- Reconfirmed GitHub's documented behavior that `workflow_dispatch` requires the workflow definition to exist on the default branch; therefore PR #543 must be reviewed/merged before the new workflow can be dispatched from the default branch. Source: [GitHub Actions workflow events](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows).
+- Traced the Companion integration through `server.js`, `engineering-command.js`, `ClaudeCompanionPolicy`, `ClaudeGitHubOperations`, and `FridayEngineeringCommandBridge`. Observed: there is a generic `friday_engineering_command` MCP tool and a dedicated `github_workflow_write` consent flag, but no allowlisted `claude.github.actions.apply_patch` operation, no Actions dispatch implementation on Android, and no argument contract for the patch payload. PR #543 alone therefore does not yet grant Claude large-file patch ability.
+- Confirmed the GitHub API client already has authenticated POST primitives and a fixed repository boundary, but the dispatch path still needs a new bounded method, Android policy/router allowlist, server operation/argument contract, and tests. No such operation has been fabricated or claimed.
+- Rechecked PR #545 run [#50959606752](https://github.com/mhw77655-hue/Friday/actions/runs/50959606752): queued/in-progress at last check; no final result yet.
+- PR #545 commits: `11ba28cc92af2ff33e67d6e6eee36fef9434c085` (watchdog recovery publication race test) and `5dce527152789e5c6f3af71207690f5c8f4cd338` (second runtime-toggle viewport synchronization). PR remains draft and unmerged.
+- Business workspace issue #544 remains open. Room is not currently a dependency in `mobile/app/build.gradle.kts`; existing Android persistence code uses `android.database.sqlite` directly. No database migration or customer data schema was introduced in this stage.
+- No deployment, phone install, signing, merge, or external business data transfer occurred.
