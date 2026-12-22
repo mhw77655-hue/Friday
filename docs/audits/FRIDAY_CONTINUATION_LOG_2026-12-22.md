@@ -643,3 +643,9 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 - Split the combined wait into two independently diagnosable conditions (encrypted credential persistence, then Builder wake callback) and raised each bounded wait to 15 seconds. This preserves both assertions while distinguishing a storage failure from a callback failure.
 - Added the test-only reliability correction to PR #548 because GitHub credential persistence is part of the Claude GitHub integration. New head: `15d18b3893541d516c82fcc82bd4c03947a7617f`; fresh emulator CI required.
 - The mainline run's emulator boot step is reported as failed because instrumentation returned one failure; it is not a VM boot failure. The run's artifact confirms 135 tests passed, 1 failed, 1 skipped (AArch64 worker launch is skipped on x86 emulator). No production APK from this run is accepted.
+
+
+### Step 56a — CI after instrumentation wait repair
+
+- PR #548 head `15d18b3893541d516c82fcc82bd4c03947a7617f`: dedicated service workflow #50984051252 completed SUCCESS.
+- Fresh Android build #50984051235 is in progress; it will rerun the complete emulator suite with separate 15-second persistence and callback waits.
