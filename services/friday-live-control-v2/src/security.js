@@ -659,3 +659,15 @@ export function ownerRejectionDiagnostic(reasonCode, claims) {
     client_id_present: typeof claims?.client_id === "string" && claims.client_id.length > 0
   };
 }
+
+/**
+ * Serialize the privacy-safe projection as one log message. Railway's log
+ * collector preserves the first console argument but may discard additional
+ * object arguments, so do not pass the diagnostic as a second argument.
+ */
+export function formatOwnerRejectionLog(reasonCode, claims) {
+  return JSON.stringify({
+    event: "owner_oauth_rejected",
+    ...ownerRejectionDiagnostic(reasonCode, claims)
+  });
+}
