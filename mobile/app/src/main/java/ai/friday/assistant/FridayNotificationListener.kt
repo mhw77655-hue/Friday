@@ -80,11 +80,16 @@ class FridayNotificationListener : NotificationListenerService() {
 
         captureScope.launch {
             runCatching {
-                BusinessLedgerDatabase(applicationContext).addNotificationInbox(
-                    sourcePackage = packageName,
-                    title = title,
-                    text = text
-                )
+                val database = BusinessLedgerDatabase(applicationContext)
+                try {
+                    database.addNotificationInbox(
+                        sourcePackage = packageName,
+                        title = title,
+                        text = text
+                    )
+                } finally {
+                    database.close()
+                }
             }
         }
     }
