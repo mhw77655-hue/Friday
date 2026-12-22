@@ -31,7 +31,7 @@ class GitHubDevelopmentRepositoryClientTest {
             val patch = "diff --git a/docs/a.md b/docs/a.md\\n"
             val encoded = Base64.getEncoder().encodeToString(patch.toByteArray())
             val result = GitHubDevelopmentRepositoryClient(token, OkHttpClient(), apiRoot)
-                .dispatchOwnerReviewedPatch("patch-task-01", "Patch test title", "Patch test body", "feature/work", "claude-patch/test-patch", encoded)
+                .dispatchOwnerReviewedPatch("patch-task-01", "Patch test title", "Patch test body", "main", "claude-patch/test-patch", encoded)
             assertEquals("dispatch_accepted", result.optString("status"))
             val request = server.takeRequest()
             assertEquals("POST", request.method)
@@ -43,7 +43,7 @@ class GitHubDevelopmentRepositoryClientTest {
             assertEquals("patch-task-01", inputs.optString("task_id"))
             assertEquals("Patch test title", inputs.optString("pull_request_title"))
             assertEquals("Patch test body", inputs.optString("pull_request_body"))
-            assertEquals("feature/work", inputs.optString("base_ref"))
+            assertEquals("main", inputs.optString("base_ref"))
             assertEquals("claude-patch/test-patch", inputs.optString("target_branch"))
             assertEquals(encoded, inputs.optString("patch_base64"))
         } finally {
@@ -59,7 +59,7 @@ class GitHubDevelopmentRepositoryClientTest {
             val client = GitHubDevelopmentRepositoryClient(token, OkHttpClient(), apiRoot)
             val oversized = Base64.getEncoder().encodeToString(ByteArray(32 * 1024 + 1))
             assertTrue(runCatching {
-                client.dispatchOwnerReviewedPatch("patch-task-01", "Patch title", "Patch body", "main", "claude-patch/test-patch", "ZGlmZg==")
+                client.dispatchOwnerReviewedPatch("patch-task-01", "Patch title", "Patch body", "../main", "claude-patch/test-patch", "ZGlmZg==")
             }.isFailure)
             assertTrue(runCatching {
                 client.dispatchOwnerReviewedPatch("patch-task-01", "Patch title", "Patch body", "feature/work", "claude-patch/test-patch", oversized)
