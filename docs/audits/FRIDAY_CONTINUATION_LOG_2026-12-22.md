@@ -267,3 +267,14 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 - CI run #50937392395 is still evidence of failure on the preceding head; the corrected commit has no associated workflow run yet at time of this log update. The repair is source-committed but not CI-verified.
 - The run's AArch64 worker-build step also reported failure in the job summary. Its underlying error has not yet been isolated from the available log excerpt; mark that subfinding NOT EXAMINED rather than attributing it to the Kotlin compile error.
 - No merge, release, model download, or physical-phone modification performed.
+
+
+## Step 27 — Diagnose and repair the Kotlin golden-test compile blocker
+
+- Rechecked PR #542 head and its exact failed run [#50937392395](https://github.com/mhw77655-hue/Friday/actions/runs/50937392395), including job logs rather than relying on the workflow summary.
+- Observed root cause in all six JVM shards and repeated focused Gradle invocations: `GgufToAsmbinConverterGoldenTest.kt:57:47` called `sourceFile.length()`. Kotlin `File.length` is a property, so the compiler reported: `Expression 'length' of type 'Int' cannot be invoked as a function`. This is a compile-time test defect, not a converter parity failure.
+- Applied the narrow fix on the existing PR #542 branch: `sourceFile.length()` → `sourceFile.length`. No production code, memory accounting, reserve, or security policy changed.
+- Fix commit: `d8f5997029bf2a5ddbc1351a7d25a3e2ad487f04`.
+- New exact-commit Actions run [#50940631900](https://github.com/mhw77655-hue/Friday/actions/runs/50940631900) was observed `in_progress` at the time of this log update. Compilation, Kotlin/Python real-model parity, worker build, and full verification remain unverified until that run completes.
+- The prior run also showed the actual AArch64 worker golden command reached the real pinned Qwen3 test and reported matching llama.cpp top-1 with relative-spread error 0.013591271. That does not clear the Kotlin compile failure or establish app production integration.
+- PR #542 remains draft. PR #523 remains draft and unmerged. No APK release, model download, or phone install was performed.
