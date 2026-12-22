@@ -17,7 +17,7 @@ internal object ClaudeBusinessOperations {
             when (operation) {
             "claude.business.dashboard" -> {
                 requireOnlyKeys(args, setOf("limit"))
-                val limit = optionalInt(args, "limit", 20, 1, 50)
+                val limit = optionalInt(args, "limit", 10, 1, 20)
                 val leads = db.listLeads(limit)
                 val inbox = db.listInbox(limit)
                 val drafts = db.listMessageDrafts(limit)
@@ -39,13 +39,13 @@ internal object ClaudeBusinessOperations {
                     .put("leads", JSONArray().apply { leads.forEach { lead ->
                         put(JSONObject().put("id", lead.id).put("name", lead.name)
                             .put("phone", lead.phone).put("email", lead.email)
-                            .put("stage", lead.stage).put("notes", lead.notes.take(1_200))
+                            .put("stage", lead.stage).put("notes", lead.notes.take(400))
                             .put("next_follow_up_at_epoch_ms", lead.nextFollowUpAt ?: JSONObject.NULL)
                             .put("updated_at_epoch_ms", lead.updatedAt))
                     } })
                     .put("inbox", JSONArray().apply { inbox.forEach { item ->
                         put(JSONObject().put("id", item.id).put("kind", item.kind)
-                            .put("body", item.body.take(1_200)).put("status", item.status)
+                            .put("body", item.body.take(400)).put("status", item.status)
                             .put("possible_payment", item.possiblePayment)
                             .put("lead_id", item.leadId ?: JSONObject.NULL)
                             .put("created_at_epoch_ms", item.createdAt))
@@ -53,7 +53,7 @@ internal object ClaudeBusinessOperations {
                     .put("message_drafts", JSONArray().apply { drafts.forEach { draft ->
                         put(JSONObject().put("id", draft.id).put("lead_id", draft.leadId ?: JSONObject.NULL)
                             .put("channel", draft.channel).put("recipient", draft.recipient)
-                            .put("body", draft.body.take(1_200)).put("status", draft.status)
+                            .put("body", draft.body.take(400)).put("status", draft.status)
                             .put("created_at_epoch_ms", draft.createdAt))
                     } })
                     .put("payments", JSONArray().apply { payments.forEach { payment ->
@@ -72,11 +72,11 @@ internal object ClaudeBusinessOperations {
                     .put("followups", JSONArray().apply { followUps.forEach { followUp ->
                         put(JSONObject().put("id", followUp.id).put("lead_id", followUp.leadId)
                             .put("lead_name", followUp.leadName).put("due_at_epoch_ms", followUp.dueAt)
-                            .put("note", followUp.note.take(500)).put("status", followUp.status))
+                            .put("note", followUp.note.take(300)).put("status", followUp.status))
                     } })
                     .put("site_content_drafts", JSONArray().apply { contentDrafts.forEach { draft ->
                         put(JSONObject().put("id", draft.id).put("site_id", draft.siteId)
-                            .put("inbox_item_id", draft.inboxItemId).put("caption", draft.caption.take(1_200))
+                            .put("inbox_item_id", draft.inboxItemId).put("caption", draft.caption.take(400))
                             .put("status", draft.status))
                     } })
             }
@@ -94,12 +94,13 @@ internal object ClaudeBusinessOperations {
             "claude.business.leads.update" -> {
                 requireOnlyKeys(args, setOf("lead_id", "name", "phone", "email", "stage", "notes"))
                 val id = requiredLong(args, "lead_id")
+                val existing = db.getLead(id) ?: throw IllegalArgumentException("business_lead_not_found")
                 val updated = db.updateLead(
                     id, requiredString(args, "name", 160),
-                    optionalString(args, "phone", 64) ?: "",
-                    optionalString(args, "email", 254) ?: "",
+                    optionalString(args, "phone", 64) ?: existing.phone,
+                    optionalString(args, "email", 254) ?: existing.email,
                     requiredString(args, "stage", 16),
-                    optionalString(args, "notes", 8_000) ?: ""
+                    optionalString(args, "notes", 8_000) ?: existing.notes
                 )
                 JSONObject().put("updated", updated).put("lead_id", id)
             }
