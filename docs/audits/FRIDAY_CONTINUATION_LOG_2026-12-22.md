@@ -404,3 +404,11 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 - PR #543 current head: `c4fc65e2e62fa355b097e4500c03802955f41234`. Service test [#50972801605](https://github.com/mhw77655-hue/Friday/actions/runs/50972801605) passed; Android CI [#50972801601](https://github.com/mhw77655-hue/Friday/actions/runs/50972801601) was in progress.
 - PR #546 (skill bundles) Android CI [#50970973743](https://github.com/mhw77655-hue/Friday/actions/runs/50970973743) was still in progress after source audit and all six JVM shards passed.
 - PR #547 (Business Workspace) current head: `f5b3b330109552558d29c59c4721dab39ca72986`; latest CI [#50972674110](https://github.com/mhw77655-hue/Friday/actions/runs/50972674110) was in progress. No PR merged, no service deployment and no physical-phone installation is claimed.
+
+
+## Step 37 — Diagnose and repair first Business Workspace compile failure
+
+- Observed failure in PR #547 run [#50972674110](https://github.com/mhw77655-hue/Friday/actions/runs/50972674110), JVM shard 1, step "Run deterministic JVM test shard".
+- Exact compiler output: `BusinessLedgerDatabase.kt` had unresolved reference `File` at lines 228, 229 and 548; the resulting overload/type-inference errors also appeared at lines 212, 250, 550 and 553. The root cause was the missing `java.io.File` import after adding private media-path and SHA-256 validation.
+- Added `import java.io.File` in commit `ba334c3b722a577bb86a02215708d0c446112e5a`. This is a source correction, not yet a verified fix; a fresh CI run for that exact head is pending.
+- No retry of the failed run is being treated as verification. The failed run is retained as evidence and the new commit will be evaluated independently.
