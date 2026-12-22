@@ -424,3 +424,10 @@ This section supersedes older live-state values above where the exact source/rev
 - Phone: 1 classified resource-exhaustion failure; 5 native crash records (4 OmniRoute, 1 voice); 13 STT failures, 8 empty recognition results, 4 reply-delivered voice turns. CPU metric unreadable; PSI unavailable; thermal normal; battery 11% charging; 4,012,969,984 bytes available storage. Voice remains frozen during the current brain stage unless it blocks the integrated turn.
 - Correction to PR #542 CI evidence: the separate `debug-apk` job #157226259940 did run the real pinned Qwen3 Q8_0 golden with `FRIDAY_LLAMA_CPP_GOLDEN=true`. Model size 639,446,688 bytes at pinned revision; SHA verified. Actual tensor Q8 row/dequantization tests passed; raw GGUF mapping rejected; QEMU first-token top-1 matched llama.cpp (151667), relative-spread error 0.013591271 < 0.05.
 - Python reference `.asmbin` was 643,469,504 bytes; its real-model golden passed with the same logits result. This is not proof of Kotlin converter parity: Android Kotlin converter remains covered only by synthetic fixture tests. Android worker launch instrumentation remains skipped; physical phone load remains not examined/not run.
+
+### 2026-12-22 Android Kotlin converter parity test added
+
+- Added `GgufToAsmbinConverterGoldenTest` to compare Android's production Kotlin streaming converter output with the independently generated Python `.asmbin` reference from the pinned real Qwen3 Q8_0 model. It checks exact output byte length and SHA-256 using streaming I/O.
+- Wired the test into the `FRIDAY_LLAMA_CPP_GOLDEN=true` AArch64 build job with required environment flags. Missing model/reference inputs in that job now fail instead of silently skipping.
+- Ordinary JVM shards can skip this model-bound test when the large model is absent; the dedicated real-model job must execute it.
+- PR #542 exact-head run #50937350521 is pending/in progress; parity remains NOT VERIFIED until that run's Kotlin test result is observed.
