@@ -97,8 +97,7 @@ class GitHubDevelopmentRepositoryClient(
         body: String,
         baseRef: String,
         targetBranch: String,
-        patchBase64: String,
-        allowWorkflowFiles: Boolean = false
+        patchBase64: String
     ): JSONObject {
         require(taskId.matches(Regex("[A-Za-z0-9._-]{8,80}"))) { "Task id is malformed." }
         require(title.isNotBlank() && title.length <= 160) { "Pull request title is invalid." }
@@ -122,7 +121,6 @@ class GitHubDevelopmentRepositoryClient(
             .put("base_ref", baseRef)
             .put("target_branch", targetBranch)
             .put("patch_base64", patchBase64)
-            .put("allow_workflow_files", allowWorkflowFiles.toString())
         val payload = JSONObject().put("ref", "main").put("inputs", inputs)
         val response = request(
             apiRoot + "/actions/workflows/apply-owner-patch.yml/dispatches",
@@ -138,7 +136,6 @@ class GitHubDevelopmentRepositoryClient(
             .put("base_ref", baseRef)
             .put("target_branch", targetBranch)
             .put("decoded_patch_bytes", patch.size)
-            .put("allow_workflow_files", allowWorkflowFiles)
             .put("patch_content_returned", false)
             .put("execution_performed", false)
     }
