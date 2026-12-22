@@ -36,7 +36,7 @@ class GgufToAsmbinConverterGoldenTest {
         val referenceFile = File(requireNotNull(referencePath))
         assertTrue("Pinned Qwen3 GGUF is missing.", sourceFile.isFile && sourceFile.canRead())
         assertTrue("Python reference .asmbin is missing.", referenceFile.isFile && referenceFile.canRead())
-        assertEquals(639_446_688L, sourceFile.length)
+        assertEquals(639_446_688L, sourceFile.length())
 
         val source = GgufInspector.inspectForNativeConversion(sourceFile)
         assertEquals("qwen3", source.architecture)
