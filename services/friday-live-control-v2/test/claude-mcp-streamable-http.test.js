@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { createServer as createNetServer } from "node:net";
+import { request as httpRequest } from "node:http";
 import { once } from "node:events";
 import { fileURLToPath } from "node:url";
 
@@ -107,10 +108,21 @@ test("production Claude MCP route challenges unauthenticated initialize and serv
     assert.equal(metadata.resource, `https://${host}/claude/mcp`);
     assert.deepEqual(metadata.authorization_servers, ["https://auth.example.test/auth/v1"]);
 
-    const wrongHostResponse = await fetch(`${endpoint}/`, {
-      headers: { host: "wrong-host.example.test" }
+    const wrongHostStatus = await new Promise((resolve, reject) => {
+      const request = httpRequest({
+        hostname: "127.0.0.1",
+        port,
+        path: "/",
+        method: "GET",
+        headers: { host: "wrong-host.example.test" }
+      }, response => {
+        response.resume();
+        response.once("end", () => resolve(response.statusCode));
+      });
+      request.once("error", reject);
+      request.end();
     });
-    assert.equal(wrongHostResponse.status, 421);
+    assert.equal(wrongHostStatus, 421);
   } finally {
     if (child.exitCode === null) {
       child.kill("SIGTERM");
