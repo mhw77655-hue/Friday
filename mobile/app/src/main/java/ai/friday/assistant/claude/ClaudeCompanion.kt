@@ -30,6 +30,10 @@ internal class ClaudeCompanionStore(context: Context) {
     fun setObsidianWriteEnabled(value: Boolean) { check(prefs.edit().putBoolean("obsidian_write", value).commit()) }
     fun isSkillImportEnabled() = prefs.getBoolean("skill_import", false)
     fun setSkillImportEnabled(value: Boolean) { check(prefs.edit().putBoolean("skill_import", value).commit()) }
+    fun isBusinessReadEnabled() = prefs.getBoolean("business_read", false)
+    fun setBusinessReadEnabled(value: Boolean) { check(prefs.edit().putBoolean("business_read", value).commit()) }
+    fun isBusinessWriteEnabled() = prefs.getBoolean("business_write", false)
+    fun setBusinessWriteEnabled(value: Boolean) { check(prefs.edit().putBoolean("business_write", value).commit()) }
 
     fun isGitHubReadEnabled() = prefs.getBoolean("github_read", false)
     fun setGitHubReadEnabled(value: Boolean) { check(prefs.edit().putBoolean("github_read", value).commit()) }
@@ -57,6 +61,8 @@ internal class ClaudeCompanionStore(context: Context) {
                 obsidianRead = isObsidianReadEnabled(),
                 obsidianWrite = isObsidianWriteEnabled(),
                 skillImport = isSkillImportEnabled(),
+                businessRead = isBusinessReadEnabled(),
+                businessWrite = isBusinessWriteEnabled(),
                 githubRead = isGitHubReadEnabled(),
                 githubWrite = isGitHubWriteEnabled(),
                 githubWorkflowWrite = isGitHubWorkflowWriteEnabled(),
@@ -81,6 +87,8 @@ internal data class ClaudeCompanionGrantSnapshot(
     val obsidianRead: Boolean = false,
     val obsidianWrite: Boolean = false,
     val skillImport: Boolean = false,
+    val businessRead: Boolean = false,
+    val businessWrite: Boolean = false,
     val githubRead: Boolean = false,
     val githubWrite: Boolean = false,
     val githubWorkflowWrite: Boolean = false,
@@ -106,6 +114,10 @@ internal object ClaudeCompanionPolicy {
             "claude.skills.import", "claude.skills.bundle.import" -> grants.skillImport
             "claude.skills.bundle.list_files", "claude.skills.bundle.read_file",
             "claude.skills.bundle.export" -> true
+            "claude.business.dashboard" -> grants.businessRead
+            "claude.business.leads.create", "claude.business.leads.update",
+            "claude.business.inbox.add_text", "claude.business.messages.draft",
+            "claude.business.followups.schedule", "claude.business.sites.content_draft" -> grants.businessWrite
             "claude.github.status", "claude.github.tree", "claude.github.read_file",
             "claude.github.read_commit", "claude.github.inventory",
             "claude.github.issues.list", "claude.github.issues.read",
@@ -705,6 +717,14 @@ internal object ClaudeCompanionOperations {
                         requiredString(args, "bundle_id", 24),
                         optionalInt(args, "cursor", 0, 0, 64)
                     )
+                }
+                "claude.business.dashboard", "claude.business.leads.create",
+                "claude.business.leads.update", "claude.business.inbox.add_text",
+                "claude.business.messages.draft", "claude.business.followups.schedule",
+                "claude.business.sites.content_draft" -> {
+                    requireEnabled(context)
+                    require(ClaudeCompanionStore(context).allows(operation, args)) { "claude_permission_denied" }
+                    ClaudeBusinessOperations.execute(context, operation, args)
                 }
                 else -> throw IllegalArgumentException("claude_operation_not_supported")
             }
