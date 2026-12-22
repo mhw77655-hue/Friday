@@ -41,7 +41,9 @@ class ClaudeSkillBundleLibraryInstrumentedTest {
         enqueueTree(
             entry("skills/pdf/SKILL.md", 19),
             entry("skills/pdf/references/guide.md", 12),
-            entry("skills/pdf/scripts/check.py", 11, mode = "100755")
+            entry("skills/pdf/scripts/check.py", 11, mode = "100755"),
+            entry("skills/pdf/.env", 8),
+            entry("skills/pdf/scripts/linked.sh", 10, mode = "120000")
         )
         server.enqueue(MockResponse().setResponseCode(200).setBody("skill instructions\n"))
         server.enqueue(MockResponse().setResponseCode(200).setBody("guide notes\n"))
@@ -52,6 +54,7 @@ class ClaudeSkillBundleLibraryInstrumentedTest {
         val bundle = first.getJSONArray("bundles").getJSONObject(0)
         val id = bundle.getString("id")
         assertEquals(3, bundle.optInt("file_count"))
+        assertEquals(2, first.optInt("skipped_file_count"))
 
         val restarted = ClaudeSkillBundleLibrary(
             context, apiBaseUrl(), rawBaseUrl()
@@ -71,9 +74,16 @@ class ClaudeSkillBundleLibraryInstrumentedTest {
         assertFalse(read.optBoolean("code_executed", true))
         assertTrue(runCatching { restarted.readFile(id, "../outside.txt") }.exceptionOrNull() is IllegalArgumentException)
 
-        val exported = restarted.exportNext(id, 0)
-        assertEquals(1, exported.getJSONArray("files").length())
-        assertTrue(exported.has("next_cursor"))
+        var cursor = 0
+        var exportedCount = 0
+        while (true) {
+            val page = restarted.exportNext(id, cursor)
+            exportedCount += page.getJSONArray("files").length()
+            val next = page.opt("next_cursor")
+            if (next == JSONObject.NULL) break
+            cursor = (next as Number).toInt()
+        }
+        assertEquals(3, exportedCount)
         assertEquals(4, server.requestCount)
     }
 
@@ -89,6 +99,30 @@ class ClaudeSkillBundleLibraryInstrumentedTest {
         val secondId = second.getJSONArray("bundles").getJSONObject(0).getString("id")
         assertEquals(firstId, secondId)
         assertEquals(1, library().listInstalled().optInt("count"))
+    }
+
+    @Test
+    fun updateActivatesNewVersionOnlyAfterEveryFileIsDownloaded() = runBlocking {
+        enqueueTree(entry("skills/pdf/SKILL.md", 19))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("skill instructions\n"))
+        val first = library().importFromGitHub(skillUrl)
+        val id = first.getJSONArray("bundles").getJSONObject(0).getString("id")
+
+        val updatedTreeSha = "2".repeat(40)
+        val updateTree = JSONObject()
+            .put("truncated", false)
+            .put("sha", updatedTreeSha)
+            .put("tree", org.json.JSONArray().put(entry("skills/pdf/SKILL.md", 16)))
+        server.enqueue(MockResponse().setResponseCode(200).setBody(updateTree.toString()))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("updated skill\n"))
+        val updated = library().importFromGitHub(skillUrl)
+        assertEquals(updatedTreeSha, updated.getJSONArray("bundles").getJSONObject(0).optString("tree_sha"))
+        val active = library().readFile(id, "SKILL.md")
+        assertEquals("updated skill\n", String(
+            Base64.getDecoder().decode(active.getString("content_base64")), Charsets.UTF_8
+        ))
+        val versions = File(context.filesDir, "claude-skill-bundles/$id/versions")
+        assertEquals(1, versions.listFiles().orEmpty().count { it.isDirectory })
     }
 
     @Test
