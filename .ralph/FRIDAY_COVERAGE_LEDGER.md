@@ -431,3 +431,43 @@ This section supersedes older live-state values above where the exact source/rev
 - Wired the test into the `FRIDAY_LLAMA_CPP_GOLDEN=true` AArch64 build job with required environment flags. Missing model/reference inputs in that job now fail instead of silently skipping.
 - Ordinary JVM shards can skip this model-bound test when the large model is absent; the dedicated real-model job must execute it.
 - PR #542 exact-head run #50937350521 is pending/in progress; parity remains NOT VERIFIED until that run's Kotlin test result is observed.
+
+
+## 2026-12-22 continuation update — Claude, business workspace and phone acceptance
+
+This section supersedes earlier statements in this ledger that there was no signed candidate or phone installation.
+
+### Physical phone and model state (observed live)
+
+- Phone now reports app `1.0.1587`, versionCode `2587`, source `59e96b609255d27d54fd0849f6f0772ee28e0c04`; live snapshot was fresh. The signed baseline candidate was installed successfully.
+- Android API 34; network, battery, Shizuku, microphone permission, speech recognition and voice runtime report ready.
+- Model runtime remains unavailable, inference service is service-ready with zero active models/generations, and active provider is not proven neural. Available memory 2,306,031,616 bytes; available storage 4,545,003,520 bytes.
+- Installed GGUF count is 3 (1 catalogue entry + 2 imported files). No model is currently loaded. This remains the highest-priority brain blocker.
+- Voice counters remain 13 STT failures, 8 empty recognition results and 4 delivered replies in the snapshot; this is not an end-to-end Arabic voice acceptance.
+
+### Merged and deployed (observed)
+
+- PR #546 complete Claude skill-bundle persistence was CI-verified (six JVM shards, source audit, runtime preparation, disposable Android instrumentation, debug APK) and squash-merged as `1f240662d00e42d34ad534cff7512c43fff1dee0`.
+- PR #547 local-first Business Workspace was CI-verified (six JVM shards, source audit, runtime preparation, disposable Android instrumentation, debug APK) and squash-merged as `1af744f7a8d78e57e0fa2fc1586e59d821be9300`.
+- Main now points to `1af744f7a8d78e57e0fa2fc1586e59d821be9300`. The mainline build run #50978916094 had all six JVM shards, source audit and aggregate JVM evidence pass; embedded runtime preparation was still in progress at last check. No post-merge signed APK is yet verified.
+- Railway production service `friday-live-control-v2` deployed commit `1f240662d00e42d34ad534cff7512c43fff1dee0` successfully (deployment `0525e069-1e71-4891-af77-d3359101bf04`). The later Business Workspace commit was skipped by the service path filter. Production had no pending changes.
+- Railway HTTP query for 5xx responses in 04:17–05:18 UTC returned no rows. One POST to `/claude/mcp` returned 400 on old deployment `32df71fe-dd53-46c1-9c67-c93bc8dc81b7`; no matching app log or response details were available, and no post-deployment Claude MCP request was observed. Cause remains unknown.
+- The installed phone source is still the pre-merge baseline; server manifest declarations are not proof that the phone supports the new bundle operations. A new production-signed APK and fresh Claude/phone acceptance are still required.
+
+### GitHub patch workflow integration (in progress)
+
+- Original PR #543 became dirty after PR #546 modified shared Claude files. It was closed as superseded; its changes were carried forward onto current main in PR #548.
+- PR #548 is draft, head `31575ef8e54ff8dc4ae054a3b60d7079d72adc29` at last checked commit, and mergeable. Its dedicated service CI passed on earlier contract-correction commits; latest service CI and Android CI are pending/running.
+- The patch workflow uses a fixed GitHub Actions workflow dispatch, non-main base branch, isolated `claude-patch/*` target, 32 KiB decoded patch cap, task metadata forwarding, path allowlists, size/count limits, and no direct merge/release. It rejects `.github/workflows/**`; those files use the separate direct candidate-write path.
+- GitHub docs confirm fine-grained tokens need Actions:write for workflow dispatch. Direct workflow-file edits require the separate Workflows permission. The UI now states these exact requirements and does not claim its repository push check verifies Actions:write.
+- Added secret-safe Claude MCP diagnostics for allowlisted RPC stage, HTTP method/status and closed pre-transport error codes. No tokens, OAuth claims, email, request bodies or tool arguments are logged.
+- Security limitation: the patch workflow blocks credential/signing file paths and binaries, but does not comprehensively scan ordinary source text for embedded secrets. PR review remains mandatory.
+- Manual workflow-dispatch acceptance on a disposable non-main branch remains untested. No PR #548 merge, Railway deployment or new signed release is claimed.
+
+### Current superseded PR state
+
+- PR #546: merged.
+- PR #547: merged.
+- PR #543: closed as superseded by #548.
+- PR #548: open, draft, verification pending.
+- PR #523: still draft; do not merge while memory accounting under-counts.
