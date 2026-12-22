@@ -691,3 +691,10 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 - Supabase auth logs for the active Claude OAuth clients show 34 `refresh_token` login events during 20:38–21:15 UTC on 2026-12-21, plus two `authorization_code` events. Two client registrations accounted for 17 refresh events each; one cluster contains repeated refreshes seconds apart.
 - This is correlated with the burst of 401 `invalid_access_token` responses, but the logs do not expose the token claims or a request-to-client mapping. It may be a refresh/retry loop or repeated client reconnects; neither is proven.
 - Do not alter token expiry, refresh-token rotation, or audience policy based on this correlation. The new Railway reason-code log must first show whether failures are Supabase token verification, audience, issuer, role/client_id, expiry, or another preserved claim check.
+
+
+### Step 57b — CI after nested Git-path hardening
+
+- Latest PR #548 head `e2924db6567cf82c6fee1a6d74efd5703bce63e4`.
+- Friday Live Control v2 service workflow #50984531292 completed SUCCESS for this exact head.
+- Android build #50984531291 remains in progress; its JVM/source/runtime/emulator gates are still pending.
