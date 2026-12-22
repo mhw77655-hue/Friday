@@ -401,3 +401,15 @@ This section supersedes older live-state values above where the exact source/rev
 - The Android app's `OmniRouteEmbeddedBrowser` opens `/dashboard/providers`; a backend-only build would remove an existing provider-management UI path unless replaced and tested.
 - The initial measurement run failed after printing measurements due `sort | head` SIGPIPE under `pipefail`; the report now uses `sed -n`, and the fresh runtime job passed.
 - Latest PR #540 run #50928680651 has passed source audit, runtime preparation and all six JVM shards; disposable phone-twin instrumentation is still running and debug APK is queued.
+
+### 2026-12-22 exact-head verification refresh
+
+- Main remains `0b79f77d0b89bbcbe1c7abcf989bd692e6ca180d`.
+- PR #542 exact-head run [#50929794689](https://github.com/mhw77655-hue/Friday/actions/runs/50929794689) completed SUCCESS: all six JVM shards, aggregate JVM evidence, source inventory/audit, runtime preparation, debug APK build/package and disposable emulator instrumentation passed.
+- Emulator instrumentation reports 128 tests, 1 skipped, 0 failed. This is not physical-phone verification.
+- Real pinned Qwen3 Q8_0 golden test skipped because the model artifact was not configured. Aarch64 worker launch instrumentation test also skipped. Neither is counted as examined/pass for production runtime acceptance.
+- Release-signing gate was skipped. Debug APK is not signed with the production certificate and cannot update the installed app in place. No signed candidate or phone installation.
+- Production reachability finding remains: bootstrap calls `manager.request` using raw verified GGUF; `NanoAwareAarch64AsmBackend` inspects and passes raw GGUF; no converter call or verified `.asmbin` selection occurs. `GgufRuntimeMemoryProfile` still enforces zero file-backed bytes. The native mmap branch is therefore not production-reachable.
+- PR #540 run [#50928680651](https://github.com/mhw77655-hue/Friday/actions/runs/50928680651) completed SUCCESS, including all six JVM shards, source audit, runtime preparation, emulator instrumentation and debug APK packaging. Physical phone storage verification remains not examined/not run.
+- PR #541 service run #50928557160 and full repository run #50928557091 both completed SUCCESS. The follow-up Railway deployment and visibility of JSON rejection diagnostics remain not examined.
+- PRs #540/#541/#542 and original PR #523 remain open/draft; no merges were performed.
