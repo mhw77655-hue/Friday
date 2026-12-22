@@ -199,3 +199,24 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 - Thus the native mmap code and converter are not reachable from the real production model-load path. No file-backed memory credit is granted (the current `ModelWorkingSetEstimate` constructor requires zero file-backed bytes), which is fail-closed but yields no demand-paging memory benefit.
 - The branch pins Qwen3 0.6B Q8_0 at 639,446,688 bytes; the current phone has Q4_K_M at 396,704,416 bytes. Installing the Q8_0 source and retaining its converted artifact would add about 1.28 GB; this storage trade-off must be resolved before phone installation.
 - No model load was attempted. The phone's latest preflight reports 2,190 MB available against 2,507 MB required; shortfall 317 MB. Battery 12% charging, thermal normal.
+
+## Step 22 — Verify latest exact-head CI and update candidate evidence
+
+- Re-read live main: `0b79f77d0b89bbcbe1c7abcf989bd692e6ca180d`. PRs #540, #541 and #542 remain open/draft; PR #523 remains open/draft.
+- PR #542 exact-head run [#50929794689](https://github.com/mhw77655-hue/Friday/actions/runs/50929794689) completed SUCCESS. All six JVM shards, aggregate JVM evidence, whole-repository source audit and OmniRoute runtime preparation passed.
+- PR #542 disposable emulator job [#157226259989](https://github.com/mhw77655-hue/Friday/actions/runs/50929794689) completed 128 instrumentation tests: 1 skipped, 0 failed. This is emulator evidence only, not physical RMX3472 acceptance.
+- In that run, `test_actual_model_q8_tensors_match_native_rows_and_dequantization` was skipped because the pinned Qwen3 GGUF was not configured. `Aarch64AsmWorkerLaunchInstrumentedTest` was also skipped. These are open verification gates, not passes.
+- The debug APK build and package verification passed, but the release-signing gate was skipped. The candidate is debug-signed and cannot update the existing production app in place. No production-signed APK or physical install exists.
+- Rechecked production source: `ResidentModelBootstrapWorker` verifies the GGUF then calls `manager.request` without conversion. `NanoAwareAarch64AsmBackend` still selects and passes the raw GGUF. `GgufRuntimeMemoryProfile` requires `fileBackedWeightBytes == 0`. Therefore native `.asmbin` mmap remains unreachable from the real model-load path; no demand-paging memory benefit is proven.
+- Updated PR #542 description to record exact CI, skipped real-model/worker tests and the no-merge gate.
+- PR #540 exact-head run [#50928680651](https://github.com/mhw77655-hue/Friday/actions/runs/50928680651) also completed SUCCESS. Its six JVM shards, source audit, runtime preparation, emulator instrumentation and debug APK packaging passed. It remains draft because the physical phone has not received the signed update and no after-change storage measurement exists.
+- PR #541 full repository run [#50928557091](https://github.com/mhw77655-hue/Friday/actions/runs/50928557091) and service run [#50928557160](https://github.com/mhw77655-hue/Friday/actions/runs/50928557160) both completed SUCCESS. It remains draft pending a subsequent Railway deployment and verification that the safe rejection JSON is visible in production logs.
+- Updated PR descriptions #540, #541 and #542 with these verified states. No PR was merged, no production service was deployed, no model was downloaded, and no phone state was changed.
+
+## Step 23 — Current critical path
+
+1. Implement a verified native-artifact store and connect conversion/selection to the production model-load path; keep raw GGUF file-backed credit at zero.
+2. Add tests for digest-marker tampering, interrupted conversion, atomic promotion, source mutation, stale artifact invalidation, no raw-Q8 mmap fallback, and accurate memory accounting.
+3. Make CI run the pinned real-model golden test rather than silently skipping it; prove ARM64 worker launch on an ARM64-capable test target.
+4. Re-run exact-head CI and inspect test evidence before any merge decision.
+5. Only after the brain path is verified, resume physical signed-release/storage checks. No debug APK is suitable for an in-place phone update.
