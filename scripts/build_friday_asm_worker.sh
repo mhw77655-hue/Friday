@@ -193,6 +193,13 @@ QWEN3_Q8_ASMBIN="$WORK/Qwen3-0.6B-Q8_0.asmbin"
 "$PYTHON" "$WORK/scripts/gguf_to_asmbin.py" "$QWEN3_Q8_MODEL" "$QWEN3_Q8_ASMBIN"
 test -s "$QWEN3_Q8_ASMBIN"
 sha256sum "$QWEN3_Q8_ASMBIN"
+# Compare the Android production Kotlin converter byte-for-byte with the
+# independently verified Python format oracle on the same pinned real model.
+FRIDAY_QWEN3_GGUF="$QWEN3_Q8_MODEL" \
+FRIDAY_QWEN3_ASMBIN_REFERENCE="$QWEN3_Q8_ASMBIN" \
+FRIDAY_REQUIRE_QWEN3_KOTLIN_GOLDEN=true \
+  ./gradlew --no-configuration-cache :mobile:app:testDebugUnitTest \
+    --tests "ai.friday.assistant.model.storage.GgufToAsmbinConverterGoldenTest"
 "$PYTHON" "$ROOT/scripts/tests/test_llama_cpp_golden.py" \
   --gguf "$QWEN3_Q8_MODEL" \
   --worker-model "$QWEN3_Q8_ASMBIN" \
