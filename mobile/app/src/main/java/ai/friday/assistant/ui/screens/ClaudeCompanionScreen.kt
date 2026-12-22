@@ -141,7 +141,7 @@ fun ClaudeCompanionScreen() {
                     val pushAccess = metadata.optJSONObject("permissions")?.optBoolean("push", false) ?: false
                     val planCheck = runCatching { client.verifyDevelopmentAccess() }
                         .getOrElse { "canonical delivery plan read not verified" }
-                    "Repository read verified. GitHub reports push permission: $pushAccess. Delivery plan check: $planCheck"
+                    "Repository read verified. GitHub reports push permission: $pushAccess. This check does not verify Actions: write; patch dispatch requires it. Direct workflow-file edits also require Workflows: write. Delivery plan check: $planCheck"
                 }
             }
             githubVerificationMessage = result.fold(
