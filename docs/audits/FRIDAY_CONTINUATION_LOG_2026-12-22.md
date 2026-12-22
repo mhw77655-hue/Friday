@@ -655,3 +655,13 @@ This is an evidence log, not a claim that the app is fixed. All observations bel
 
 - The signed-release workflow run #50979034415 was skipped because its triggering mainline build #50978916094 ultimately concluded FAILURE after the emulator instrumentation timeout above. The build's API status remained `in_progress` briefly while post-job cleanup completed; the release workflow's `workflow_run.conclusion == success` gate correctly withheld signing/publication.
 - This is not a separate release-workflow defect. The next successful mainline build should trigger the existing signed-candidate workflow automatically.
+
+
+## Step 57 — Verify the MCP layer and production OAuth route tests in CI
+
+- PR #548 service workflow #50984051252 completed SUCCESS on head `15d18b3893541d516c82fcc82bd4c03947a7617f`: 66 tests passed, zero failed.
+- Specifically observed passing tests:
+  - `real CLAUDE MCP server initializes and lists tools over Streamable HTTP`
+  - `production Claude MCP route challenges unauthenticated initialize and serves matching resource metadata`
+- The production-route test covers the 401 challenge, exact resource metadata URL, metadata JSON response and 421 host mismatch. The separate MCP transport test covers initialize and tools/list with the real CLAUDE actor. This verifies the MCP layer locally in CI, not the external Claude client session.
+- Android build #50984051235 remains in progress; its full emulator result is still the next gate.
