@@ -1,0 +1,110 @@
+package ai.friday.assistant.business
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class BusinessLedgerDatabaseInstrumentedTest {
+    private val context: Context = ApplicationProvider.getApplicationContext()
+
+    @Before
+    fun setUp() {
+        context.deleteDatabase("friday-business-ledger.db")
+    }
+
+    @After
+    fun tearDown() {
+        context.deleteDatabase("friday-business-ledger.db")
+    }
+
+    @Test
+    fun leadSiteInboxQueuePaymentAndFollowupPersistAcrossDatabaseRestart() {
+        val database = BusinessLedgerDatabase(context)
+        val leadId = database.createLead(
+            name = "Test customer",
+            phone = "+201001234567",
+            email = "customer@example.test",
+            notes = "Asked for a simple website"
+        )
+        val siteId = database.createSite(
+            leadId, "Customer site", "https://example.test", "CUSTOM"
+        )
+        val textId = database.addInboxText("Please update the home page")
+        val imageId = database.addInboxMedia(
+            "/private/business-media/test.jpg", "image/jpeg", "a".repeat(64), "New product photo"
+        )
+        assertEquals(textId, database.addInboxText("Please update the home page"))
+        assertTrue(database.attachInboxToLead(textId, leadId))
+        assertTrue(database.attachInboxToLead(imageId, leadId))
+
+        val siteDraftId = database.createSiteContentDraft(siteId, imageId, "New product photo")
+        val messageId = database.createMessageDraft(
+            leadId, "WHATSAPP", "+201001234567", "Hello, the first website draft is ready."
+        )
+        assertTrue(database.markMessageOpened(messageId))
+
+        val paymentId = database.createPayment(
+            leadId = leadId,
+            amountMinor = 25_000,
+            currency = "EGP",
+            provider = "Vodafone Cash",
+            reference = "REF-123"
+        )
+        assertEquals("PENDING", database.listPayments().first().status)
+        assertTrue(database.confirmPaymentReceived(paymentId))
+
+        val followUpId = database.scheduleFollowUp(
+            leadId, System.currentTimeMillis() - 1_000, "Check the proposal"
+        )
+        assertEquals(1, database.dueFollowUps().size)
+        assertTrue(database.completeFollowUp(followUpId))
+        assertTrue(database.listFollowUps().isEmpty())
+        assertNull(database.getLead(leadId)?.nextFollowUpAt)
+        database.close()
+
+        val restarted = BusinessLedgerDatabase(context)
+        assertEquals(1, restarted.listLeads().size)
+        assertEquals("Test customer", restarted.getLead(leadId)?.name)
+        assertEquals(1, restarted.listSites().size)
+        assertEquals(2, restarted.listInbox().size)
+        assertEquals("OPENED_IN_EXTERNAL_APP", restarted.listMessageDrafts().first().status)
+        assertEquals("CONFIRMED_BY_OWNER", restarted.listPayments().first().status)
+        assertEquals(1, restarted.listSiteContentDrafts().count { it.id == siteDraftId })
+        restarted.close()
+    }
+
+    @Test
+    fun paymentNotificationIsOnlyUnverifiedInboxEvidenceUntilOwnerConfirms() {
+        val database = BusinessLedgerDatabase(context)
+        database.addNotificationInbox(
+            "com.example.wallet",
+            "Vodafone Cash",
+            "EGP 100 received. Transaction REF-778"
+        )
+        val alert = database.listInbox().single()
+        assertTrue(alert.possiblePayment)
+        assertEquals("NEEDS_REVIEW", alert.status)
+        assertTrue(database.listPayments().isEmpty())
+        database.close()
+    }
+
+    @Test
+    fun invalidSiteUrlsAndUnsafePaymentAmountsAreRejected() {
+        val database = BusinessLedgerDatabase(context)
+        val leadId = database.createLead("Safe customer")
+        assertTrue(runCatching { database.createSite(leadId, "Bad site", "javascript:alert(1)") }.isFailure)
+        assertTrue(runCatching { database.createPayment(leadId, -1) }.isFailure)
+        assertFalse(database.updateLead(leadId, "Safe customer", "", "", "ADMIN", ""))
+        database.close()
+    }
+}
