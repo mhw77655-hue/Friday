@@ -69,6 +69,7 @@ class ClaudeSkillBundleLibraryInstrumentedTest {
         ))
         assertEquals("IMPORTED_UNTRUSTED_DATA_REVIEW_BEFORE_USE", read.optString("content_trust"))
         assertFalse(read.optBoolean("code_executed", true))
+        assertTrue(runCatching { restarted.readFile(id, "../outside.txt") }.exceptionOrNull() is IllegalArgumentException)
 
         val exported = restarted.exportNext(id, 0)
         assertEquals(1, exported.getJSONArray("files").length())
@@ -102,10 +103,6 @@ class ClaudeSkillBundleLibraryInstrumentedTest {
         assertTrue(failure is IllegalStateException)
         assertEquals(0, library().listInstalled().optInt("count"))
 
-        val importAgain = runCatching {
-            library().readFile("0123456789abcdef01234567", "../outside.txt")
-        }.exceptionOrNull()
-        assertTrue(importAgain is IllegalArgumentException)
     }
 
     @Test
