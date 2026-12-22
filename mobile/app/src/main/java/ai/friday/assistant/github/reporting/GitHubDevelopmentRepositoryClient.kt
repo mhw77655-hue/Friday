@@ -103,9 +103,8 @@ class GitHubDevelopmentRepositoryClient(
         require(title.isNotBlank() && title.length <= 160) { "Pull request title is invalid." }
         require(body.isNotBlank() && body.length <= 8_000) { "Pull request body is invalid." }
         require(baseRef.matches(Regex("[A-Za-z0-9._/-]{1,120}")) &&
-            baseRef != "main" && baseRef != "master" &&
             baseRef.split("/").none { it.isBlank() || it == "." || it == ".." }
-        ) { "Patch base must be an existing non-main work branch." }
+        ) { "Patch base must be an existing branch." }
         require(targetBranch.matches(Regex("claude-patch/[a-z0-9][a-z0-9-]{2,50}"))) {
             "Patch target branch name is invalid."
         }
