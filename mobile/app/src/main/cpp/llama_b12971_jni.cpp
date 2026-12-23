@@ -28,12 +28,19 @@ std::mutex sessions_mutex;
 std::unordered_map<jlong, std::shared_ptr<Session>> sessions;
 std::atomic<jlong> next_id{1};
 std::once_flag backend_once;
+std::mutex native_log_mutex;
+std::string last_native_error;
 
 void llama_android_log(enum ggml_log_level level, const char * text, void *) {
     const int priority = level == GGML_LOG_LEVEL_ERROR ? ANDROID_LOG_ERROR :
         level == GGML_LOG_LEVEL_WARN ? ANDROID_LOG_WARN :
         level == GGML_LOG_LEVEL_INFO ? ANDROID_LOG_INFO : ANDROID_LOG_DEBUG;
     __android_log_write(priority, LOG_TAG, text ? text : "");
+    if (level == GGML_LOG_LEVEL_ERROR || level == GGML_LOG_LEVEL_WARN) {
+        std::lock_guard<std::mutex> lock(native_log_mutex);
+        last_native_error.append(text ? text : "");
+        if (last_native_error.size() > 8192) last_native_error.erase(0, last_native_error.size() - 8192);
+    }
 }
 void throw_java(JNIEnv * env, const char * type, const std::string & message) {
     jclass cls = env->FindClass(type);
@@ -57,13 +64,17 @@ Java_ai_friday_assistant_model_nativeengine_LlamaCppNative_load(
     const char * file = env->GetStringUTFChars(path, nullptr);
     if (!file) return 0;
     std::call_once(backend_once, [] { llama_log_set(llama_android_log, nullptr); llama_backend_init(); });
+    { std::lock_guard<std::mutex> lock(native_log_mutex); last_native_error.clear(); }
     llama_model_params mp = llama_model_default_params();
     mp.load_mode = LLAMA_LOAD_MODE_MMAP;
     mp.n_gpu_layers = 0;
     llama_model * candidate_model = llama_model_load_from_file(file, mp);
     env->ReleaseStringUTFChars(path, file);
     if (!candidate_model) {
-        throw_java(env, "java/lang/IllegalStateException", "llama.cpp b12971 could not load GGUF; native diagnostics were emitted to FridayLlamaB12971 logcat");
+        std::string detail;
+        { std::lock_guard<std::mutex> lock(native_log_mutex); detail = last_native_error; }
+        if (detail.empty()) detail = "llama.cpp returned a null model without a diagnostic.";
+        throw_java(env, "java/lang/IllegalStateException", "llama.cpp b12971 model load failed: " + detail);
         return 0;
     }
     llama_context_params cp = llama_context_default_params();
@@ -75,7 +86,9 @@ Java_ai_friday_assistant_model_nativeengine_LlamaCppNative_load(
     llama_context * candidate_context = llama_init_from_model(candidate_model, cp);
     if (!candidate_context) {
         llama_model_free(candidate_model);
-        throw_java(env, "java/lang/IllegalStateException", "llama.cpp b12971 loaded GGUF but failed to initialize inference context");
+        std::string detail;
+        { std::lock_guard<std::mutex> lock(native_log_mutex); detail = last_native_error; }
+        throw_java(env, "java/lang/IllegalStateException", "llama.cpp b12971 context initialization failed: " + detail);
         return 0;
     }
     auto candidate = std::make_shared<Session>();
