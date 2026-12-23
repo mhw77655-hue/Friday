@@ -2,6 +2,7 @@ package ai.friday.assistant.claude
 
 import android.content.Context
 import ai.friday.assistant.business.BusinessSiteArtifactStore
+import ai.friday.assistant.github.reporting.GitHubDevelopmentRepositoryClient
 import android.net.Uri
 import android.util.AtomicFile
 import androidx.documentfile.provider.DocumentFile
