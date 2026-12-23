@@ -261,8 +261,39 @@ const CLAUDE_GITHUB_ARGUMENT_CONTRACTS = Object.freeze({
     })
   })
 });
+const CLAUDE_MCP_BUSINESS_ARGUMENT_CONTRACTS = Object.freeze({
+  "claude.business.site_file.write": Object.freeze({
+    required: Object.freeze(["site_id", "path", "mime_type", "content"]), optional: Object.freeze([]),
+    limits: Object.freeze({ site_id: Number.MAX_SAFE_INTEGER, path: 180, mime_type: 64, content: 16384 })
+  }),
+  "claude.business.site_file.list": Object.freeze({
+    required: Object.freeze(["site_id"]), optional: Object.freeze([]),
+    limits: Object.freeze({ site_id: Number.MAX_SAFE_INTEGER })
+  }),
+  "claude.business.site_file.read": Object.freeze({
+    required: Object.freeze(["site_id", "path"]), optional: Object.freeze([]),
+    limits: Object.freeze({ site_id: Number.MAX_SAFE_INTEGER, path: 180 })
+  }),
+  "claude.business.site_file.attach_inbox_media": Object.freeze({
+    required: Object.freeze(["site_id", "inbox_item_id", "path"]), optional: Object.freeze([]),
+    limits: Object.freeze({ site_id: Number.MAX_SAFE_INTEGER, inbox_item_id: Number.MAX_SAFE_INTEGER, path: 180 })
+  }),
+  "claude.business.site_file.delete": Object.freeze({
+    required: Object.freeze(["site_id", "path"]), optional: Object.freeze([]),
+    limits: Object.freeze({ site_id: Number.MAX_SAFE_INTEGER, path: 180 })
+  }),
+  "claude.business.site.preview": Object.freeze({
+    required: Object.freeze(["site_id"]), optional: Object.freeze([]),
+    limits: Object.freeze({ site_id: Number.MAX_SAFE_INTEGER })
+  }),
+  "claude.business.site.export": Object.freeze({
+    required: Object.freeze(["site_id"]), optional: Object.freeze([]),
+    limits: Object.freeze({ site_id: Number.MAX_SAFE_INTEGER })
+  })
+});
 export const CLAUDE_MCP_ARGUMENT_CONTRACTS = Object.freeze({
   ...CLAUDE_COMPANION_ARGUMENT_CONTRACTS,
+  ...CLAUDE_MCP_BUSINESS_ARGUMENT_CONTRACTS,
   ...CLAUDE_FRIDAY_ARGUMENT_CONTRACTS,
   ...CLAUDE_GITHUB_ARGUMENT_CONTRACTS
 });
