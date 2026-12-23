@@ -175,6 +175,7 @@ export const CLAUDE_GITHUB_OPERATIONS = new Set([
   "claude.github.pulls.comment", "claude.github.actions.runs", "claude.github.actions.rerun",
   "claude.github.actions.dispatch_build", "claude.github.actions.jobs", "claude.github.actions.logs",
   "claude.github.branches.create", "claude.github.share.list", "claude.github.share.commit",
+  "claude.github.candidate.copy_file", "claude.github.candidate.save_url",
   "claude.github.candidate.create"
 ]);
 
@@ -253,6 +254,18 @@ const CLAUDE_GITHUB_ARGUMENT_CONTRACTS = Object.freeze({
   }),
   "claude.github.actions.logs": Object.freeze({
     required: Object.freeze(["job_id"]), optional: Object.freeze(["repository", ]), limits: Object.freeze({ job_id: 9007199254740991 })
+  }),
+  "claude.github.candidate.copy_file": Object.freeze({
+    required: Object.freeze(["source_repository", "source_path", "path", "task_id", "title", "body"]),
+    optional: Object.freeze(["repository", "source_ref", "base_branch", "allow_workflow_changes"]),
+    limits: Object.freeze({ repository: 202, source_repository: 202, source_ref: 120,
+      source_path: 500, path: 500, task_id: 80, title: 180, body: 8000, base_branch: 120 })
+  }),
+  "claude.github.candidate.save_url": Object.freeze({
+    required: Object.freeze(["url", "path", "task_id", "title", "body"]),
+    optional: Object.freeze(["repository", "base_branch", "allow_workflow_changes"]),
+    limits: Object.freeze({ repository: 202, url: 2048, path: 500, task_id: 80,
+      title: 180, body: 8000, base_branch: 120 })
   }),
   "claude.github.branches.create": Object.freeze({
     required: Object.freeze(["branch"]), optional: Object.freeze(["repository", "base_ref"]),
@@ -731,6 +744,45 @@ function validateClaudeGitHubArguments(operation, args, argumentKeys) {
       break;
     case "claude.github.actions.logs":
       number("job_id", Number.MAX_SAFE_INTEGER);
+      break;
+    case "claude.github.candidate.copy_file":
+      text("source_repository", 202, true);
+      text("source_ref", 120);
+      text("source_path", 500, true);
+      text("path", 500, true);
+      text("task_id", 80, true);
+      text("title", 180, true);
+      text("body", 8000, true);
+      text("base_branch", 120);
+      if (!/^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/.test(args.source_repository) ||
+          !safeRepositoryPath(args.source_path) || !safeRepositoryPath(args.path) ||
+          isSensitiveGitHubPath(args.source_path) || isSensitiveGitHubPath(args.path) ||
+          !/^[A-Za-z0-9._-]{8,80}$/.test(args.task_id) ||
+          (args.path.startsWith(".github/workflows/") && args.allow_workflow_changes !== true)) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+      break;
+    case "claude.github.candidate.save_url":
+      text("url", 2048, true);
+      text("path", 500, true);
+      text("task_id", 80, true);
+      text("title", 180, true);
+      text("body", 8000, true);
+      text("base_branch", 120);
+      try {
+        const parsed = new URL(args.url);
+        if (parsed.protocol !== "https:" || !parsed.hostname || parsed.username || parsed.password ||
+            parsed.search || parsed.hash || (parsed.port && parsed.port !== "443")) {
+          throw new Error("unsafe_url");
+        }
+      } catch {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+      if (!safeRepositoryPath(args.path) || isSensitiveGitHubPath(args.path) ||
+          !/^[A-Za-z0-9._-]{8,80}$/.test(args.task_id) ||
+          (args.path.startsWith(".github/workflows/") && args.allow_workflow_changes !== true)) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
       break;
     case "claude.github.branches.create":
       text("branch", 120, true);
