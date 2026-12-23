@@ -18,8 +18,8 @@ data class GgufRuntimeMemoryProfile(
     val unknownTensorCount: Int = 0,
     /** Subset of weight bytes mapped read-only from a verified native artifact. */
     val fileBackedWeightBytes: Long = 0L,
-    /** True only after OfflineModelLibrary verifies the pinned native artifact and the loader selects it. */
-    val nativeArtifactVerified: Boolean = false,
+    /** Unforgeable-by-call-site proof returned by OfflineModelLibrary after digest verification. */
+    val nativeArtifactProof: VerifiedNativeModelArtifact? = null,
     /** Native K+V cache bytes allocated per token by the pinned AArch64 engine. */
     val contextBytesPerToken: Long? = null
 ) {
@@ -31,9 +31,14 @@ data class GgufRuntimeMemoryProfile(
         require(directWeightBytes >= 0L && convertedWeightBytes >= 0L && auxiliaryBytes >= 0L)
         require(fileBackedWeightBytes >= 0L &&
             fileBackedWeightBytes <= directWeightBytes + convertedWeightBytes)
-        require(fileBackedWeightBytes == 0L || nativeArtifactVerified) {
-            "File-backed weight credit requires a verified native-layout artifact."
+        require(fileBackedWeightBytes == 0L ||
+            nativeArtifactProof?.mappedWeightBytes == fileBackedWeightBytes) {
+            "File-backed weight credit requires the exact verified native artifact proof."
         }
+        require(nativeArtifactProof == null || (
+            nativeArtifactProof.file.isFile &&
+                nativeArtifactProof.file.length() == nativeArtifactProof.bytes
+        )) { "The verified native artifact proof no longer points to the expected file." }
     }
 
     /**
@@ -46,7 +51,7 @@ data class GgufRuntimeMemoryProfile(
         artifact: VerifiedNativeModelArtifact
     ): GgufRuntimeMemoryProfile {
         val pinned = OfflineModelCatalog.resident
-        require(!nativeArtifactVerified && fileBackedWeightBytes == 0L)
+        require(nativeArtifactProof == null && fileBackedWeightBytes == 0L)
         require(artifact.assetId == pinned.id &&
             artifact.sha256.equals(pinned.nativeArtifactSha256, ignoreCase = true) &&
             artifact.bytes == pinned.nativeArtifactBytes &&
@@ -60,7 +65,7 @@ data class GgufRuntimeMemoryProfile(
         }
         return copy(
             fileBackedWeightBytes = artifact.mappedWeightBytes,
-            nativeArtifactVerified = true
+            nativeArtifactProof = artifact
         )
     }
 
