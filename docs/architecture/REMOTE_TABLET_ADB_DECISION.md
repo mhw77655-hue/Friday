@@ -19,7 +19,7 @@ No raw shell, arbitrary service string, package wildcard, unrestricted ADB comma
 
 | Candidate | Advantages | Blocking issues | Decision |
 |---|---|---|---|
-| ADB over Android 11+ Wireless debugging using Kadb | Pure Kotlin Android/JVM client; SPAKE2 pairing; mDNS support; Android API support; Apache-2.0; no app installed on tablet | Current upstream `SslUtils` installs an all-accepting `X509TrustManager` for TLS contexts. That defeats certificate identity verification. Its public API does not expose a per-device trust/pin policy. | Best protocol/library starting point, but **do not ship unmodified**. Vendor a narrowly scoped maintained fork/patch or contribute upstream pin-aware trust configuration, then test. |
+| ADB over Android 11+ Wireless debugging using Kadb | Already present as `com.flyfishxu:kadb:1.3.0`; pure Kotlin client; SPAKE2 pairing; mDNS support; Apache-2.0; no app installed on tablet | Current upstream `SslUtils` installs an all-accepting `X509TrustManager` for TLS contexts. That defeats certificate identity verification. Its public API does not expose a per-device trust/pin policy. | Best protocol/library starting point, but **do not ship unmodified**. Vendor a narrowly scoped maintained fork/patch or contribute upstream pin-aware trust configuration, then test. |
 | libadb-android | Existing Android ADB client and wireless debugging support | Project explicitly says it has never been security audited; uses broad ADB services; TLS trust behavior must be independently reviewed. | Reject as default. |
 | adb-kt | Pure Kotlin/coroutine-native protocol, TLS pairing support advertised | Less established adoption and maintenance evidence than Kadb; must inspect exact TLS verifier and license/dependency chain before adoption. | Keep as fallback for a source-level security audit, not selected yet. |
 | scrcpy | Mature screen/control UX and no persistent tablet app | Desktop-oriented host; not a practical embedded Android-host library for Friday phone. | Useful reference, not the embedded transport. |
@@ -37,7 +37,7 @@ Pairing and ordinary reconnect are separate trust phases.
 6. Any mismatch, certificate rotation, malformed certificate, missing pin or identity ambiguity fails closed and requires owner re-pairing. Never silently learn a replacement pin.
 7. Test a valid pin, wrong pin, changed certificate, expired/malformed certificate, reconnect, revoked authorization and pairing interruption.
 
-**Important upstream finding:** Kadb 2.1.5's current `SslUtils.createSslContext` configures `getAllAcceptingTrustManager()`, whose `checkServerTrusted` is a no-op. This trust manager is not safe for unattended connections and must not be papered over with a second check after the TLS handshake. The verifier must run inside the TLS trust decision itself. Pinning after a connection is established is too late.
+**Important upstream finding:** Friday's actual Gradle dependency is `com.flyfishxu:kadb:1.3.0`. I fetched the exact upstream source revision used by the project and verified that its `SslUtils.createSslContext` also configures `getAllAcceptingTrustManager()`, whose `checkServerTrusted` is a no-op. The newer upstream source has the same unsafe trust pattern. This is not safe for the requested pinned connection. Do not use the current dependency unchanged, and do not paper it over with a second check after the TLS handshake. The verifier must run inside the TLS trust decision itself. Pinning after a connection is established is too late.
 
 ## Execution and privacy design
 
