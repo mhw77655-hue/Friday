@@ -870,7 +870,7 @@ export function buildEngineeringCommand(
     const action = args.action;
     if (action === "launch_app") {
       if (typeof args.expected_package !== "string" ||
-          !/^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$/.test(args.expected_package)) {
+          !/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/.test(args.expected_package)) {
         throw new Error("engineering_command_arguments_invalid");
       }
     } else if (args.expected_package !== "ai.friday.assistant") {
