@@ -41,11 +41,29 @@ internal sealed interface RemoteAdbStep {
     ) : RemoteAdbStep
 }
 
+internal data class RemoteAdbUiNode(
+    val index: Int,
+    val className: String,
+    val resourceId: String? = null,
+    /** Already redacted by the platform adapter; editable values must never be populated. */
+    val text: String? = null,
+    val contentDescription: String? = null,
+    val left: Int,
+    val top: Int,
+    val right: Int,
+    val bottom: Int,
+    val clickable: Boolean = false,
+    val editable: Boolean = false,
+    val enabled: Boolean = true,
+    val scrollable: Boolean = false
+)
+
 internal data class RemoteAdbUiSnapshot(
     val packageName: String,
     val treeSha256: String,
     val visibleText: Set<String>,
-    val focusedEditableTextLength: Int? = null
+    val focusedEditableTextLength: Int? = null,
+    val nodes: List<RemoteAdbUiNode> = emptyList()
 )
 
 internal data class RemoteAdbObservation(
@@ -70,6 +88,7 @@ internal data class RemoteAdbStepReceipt(
     val packageName: String? = null,
     val treeSha256: String? = null,
     val screenshotBase64: String? = null,
+    val uiTree: List<RemoteAdbUiNode>? = null,
     val failureCode: String? = null
 )
 
@@ -108,75 +127,71 @@ internal class RemoteAdbBatchExecutor(
                 val receipt = withTimeout(STEP_TIMEOUT_MS) {
                     when (step) {
                         RemoteAdbStep.Snapshot -> {
-                            val observed = transport.snapshot()
+                            val observed = transport.snapshot().also(::validateSnapshot)
                             current = observed
                             RemoteAdbStepReceipt(index, "snapshot", "completed",
-                                observed.packageName, observed.treeSha256)
+                                observed.packageName, observed.treeSha256, uiTree = observed.nodes)
                         }
                         RemoteAdbStep.Screenshot -> {
                             val png = transport.screenshot()
                             require(png.isNotEmpty() && png.size <= MAX_SCREENSHOT_BYTES) {
                                 "remote_adb_screenshot_size_invalid"
                             }
-                            val observed = transport.snapshot()
+                            val observed = transport.snapshot().also(::validateSnapshot)
                             current = observed
                             RemoteAdbStepReceipt(index, "screenshot", "completed",
                                 observed.packageName, observed.treeSha256,
-                                Base64.getEncoder().encodeToString(png))
+                                Base64.getEncoder().encodeToString(png), observed.nodes)
                         }
                         is RemoteAdbStep.Tap -> {
                             val before = requireFreshSnapshot(step.expectedTreeSha256)
                             transport.tap(step.x, step.y)
-                            val after = transport.snapshot()
-                            requirePostcondition(
-                                after,
-                                step.expectedVisibleTextAfter,
-                                step.expectedPackageAfter,
-                                before.treeSha256
-                            )
+                            val after = transport.snapshot().also(::validateSnapshot)
+                            requirePostcondition(after, step.expectedVisibleTextAfter, step.expectedPackageAfter, before)
                             current = after
                             RemoteAdbStepReceipt(index, "tap", "completed",
-                                after.packageName, after.treeSha256)
+                                after.packageName, after.treeSha256, uiTree = after.nodes)
                         }
                         is RemoteAdbStep.Type -> {
-                            requireFreshSnapshot(step.expectedTreeSha256)
+                            val before = requireFreshSnapshot(step.expectedTreeSha256)
                             transport.type(step.text)
-                            val after = transport.snapshot()
-                            require(after.focusedEditableTextLength == step.expectedFocusedInputLengthAfter) {
+                            val after = transport.snapshot().also(::validateSnapshot)
+                            require(after.focusedEditableTextLength == step.expectedFocusedInputLengthAfter &&
+                                after.focusedEditableTextLength != before.focusedEditableTextLength) {
                                 "remote_adb_type_postcondition_failed"
                             }
                             current = after
                             RemoteAdbStepReceipt(index, "type", "completed",
-                                after.packageName, after.treeSha256)
+                                after.packageName, after.treeSha256, uiTree = after.nodes)
                         }
                         is RemoteAdbStep.Swipe -> {
                             val before = requireFreshSnapshot(step.expectedTreeSha256)
                             transport.swipe(step.startX, step.startY, step.endX, step.endY, step.durationMs)
-                            val after = transport.snapshot()
-                            requirePostcondition(after, step.expectedVisibleTextAfter, null, before.treeSha256)
+                            val after = transport.snapshot().also(::validateSnapshot)
+                            requirePostcondition(after, step.expectedVisibleTextAfter, null, before)
                             current = after
                             RemoteAdbStepReceipt(index, "swipe", "completed",
-                                after.packageName, after.treeSha256)
+                                after.packageName, after.treeSha256, uiTree = after.nodes)
                         }
                         is RemoteAdbStep.Back -> {
                             val before = requireFreshSnapshot(step.expectedTreeSha256)
                             transport.back()
-                            val after = transport.snapshot()
-                            requirePostcondition(
-                                after,
-                                step.expectedVisibleTextAfter,
-                                step.expectedPackageAfter,
-                                before.treeSha256
-                            )
+                            val after = transport.snapshot().also(::validateSnapshot)
+                            requirePostcondition(after, step.expectedVisibleTextAfter, step.expectedPackageAfter, before)
                             current = after
                             RemoteAdbStepReceipt(index, "back", "completed",
-                                after.packageName, after.treeSha256)
+                                after.packageName, after.treeSha256, uiTree = after.nodes)
                         }
                     }
                 }
                 receipts += receipt
-            } catch (failure: Throwable) {
-                if (failure is kotlinx.coroutines.CancellationException) throw failure
+            } catch (failure: kotlinx.coroutines.TimeoutCancellationException) {
+                receipts += RemoteAdbStepReceipt(index, actionName(step), "failed",
+                    current?.packageName, current?.treeSha256, failureCode = "remote_adb_step_timeout")
+                return@withLock RemoteAdbBatchResult("failed", receipts.count { it.status == "completed" }, index, receipts)
+            } catch (failure: kotlinx.coroutines.CancellationException) {
+                throw failure
+            } catch (failure: Exception) {
                 val code = failure.message?.takeIf { it.matches(FAILURE_CODE_PATTERN) }
                     ?: "remote_adb_step_failed"
                 receipts += RemoteAdbStepReceipt(index, actionName(step), "failed",
@@ -189,7 +204,7 @@ internal class RemoteAdbBatchExecutor(
 
     private suspend fun requireFreshSnapshot(expectedHash: String): RemoteAdbUiSnapshot {
         require(HASH_PATTERN.matches(expectedHash)) { "remote_adb_tree_hash_invalid" }
-        val observed = transport.snapshot()
+        val observed = transport.snapshot().also(::validateSnapshot)
         require(observed.treeSha256 == expectedHash) { "remote_adb_tree_precondition_stale" }
         return observed
     }
@@ -198,7 +213,7 @@ internal class RemoteAdbBatchExecutor(
         after: RemoteAdbUiSnapshot,
         expectedVisibleText: String?,
         expectedPackage: String?,
-        previousHash: String
+        before: RemoteAdbUiSnapshot
     ) {
         require(expectedVisibleText != null || expectedPackage != null) {
             "remote_adb_postcondition_required"
@@ -211,9 +226,31 @@ internal class RemoteAdbBatchExecutor(
         if (expectedPackage != null) {
             require(after.packageName == expectedPackage) { "remote_adb_package_postcondition_failed" }
         }
-        require(after.treeSha256 != previousHash || expectedPackage != null) {
+        require(after.treeSha256 != before.treeSha256 || after.packageName != before.packageName) {
             "remote_adb_tree_did_not_change"
         }
+    }
+
+    private fun validateSnapshot(snapshot: RemoteAdbUiSnapshot) {
+        require(snapshot.packageName.length in 1..255 && HASH_PATTERN.matches(snapshot.treeSha256)) {
+            "remote_adb_snapshot_invalid"
+        }
+        require(snapshot.nodes.size <= MAX_UI_NODES && snapshot.visibleText.size <= MAX_UI_NODES) {
+            "remote_adb_ui_tree_too_large"
+        }
+        snapshot.nodes.forEach { node ->
+            require(node.index >= 0 && node.className.length <= 256 &&
+                (node.resourceId?.length ?: 0) <= 512 &&
+                (node.text?.length ?: 0) <= 256 &&
+                (node.contentDescription?.length ?: 0) <= 256 &&
+                node.left >= 0 && node.top >= 0 && node.right >= node.left && node.bottom >= node.top) {
+                "remote_adb_ui_node_invalid"
+            }
+            require(!node.editable || node.text.isNullOrEmpty()) {
+                "remote_adb_editable_text_must_be_redacted"
+            }
+        }
+        require(snapshot.visibleText.all { it.length <= 256 }) { "remote_adb_visible_text_invalid" }
     }
 
     private fun validateBatch(steps: List<RemoteAdbStep>) {
@@ -273,6 +310,7 @@ internal class RemoteAdbBatchExecutor(
         const val MAX_TEXT_CHARS = 20_000
         const val MAX_BATCH_TEXT_CHARS = 24_000
         const val MAX_SCREENSHOT_BYTES = 32 * 1024
+        const val MAX_UI_NODES = 300
         const val STEP_TIMEOUT_MS = 10_000L
         val HASH_PATTERN = Regex("^[0-9a-f]{64}$")
         val FAILURE_CODE_PATTERN = Regex("^[a-z][a-z0-9_]{1,63}$")
