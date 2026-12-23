@@ -1131,7 +1131,8 @@ class GitHubDevelopmentRepositoryClientTest {
                 changes = mapOf(
                     "README.md" to "new root content",
                     ".github/workflows/build.yml" to "name: changed"
-                )
+                ),
+                allowWorkflowChanges = true
             )
             assertEquals(sha5, result.commitSha)
             assertEquals(234, result.number)
