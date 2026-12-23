@@ -31,6 +31,8 @@ class BusinessSiteArtifactStore(context: Context) {
     private val root = File(app.filesDir, "business-sites")
     private val exportRoot = File(app.filesDir, "business-site-exports")
 
+    fun close() = database.close()
+
     fun listFiles(siteId: Long): List<BusinessSiteArtifact> {
         require(database.getSite(siteId) != null) { "business_site_not_found" }
         return database.listSiteArtifacts(siteId)
