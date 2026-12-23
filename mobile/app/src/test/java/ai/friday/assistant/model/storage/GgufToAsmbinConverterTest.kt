@@ -1,5 +1,7 @@
 package ai.friday.assistant.model.storage
 
+import ai.friday.assistant.symbiosis.ModelWorkingSetEstimate
+
 import java.io.File
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
@@ -210,4 +212,25 @@ class GgufToAsmbinConverterTest {
         }
         return bytes.indices.associate { bytes[it] to codePoints[it] }
     }
+    @Test
+    fun rawGgufAndUnprovenWorkingSetsCannotClaimFileBackedBytes() {
+        assertTrue(runCatching {
+            GgufRuntimeMemoryProfile(
+                directWeightBytes = 1_000L,
+                auxiliaryBytes = 100L,
+                fileBackedWeightBytes = 1_000L
+            )
+        }.isFailure)
+        assertTrue(runCatching {
+            ModelWorkingSetEstimate(
+                modelFileBytes = 1_100L,
+                directWeightBytes = 1_000L,
+                convertedWeightBytes = 0L,
+                auxiliaryBytes = 100L,
+                complete = true,
+                fileBackedWeightBytes = 1_000L
+            )
+        }.isFailure)
+    }
+
 }
