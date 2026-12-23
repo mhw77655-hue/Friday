@@ -53,6 +53,23 @@ Done means verified integration and behaviour in the shipped app, with source/CI
 - GitHub branch listing returned the first 100 branches; it includes many historical audit/build branches. Complete pagination and per-branch disposition are not yet examined.
 - The latest 10 published releases were inspected; no release after `friday-v1.0.1178` appeared in that page. Complete historical release/artifact enumeration remains not examined.
 
+## Physical-phone evidence — fresh live snapshot 2026-12-23
+
+Read-only inspection was performed through the enrolled phone; no model load, memory mutation, UI action or settings change was attempted.
+
+- Installed app reports version name `1.0.1590`, source revision `1945e651b43ad4313b62819d86d6bab6286af1b9`. Update channel reports version code `2587`, "up to date", no staged/pending candidate, and no failed artifacts. Main at inspection was `542380d...` (documentation-only merge); no new APK was installed.
+- **Neural inference is not active.** `models.status` reports `active_provider=HEURISTIC`, `active_provider_is_heuristic_fallback=true`, semantics `deterministic_heuristic_fallback_not_neural_model_generation`, and only `HEURISTIC` in available providers. Model handle/health reports loaded but current model is `heuristic-fallback`; reasoning tier is not loaded.
+- Qwen3 0.6B catalog file is present, 396,704,416 bytes, verified installed by path/checksum prefix `b0638f08417a`; preflight is blocked. At context 4096, estimated resident 428 MB, required 2,507 MB, host available 2,277 MB (about 230 MB short), with the 1,536 MB Android reserve and 512 MB worker allowance intact. Failure cause in diagnostics: `ModelManager.load`, classified `RESOURCE_EXHAUSTION`, retryable.
+- Imported Qwen3.5 2B file is present and size-matched (1,270,808,032 bytes) but **not checksum verified**; preflight blocked, estimated resident 1,447 MB, required 3,526 MB, host available 2,268 MB. Do not load it.
+- Resource admission: 7,397 MB total, 2,274–2,277 MB Android available, 231 MB effective admission headroom, 49% battery/charging, thermal level 2/status available, no recent OOM kills. CPU telemetry is not measured (`proc_stat_unreadable_or_malformed`); Shizuku telemetry unavailable. Friday process PSS 65 MB.
+- Runtime connection status reports no external provider runtime connections. This is separate from the in-app heuristic fallback.
+- Diagnostics: one recent classified model-load failure; five recorded native process exits (one `:voice`, four `:omniroute`), all classified `NATIVE_CRASH`; no low-memory-kill classification. Voice lifecycle retained 115 events and returned 40 truncated events; observed English STT empty results and completed TTS cycles, but Arabic `ar-EG` recognition and audible output were not verified.
+- Engineering ledger integrity is `VERIFIED`, head sequence 3815, head hash `b96855becf203d97d43d8b6340119d2b6aca8a4717a32ece28cb745e82f0b4c2`.
+- Objective engine reports 7 objectives, all A–E `UNASSESSED`, F/G `REASSESSMENT_REQUIRED`; 9 phases are `REASSESSMENT_REQUIRED`, all with zero evidence refs. 69 tasks exist; many are `STALE_PLAN_CHANGED`; objectives B–E are `BLOCKED` after six decomposition attempts with Builder rate-limit errors. No active task.
+- Builder reports `BLOCKED` by `no_cloud_builder_resource_available`; no cloud resources, reasoning model unavailable, local model available but local execution/source synthesis disabled for Builder, cloud execution unauthorized. The worker is scheduled but not active. Five task-inbox items were returned: one failed and four completed external-agent proposal reviews; these are not build/test/release proof.
+
+**Acceptance consequence:** Friday is installed and reachable, but the current production response path is still heuristic, not neural. The installed Qwen3 0.6B cannot pass memory admission with the current loader/working-set accounting. The ASMBIN converter and production loader integration remain the highest technical path to resolving this without reducing reserves. Voice/native crashes and missing telemetry require separate diagnosis. Do not relax reserves or load larger models.
+
 ## Coverage summary
 
 ### Found and examined
