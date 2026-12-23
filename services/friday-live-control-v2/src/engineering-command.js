@@ -20,13 +20,16 @@ export const CLAUDE_COMPANION_OPERATIONS = new Set([
   "claude.obsidian.read", "claude.obsidian.create", "claude.obsidian.update",
   "claude.skills.list", "claude.skills.read", "claude.skills.import",
   "claude.skills.bundle.import", "claude.skills.bundle.list_files",
-  "claude.skills.bundle.read_file", "claude.skills.bundle.export"
+  "claude.skills.bundle.read_file", "claude.skills.bundle.export",
+  "claude.business.snapshot", "claude.business.lead.create", "claude.business.site.create",
+  "claude.business.message.create_draft", "claude.business.followup.schedule",
+  "claude.business.payment.record_pending", "claude.business.site_content.create_draft"
 ]);
 export const CLAUDE_COMPANION_READ_ONLY_OPERATIONS = new Set([
   "claude.obsidian.status", "claude.obsidian.list", "claude.obsidian.search",
   "claude.obsidian.read", "claude.skills.list", "claude.skills.read",
   "claude.skills.bundle.list_files", "claude.skills.bundle.read_file",
-  "claude.skills.bundle.export"
+  "claude.skills.bundle.export", "claude.business.snapshot"
 ]);
 export const ENGINEERING_OPERATIONS = new Set([
   ...ENGINEERING_V3_OPERATIONS, ...CLAUDE_COMPANION_OPERATIONS
@@ -99,6 +102,31 @@ export const CLAUDE_COMPANION_ARGUMENT_CONTRACTS = Object.freeze({
   "claude.skills.bundle.export": Object.freeze({
     required: Object.freeze(["bundle_id"]), optional: Object.freeze(["cursor"]),
     limits: Object.freeze({ bundle_id: 24, cursor: Object.freeze([0, 64]) })
+  }),
+  "claude.business.snapshot": Object.freeze({ required: Object.freeze([]), optional: Object.freeze([]) }),
+  "claude.business.lead.create": Object.freeze({
+    required: Object.freeze(["name"]), optional: Object.freeze(["phone", "email", "notes"]),
+    limits: Object.freeze({ name: 160, phone: 64, email: 254, notes: 8000 })
+  }),
+  "claude.business.site.create": Object.freeze({
+    required: Object.freeze(["lead_id", "title", "url"]), optional: Object.freeze(["platform"]),
+    limits: Object.freeze({ lead_id: Number.MAX_SAFE_INTEGER, title: 120, url: 2048, platform: 20 })
+  }),
+  "claude.business.message.create_draft": Object.freeze({
+    required: Object.freeze(["channel", "recipient", "body"]), optional: Object.freeze(["lead_id"]),
+    limits: Object.freeze({ channel: 24, recipient: 254, body: 16384, lead_id: Number.MAX_SAFE_INTEGER })
+  }),
+  "claude.business.followup.schedule": Object.freeze({
+    required: Object.freeze(["lead_id", "due_at_epoch_ms"]), optional: Object.freeze(["note"]),
+    limits: Object.freeze({ lead_id: Number.MAX_SAFE_INTEGER, due_at_epoch_ms: Number.MAX_SAFE_INTEGER, note: 1000 })
+  }),
+  "claude.business.payment.record_pending": Object.freeze({
+    required: Object.freeze(["amount_minor"]), optional: Object.freeze(["lead_id", "currency", "provider", "reference", "source_inbox_id", "notes"]),
+    limits: Object.freeze({ amount_minor: Number.MAX_SAFE_INTEGER, lead_id: Number.MAX_SAFE_INTEGER, currency: 3, provider: 100, reference: 160, source_inbox_id: Number.MAX_SAFE_INTEGER, notes: 2000 })
+  }),
+  "claude.business.site_content.create_draft": Object.freeze({
+    required: Object.freeze(["site_id", "inbox_item_id"]), optional: Object.freeze(["caption"]),
+    limits: Object.freeze({ site_id: Number.MAX_SAFE_INTEGER, inbox_item_id: Number.MAX_SAFE_INTEGER, caption: 2000 })
   })
 });
 export const ENGINEERING_ARGUMENT_CONTRACTS_V4 = Object.freeze({
@@ -390,6 +418,36 @@ function validateClaudeCompanionArguments(operation, args, argumentKeys) {
            (!Number.isSafeInteger(args.cursor) || args.cursor < 0 || args.cursor > 64))) {
         throw new Error("engineering_command_arguments_invalid");
       }
+      break;
+    case "claude.business.snapshot":
+      break;
+    case "claude.business.lead.create":
+      text("name", 160, true); text("phone", 64); text("email", 254); text("notes", 8000);
+      break;
+    case "claude.business.site.create":
+      if (!Number.isSafeInteger(args.lead_id) || args.lead_id <= 0) throw new Error("engineering_command_arguments_invalid");
+      text("title", 120, true); text("url", 2048, true); text("platform", 20);
+      break;
+    case "claude.business.message.create_draft":
+      if (Object.hasOwn(args, "lead_id") && (!Number.isSafeInteger(args.lead_id) || args.lead_id <= 0)) throw new Error("engineering_command_arguments_invalid");
+      text("channel", 24, true); text("recipient", 254, true); text("body", 16384, true);
+      break;
+    case "claude.business.followup.schedule":
+      if (!Number.isSafeInteger(args.lead_id) || args.lead_id <= 0 ||
+          !Number.isSafeInteger(args.due_at_epoch_ms) || args.due_at_epoch_ms <= 0) throw new Error("engineering_command_arguments_invalid");
+      text("note", 1000);
+      break;
+    case "claude.business.payment.record_pending":
+      if (!Number.isSafeInteger(args.amount_minor) || args.amount_minor <= 0) throw new Error("engineering_command_arguments_invalid");
+      for (const key of ["lead_id", "source_inbox_id"]) {
+        if (Object.hasOwn(args, key) && (!Number.isSafeInteger(args[key]) || args[key] <= 0)) throw new Error("engineering_command_arguments_invalid");
+      }
+      for (const [key, max] of [["currency", 3], ["provider", 100], ["reference", 160], ["notes", 2000]]) text(key, max);
+      break;
+    case "claude.business.site_content.create_draft":
+      if (!Number.isSafeInteger(args.site_id) || args.site_id <= 0 ||
+          !Number.isSafeInteger(args.inbox_item_id) || args.inbox_item_id <= 0) throw new Error("engineering_command_arguments_invalid");
+      text("caption", 2000);
       break;
     default:
       throw new Error("engineering_operation_not_allowlisted");
