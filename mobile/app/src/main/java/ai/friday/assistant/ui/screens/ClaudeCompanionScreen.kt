@@ -65,6 +65,8 @@ fun ClaudeCompanionScreen() {
     var readEnabled by remember { mutableStateOf(store.isObsidianReadEnabled()) }
     var writeEnabled by remember { mutableStateOf(store.isObsidianWriteEnabled()) }
     var importEnabled by remember { mutableStateOf(store.isSkillImportEnabled()) }
+    var businessReadEnabled by remember { mutableStateOf(store.isBusinessReadEnabled()) }
+    var businessWriteEnabled by remember { mutableStateOf(store.isBusinessWriteEnabled()) }
     var githubReadEnabled by remember { mutableStateOf(store.isGitHubReadEnabled()) }
     var githubWriteEnabled by remember { mutableStateOf(store.isGitHubWriteEnabled()) }
     var githubWorkflowWriteEnabled by remember { mutableStateOf(store.isGitHubWorkflowWriteEnabled()) }
@@ -268,6 +270,18 @@ fun ClaudeCompanionScreen() {
                     "These grants let Claude use the same typed Friday control surface. Each capability remains independently disabled until you enable it.",
                     style = FridayType.Label,
                     color = FridayColors.TextSecondary
+                )
+                PermissionSwitch(
+                    title = "Allow Claude to read Business Workspace",
+                    detail = "Reads leads, contacts, sites, shared inbox evidence, drafts, follow-ups and payment records. Off by default.",
+                    checked = businessReadEnabled,
+                    onChange = { store.setBusinessReadEnabled(it); businessReadEnabled = it }
+                )
+                PermissionSwitch(
+                    title = "Allow Claude to create Business Workspace records",
+                    detail = "Can add leads, website references, message drafts, follow-ups, pending payment records and site-content drafts. Cannot send messages, confirm payments or publish sites.",
+                    checked = businessWriteEnabled,
+                    onChange = { store.setBusinessWriteEnabled(it); businessWriteEnabled = it }
                 )
                 PermissionSwitch(
                     title = "Allow Claude to read Friday memory",
