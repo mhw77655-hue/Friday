@@ -38,8 +38,13 @@ internal object ClaudeGitHubOperations {
                     .put("read_access_verified", false)
                     .put("write_access_reported", false)
             }
+            val selectedRepository = args.optString("repository", GitHubDevelopmentRepositoryClient.REPOSITORY)
+            require(store.isGitHubRepositoryApproved(selectedRepository)) {
+                "github_repository_not_owner_approved"
+            }
             val client = GitHubDevelopmentRepositoryClient(
-                token ?: throw IllegalStateException("github_credential_not_configured")
+                token ?: throw IllegalStateException("github_credential_not_configured"),
+                repositoryFullName = selectedRepository
             )
 
             when (operation) {
@@ -173,7 +178,7 @@ internal object ClaudeGitHubOperations {
                         )
                     } else {
                         val allowed = setOf(
-                            "task_id", "title", "body", "changes", "edits", "base_branch", "allow_workflow_changes"
+                            "task_id", "title", "body", "changes", "edits", "base_branch", "allow_workflow_changes", "repository"
                         )
                         require(args.keys().asSequence().all { it in allowed }) {
                             "command_argument_keys_invalid"
