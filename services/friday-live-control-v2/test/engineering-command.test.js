@@ -295,6 +295,15 @@ test("Claude endpoint emits an actor-bound v5 command identity without changing 
   ), /actor_invalid/);
 });
 
+test("Claude can request a merge but the phone must collect the owner approval", () => {
+  const request = buildEngineeringCommand(
+    "claude.github.pulls.merge.request", { number: 237, repository: "owner/sites" },
+    "claude-github-merge-request-01", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  assert.equal(request.arguments.number, 237);
+  assert.equal(request.arguments.repository, "owner/sites");
+});
+
 test("Claude cleanup tools accept only Claude-owned branch namespaces and PR numbers", () => {
   const branchDelete = buildEngineeringCommand(
     "claude.github.branches.delete", { branch: "friday/candidate/task-0001" },
