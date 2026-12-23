@@ -75,6 +75,8 @@ internal data class RemoteAdbObservation(
 )
 
 internal interface RemoteAdbTransport {
+    val screenWidth: Int get() = 1
+    val screenHeight: Int get() = 1
     suspend fun snapshot(): RemoteAdbUiSnapshot
     suspend fun screenshot(): ByteArray
     suspend fun tap(x: Int, y: Int)
