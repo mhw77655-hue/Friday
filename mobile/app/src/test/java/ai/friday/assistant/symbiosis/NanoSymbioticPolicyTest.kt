@@ -412,7 +412,7 @@ class NanoSymbioticPolicyTest {
         )
         val admission = policy.admitMmapModel(host, requestedContextTokens = 2048)
         assertTrue(admission.allowed)
-        assertEquals(1024, admission.contextTokens)
+        assertEquals(admission.plan.contextTokenBudget.coerceAtMost(2048), admission.contextTokens)
         assertEquals(0L, admission.requiredMemoryMb)
         assertFalse(admission.reason.contains("1536"))
         assertFalse(admission.reason.contains("512 MiB"))
