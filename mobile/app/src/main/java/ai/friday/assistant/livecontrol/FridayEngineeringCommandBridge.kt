@@ -1951,7 +1951,7 @@ internal object FridayEngineeringCommandBridge {
     private const val LEGACY_CAPABILITY_MANIFEST_HASH = "c3932dd281c52cf1fd39d18dfb5f54fc486adada830c56f3a4d8ecbb310504f5"
     private const val ENGINEERING_MANIFEST_V3_HASH = "391a33664e45e65ba6112412c8df60a2ccd513ce72c51b03ab0d87b2aee9322d"
     internal const val CLAUDE_COMPANION_MANIFEST_V4_HASH = "663441ad0c7635523dadcc41ec64404e8ee0c9fc3e73c3ea21f19e5c3ecef1c0"
-    internal const val CLAUDE_COMPANION_MANIFEST_V5_HASH = "96de78213a1a9e2c108a617973010917f85aa5c56ea80c199dec9cdadf8da88f"
+    internal const val CLAUDE_COMPANION_MANIFEST_V5_HASH = "95a84f39ef966f209a80a54b998323bc8ff2ebf587b28e70eff0896dcc4d700a"
     private const val MAX_COMMANDS_PER_CYCLE = 8
     private const val MAX_REQUEST_BYTES = 48 * 1024L
     private const val MAX_RESPONSE_BYTES = 64 * 1024
@@ -2045,6 +2045,9 @@ internal object FridayEngineeringCommandBridge {
         "claude.skills.list", "claude.skills.read", "claude.skills.import",
         "claude.skills.bundle.import", "claude.skills.bundle.list_files",
         "claude.skills.bundle.read_file", "claude.skills.bundle.export",
+        "claude.business.snapshot", "claude.business.lead.create", "claude.business.site.create",
+        "claude.business.message.create_draft", "claude.business.followup.schedule",
+        "claude.business.payment.record_pending", "claude.business.site_content.create_draft",
         "claude.friday.tasks.list", "claude.friday.models.status",
         "claude.friday.models.set_active_provider", "claude.friday.models.load_model",
         "claude.friday.models.unload_model", "claude.friday.models.refresh_health",
