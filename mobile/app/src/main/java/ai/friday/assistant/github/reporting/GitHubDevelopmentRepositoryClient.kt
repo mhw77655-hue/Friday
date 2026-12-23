@@ -268,29 +268,43 @@ class GitHubDevelopmentRepositoryClient(
         val deletions = linkedSetOf<String>()
         edits.forEach { edit ->
             validatePath(edit.path)
-            val current = if (edit.path in changes) changes.getValue(edit.path) else
-                runCatching { getFile(edit.path, sourceRef) }.getOrDefault("")
+            val current = when {
+                edit.path in changes -> changes[edit.path]
+                edit.path in deletions -> null
+                else -> getFileIfExists(edit.path, sourceRef)
+            }
             when (edit.operation) {
                 "replace" -> {
+                    require(current != null) { "github_edit_source_missing:" + edit.path }
                     require(edit.find.isNotEmpty()) { "github_edit_find_required" }
                     val matches = current.windowed(edit.find.length).count { it == edit.find }
                     require(matches == 1) { "github_edit_expected_one_match:" + edit.path }
                     changes[edit.path] = current.replaceFirst(edit.find, edit.replacement)
+                    deletions.remove(edit.path)
                 }
-                "append" -> changes[edit.path] = current + edit.content
+                "append" -> {
+                    require(current != null) { "github_edit_source_missing:" + edit.path }
+                    changes[edit.path] = current + edit.content
+                    deletions.remove(edit.path)
+                }
                 "create" -> {
-                    require(current.isEmpty()) { "github_edit_target_already_exists:" + edit.path }
+                    require(current == null) { "github_edit_target_already_exists:" + edit.path }
                     require(edit.content.isNotEmpty()) { "github_edit_content_required" }
                     changes[edit.path] = edit.content
+                    deletions.remove(edit.path)
                 }
                 "rename" -> {
-                    require(current.isNotEmpty() && edit.newPath.isNotBlank()) { "github_edit_rename_source_missing" }
+                    require(current != null && edit.newPath.isNotBlank()) { "github_edit_rename_source_missing" }
                     validatePath(edit.newPath)
+                    val destination = if (edit.newPath in changes) changes[edit.newPath]
+                        else if (edit.newPath in deletions) null else getFileIfExists(edit.newPath, sourceRef)
+                    require(destination == null) { "github_edit_rename_destination_exists:" + edit.newPath }
                     changes[edit.newPath] = current
                     deletions += edit.path
+                    changes.remove(edit.path)
                 }
                 "delete" -> {
-                    require(current.isNotEmpty()) { "github_edit_delete_source_missing" }
+                    require(current != null) { "github_edit_delete_source_missing" }
                     deletions += edit.path
                     changes.remove(edit.path)
                 }
@@ -1697,18 +1711,27 @@ class GitHubDevelopmentRepositoryClient(
     /** Read a bounded repository source file for Friday's local Builder context. */
     fun readSourceFile(path: String, ref: String = "main"): String = getFile(path, ref)
 
-    private fun getFile(path: String, ref: String): String {
+    private fun getFile(path: String, ref: String): String =
+        getFileIfExists(path, ref) ?: throw IOException("GitHub source file was not found: " + path)
+
+    private fun getFileIfExists(path: String, ref: String): String? {
         validatePath(path)
         val url = apiRoot + "/contents/" + encodePath(path) + "?ref=" + encode(ref)
-        val json = getJson(url)
-        require(json.optString("encoding") == "base64") {
-            "GitHub did not return a base64 file payload."
+        val response = request(url, "GET", null)
+        response.use {
+            if (it.code == 404) return null
+            if (!it.isSuccessful) throw IOException(apiError(it.code, "read source file"))
+            val json = runCatching { JSONObject(it.body?.string().orEmpty()) }
+                .getOrElse { throw IOException("GitHub returned an unreadable source file.") }
+            require(json.optString("encoding") == "base64") {
+                "GitHub did not return a base64 file payload."
+            }
+            val encoded = json.optString("content").replace("\\n", "")
+            val bytes = runCatching {
+                Base64.getDecoder().decode(encoded.replace("\n", "").replace("\r", ""))
+            }.getOrElse { throw IOException("GitHub returned an unreadable source file.") }
+            return String(bytes, StandardCharsets.UTF_8)
         }
-        val encoded = json.optString("content").replace("\\n", "")
-        val bytes = runCatching {
-            Base64.getDecoder().decode(encoded.replace("\n", "").replace("\r", ""))
-        }.getOrElse { throw IOException("GitHub returned an unreadable source file.") }
-        return String(bytes, StandardCharsets.UTF_8)
     }
 
     private fun createBlob(content: String): String {
