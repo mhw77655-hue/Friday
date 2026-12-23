@@ -427,6 +427,13 @@ function validateClaudeCompanionArguments(operation, args, argumentKeys) {
     case "claude.business.site.create":
       if (!Number.isSafeInteger(args.lead_id) || args.lead_id <= 0) throw new Error("engineering_command_arguments_invalid");
       text("title", 120, true); text("url", 2048, true); text("platform", 20);
+      try {
+        const parsed = new URL(args.url);
+        if (!["https:", "http:"].includes(parsed.protocol) || !parsed.hostname ||
+            parsed.username || parsed.password) throw new Error("unsafe_url");
+      } catch {
+        throw new Error("engineering_command_arguments_invalid");
+      }
       break;
     case "claude.business.message.create_draft":
       if (Object.hasOwn(args, "lead_id") && (!Number.isSafeInteger(args.lead_id) || args.lead_id <= 0)) throw new Error("engineering_command_arguments_invalid");
