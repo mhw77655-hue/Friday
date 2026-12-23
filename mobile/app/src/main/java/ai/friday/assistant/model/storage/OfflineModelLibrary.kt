@@ -78,6 +78,109 @@ class OfflineModelLibrary(context: Context) {
         return File(modelDir, asset.filename)
     }
 
+    fun nativeArtifactFile(asset: OfflineModelAsset): File {
+        validateAssetPath(asset)
+        require(asset.nativeArtifactSha256?.matches(Regex("[0-9a-fA-F]{64}")) == true &&
+            (asset.nativeArtifactBytes ?: 0L) > 0L) {
+            "This model has no pinned native artifact."
+        }
+        return File(modelDir, asset.filename + ".asmbin")
+    }
+
+    /** Fast private-marker check; conversion and digest verification happen in ensureNativeArtifact. */
+    fun isVerifiedNativeArtifact(asset: OfflineModelAsset): Boolean {
+        val digest = asset.nativeArtifactSha256?.takeIf { it.matches(Regex("[0-9a-fA-F]{64}")) } ?: return false
+        val expectedBytes = asset.nativeArtifactBytes ?: return false
+        if (!isInstalled(asset)) return false
+        val source = installedFile(asset)
+        val target = nativeArtifactFile(asset)
+        val marker = nativeArtifactMarker(asset)
+        return target.isFile && target.length() == expectedBytes && marker.isFile &&
+            runCatching {
+                val record = marker.readLines()
+                record.getOrNull(0).equals(digest, ignoreCase = true) &&
+                    record.getOrNull(1) == nativeArtifactValidationTag(asset) &&
+                    record.getOrNull(2) == target.length().toString() &&
+                    record.getOrNull(3) == target.lastModified().toString() &&
+                    record.getOrNull(4).equals(asset.sha256, ignoreCase = true) &&
+                    record.getOrNull(5) == source.length().toString() &&
+                    record.getOrNull(6) == source.lastModified().toString()
+            }.getOrDefault(false)
+    }
+
+    /**
+     * Convert the pinned GGUF to the exact native Q8_0 row layout used by the
+     * packaged worker. No memory credit is granted until the complete output
+     * digest and length match the independent Python oracle and an atomic
+     * private marker binds it to the verified source GGUF.
+     */
+    suspend fun ensureNativeArtifact(asset: OfflineModelAsset): File = withContext(Dispatchers.IO) {
+        vaultMutex.withLock {
+            currentCoroutineContext().ensureActive()
+            require(isVerifiedInstalledLocked(asset)) {
+                "The pinned GGUF source is not fully verified; native conversion is refused."
+            }
+            if (isVerifiedNativeArtifact(asset)) return@withLock nativeArtifactFile(asset)
+
+            val expectedDigest = asset.nativeArtifactSha256
+                ?.takeIf { it.matches(Regex("[0-9a-fA-F]{64}")) }
+                ?: throw IllegalStateException("The model has no pinned native artifact digest.")
+            val expectedBytes = asset.nativeArtifactBytes
+                ?.takeIf { it > 0L }
+                ?: throw IllegalStateException("The model has no pinned native artifact length.")
+            val sourceFile = installedFile(asset)
+            val sourceLength = sourceFile.length()
+            val sourceModified = sourceFile.lastModified()
+            val availableBytes = StatFs(modelDir.absolutePath).availableBytes
+            require(availableBytes >= expectedBytes + MIN_FREE_BYTES) {
+                "Not enough private storage to create the verified native model artifact."
+            }
+
+            val target = nativeArtifactFile(asset)
+            val staging = File(modelDir, asset.filename + ".asmbin.staging")
+            val marker = nativeArtifactMarker(asset)
+            val markerTemp = File(modelDir, asset.filename + ".asmbin.verified.tmp")
+            listOf(staging, File(modelDir, staging.name + ".converting"), target, marker, markerTemp)
+                .forEach { stale -> if (stale.exists()) require(stale.delete()) {
+                    "Could not clear an invalid native artifact temporary."
+                } }
+
+            try {
+                val conversionSource = GgufInspector.inspectForNativeConversion(sourceFile)
+                currentCoroutineContext().ensureActive()
+                val result = GgufToAsmbinConverter.convertQwen3Q8_0(
+                    sourceFile = sourceFile,
+                    source = conversionSource,
+                    destination = staging,
+                    maxSequenceLength = 4096
+                )
+                currentCoroutineContext().ensureActive()
+                require(sourceFile.length() == sourceLength && sourceFile.lastModified() == sourceModified) {
+                    "The verified GGUF source changed during native conversion."
+                }
+                require(result.bytes == expectedBytes &&
+                    result.sha256.equals(expectedDigest, ignoreCase = true)) {
+                    "The native artifact does not match Friday's pinned independent SHA-256 and length."
+                }
+                AtomicModelFilePromoter.replace(staging, target)
+                writeNativeVerifiedMarker(asset, result.sha256)
+                check(isVerifiedNativeArtifact(asset)) {
+                    "The native artifact verification marker did not validate after promotion."
+                }
+                target
+            } catch (failure: Throwable) {
+                staging.delete()
+                File(modelDir, staging.name + ".converting").delete()
+                if (!isVerifiedNativeArtifact(asset)) {
+                    target.delete()
+                    marker.delete()
+                    markerTemp.delete()
+                }
+                throw failure
+            }
+        }
+    }
+
     /**
      * Model filenames are catalog data, never user paths. Resolve the canonical
      * target before creating, deleting or promoting any vault file so a malformed
@@ -95,7 +198,11 @@ class OfflineModelLibrary(context: Context) {
             "The model catalog filename is invalid."
         }
         val root = modelDir.canonicalFile
-        listOf("", ".downloading", ".importing", ".verified", ".verified.tmp").forEach { suffix ->
+        listOf(
+            "", ".downloading", ".importing", ".verified", ".verified.tmp",
+            ".asmbin", ".asmbin.verified", ".asmbin.verified.tmp",
+            ".asmbin.staging", ".asmbin.staging.converting"
+        ).forEach { suffix ->
             val candidateName = asset.filename + suffix
             val candidate = File(root, candidateName).canonicalFile
             require(candidate.parentFile == root && candidate.name == candidateName) {
@@ -611,12 +718,19 @@ class OfflineModelLibrary(context: Context) {
         val partial = File(modelDir, asset.filename + ".importing")
         val downloadPartial = File(modelDir, asset.filename + ".downloading")
         val marker = verifiedMarker(asset)
+        val native = nativeArtifactFile(asset)
+        val nativeMarker = nativeArtifactMarker(asset)
+        val nativeStaging = File(modelDir, asset.filename + ".asmbin.staging")
+        val nativeConverting = File(modelDir, nativeStaging.name + ".converting")
+        val nativeMarkerTemp = File(modelDir, asset.filename + ".asmbin.verified.tmp")
         val targetRemoved = !target.exists() || target.delete()
         val partialRemoved = !partial.exists() || partial.delete()
         val downloadPartialRemoved = !downloadPartial.exists() || downloadPartial.delete()
         val markerRemoved = !marker.exists() || marker.delete()
+        val nativeRemoved = listOf(native, nativeMarker, nativeStaging, nativeConverting, nativeMarkerTemp)
+            .all { !it.exists() || it.delete() }
         if (mutableState.value.modelId == asset.id) mutableState.value = OfflineModelInstallState()
-        return targetRemoved && partialRemoved && downloadPartialRemoved && markerRemoved
+        return targetRemoved && partialRemoved && downloadPartialRemoved && markerRemoved && nativeRemoved
     }
 
     /**
@@ -772,6 +886,34 @@ class OfflineModelLibrary(context: Context) {
     private fun verifiedMarker(asset: OfflineModelAsset): File {
         validateAssetPath(asset)
         return File(modelDir, asset.filename + ".verified")
+    }
+
+    private fun nativeArtifactMarker(asset: OfflineModelAsset): File {
+        validateAssetPath(asset)
+        return File(modelDir, asset.filename + ".asmbin.verified")
+    }
+
+    private fun nativeArtifactValidationTag(asset: OfflineModelAsset): String =
+        "qwen3-q8-asmbin-v2:" + asset.sha256 + ":" + asset.nativeArtifactSha256 + ":" + asset.nativeArtifactBytes
+
+    private fun writeNativeVerifiedMarker(asset: OfflineModelAsset, digest: String) {
+        val source = installedFile(asset)
+        val target = nativeArtifactFile(asset)
+        val record = listOf(
+            digest.lowercase(),
+            nativeArtifactValidationTag(asset),
+            target.length().toString(),
+            target.lastModified().toString(),
+            asset.sha256.orEmpty().lowercase(),
+            source.length().toString(),
+            source.lastModified().toString()
+        ).joinToString("\n", postfix = "\n")
+        val markerTemp = File(modelDir, asset.filename + ".asmbin.verified.tmp")
+        FileOutputStream(markerTemp, false).use { output ->
+            output.write(record.toByteArray(Charsets.UTF_8))
+            output.fd.sync()
+        }
+        AtomicModelFilePromoter.replace(markerTemp, nativeArtifactMarker(asset))
     }
 
     companion object {
