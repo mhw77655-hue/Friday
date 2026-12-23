@@ -80,10 +80,6 @@ class OfflineModelLibrary(context: Context) {
 
     fun nativeArtifactFile(asset: OfflineModelAsset): File {
         validateAssetPath(asset)
-        require(asset.nativeArtifactSha256?.matches(Regex("[0-9a-fA-F]{64}")) == true &&
-            (asset.nativeArtifactBytes ?: 0L) > 0L) {
-            "This model has no pinned native artifact."
-        }
         return File(modelDir, asset.filename + ".asmbin")
     }
 
@@ -115,8 +111,9 @@ class OfflineModelLibrary(context: Context) {
      * private marker binds it to the verified source GGUF.
      */
     suspend fun ensureNativeArtifact(asset: OfflineModelAsset): File = withContext(Dispatchers.IO) {
+        val coroutineContext = currentCoroutineContext()
         vaultMutex.withLock {
-            currentCoroutineContext().ensureActive()
+            coroutineContext.ensureActive()
             require(isVerifiedInstalledLocked(asset)) {
                 "The pinned GGUF source is not fully verified; native conversion is refused."
             }
@@ -147,14 +144,14 @@ class OfflineModelLibrary(context: Context) {
 
             try {
                 val conversionSource = GgufInspector.inspectForNativeConversion(sourceFile)
-                currentCoroutineContext().ensureActive()
+                coroutineContext.ensureActive()
                 val result = GgufToAsmbinConverter.convertQwen3Q8_0(
                     sourceFile = sourceFile,
                     source = conversionSource,
                     destination = staging,
                     maxSequenceLength = 4096
                 )
-                currentCoroutineContext().ensureActive()
+                coroutineContext.ensureActive()
                 require(sourceFile.length() == sourceLength && sourceFile.lastModified() == sourceModified) {
                     "The verified GGUF source changed during native conversion."
                 }
