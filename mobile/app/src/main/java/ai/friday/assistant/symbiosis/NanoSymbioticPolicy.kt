@@ -276,8 +276,7 @@ class NanoSymbioticPolicy {
             Math.addExact(workingSet.directWeightBytes, workingSet.convertedWeightBytes),
             workingSet.auxiliaryBytes
         )
-        // No native-layout proof type is available yet, so fileBackedWeightBytes
-        // is required to be zero and every weight byte remains in the budget.
+        // ModelWorkingSetEstimate accepts file-backed credit only when its verified-native-artifact flag is true.
         val anonymousWeightBytes = Math.subtractExact(allWeightBytes, workingSet.fileBackedWeightBytes)
         val residentWeightMb = ceil(anonymousWeightBytes.toDouble() / (1024.0 * 1024.0)).toLong()
         val weightWorkingSetMb = ceil(allWeightBytes.toDouble() / (1024.0 * 1024.0)).toLong()
@@ -452,7 +451,7 @@ class NanoSymbioticPolicy {
             else -> "The model working set, runtime allowance and Android reserve exceed available RAM."
         }
         val detailedReason = if (allowed && estimateDescription == "GGUF resident") {
-            "$reason GGUF anonymous weight budget $residentWeightMb MB (total weights $weightWorkingSetMb, direct $directWeightMb, file-backed $fileBackedWeightMb, Q8_0 $convertedWeightMb, auxiliary $auxiliaryMemoryMb); context cache ${contextMemoryMb(selectedContext ?: 0, contextBytesPerToken)} MB at $contextBytesPerToken bytes/token; needs $requiredMb MB incl. $runtimeAllowanceMb MB runtime allowance and $reserveMb MB Android reserve, host has ${host.availableMemoryMb} MB. No native-layout proof type is available, so file-backed bytes are zero and every weight byte remains charged as anonymous memory."
+            "$reason GGUF anonymous weight budget $residentWeightMb MB (total weights $weightWorkingSetMb, direct $directWeightMb, file-backed $fileBackedWeightMb, Q8_0 $convertedWeightMb, auxiliary $auxiliaryMemoryMb); context cache ${contextMemoryMb(selectedContext ?: 0, contextBytesPerToken)} MB at $contextBytesPerToken bytes/token; needs $requiredMb MB incl. $runtimeAllowanceMb MB runtime allowance and $reserveMb MB Android reserve, host has ${host.availableMemoryMb} MB. File-backed bytes are excluded only when a pinned native artifact token verifies the exact digest, length and loader path."
         } else if (!allowed && estimateDescription == "GGUF resident") {
             "$reason GGUF anonymous weight budget $residentWeightMb MB (total weights $weightWorkingSetMb, direct $directWeightMb, file-backed $fileBackedWeightMb, Q8_0 $convertedWeightMb, auxiliary $auxiliaryMemoryMb); context cache ${contextMemoryMb(contextForEstimate, contextBytesPerToken)} MB at $contextBytesPerToken bytes/token; needs $requiredMb MB incl. $MODEL_LOAD_RUNTIME_OVERHEAD_MB MB worker allowance and $reserveMb MB Android reserve, host has ${host.availableMemoryMb} MB. File-backed bytes are excluded only for an integrity-verified native-layout artifact; their resident pages remain reclaimable and observable."
         } else reason
