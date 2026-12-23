@@ -1020,8 +1020,13 @@ internal object FridayEngineeringCommandBridge {
             .put("unknown_tensor_count", profile.unknownTensorCount)
             .put("direct_weight_mb", mib(profile.directWeightBytes))
             .put("file_backed_weight_mb", mib(profile.fileBackedWeightBytes))
-            .put("file_backed_layout_verified", false)
-            .put("file_backed_accounting_semantics", "no_verifier_backed_native_layout_proof_all_weight_bytes_are_anonymous")
+            .put("file_backed_layout_verified", profile.nativeArtifactProof != null)
+            .put("native_artifact_sha256_prefix", profile.nativeArtifactProof?.sha256?.take(12) ?: JSONObject.NULL)
+            .put("file_backed_accounting_semantics", if (profile.nativeArtifactProof != null) {
+                "pinned_native_asmbin_digest_verified_and_selected_by_production_loader"
+            } else {
+                "no_verified_native_layout_proof_all_weight_bytes_remain_anonymous"
+            })
             .put("anonymous_resident_mb", mib(residentBytes))
             .put("converted_q8_weight_mb", mib(profile.convertedWeightBytes))
             .put("auxiliary_mb", mib(profile.auxiliaryBytes))
