@@ -62,7 +62,7 @@ Claude may create a pending payment record, but cannot confirm receipt. Only the
 
 ## Records
 
-The pipeline note in the Claude project memory is the source of truth because it is always reachable. The vault holds a readable copy and the longer notes. If the two disagree, the project memory wins and the vault is corrected. If the vault cannot be reached (phone off, Companion switches off), say the vault was not updated; do not pretend it was.
+The Friday Business Workspace ledger in app-private SQLite is the canonical business record when its live phone bridge is connected. Claude project memory and Obsidian are optional human-readable mirrors, not authorities. If Friday is disconnected or the business read/write grant is off, say the ledger could not be read or updated; never claim a record was saved. If a mirror disagrees with the ledger, reconcile the mirror from the ledger when its own permission is available.
 
 Vault layout, created on first use when missing:
 
