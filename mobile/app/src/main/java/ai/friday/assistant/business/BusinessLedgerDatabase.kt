@@ -32,6 +32,16 @@ data class BusinessSite(
     val updatedAt: Long
 )
 
+data class BusinessSiteArtifact(
+    val id: Long,
+    val siteId: Long,
+    val relativePath: String,
+    val mimeType: String,
+    val sha256: String,
+    val bytes: Long,
+    val updatedAt: Long
+)
+
 data class BusinessInboxItem(
     val id: Long,
     val kind: String,
@@ -116,7 +126,10 @@ class BusinessLedgerDatabase(context: Context) :
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         db.beginTransaction()
         try {
-            if (oldVersion < 1) SCHEMA.forEach { statement -> db.execSQL(statement) }
+            if (oldVersion < 1) {
+                SCHEMA.filterNot { it == SITE_ARTIFACTS_SCHEMA }.forEach { statement -> db.execSQL(statement) }
+            }
+            if (oldVersion < 2) db.execSQL(SITE_ARTIFACTS_SCHEMA)
             // Future schema changes must add forward-only ALTER TABLE migrations.
             db.setTransactionSuccessful()
         } finally {
@@ -201,6 +214,70 @@ class BusinessLedgerDatabase(context: Context) :
         "SELECT id,lead_id,title,url,platform,status,created_at,updated_at FROM sites ORDER BY updated_at DESC",
         null
     ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.toSite()) } }
+
+    fun getSite(siteId: Long): BusinessSite? = readableDatabase.rawQuery(
+        "SELECT id,lead_id,title,url,platform,status,created_at,updated_at FROM sites WHERE id = ?",
+        arrayOf(siteId.toString())
+    ).use { if (it.moveToFirst()) it.toSite() else null }
+
+    @Synchronized
+    fun upsertSiteArtifact(
+        siteId: Long,
+        relativePath: String,
+        mimeType: String,
+        digest: String,
+        bytes: Long
+    ): Long {
+        require(getSite(siteId) != null) { "business_site_not_found" }
+        BusinessSiteArtifactPathPolicy.validateRelativePath(relativePath)
+        require(mimeType == BusinessSiteArtifactPathPolicy.mimeTypeFor(relativePath)) {
+            "business_site_artifact_mime_invalid"
+        }
+        require(digest.matches(Regex("^[a-f0-9]{64}$")) &&
+            bytes in 1..BusinessSiteArtifactPathPolicy.MAX_FILE_BYTES) {
+            "business_site_artifact_metadata_invalid"
+        }
+        val values = ContentValues().apply {
+            put("mime_type", mimeType)
+            put("sha256", digest)
+            put("bytes", bytes)
+            put("updated_at", System.currentTimeMillis())
+        }
+        val updated = writableDatabase.update(
+            "site_artifacts", values, "site_id = ? AND relative_path = ?",
+            arrayOf(siteId.toString(), relativePath)
+        )
+        if (updated == 1) {
+            return getSiteArtifact(siteId, relativePath)?.id
+                ?: throw IllegalStateException("business_site_artifact_update_lost")
+        }
+        return writableDatabase.insertOrThrow("site_artifacts", null, ContentValues(values).apply {
+            put("site_id", siteId)
+            put("relative_path", relativePath)
+        })
+    }
+
+    fun listSiteArtifacts(siteId: Long): List<BusinessSiteArtifact> = readableDatabase.rawQuery(
+        "SELECT id,site_id,relative_path,mime_type,sha256,bytes,updated_at FROM site_artifacts WHERE site_id = ? ORDER BY relative_path",
+        arrayOf(siteId.toString())
+    ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.toSiteArtifact()) } }
+
+    fun getSiteArtifact(siteId: Long, relativePath: String): BusinessSiteArtifact? {
+        BusinessSiteArtifactPathPolicy.validateRelativePath(relativePath)
+        return readableDatabase.rawQuery(
+            "SELECT id,site_id,relative_path,mime_type,sha256,bytes,updated_at FROM site_artifacts WHERE site_id = ? AND relative_path = ?",
+            arrayOf(siteId.toString(), relativePath)
+        ).use { if (it.moveToFirst()) it.toSiteArtifact() else null }
+    }
+
+    @Synchronized
+    fun deleteSiteArtifact(siteId: Long, relativePath: String): Boolean {
+        BusinessSiteArtifactPathPolicy.validateRelativePath(relativePath)
+        return writableDatabase.delete(
+            "site_artifacts", "site_id = ? AND relative_path = ?",
+            arrayOf(siteId.toString(), relativePath)
+        ) == 1
+    }
 
     @Synchronized
     fun addInboxText(text: String, sourcePackage: String? = null): Long {
@@ -312,6 +389,12 @@ class BusinessLedgerDatabase(context: Context) :
             arrayOf(limit.toString())
         ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.toInboxItem()) } }
     }
+
+    fun getInboxItem(inboxId: Long): BusinessInboxItem? = readableDatabase.rawQuery(
+        "SELECT id,kind,body,media_path,mime_type,source_package,sha256,possible_payment,status,lead_id,created_at " +
+            "FROM inbox_items WHERE id = ?",
+        arrayOf(inboxId.toString())
+    ).use { if (it.moveToFirst()) it.toInboxItem() else null }
 
     @Synchronized
     fun deleteInboxItem(inboxId: Long): Boolean {
@@ -532,6 +615,10 @@ class BusinessLedgerDatabase(context: Context) :
     private fun Cursor.toSite() = BusinessSite(
         getLong(0), getLong(1), getString(2), getString(3), getString(4), getString(5), getLong(6), getLong(7)
     )
+
+    private fun Cursor.toSiteArtifact() = BusinessSiteArtifact(
+        getLong(0), getLong(1), getString(2), getString(3), getString(4), getLong(5), getLong(6)
+    )
     private fun Cursor.toInboxItem() = BusinessInboxItem(
         getLong(0), getString(1), getString(2), getStringOrNull(3), getStringOrNull(4),
         getStringOrNull(5), getStringOrNull(6), getInt(7) == 1, getString(8),
@@ -555,8 +642,10 @@ class BusinessLedgerDatabase(context: Context) :
     private fun Cursor.getStringOrNull(index: Int): String? = if (isNull(index)) null else getString(index)
 
     companion object {
+        private const val SITE_ARTIFACTS_SCHEMA =
+            "CREATE TABLE site_artifacts (id INTEGER PRIMARY KEY AUTOINCREMENT, site_id INTEGER NOT NULL REFERENCES sites(id) ON DELETE CASCADE, relative_path TEXT NOT NULL, mime_type TEXT NOT NULL, sha256 TEXT NOT NULL, bytes INTEGER NOT NULL CHECK(bytes > 0), updated_at INTEGER NOT NULL, UNIQUE(site_id, relative_path))"
         private const val DATABASE_NAME = "friday-business-ledger.db"
-        private const val SCHEMA_VERSION = 1
+        private const val SCHEMA_VERSION = 2
         const val MAX_INBOX_TEXT_BYTES = 32 * 1024
         const val MAX_NOTIFICATION_BYTES = 8 * 1024
         const val MAX_MESSAGE_BYTES = 8 * 1024
@@ -605,6 +694,8 @@ class BusinessLedgerDatabase(context: Context) :
             "CREATE TABLE followups (id INTEGER PRIMARY KEY AUTOINCREMENT, lead_id INTEGER NOT NULL REFERENCES leads(id) ON DELETE CASCADE, due_at INTEGER NOT NULL, note TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'OPEN', created_at INTEGER NOT NULL, completed_at INTEGER)",
             "CREATE INDEX idx_business_followup_due ON followups(status, due_at)",
             "CREATE TABLE site_content_drafts (id INTEGER PRIMARY KEY AUTOINCREMENT, site_id INTEGER NOT NULL REFERENCES sites(id) ON DELETE CASCADE, inbox_item_id INTEGER NOT NULL REFERENCES inbox_items(id) ON DELETE CASCADE, caption TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'NEEDS_OWNER_PUBLISH', created_at INTEGER NOT NULL, published_at INTEGER)"
+,
+            SITE_ARTIFACTS_SCHEMA
         )
     }
 }
