@@ -96,6 +96,32 @@ internal class ClaudeCompanionStore(context: Context) {
         pulls.remove(number.toString())
         check(preferences.edit().putStringSet("github_claude_created_pulls", pulls).commit())
     }
+    fun pendingGitHubMerges(): List<PendingGitHubMerge> =
+        (preferences.getStringSet("github_pending_merges", emptySet()) ?: emptySet())
+            .mapNotNull { raw -> runCatching { PendingGitHubMerge.fromJson(JSONObject(raw)) }.getOrNull() }
+            .sortedBy { it.requestedAt }
+    fun addPendingGitHubMerge(
+        repository: String, number: Int, title: String, baseBranch: String, headSha: String
+    ) {
+        require(isGitHubRepositoryApproved(repository) && number > 0 &&
+            headSha.matches(Regex("^[0-9a-f]{40}$")) && baseBranch.isNotBlank())
+        val updated = pendingGitHubMerges().filterNot {
+            it.repository == repository && it.number == number
+        }.toMutableList()
+        updated += PendingGitHubMerge(repository, number, title.take(180), baseBranch, headSha, System.currentTimeMillis())
+        val serialized = updated.map { it.toJson().toString() }.toSet()
+        check(preferences.edit().putStringSet("github_pending_merges", serialized).commit()) {
+            "github_merge_approval_queue_persist_failed"
+        }
+    }
+    fun removePendingGitHubMerge(repository: String, number: Int) {
+        val serialized = pendingGitHubMerges().filterNot {
+            it.repository == repository && it.number == number
+        }.map { it.toJson().toString() }.toSet()
+        check(preferences.edit().putStringSet("github_pending_merges", serialized).commit()) {
+            "github_merge_approval_queue_persist_failed"
+        }
+    }
     fun isFridayMemoryReadEnabled() = prefs.getBoolean("friday_memory_read", false)
     fun setFridayMemoryReadEnabled(value: Boolean) { check(prefs.edit().putBoolean("friday_memory_read", value).commit()) }
     fun isFridayMemoryWriteEnabled() = prefs.getBoolean("friday_memory_write", false)
@@ -135,6 +161,30 @@ internal class ClaudeCompanionStore(context: Context) {
     fun vaultTreeUri(): Uri? = prefs.getString("vault_tree_uri", null)?.let(Uri::parse)
     fun saveVaultTreeUri(uri: Uri) { check(prefs.edit().putString("vault_tree_uri", uri.toString()).commit()) }
     fun clearVaultTreeUri() { check(prefs.edit().remove("vault_tree_uri").commit()) }
+}
+
+internal data class PendingGitHubMerge(
+    val repository: String,
+    val number: Int,
+    val title: String,
+    val baseBranch: String,
+    val headSha: String,
+    val requestedAt: Long
+) {
+    fun toJson() = JSONObject().put("repository", repository).put("number", number)
+        .put("title", title).put("base_branch", baseBranch).put("head_sha", headSha)
+        .put("requested_at", requestedAt)
+
+    companion object {
+        fun fromJson(value: JSONObject) = PendingGitHubMerge(
+            repository = value.getString("repository"),
+            number = value.getInt("number"),
+            title = value.optString("title"),
+            baseBranch = value.getString("base_branch"),
+            headSha = value.getString("head_sha"),
+            requestedAt = value.optLong("requested_at")
+        )
+    }
 }
 
 internal data class ClaudeCompanionGrantSnapshot(
