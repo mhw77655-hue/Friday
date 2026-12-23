@@ -205,18 +205,18 @@ const CLAUDE_FRIDAY_ARGUMENT_CONTRACTS = Object.freeze(Object.fromEntries(
   ])
 ));
 const CLAUDE_GITHUB_ARGUMENT_CONTRACTS = Object.freeze({
-  "claude.github.status": Object.freeze({ required: Object.freeze([]), optional: Object.freeze([]) }),
+  "claude.github.status": Object.freeze({ required: Object.freeze([]), optional: Object.freeze(["repository", ]) }),
   "claude.github.tree": Object.freeze({
-    required: Object.freeze([]), optional: Object.freeze(["ref", "path", "limit", "page"]),
+    required: Object.freeze([]), optional: Object.freeze(["repository", "ref", "path", "limit", "page"]),
     limits: Object.freeze({ ref: 120, path: 500, limit: Object.freeze([1, 80]), page: Object.freeze([1, 10000]) })
   }),
   "claude.github.read_file": Object.freeze({
-    required: Object.freeze(["path"]), optional: Object.freeze(["ref", "start_line", "end_line"]),
+    required: Object.freeze(["path"]), optional: Object.freeze(["repository", "ref", "start_line", "end_line"]),
     limits: Object.freeze({ path: 500, ref: 120, start_line: Object.freeze([1, 1000000]), end_line: Object.freeze([1, 1000000]) })
   }),
   "claude.github.inventory": Object.freeze({
     required: Object.freeze(["resource"]),
-    optional: Object.freeze(["page", "per_page", "number", "run_id", "state", "head_sha", "status", "sha"]),
+    optional: Object.freeze(["repository", "page", "per_page", "number", "run_id", "state", "head_sha", "status", "sha"]),
     limits: Object.freeze({
       resource: 32, page: Object.freeze([1, 10000]), per_page: Object.freeze([1, 20]),
       number: 2000000, run_id: Number.MAX_SAFE_INTEGER, state: 10,
@@ -224,36 +224,36 @@ const CLAUDE_GITHUB_ARGUMENT_CONTRACTS = Object.freeze({
     })
   }),
   "claude.github.read_commit": Object.freeze({
-    required: Object.freeze(["sha"]), optional: Object.freeze([]), limits: Object.freeze({ sha: 40 })
+    required: Object.freeze(["sha"]), optional: Object.freeze(["repository", ]), limits: Object.freeze({ sha: 40 })
   }),
   "claude.github.issues.list": Object.freeze({
-    required: Object.freeze([]), optional: Object.freeze(["state", "limit"]),
+    required: Object.freeze([]), optional: Object.freeze(["repository", "state", "limit"]),
     limits: Object.freeze({ state: 10, limit: Object.freeze([1, 20]) })
   }),
   "claude.github.issues.read": Object.freeze({
-    required: Object.freeze(["number"]), optional: Object.freeze([]), limits: Object.freeze({ number: 2000000 })
+    required: Object.freeze(["number"]), optional: Object.freeze(["repository", ]), limits: Object.freeze({ number: 2000000 })
   }),
   "claude.github.pulls.list": Object.freeze({
-    required: Object.freeze([]), optional: Object.freeze(["state", "limit"]),
+    required: Object.freeze([]), optional: Object.freeze(["repository", "state", "limit"]),
     limits: Object.freeze({ state: 10, limit: Object.freeze([1, 30]) })
   }),
   "claude.github.pulls.read": Object.freeze({
-    required: Object.freeze(["number"]), optional: Object.freeze([]), limits: Object.freeze({ number: 2000000 })
+    required: Object.freeze(["number"]), optional: Object.freeze(["repository", ]), limits: Object.freeze({ number: 2000000 })
   }),
   "claude.github.actions.runs": Object.freeze({
-    required: Object.freeze([]), optional: Object.freeze(["head_sha", "status", "limit"]),
+    required: Object.freeze([]), optional: Object.freeze(["repository", "head_sha", "status", "limit"]),
     limits: Object.freeze({ head_sha: 40, status: 20, limit: Object.freeze([1, 20]) })
   }),
   "claude.github.actions.jobs": Object.freeze({
-    required: Object.freeze(["run_id"]), optional: Object.freeze([]), limits: Object.freeze({ run_id: 9007199254740991 })
+    required: Object.freeze(["run_id"]), optional: Object.freeze(["repository", ]), limits: Object.freeze({ run_id: 9007199254740991 })
   }),
   "claude.github.actions.logs": Object.freeze({
-    required: Object.freeze(["job_id"]), optional: Object.freeze([]), limits: Object.freeze({ job_id: 9007199254740991 })
+    required: Object.freeze(["job_id"]), optional: Object.freeze(["repository", ]), limits: Object.freeze({ job_id: 9007199254740991 })
   }),
   "claude.github.candidate.create": Object.freeze({
     required: Object.freeze(["task_id", "title", "body"]),
-    optional: Object.freeze(["base_branch", "allow_workflow_changes", "changes", "edits",
-      "base_ref", "target_branch", "patch_base64"]),
+    optional: Object.freeze(["repository", "base_branch", "allow_workflow_changes", "changes", "edits",
+      "base_ref", "target_branch", "patch_base64", "repository"]),
     limits: Object.freeze({
       task_id: 80, title: 160, body: 8000, base_branch: 120, base_ref: 120,
       target_branch: 64, patch_base64: 44 * 1024,
@@ -562,6 +562,11 @@ function validateClaudeGitHubArguments(operation, args, argumentKeys) {
       throw new Error("engineering_command_arguments_invalid");
     }
   };
+  text("repository", 202);
+  if (Object.hasOwn(args, "repository") &&
+      !/^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/.test(args.repository)) {
+    throw new Error("engineering_command_arguments_invalid");
+  }
   switch (operation) {
     case "claude.github.status":
       break;
