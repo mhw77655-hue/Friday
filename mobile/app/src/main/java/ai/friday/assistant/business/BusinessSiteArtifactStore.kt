@@ -147,10 +147,14 @@ class BusinessSiteArtifactStore(context: Context) {
         staging.delete()
         backup.delete()
         FileOutputStream(staging).use { raw ->
-            ZipOutputStream(BufferedOutputStream(raw)).use { zip ->
+            val zip = ZipOutputStream(BufferedOutputStream(raw))
+            try {
                 artifacts.forEach { artifact ->
                     val file = verifiedFile(siteId, artifact)
                         ?: throw IllegalStateException("business_site_artifact_file_missing:" + artifact.relativePath)
+                    require(sha256(file).equals(artifact.sha256, ignoreCase = true)) {
+                        "business_site_artifact_digest_mismatch:" + artifact.relativePath
+                    }
                     zip.putNextEntry(ZipEntry(artifact.relativePath))
                     FileInputStream(file).use { input -> input.copyTo(zip) }
                     zip.closeEntry()
@@ -158,6 +162,8 @@ class BusinessSiteArtifactStore(context: Context) {
                 zip.finish()
                 zip.flush()
                 raw.fd.sync()
+            } finally {
+                zip.close()
             }
         }
         if (target.exists() && !target.renameTo(backup)) {
@@ -309,9 +315,10 @@ internal object BusinessSiteArtifactPathPolicy {
     )
     private val EVENT_HANDLER = Regex("(?i)\\bon[a-z]{2,}\\s*=")
     private val SCRIPT_OR_ACTIVE_CONTENT = Regex("(?is)<\\s*(script|iframe|object|embed|form|base|applet|frame|frameset|foreignObject)\\b")
-    private val DANGEROUS_SCHEME = Regex("(?i)(javascript|file|content|intent)\\s*:")
+    private val DANGEROUS_SCHEME = Regex("(?i)(javascript|file|content|intent|data)\\s*:")
     private val REMOTE_SUBRESOURCE = Regex("(?i)\\b(src|srcset)\\s*=\\s*(['\"]?)(https?:|//|data:)")
-    private val UNSAFE_CSS = Regex("(?is)(@import|expression\\s*\\(|behavior\\s*:|-moz-binding|url\\s*\\(\\s*(['\"]?)(https?:|//|data:|file:|javascript:)")
+    private val REMOTE_SVG_REFERENCE = Regex("(?i)(href|xlink:href)\\s*=\\s*(['\"])(https?:|//|data:|file:)")
+    private val UNSAFE_CSS = Regex("(?is)(@import|expression\\s*\\(|behavior\\s*:|-moz-binding|url\\s*\\(\\s*(['\"]?)(https?:|//|data:|file:|javascript:))")
     private val META_REFRESH = Regex("(?is)<\\s*meta\\b[^>]*http-equiv\\s*=\\s*(['\"]?)refresh")
 
     fun validateRelativePath(path: String) {
@@ -342,6 +349,9 @@ internal object BusinessSiteArtifactPathPolicy {
             require(!EVENT_HANDLER.containsMatchIn(content)) { "business_site_event_handler_blocked" }
             require(!DANGEROUS_SCHEME.containsMatchIn(content)) { "business_site_dangerous_url_blocked" }
             require(!REMOTE_SUBRESOURCE.containsMatchIn(content)) { "business_site_remote_subresource_blocked" }
+            if (mimeType == "image/svg+xml") {
+                require(!REMOTE_SVG_REFERENCE.containsMatchIn(content)) { "business_site_remote_svg_reference_blocked" }
+            }
             require(!META_REFRESH.containsMatchIn(content)) { "business_site_meta_refresh_blocked" }
         }
         if (mimeType == "text/css") {
