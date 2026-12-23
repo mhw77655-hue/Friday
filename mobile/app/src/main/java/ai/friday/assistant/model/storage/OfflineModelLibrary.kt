@@ -142,8 +142,12 @@ class OfflineModelLibrary(context: Context) {
     suspend fun ensureNativeArtifact(asset: OfflineModelAsset): VerifiedNativeModelArtifact = withContext(Dispatchers.IO) {
         val coroutineContext = currentCoroutineContext()
         vaultMutex.withLock {
-            coroutineContext.ensureActive()
-            require(isVerifiedInstalledLocked(asset)) {
+            val lockFile = File(modelDir, asset.filename + ".asmbin.lock")
+            java.io.RandomAccessFile(lockFile, "rw").channel.use { lockChannel ->
+                val fileLock = lockChannel.lock()
+                try {
+                    coroutineContext.ensureActive()
+                    require(isVerifiedInstalledLocked(asset)) {
                 "The pinned GGUF source is not fully verified; native conversion is refused."
             }
             if (isVerifiedNativeArtifact(asset)) return@withLock verifiedNativeArtifact(asset)
@@ -196,15 +200,19 @@ class OfflineModelLibrary(context: Context) {
                 }
                 verifiedNativeArtifact(asset)
                     ?: throw IllegalStateException("Verified native artifact could not produce its capability token.")
-            } catch (failure: Throwable) {
-                staging.delete()
-                File(modelDir, staging.name + ".converting").delete()
-                if (!isVerifiedNativeArtifact(asset)) {
-                    target.delete()
-                    marker.delete()
-                    markerTemp.delete()
+                    } catch (failure: Throwable) {
+                        staging.delete()
+                        File(modelDir, staging.name + ".converting").delete()
+                        if (!isVerifiedNativeArtifact(asset)) {
+                            target.delete()
+                            marker.delete()
+                            markerTemp.delete()
+                        }
+                        throw failure
+                    }
+                } finally {
+                    fileLock.release()
                 }
-                throw failure
             }
         }
     }
@@ -228,7 +236,7 @@ class OfflineModelLibrary(context: Context) {
         val root = modelDir.canonicalFile
         listOf(
             "", ".downloading", ".importing", ".verified", ".verified.tmp",
-            ".asmbin", ".asmbin.verified", ".asmbin.verified.tmp",
+            ".asmbin", ".asmbin.verified", ".asmbin.verified.tmp", ".asmbin.lock",
             ".asmbin.staging", ".asmbin.staging.converting"
         ).forEach { suffix ->
             val candidateName = asset.filename + suffix
