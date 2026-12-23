@@ -281,7 +281,7 @@ test("Claude endpoint emits an actor-bound v5 command identity without changing 
   assert.notEqual(command.command_id, chatgptCommand.command_id);
   assert.equal(command.manifest_hash, CLAUDE_MCP_MANIFEST_HASH);
   assert.equal(command.identity_sha256, createHash("sha256").update(identityPayload).digest("hex"));
-  assert.equal(CLAUDE_MCP_MANIFEST_HASH, "96de78213a1a9e2c108a617973010917f85aa5c56ea80c199dec9cdadf8da88f");
+  assert.equal(CLAUDE_MCP_MANIFEST_HASH, "95a84f39ef966f209a80a54b998323bc8ff2ebf587b28e70eff0896dcc4d700a");
   assert.ok(CLAUDE_MCP_OPERATIONS.has("claude.friday.ui.act"));
   assert.ok(CLAUDE_MCP_OPERATIONS.has("claude.github.candidate.create"));
   assert.ok(CLAUDE_MCP_READ_ONLY_OPERATIONS.has("claude.github.read_file"));
@@ -358,4 +358,39 @@ test("Claude GitHub reads reject traversal and candidate writes remain bounded t
     },
     "claude-github-write-0003", revision, 1_800_000_000_000, "CLAUDE"
   ), /too_large|arguments_invalid/);
+});
+
+test("Claude can operate the local business ledger only through bounded, typed operations", () => {
+  const snapshot = buildEngineeringCommand(
+    "claude.business.snapshot", {}, "claude-business-snapshot-01",
+    revision, 1_800_000_000_000, "CLAUDE"
+  );
+  const lead = buildEngineeringCommand(
+    "claude.business.lead.create",
+    { name: "Example workshop", phone: "+201001234567", notes: "Website prospect" },
+    "claude-business-lead-create-01", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  const draft = buildEngineeringCommand(
+    "claude.business.message.create_draft",
+    { channel: "WHATSAPP", recipient: "+201001234567", body: "A reviewed draft only." },
+    "claude-business-draft-create-01", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  assert.equal(snapshot.manifest_hash, CLAUDE_MCP_MANIFEST_HASH);
+  assert.equal(lead.arguments.name, "Example workshop");
+  assert.equal(draft.arguments.body, "A reviewed draft only.");
+  assert.ok(CLAUDE_MCP_READ_ONLY_OPERATIONS.has("claude.business.snapshot"));
+  assert.ok(!CLAUDE_MCP_READ_ONLY_OPERATIONS.has("claude.business.lead.create"));
+  assert.ok(!CLAUDE_MCP_OPERATIONS.has("claude.business.payment.confirm"));
+  assert.throws(() => buildEngineeringCommand(
+    "claude.business.lead.create", { name: "x", admin: true },
+    "claude-business-invalid-01", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "claude.business.followup.schedule", { lead_id: -1, due_at_epoch_ms: 1 },
+    "claude-business-invalid-02", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "claude.business.site.create", { lead_id: 1, title: "x", url: "javascript:alert(1)" },
+    "claude-business-invalid-03", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
 });
