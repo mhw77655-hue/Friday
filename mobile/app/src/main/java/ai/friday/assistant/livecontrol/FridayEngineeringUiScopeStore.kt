@@ -15,7 +15,8 @@ internal class FridayEngineeringUiScopeStore(context: Context) {
     fun approve(packageName: String) {
         require(packageName.matches(PACKAGE_NAME)) { "ui_package_name_invalid" }
         require(packageName != appContext.packageName) { "ui_primary_package_already_approved" }
-        appContext.packageManager.getApplicationInfo(packageName, PackageManager.ApplicationInfoFlags.of(0))
+        @Suppress("DEPRECATION")
+        appContext.packageManager.getApplicationInfo(packageName, 0)
         val updated = approvedPackages().toMutableSet().apply { add(packageName) }
         check(preferences.edit().putStringSet(KEY_APPROVED, updated).commit()) {
             "ui_package_approval_persist_failed"
@@ -33,6 +34,6 @@ internal class FridayEngineeringUiScopeStore(context: Context) {
     companion object {
         private const val PREFERENCES = "friday_engineering_ui_scope"
         private const val KEY_APPROVED = "approved_packages"
-        private val PACKAGE_NAME = Regex("^[A-Za-z][A-Za-z0-9_]*(\\\\.[A-Za-z][A-Za-z0-9_]*)+$")
+        private val PACKAGE_NAME = Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$")
     }
 }
