@@ -42,6 +42,22 @@ internal class ClaudeCompanionStore(context: Context) {
     fun setGitHubWriteEnabled(value: Boolean) { check(prefs.edit().putBoolean("github_write", value).commit()) }
     fun isGitHubWorkflowWriteEnabled() = prefs.getBoolean("github_workflow_write", false)
     fun setGitHubWorkflowWriteEnabled(value: Boolean) { check(prefs.edit().putBoolean("github_workflow_write", value).commit()) }
+    fun approvedGitHubRepositories(): Set<String> =
+        (prefs.getStringSet("github_approved_repositories", emptySet()) ?: emptySet()) + GitHubDevelopmentRepositoryClient.REPOSITORY
+    fun approveGitHubRepository(repository: String) {
+        require(repository.matches(Regex("[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}"))) {
+            "github_repository_name_invalid"
+        }
+        val approved = approvedGitHubRepositories().toMutableSet().apply { add(repository) }
+        check(prefs.edit().putStringSet("github_approved_repositories", approved).commit())
+    }
+    fun revokeGitHubRepository(repository: String) {
+        require(repository != GitHubDevelopmentRepositoryClient.REPOSITORY) { "github_primary_repository_cannot_be_revoked" }
+        val approved = approvedGitHubRepositories().toMutableSet().apply { remove(repository) }
+        check(prefs.edit().putStringSet("github_approved_repositories", approved).commit())
+    }
+    fun isGitHubRepositoryApproved(repository: String): Boolean =
+        repository in approvedGitHubRepositories()
     fun isFridayMemoryReadEnabled() = prefs.getBoolean("friday_memory_read", false)
     fun setFridayMemoryReadEnabled(value: Boolean) { check(prefs.edit().putBoolean("friday_memory_read", value).commit()) }
     fun isFridayMemoryWriteEnabled() = prefs.getBoolean("friday_memory_write", false)
