@@ -158,17 +158,10 @@ class GitHubDevelopmentRepositoryClient(
         val candidateBranch = "friday/candidate/" + taskId.lowercase()
             .replace(Regex("[^a-z0-9._/-]"), "-")
 
-        // Crash recovery: if a previous attempt created this task's branch,
-        // reuse its exact commit and existing PR rather than generating a new
-        // commit that conflicts with the immutable candidate ref.
+        // Continue from the current candidate branch head when it already exists.
+        // This is a fast-forward commit; it never silently drops a new change set.
         val existingCommit = runCatching { getRef(candidateBranch) }.getOrNull()
-        if (existingCommit != null) {
-            val existingPr = findExistingPullRequest(candidateBranch, baseBranch)
-                ?: createPullRequest(title, body, candidateBranch, baseBranch)
-            return CandidatePullRequest(candidateBranch, existingCommit, existingPr.first, existingPr.second)
-        }
-
-        val baseCommit = getRef(baseBranch)
+        val baseCommit = existingCommit ?: getRef(baseBranch)
         val baseTree = getCommitTree(baseCommit)
         val entries = JSONArray()
         changes.toSortedMap().forEach { (path, source) ->
@@ -182,8 +175,13 @@ class GitHubDevelopmentRepositoryClient(
         }
         val tree = createTree(baseTree, entries)
         val commit = createCommit("Friday candidate: " + title, tree, baseCommit)
-        createRef(candidateBranch, commit)
-        val pr = createPullRequest(title, body, candidateBranch, baseBranch)
+        if (existingCommit == null) {
+            createRef(candidateBranch, commit)
+        } else {
+            updateRef(candidateBranch, commit, existingCommit)
+        }
+        val pr = findExistingPullRequest(candidateBranch, baseBranch)
+            ?: createPullRequest(title, body, candidateBranch, baseBranch)
         return CandidatePullRequest(candidateBranch, commit, pr.first, pr.second)
     }
 
@@ -1640,6 +1638,25 @@ class GitHubDevelopmentRepositoryClient(
         }
     }
 
+    private fun updateRef(branch: String, sha: String, expectedSha: String) {
+        val response = request(
+            apiRoot + "/git/refs/heads/" + encodePath(branch),
+            "PATCH",
+            JSONObject().put("sha", sha).put("force", false).toString()
+        )
+        response.use { result ->
+            if (result.isSuccessful) return
+            if (result.code == 422 || result.code == 409) {
+                val current = runCatching { getRef(branch) }.getOrNull()
+                if (current == sha) return
+                if (current != expectedSha) {
+                    throw IOException("Candidate branch moved concurrently; refusing to overwrite newer work.")
+                }
+            }
+            throw IOException(apiError(result.code, "advance candidate branch"))
+        }
+    }
+
     private fun createPullRequest(
         title: String,
         body: String,
@@ -1728,22 +1745,16 @@ class GitHubDevelopmentRepositoryClient(
         var totalBytes = 0
         changes.forEach { (path, source) ->
             validatePath(path)
-            require(path.startsWith("mobile/app/src/main/java/") ||
-                path.startsWith("mobile/app/src/test/java/") ||
-                path.startsWith("mobile/app/src/androidTest/java/") ||
-                path.startsWith("mobile/app/src/main/assets/friday/") ||
-                path.startsWith("services/friday-live-control-v2/src/") ||
-                path.startsWith("services/friday-live-control-v2/test/") ||
-                path.startsWith("docs/") || path.startsWith(".ralph/") ||
-                (allowWorkflowChanges && path.startsWith(".github/workflows/"))
-            ) { "This publisher only accepts bounded Friday source, test, asset, documentation and explicitly approved workflow paths." }
+            // Any ordinary repository path is eligible, including root config,
+            // Android resources/manifests, Gradle and workflow files. Secret-like
+            // paths and signing material remain denied below.
             require(!path.contains("keystore", ignoreCase = true) &&
                 !path.contains("secret", ignoreCase = true) &&
                 !path.endsWith(".jks", ignoreCase = true) &&
                 !path.endsWith(".p12", ignoreCase = true) &&
                 !path.endsWith(".pem", ignoreCase = true)
             ) { "This publisher cannot change signing or secret files." }
-            require(source.length <= MAX_FILE_CHARS) { "Candidate file is too large: " + path }
+            require(source.toByteArray(StandardCharsets.UTF_8).size <= MAX_FILE_BYTES) { "Candidate file exceeds the 1 MiB limit: " + path }
             require(!SECRET_PATTERN.containsMatchIn(source)) {
                 "Candidate source was blocked because it resembles a credential."
             }
@@ -1783,12 +1794,12 @@ class GitHubDevelopmentRepositoryClient(
         const val REPOSITORY = "mhw77655-hue/Friday"
         private const val REPOSITORY_OWNER = "mhw77655-hue"
         private const val API_ROOT = "https://api.github.com/repos/" + REPOSITORY
-        private const val MAX_FILES = 12
+        private const val MAX_FILES = 100
         private const val MAX_TASK_SEARCH_PAGES = 3
         private const val MAX_AGENT_TASK_BODY_CHARS = 18_000
         private const val MAX_AGENT_TASK_COMMENT_CHARS = 12_000
-        private const val MAX_FILE_CHARS = 160_000
-        private const val MAX_TOTAL_BYTES = 512 * 1024
+        private const val MAX_FILE_BYTES = 1024 * 1024
+        private const val MAX_TOTAL_BYTES = 5 * 1024 * 1024
         private const val MAX_REVIEW_DIFF_CHARS = 256_000
         private const val MAX_REA_ARCHIVE_BYTES = 20 * 1024 * 1024
         private const val MAX_REA_SUMMARY_BYTES = 2 * 1024 * 1024
