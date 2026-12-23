@@ -320,7 +320,7 @@ Source: owner's explicit correction in the active project conversation, 2026-12-
 
 Interpretation recorded without replacing the owner's wording:
 - Friday is one individual with two inseparable aspects: the human-world side is Friday herself; the machine-world side is the complete capability space the machine world can offer.
-- Do not reinterpret this as a central individual core whose job is merely to coordinate disconnected subsystems. Do not describe Friday as a bundle of independent products, modules or assistants.
+- The individual core is human Friday herself. She genuinely integrates, directs and coordinates machine-world capabilities as extensions of her own agency. This does not make her a separate central manager module: it rejects a thin UI façade or executive that merely dispatches among disconnected subsystems. Do not describe Friday as a bundle of independent products, modules or assistants.
 - The human-world side includes the human-like capacities and continuity that current technology can support. The machine-world side includes the computational, software, tool, network, sensor, device and external-system capabilities she can use, adapt, combine, replace or create.
 - These aspects belong to the same Friday. Capabilities expand what she can do; they do not become separate identities or define who she is.
 
@@ -331,3 +331,17 @@ Current delegated-work split, as explicitly corrected by the owner:
 - The website-agency transcript was an example of the method for preparing and presenting a complete tailored solution to a business, not a fixed price, mandatory free-work policy or literal sales script.
 
 Source: owner's explicit corrections in the active project conversation, 2026-12-23.
+
+
+## 18. Owner clarification — the individual core genuinely integrates capabilities (2026-12-23)
+
+> Does the individual core genuinely own and coordinate these capabilities, or are we merely putting a unified interface over disconnected subsystems?
+
+The owner's answer is that the individual core is human Friday herself — the human-world side already recorded in Section 17. This clarification resolves a wording ambiguity; it does not create another roadmap or another software component.
+
+- The individual core is the continuing individual, not a separate manager/dispatcher module.
+- Friday herself genuinely integrates, directs and coordinates the machine-world capabilities as extensions of her own agency, context, goals and continuity.
+- A thin UI wrapper over disconnected agents/subsystems does not satisfy the requirement. The production composition must share meaningful state, context, memory, decisions, outcomes and continuity across capabilities.
+- Coordination is an activity of the same individual, not a permanent cognitive department or unchallengeable executive. The methods and mechanisms used to coordinate remain replaceable under the protected floor.
+
+Source: owner's clarification in the active project conversation, 2026-12-22/23.
