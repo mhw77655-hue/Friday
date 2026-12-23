@@ -301,7 +301,7 @@ class BusinessLedgerDatabase(context: Context) :
         sourcePackage: String? = null
     ): Long {
         require(mediaPath.isNotBlank() && mediaPath.length <= 2_048)
-        require(mimeType in ALLOWED_IMAGE_MIME_TYPES)
+        require(mimeType in ALLOWED_SHARE_MIME_TYPES)
         require(digest.matches(Regex("^[a-f0-9]{64}$")))
         val mediaRoot = File(appContext.filesDir, "business-media").canonicalFile
         val mediaFile = File(mediaPath).canonicalFile
@@ -309,7 +309,7 @@ class BusinessLedgerDatabase(context: Context) :
             mediaFile.length() in 1..MAX_IMAGE_BYTES) { "business_media_path_invalid" }
         require(sha256(mediaFile) == digest) { "business_media_digest_mismatch" }
         return insertInbox(
-            kind = "IMAGE", body = caption.take(MAX_CAPTION_CHARS), mediaPath = mediaPath,
+            kind = if (mimeType.startsWith("image/")) "IMAGE" else "FILE", body = caption.take(MAX_CAPTION_CHARS), mediaPath = mediaPath,
             mimeType = mimeType, sourcePackage = sourcePackage, sha256 = digest,
             possiblePayment = false
         )
@@ -655,9 +655,11 @@ class BusinessLedgerDatabase(context: Context) :
         private val LEAD_STAGES = setOf("LEAD", "CONTACTED", "PROPOSAL", "CUSTOMER", "PAUSED", "CLOSED")
         private val SITE_PLATFORMS = setOf("CUSTOM", "WIX", "WORDPRESS", "GITHUB_PAGES", "OTHER")
         private val MESSAGE_CHANNELS = setOf("WHATSAPP", "SMS", "EMAIL")
-        private val ALLOWED_IMAGE_MIME_TYPES = setOf(
+        private val ALLOWED_SHARE_MIME_TYPES = setOf(
             "image/jpeg", "image/jpg", "image/png", "image/webp", "image/gif",
-            "image/heic", "image/heif", "image/avif"
+            "image/heic", "image/heif", "image/avif",
+            "text/plain", "text/markdown", "text/css", "text/html", "application/json",
+            "application/pdf", "application/zip", "application/octet-stream"
         )
         private const val MAX_IMAGE_BYTES = 25L * 1024 * 1024
         private fun sha256(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256")
