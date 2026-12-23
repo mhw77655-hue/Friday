@@ -38,7 +38,7 @@ object RemoteAdbEndpointPolicy {
         } else {
             val parts = host.split('.')
             require(parts.size == 4 && parts.all { part ->
-                part.isNotEmpty() && part.length <= 3 && part.all(Char::isDigit) && part.toIntOrNull() in 0..255
+                part.isNotEmpty() && part.length <= 3 && part.all(Char::isDigit) && part.toIntOrNull()?.let { it in 0..255 } == true
             }) { "Use the tablet's IPv4 address, not a hostname." }
         }
         return host
@@ -74,7 +74,7 @@ class RemoteAndroidDeviceClient(context: Context) {
         val safeCode = RemoteAdbEndpointPolicy.requirePairingCode(pairingCode)
         ensureHostIdentity()
         withContext(Dispatchers.IO) { Kadb.pair(safeHost, safePort, safeCode) }
-        return KadbCert.ensureReady().fingerprintSha256
+        return withContext(Dispatchers.IO) { KadbCert.ensureReady().fingerprintSha256 }
     }
 
     suspend fun connect(host: String, connectPort: Int): RemoteAdbDeviceSnapshot {

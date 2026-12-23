@@ -45,7 +45,7 @@ internal fun RemoteAndroidDeviceSettingsSection(context: Context) {
         modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        SectionLabel("REMOTE ANDROID DEVICE")
+        Text("REMOTE ANDROID DEVICE", style = FridayType.Label)
         Text("The tablet does not need Friday installed. Both devices must be on the same trusted Wi-Fi network and Wireless Debugging must remain enabled.")
         OutlinedTextField(value = host, onValueChange = { host = it },
             label = { Text("Tablet local IP address") }, singleLine = true, modifier = Modifier.fillMaxWidth())
