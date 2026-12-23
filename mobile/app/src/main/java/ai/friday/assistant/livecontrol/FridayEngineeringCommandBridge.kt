@@ -2099,6 +2099,8 @@ internal object FridayEngineeringCommandBridge {
         "claude.github.read_commit", "claude.github.inventory",
         "claude.github.issues.list", "claude.github.issues.read",
         "claude.github.pulls.list", "claude.github.pulls.read", "claude.github.actions.runs",
-        "claude.github.actions.jobs", "claude.github.actions.logs", "claude.github.candidate.create"
+        "claude.github.actions.jobs", "claude.github.actions.logs",
+        "claude.github.share.list", "claude.github.share.commit",
+        "claude.github.candidate.create"
     )
 }
