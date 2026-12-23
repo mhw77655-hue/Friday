@@ -181,6 +181,20 @@ class ClaudeCompanionPolicyTest {
 
 
     @Test
+    fun ClaudePatchDispatchRequiresDistinctWorkflowWriteConsent() {
+        val args = JSONObject()
+            .put("task_id", "patch-task-01")
+            .put("base_ref", "feature/work")
+            .put("target_branch", "claude-patch/test-patch")
+            .put("patch_base64", "ZGlmZg==")
+        val base = ClaudeCompanionGrantSnapshot(enabled = true, githubRead = true, githubWrite = true)
+        assertFalse(ClaudeCompanionPolicy.allows(base, "claude.github.candidate.create", args))
+        assertTrue(ClaudeCompanionPolicy.allows(
+            base.copy(githubWorkflowWrite = true), "claude.github.candidate.create", args
+        ))
+    }
+
+    @Test
     fun ObsidianAndSkillPermissionsStayIndependentFromClaudeMasterGrant() {
         val master = ClaudeCompanionGrantSnapshot(enabled = true)
         assertTrue(ClaudeCompanionPolicy.allows(master, "claude.obsidian.status"))

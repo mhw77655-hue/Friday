@@ -214,9 +214,14 @@ const CLAUDE_GITHUB_ARGUMENT_CONTRACTS = Object.freeze({
     required: Object.freeze(["job_id"]), optional: Object.freeze([]), limits: Object.freeze({ job_id: 9007199254740991 })
   }),
   "claude.github.candidate.create": Object.freeze({
-    required: Object.freeze(["task_id", "title", "body", "changes"]),
-    optional: Object.freeze(["base_branch", "allow_workflow_changes"]),
-    limits: Object.freeze({ task_id: 80, title: 160, body: 8000, files: 12, file_content: 24 * 1024, total_bytes: 36 * 1024 })
+    required: Object.freeze(["task_id", "title", "body"]),
+    optional: Object.freeze(["base_branch", "allow_workflow_changes", "changes",
+      "base_ref", "target_branch", "patch_base64"]),
+    limits: Object.freeze({
+      task_id: 80, title: 160, body: 8000, base_branch: 120, base_ref: 120,
+      target_branch: 64, patch_base64: 44 * 1024,
+      files: 12, file_content: 24 * 1024, total_bytes: 36 * 1024
+    })
   })
 });
 export const CLAUDE_MCP_ARGUMENT_CONTRACTS = Object.freeze({
@@ -560,37 +565,56 @@ function validateClaudeGitHubArguments(operation, args, argumentKeys) {
       text("title", 160, true);
       text("body", 8000, true);
       text("base_branch", 120);
+      text("base_ref", 120);
+      text("target_branch", 64);
+      text("patch_base64", 44 * 1024);
       if (!/^[A-Za-z0-9._-]{8,80}$/.test(args.task_id) ||
           (Object.hasOwn(args, "base_branch") &&
            (!/^[A-Za-z0-9._/-]{1,120}$/.test(args.base_branch) ||
-            args.base_branch.split("/").some(part => !part || part === "." || part === "..")))) {
+            args.base_branch.split("/").some(part => !part || part === "." || part === ".."))) ||
+          (Object.hasOwn(args, "allow_workflow_changes") && typeof args.allow_workflow_changes !== "boolean")) {
         throw new Error("engineering_command_arguments_invalid");
       }
-      if (Object.hasOwn(args, "allow_workflow_changes") &&
-          typeof args.allow_workflow_changes !== "boolean") {
-        throw new Error("engineering_command_arguments_invalid");
-      }
-      if (!args.changes || typeof args.changes !== "object" || Array.isArray(args.changes)) {
-        throw new Error("engineering_command_arguments_invalid");
-      }
-      const entries = Object.entries(args.changes);
-      if (entries.length < 1 || entries.length > 12) throw new Error("engineering_command_arguments_invalid");
-      let totalBytes = 0;
-      for (const [path, source] of entries) {
-        const allowedPath = path.startsWith("mobile/app/src/main/java/") ||
-          path.startsWith("mobile/app/src/test/java/") ||
-          path.startsWith("mobile/app/src/androidTest/java/") ||
-          path.startsWith("mobile/app/src/main/assets/friday/") ||
-          path.startsWith("services/friday-live-control-v2/src/") ||
-          path.startsWith("services/friday-live-control-v2/test/") ||
-          path.startsWith("docs/") || path.startsWith(".ralph/") ||
-          (args.allow_workflow_changes === true && path.startsWith(".github/workflows/"));
-        if (!safeRepositoryPath(path) || !allowedPath || typeof source !== "string" ||
-            source.length > 24 * 1024 || /(?:keystore|secret|\\.jks$|\\.p12$|\\.pem$)/i.test(path)) {
+      const patchMode = Object.hasOwn(args, "patch_base64");
+      if (patchMode) {
+        if (Object.hasOwn(args, "changes") || !Object.hasOwn(args, "base_ref") ||
+            !Object.hasOwn(args, "target_branch") ||
+            !/^[A-Za-z0-9._/-]{1,120}$/.test(args.base_ref) ||
+
+            args.base_ref.split("/").some(part => !part || part === "." || part === "..") ||
+            !/^claude-patch\/[a-z0-9][a-z0-9-]{2,50}$/.test(args.target_branch) ||
+            args.base_ref === args.target_branch ||
+            !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(args.patch_base64)) {
           throw new Error("engineering_command_arguments_invalid");
         }
-        totalBytes += Buffer.byteLength(source, "utf8");
-        if (totalBytes > 36 * 1024) throw new Error("engineering_command_arguments_too_large");
+        const patchBytes = Buffer.from(args.patch_base64, "base64");
+        if (patchBytes.length < 1 || patchBytes.length > 32 * 1024 ||
+            patchBytes.toString("base64") !== args.patch_base64) {
+          throw new Error("engineering_command_arguments_invalid");
+        }
+      } else {
+        if (!args.changes || typeof args.changes !== "object" || Array.isArray(args.changes)) {
+          throw new Error("engineering_command_arguments_invalid");
+        }
+        const entries = Object.entries(args.changes);
+        if (entries.length < 1 || entries.length > 12) throw new Error("engineering_command_arguments_invalid");
+        let totalBytes = 0;
+        for (const [path, source] of entries) {
+          const allowedPath = path.startsWith("mobile/app/src/main/java/") ||
+            path.startsWith("mobile/app/src/test/java/") ||
+            path.startsWith("mobile/app/src/androidTest/java/") ||
+            path.startsWith("mobile/app/src/main/assets/friday/") ||
+            path.startsWith("services/friday-live-control-v2/src/") ||
+            path.startsWith("services/friday-live-control-v2/test/") ||
+            path.startsWith("docs/") || path.startsWith(".ralph/") ||
+            (args.allow_workflow_changes === true && path.startsWith(".github/workflows/"));
+          if (!safeRepositoryPath(path) || !allowedPath || typeof source !== "string" ||
+              source.length > 24 * 1024 || /(?:keystore|secret|\\.jks$|\\.p12$|\\.pem$)/i.test(path)) {
+            throw new Error("engineering_command_arguments_invalid");
+          }
+          totalBytes += Buffer.byteLength(source, "utf8");
+          if (totalBytes > 36 * 1024) throw new Error("engineering_command_arguments_too_large");
+        }
       }
       break;
     }

@@ -1,0 +1,209 @@
+name: Apply owner-reviewed patch
+
+on:
+  workflow_dispatch:
+    inputs:
+      task_id:
+        description: Bounded owner task identifier for traceability.
+        required: true
+        type: string
+      pull_request_title:
+        description: Title for the review pull request.
+        required: true
+        type: string
+      pull_request_body:
+        description: Body for the review pull request (maximum 8000 characters).
+        required: true
+        type: string
+      base_ref:
+        description: Existing remote PR base branch (main is safe because changes are pushed only to a separate claude-patch/* branch).
+        required: true
+        type: string
+      target_branch:
+        description: New branch name; must start with claude-patch/.
+        required: true
+        type: string
+      patch_base64:
+        description: Base64-encoded unified git patch (maximum decoded size 32 KiB).
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  apply-patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Validate request and checkout base
+        env:
+          TASK_ID: ${{ inputs.task_id }}
+          PR_TITLE: ${{ inputs.pull_request_title }}
+          PR_BODY: ${{ inputs.pull_request_body }}
+          BASE_REF: ${{ inputs.base_ref }}
+          TARGET_BRANCH: ${{ inputs.target_branch }}
+        run: |
+          set -euo pipefail
+          git check-ref-format --branch "$BASE_REF" >/dev/null
+          git ls-remote --exit-code --heads origin "refs/heads/$BASE_REF" >/dev/null || {
+            echo "::error::Base ref must be an existing remote branch."; exit 1;
+          }
+          [[ "$TARGET_BRANCH" =~ ^claude-patch/[a-z0-9][a-z0-9-]{2,50}$ ]] || {
+            echo "::error::Target branch must match claude-patch/<lowercase-slug>."; exit 1;
+          }
+          [[ "$BASE_REF" != "$TARGET_BRANCH" ]] || { echo "::error::Base and target branch must differ."; exit 1; }
+      - name: Checkout requested base
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.base_ref }}
+          fetch-depth: 1
+      - name: Apply bounded unified patch without executing it
+        env:
+          PATCH_BASE64: ${{ inputs.patch_base64 }}
+          TARGET_BRANCH: ${{ inputs.target_branch }}
+          TASK_ID: ${{ inputs.task_id }}
+          PR_TITLE: ${{ inputs.pull_request_title }}
+          PR_BODY: ${{ inputs.pull_request_body }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import base64, os, pathlib, re, subprocess, sys
+          task_id = os.environ["TASK_ID"]
+          title = os.environ["PR_TITLE"]
+          body = os.environ["PR_BODY"]
+          if not re.fullmatch(r"[A-Za-z0-9._-]{8,80}", task_id):
+              raise SystemExit("task_id is invalid")
+          if not title.strip() or len(title) > 160 or any(ord(c) < 32 for c in title):
+              raise SystemExit("pull_request_title is invalid")
+          if not body.strip() or len(body) > 8000 or "\x00" in body:
+              raise SystemExit("pull_request_body is invalid")
+          raw = os.environ["PATCH_BASE64"].strip()
+          if not re.fullmatch(r"[A-Za-z0-9+/=\r\n]+", raw):
+              raise SystemExit("patch_base64 contains invalid characters")
+          try:
+              patch = base64.b64decode(raw, validate=True)
+          except Exception as exc:
+              raise SystemExit(f"invalid base64 patch: {type(exc).__name__}")
+          if not patch or len(patch) > 32 * 1024:
+              raise SystemExit("decoded patch must be between 1 byte and 32 KiB")
+          patch_text = patch.decode("utf-8")
+          patch_paths = []
+          for line in patch_text.splitlines():
+              if not line.startswith("diff --git "):
+                  continue
+              match = re.fullmatch(r"diff --git a/([^ \t]+) b/([^ \t]+)", line)
+              if not match:
+                  raise SystemExit("patch contains an unsupported or ambiguous path")
+              for name in match.groups():
+                  candidate = pathlib.PurePosixPath(name)
+                  if candidate.is_absolute() or any(part in {".", ".."} for part in candidate.parts) or \
+                     ".git" in candidate.parts or "\\" in name:
+                      raise SystemExit("patch contains an unsafe repository path")
+                  if name.startswith(".github/workflows/"):
+                      raise SystemExit("workflow files require the separate direct candidate-write path")
+                  patch_paths.append(name)
+          if not patch_paths:
+              raise SystemExit("patch contains no supported file changes")
+          patch_path = pathlib.Path(os.environ["RUNNER_TEMP"]) / "owner.patch"
+          patch_path.write_bytes(patch)
+          subprocess.run(["git", "apply", "--check", str(patch_path)], check=True)
+          subprocess.run(["git", "apply", "--whitespace=error", str(patch_path)], check=True)
+          subprocess.run(["git", "switch", "-c", os.environ["TARGET_BRANCH"]], check=True)
+          subprocess.run(["git", "add", "-A"], check=True)
+          names = subprocess.check_output(["git", "diff", "--cached", "--name-only", "-z"]).decode().split("\0")
+          names = [n for n in names if n]
+          if not names:
+              raise SystemExit("patch produced no changes")
+          allowed_prefixes = (
+              "mobile/app/src/main/java/", "mobile/app/src/main/res/",
+              "mobile/app/src/main/cpp/", "mobile/app/src/main/jni/",
+              "mobile/app/src/main/assets/friday/", "mobile/app/src/test/",
+              "mobile/app/src/androidTest/", "mobile/gradle/", "gradle/",
+              "buildSrc/", "services/friday-live-control-v2/", "scripts/",
+              "tools/", "runtime/", "manifest/", "formal/", "governance/",
+              "research/", "standards/", "builder-requests/", "skills/",
+              "docs/", ".ralph/"
+          )
+          allowed_exact = {
+              "mobile/app/src/main/AndroidManifest.xml",
+              "mobile/app/build.gradle.kts", "mobile/build.gradle.kts",
+              "mobile/settings.gradle.kts", "build.gradle.kts",
+              "settings.gradle.kts", "gradle.properties", "mobile/gradle.properties",
+              "gradlew", "gradlew.bat", "README.md", "CONTRIBUTING.md",
+              "SECURITY.md", ".gitignore"
+          }
+          forbidden = []
+          if len(names) > 50:
+              raise SystemExit("patch changes too many files (maximum 50)")
+          total_bytes = 0
+          for name in names:
+              p = pathlib.PurePosixPath(name)
+              if p.is_absolute() or ".." in p.parts or name.startswith(".git/") or "\\" in name:
+                  forbidden.append(name + " (unsafe path)")
+              root_doc = len(p.parts) == 1 and p.suffix.lower() in {".md", ".txt"}
+              if name not in allowed_exact and not root_doc and not name.startswith(allowed_prefixes):
+                  forbidden.append(name + " (path is outside the approved source/config/test/docs scope)")
+              lower_parts = [part.lower() for part in p.parts]
+              lower_name = p.name.lower()
+              if name == "local.properties" or lower_name in {
+                  "google-services.json", "credentials.json", "service-account.json",
+                  ".npmrc", ".netrc", "id_rsa", "id_ed25519"
+              } or lower_name.startswith("firebase-adminsdk"):
+                  forbidden.append(name + " (credential/signing material)")
+              if name.endswith((".jks", ".keystore", ".p12", ".pem", ".p8",
+                                ".mobileprovision", ".provisionprofile")):
+                  forbidden.append(name + " (credential/signing material)")
+              if any(part.startswith(".env") or "secret" in part or "credential" in part
+                     for part in lower_parts):
+                  forbidden.append(name + " (possible secret material)")
+          index_entries = subprocess.check_output(["git", "ls-files", "-s", "-z"]).decode().split("\0")
+          for entry in index_entries:
+              if not entry:
+                  continue
+              metadata, indexed_path = entry.split("\t", 1)
+              mode = metadata.split(" ", 1)[0]
+              if indexed_path not in names:
+                  continue
+              if mode not in {"100644", "100755"}:
+                  forbidden.append(indexed_path + " (only regular files are allowed; symlinks/submodules are blocked)")
+                  continue
+              blob = subprocess.check_output(["git", "show", ":" + indexed_path])
+              total_bytes += len(blob)
+              if len(blob) > 1024 * 1024 or b"\0" in blob:
+                  forbidden.append(indexed_path + " (binary or over-1-MiB files are not accepted)")
+          if total_bytes > 5 * 1024 * 1024:
+              forbidden.append("staged files exceed the 5 MiB total limit")
+          if forbidden:
+              raise SystemExit("patch touches forbidden paths: " + ", ".join(sorted(set(forbidden))))
+          print("Validated changed paths:")
+          print("\n".join(names))
+          PY
+      - name: Commit and push isolated candidate branch
+        env:
+          TARGET_BRANCH: ${{ inputs.target_branch }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore: apply owner-reviewed patch"
+          git push origin "HEAD:refs/heads/$TARGET_BRANCH"
+      - name: Open pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_REF: ${{ inputs.base_ref }}
+          TARGET_BRANCH: ${{ inputs.target_branch }}
+          TASK_ID: ${{ inputs.task_id }}
+          PR_TITLE: ${{ inputs.pull_request_title }}
+          PR_BODY: ${{ inputs.pull_request_body }}
+        run: |
+          set -euo pipefail
+          gh pr create --base "$BASE_REF" --head "$TARGET_BRANCH" \
+            --title "$PR_TITLE" \
+            --body "$PR_BODY
+
+          Task ID: $TASK_ID
+
+          Created by the bounded patch workflow. Patch content was applied as data only and was not executed."

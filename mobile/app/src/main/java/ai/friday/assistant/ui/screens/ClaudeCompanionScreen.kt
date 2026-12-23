@@ -141,7 +141,7 @@ fun ClaudeCompanionScreen() {
                     val pushAccess = metadata.optJSONObject("permissions")?.optBoolean("push", false) ?: false
                     val planCheck = runCatching { client.verifyDevelopmentAccess() }
                         .getOrElse { "canonical delivery plan read not verified" }
-                    "Repository read verified. GitHub reports push permission: $pushAccess. Delivery plan check: $planCheck"
+                    "Repository read verified. GitHub reports push permission: $pushAccess. This check does not verify Actions: write; patch dispatch requires it. Direct workflow-file edits also require Workflows: write. Delivery plan check: $planCheck"
                 }
             }
             githubVerificationMessage = result.fold(
@@ -325,7 +325,7 @@ fun ClaudeCompanionScreen() {
                     color = if (githubCredentialConfigured) FridayColors.CoreIdle else FridayColors.TextSecondary
                 )
                 Text(
-                    "Create a fine-grained GitHub token restricted to mhw77655-hue/Friday. Read-only: Metadata read, Contents read, Pull requests read, Issues read and Actions read. Candidate PRs need Contents read/write and Pull requests read/write. Add Workflows read/write only for the separate workflow-edit grant.",
+                    "Create a fine-grained GitHub token restricted to mhw77655-hue/Friday. Read-only: Metadata read, Contents read, Pull requests read, Issues read and Actions read. Candidate PRs need Contents read/write and Pull requests read/write. Patch workflow dispatch needs Actions read/write. Direct edits to .github/workflows also need Workflows read/write.",
                     style = FridayType.Label,
                     color = FridayColors.TextSecondary
                 )
@@ -395,13 +395,13 @@ fun ClaudeCompanionScreen() {
                     onChange = { store.setGitHubWriteEnabled(it); githubWriteEnabled = it }
                 )
                 PermissionSwitch(
-                    title = "Allow Claude to edit GitHub Actions workflows",
-                    detail = "Extra high-impact grant. Workflow edits are otherwise rejected.",
+                    title = "Allow Claude to use GitHub workflow-level writes",
+                    detail = "Separate high-impact grant. Enables bounded patch-workflow dispatch and separately gated workflow-file candidate edits. Patch dispatch needs Actions: write; direct workflow-file edits also need Workflows: write. Changes remain review-only PRs.",
                     checked = githubWorkflowWriteEnabled,
                     onChange = { store.setGitHubWorkflowWriteEnabled(it); githubWorkflowWriteEnabled = it }
                 )
                 Text(
-                    "Repository scope is fixed to mhw77655-hue/Friday. Friday never returns the GitHub token to Claude. Candidate changes are limited by path, file count, size and secret checks; merges, releases and signing remain owner-controlled.",
+                    "Repository scope is fixed to mhw77655-hue/Friday. Friday never returns the GitHub token to Claude. Candidate changes are limited by path, file count and size; credential/signing file paths are blocked, but ordinary source text is not comprehensively secret-scanned, so review diffs before merging. Merges, releases and signing remain owner-controlled.",
                     style = FridayType.Label,
                     color = FridayColors.TextSecondary
                 )
