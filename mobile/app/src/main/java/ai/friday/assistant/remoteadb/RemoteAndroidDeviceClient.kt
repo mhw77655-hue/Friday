@@ -5,17 +5,17 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import com.flyfishxu.kadb.Kadb
 import com.flyfishxu.kadb.cert.KadbCert
-import com.flyfishxu.kadb.cert.KadbCertPolicy
-import com.flyfishxu.kadb.cert.KadbPrivateKeyStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 import java.net.Inet6Address
 import java.net.InetAddress
+import java.nio.ByteBuffer
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.KeyStore
+import java.security.MessageDigest
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -38,7 +38,8 @@ object RemoteAdbEndpointPolicy {
         } else {
             val parts = host.split('.')
             require(parts.size == 4 && parts.all { part ->
-                part.isNotEmpty() && part.length <= 3 && part.all(Char::isDigit) && part.toIntOrNull()?.let { it in 0..255 } == true
+                part.isNotEmpty() && part.length <= 3 && part.all(Char::isDigit) &&
+                    part.toIntOrNull()?.let { it in 0..255 } == true
             }) { "Use the tablet's IPv4 address, not a hostname." }
         }
         val address = InetAddress.getByName(host)
@@ -80,7 +81,7 @@ class RemoteAndroidDeviceClient(context: Context) {
         val safeCode = RemoteAdbEndpointPolicy.requirePairingCode(pairingCode)
         ensureHostIdentity()
         withContext(Dispatchers.IO) { Kadb.pair(safeHost, safePort, safeCode) }
-        return withContext(Dispatchers.IO) { KadbCert.ensureReady().fingerprintSha256 }
+        return withContext(Dispatchers.IO) { RemoteAdbHostIdentity.fingerprint() }
     }
 
     suspend fun connect(host: String, connectPort: Int): RemoteAdbDeviceSnapshot {
@@ -92,9 +93,7 @@ class RemoteAndroidDeviceClient(context: Context) {
         }
         try {
             val snapshot = inspect(candidate)
-            val previous = synchronized(this) {
-                connection.also { connection = candidate }
-            }
+            val previous = synchronized(this) { connection.also { connection = candidate } }
             withContext(Dispatchers.IO) { previous?.close() }
             return snapshot
         } catch (failure: Throwable) {
@@ -124,8 +123,7 @@ class RemoteAndroidDeviceClient(context: Context) {
     }
 
     private suspend fun ensureHostIdentity() {
-        RemoteAdbHostIdentity.configure(appContext)
-        withContext(Dispatchers.IO) { KadbCert.ensureReady() }
+        withContext(Dispatchers.IO) { RemoteAdbHostIdentity.ensure(appContext) }
     }
 
     private suspend fun inspect(adb: Kadb): RemoteAdbDeviceSnapshot {
@@ -161,26 +159,47 @@ class RemoteAndroidDeviceClient(context: Context) {
 }
 
 private object RemoteAdbHostIdentity {
+    private val lock = Any()
     @Volatile private var configuredDirectory: String? = null
 
-    @Synchronized
-    fun configure(context: Context) {
+    fun ensure(context: Context) = synchronized(lock) {
         val directory = context.noBackupFilesDir.canonicalPath
-        if (configuredDirectory == directory) return
-        KadbCert.configure(
-            store = AndroidKeystoreAdbPrivateKeyStore(File(context.noBackupFilesDir, "remote-adb/host-key-v1.enc")),
-            policy = KadbCertPolicy(autoHealInvalidPrivateKey = false)
+        if (configuredDirectory == directory) return@synchronized
+        val store = AndroidKeystoreAdbIdentityStore(
+            File(context.noBackupFilesDir, "remote-adb/host-identity-v1.enc")
         )
+        val existing = store.read()
+        if (existing != null) {
+            KadbCert.set(existing.certificatePem, existing.privateKeyPem)
+        } else {
+            val generated = KadbCert.get(
+                notAfter = System.currentTimeMillis() + TEN_YEARS_MS
+            )
+            store.write(generated.first, generated.second)
+        }
         configuredDirectory = directory
     }
+
+    fun fingerprint(): String {
+        val certificate = KadbCert.getOrError().first
+        return MessageDigest.getInstance("SHA-256").digest(certificate)
+            .joinToString("") { "%02x".format(it) }
+    }
+
+    private const val TEN_YEARS_MS = 3650L * 24L * 60L * 60L * 1000L
 }
 
-/** ADB private key encrypted at rest with AES-GCM using a non-exportable Android Keystore key. */
-private class AndroidKeystoreAdbPrivateKeyStore(private val file: File) : KadbPrivateKeyStore {
+private data class AdbHostIdentity(
+    val certificatePem: ByteArray,
+    val privateKeyPem: ByteArray
+)
+
+/** Encrypts the ADB host certificate and private key with an Android Keystore AES-GCM key. */
+private class AndroidKeystoreAdbIdentityStore(private val file: File) {
     private val lock = Any()
     private val keyAlias = "ai.friday.remoteadb.hostkey.aes.v1"
 
-    override fun readPrivateKeyPem(): ByteArray? = synchronized(lock) {
+    fun read(): AdbHostIdentity? = synchronized(lock) {
         if (!file.exists()) return@synchronized null
         val stored = file.readBytes()
         require(stored.size > 1 + IV_SIZE + TAG_SIZE && stored[0] == FORMAT_VERSION) {
@@ -190,13 +209,30 @@ private class AndroidKeystoreAdbPrivateKeyStore(private val file: File) : KadbPr
         val encrypted = stored.copyOfRange(1 + IV_SIZE, stored.size)
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(TAG_BITS, iv))
-        cipher.doFinal(encrypted)
+        val payload = ByteBuffer.wrap(cipher.doFinal(encrypted))
+        require(payload.remaining() >= 4) { "Stored ADB identity is incomplete." }
+        val certificateSize = payload.int
+        require(certificateSize > 0 && certificateSize < payload.remaining()) {
+            "Stored ADB certificate length is invalid."
+        }
+        val certificate = ByteArray(certificateSize).also(payload::get)
+        val privateKey = ByteArray(payload.remaining()).also(payload::get)
+        require(privateKey.isNotEmpty()) { "Stored ADB private key is missing." }
+        AdbHostIdentity(certificate, privateKey)
     }
 
-    override fun writePrivateKeyPemAtomic(privateKeyPem: ByteArray) = synchronized(lock) {
+    fun write(certificatePem: ByteArray, privateKeyPem: ByteArray) = synchronized(lock) {
+        require(certificatePem.isNotEmpty() && privateKeyPem.isNotEmpty()) {
+            "Cannot persist an empty ADB identity."
+        }
+        val payload = ByteBuffer.allocate(4 + certificatePem.size + privateKeyPem.size)
+            .putInt(certificatePem.size)
+            .put(certificatePem)
+            .put(privateKeyPem)
+            .array()
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
-        val stored = byteArrayOf(FORMAT_VERSION) + cipher.iv + cipher.doFinal(privateKeyPem)
+        val stored = byteArrayOf(FORMAT_VERSION) + cipher.iv + cipher.doFinal(payload)
         val parent = file.parentFile ?: error("ADB key directory is unavailable.")
         check(parent.exists() || parent.mkdirs()) { "Could not create ADB key directory." }
         val temporary = File.createTempFile("host-key-", ".tmp", parent)
@@ -205,29 +241,31 @@ private class AndroidKeystoreAdbPrivateKeyStore(private val file: File) : KadbPr
                 stream.write(stored)
                 stream.fd.sync()
             }
-            Files.move(temporary.toPath(), file.toPath(),
-                StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+            Files.move(
+                temporary.toPath(),
+                file.toPath(),
+                StandardCopyOption.REPLACE_EXISTING,
+                StandardCopyOption.ATOMIC_MOVE
+            )
         } finally {
             temporary.delete()
         }
-    }
-
-    override fun clear() = synchronized(lock) {
-        file.delete()
-        val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
-        if (keyStore.containsAlias(keyAlias)) keyStore.deleteEntry(keyAlias)
     }
 
     private fun getOrCreateKey(): SecretKey {
         val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
         (keyStore.getKey(keyAlias, null) as? SecretKey)?.let { return it }
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
-        generator.init(KeyGenParameterSpec.Builder(
-            keyAlias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
-        ).setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-            .setRandomizedEncryptionRequired(true)
-            .build())
+        generator.init(
+            KeyGenParameterSpec.Builder(
+                keyAlias,
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+            )
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setRandomizedEncryptionRequired(true)
+                .build()
+        )
         return generator.generateKey()
     }
 
