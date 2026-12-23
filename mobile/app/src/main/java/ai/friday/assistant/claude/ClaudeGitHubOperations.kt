@@ -192,6 +192,7 @@ internal object ClaudeGitHubOperations {
                     val branchName = args.optString("branch")
                     val baseRef = args.optString("base_ref", "main")
                     val sha = client.createBranch(branchName, baseRef)
+                    store.recordClaudeCreatedBranch(branchName)
                     JSONObject().put("created", true).put("branch", branchName)
                         .put("base_ref", baseRef).put("base_commit_sha", sha)
                 }
@@ -220,6 +221,7 @@ internal object ClaudeGitHubOperations {
                         args.optString("title"), args.optString("body"),
                         args.optString("head"), args.optString("base", "main")
                     )
+                    store.recordClaudeCreatedPullRequest(pr.second)
                     JSONObject().put("created", true).put("url", pr.first).put("number", pr.second)
                 }
                 "claude.github.pulls.comment" -> {
@@ -319,6 +321,7 @@ internal object ClaudeGitHubOperations {
                                 base, workflowWrite
                             )
                         }
+                        store.recordClaudeCreatedCandidate(result.branch, result.number)
                         JSONObject().put("committed", true).put("inbox_id", inboxId)
                             .put("path", destination).put("branch", result.branch)
                             .put("commit_sha", result.commitSha).put("pull_request_number", result.number)
@@ -414,6 +417,7 @@ internal object ClaudeGitHubOperations {
                             val result = client.publishCandidateEdits(
                                 taskId, title, body, edits, baseBranch, allowWorkflowChanges
                             )
+                            store.recordClaudeCreatedCandidate(result.branch, result.number)
                             JSONObject().put("branch", result.branch).put("commit_sha", result.commitSha)
                                 .put("pull_request_number", result.number).put("pull_request_url", result.url)
                                 .put("merged", false).put("release_published", false)
@@ -441,6 +445,7 @@ internal object ClaudeGitHubOperations {
                             taskId = taskId, title = title, body = body, changes = changes,
                             baseBranch = baseBranch, allowWorkflowChanges = allowWorkflowChanges
                         )
+                        store.recordClaudeCreatedCandidate(result.branch, result.number)
                         JSONObject()
                             .put("branch", result.branch)
                             .put("commit_sha", result.commitSha)
