@@ -22,7 +22,7 @@ const claudeCommand = (operation, args = {}) => buildEngineeringCommand(
 );
 
 test("Claude companion operations use the independently versioned v4 manifest", () => {
-  assert.equal(CLAUDE_COMPANION_MANIFEST_HASH, "663441ad0c7635523dadcc41ec64404e8ee0c9fc3e73c3ea21f19e5c3ecef1c0");
+  assert.equal(CLAUDE_COMPANION_MANIFEST_HASH, "938f2651a48bd70032783108f31581aac83b62e732a87a138766d47143906c57");
   assert.equal(CLAUDE_COMPANION_OPERATIONS.size, 13);
   for (const operation of CLAUDE_COMPANION_OPERATIONS) {
     const args = operation === "claude.obsidian.read" ? { path: "Notes/test.md" } :
@@ -132,7 +132,7 @@ test("rejects unsupported or unsafe GitHub skill URLs", () => {
 
 
 test("Claude v5 GitHub inventory is paginated, read-only and covers all audit resources", () => {
-  assert.equal(CLAUDE_MCP_MANIFEST_HASH, "96de78213a1a9e2c108a617973010917f85aa5c56ea80c199dec9cdadf8da88f");
+  assert.equal(CLAUDE_MCP_MANIFEST_HASH, "95a84f39ef966f209a80a54b998323bc8ff2ebf587b28e70eff0896dcc4d700a");
   assert.ok(CLAUDE_GITHUB_OPERATIONS.has("claude.github.inventory"));
   assert.ok(CLAUDE_MCP_READ_ONLY_OPERATIONS.has("claude.github.inventory"));
   const args = { resource: "branches", page: 2, per_page: 20 };
