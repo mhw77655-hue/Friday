@@ -140,7 +140,7 @@ test("rejects unsupported or unsafe GitHub skill URLs", () => {
 
 
 test("Claude v5 GitHub inventory is paginated, read-only and covers all audit resources", () => {
-  assert.equal(CLAUDE_MCP_MANIFEST_HASH, "95a84f39ef966f209a80a54b998323bc8ff2ebf587b28e70eff0896dcc4d700a");
+  assert.equal(CLAUDE_MCP_MANIFEST_HASH, "c51d2316a89ff58797809cff0fade84c1c5430c63f6928417e7153844f4b4009");
   assert.ok(CLAUDE_GITHUB_OPERATIONS.has("claude.github.inventory"));
   assert.ok(CLAUDE_MCP_READ_ONLY_OPERATIONS.has("claude.github.inventory"));
   const args = { resource: "branches", page: 2, per_page: 20 };
