@@ -229,6 +229,7 @@ fun SettingsScreen(
     var anthropicExpanded by remember { mutableStateOf(true) }
     var updatesExpanded by remember { mutableStateOf(false) }
     var liveControlExpanded by remember { mutableStateOf(false) }
+    var remoteAdbExpanded by remember { mutableStateOf(false) }
     var chatGptExpanded by remember { mutableStateOf(true) }
     var personalExpanded by remember { mutableStateOf(false) }
     var deviceExpanded by remember { mutableStateOf(false) }
