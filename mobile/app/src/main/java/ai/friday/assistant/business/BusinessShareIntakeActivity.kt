@@ -87,8 +87,8 @@ class BusinessShareIntakeActivity : ComponentActivity() {
             setOnClickListener {
                 val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 val clip: ClipData? = clipboard.primaryClip
-                val pasted = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)
-                    ?.coerceToText(this@BusinessShareIntakeActivity)?.toString()
+                val item = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)
+                val pasted = item?.htmlText ?: item?.text?.toString()
                 when {
                     pasted.isNullOrEmpty() -> Toast.makeText(this@BusinessShareIntakeActivity, "Clipboard has no text.", Toast.LENGTH_SHORT).show()
                     pasted.toByteArray(Charsets.UTF_8).size > MAX_SITE_BYTES ->
