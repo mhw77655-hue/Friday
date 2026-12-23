@@ -1405,7 +1405,16 @@ internal object FridayEngineeringCommandBridge {
                 .put("tier", ModelTier.RESIDENT.name)
                 .put("error_code", "resident_model_artifact_unavailable")
         }
-        val profile = runCatching { GgufInspector.inspect(file).runtimeMemoryProfile }.getOrElse {
+        val nativeArtifact = library.verifiedNativeArtifact(asset)
+            ?: return JSONObject()
+                .put("completed", false)
+                .put("skipped", true)
+                .put("tier", ModelTier.RESIDENT.name)
+                .put("model_id", asset.id)
+                .put("error_code", "resident_native_artifact_unverified")
+        val profile = runCatching {
+            GgufInspector.inspect(file).runtimeMemoryProfile.withVerifiedNativeAsmbin(nativeArtifact)
+        }.getOrElse {
             return JSONObject()
                 .put("completed", false)
                 .put("skipped", true)
@@ -1438,7 +1447,9 @@ internal object FridayEngineeringCommandBridge {
             directWeightBytes = profile.directWeightBytes,
             convertedWeightBytes = profile.convertedWeightBytes,
             auxiliaryBytes = profile.auxiliaryBytes,
-            complete = profile.hasCompleteEstimate
+            complete = profile.hasCompleteEstimate,
+            fileBackedWeightBytes = profile.fileBackedWeightBytes,
+            nativeArtifactProof = profile.nativeArtifactProof
         )
         val admission = FridayEngine.nanoSymbiosis?.admitLoadedModelTurn(
             workingSet,
