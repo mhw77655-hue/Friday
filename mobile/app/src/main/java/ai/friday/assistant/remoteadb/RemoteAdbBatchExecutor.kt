@@ -192,6 +192,11 @@ internal class RemoteAdbBatchExecutor(
                         }
                     }
                 }
+                if (receipt.uiTree != null) {
+                    for (receiptIndex in receipts.indices) {
+                        receipts[receiptIndex] = receipts[receiptIndex].copy(uiTree = null)
+                    }
+                }
                 receipts += receipt
             } catch (failure: kotlinx.coroutines.TimeoutCancellationException) {
                 receipts += RemoteAdbStepReceipt(index, actionName(step), "failed",
@@ -303,6 +308,9 @@ internal class RemoteAdbBatchExecutor(
             }
         }
         require(totalText <= MAX_BATCH_TEXT_CHARS) { "remote_adb_batch_text_limit_exceeded" }
+        require(steps.count { it == RemoteAdbStep.Screenshot } <= 1) {
+            "remote_adb_screenshot_count_exceeded"
+        }
     }
 
     private fun actionName(step: RemoteAdbStep): String = when (step) {
