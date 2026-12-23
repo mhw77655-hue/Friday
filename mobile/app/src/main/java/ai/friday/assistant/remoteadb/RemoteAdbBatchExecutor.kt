@@ -63,7 +63,9 @@ internal data class RemoteAdbUiSnapshot(
     val treeSha256: String,
     val visibleText: Set<String>,
     val focusedEditableTextLength: Int? = null,
-    val nodes: List<RemoteAdbUiNode> = emptyList()
+    val nodes: List<RemoteAdbUiNode> = emptyList(),
+    val screenWidth: Int = 1,
+    val screenHeight: Int = 1
 )
 
 internal data class RemoteAdbObservation(
@@ -88,6 +90,9 @@ internal data class RemoteAdbStepReceipt(
     val packageName: String? = null,
     val treeSha256: String? = null,
     val screenshotBase64: String? = null,
+    val screenshotMimeType: String? = null,
+    val screenshotWidth: Int? = null,
+    val screenshotHeight: Int? = null,
     val uiTree: List<RemoteAdbUiNode>? = null,
     val failureCode: String? = null
 )
@@ -141,7 +146,8 @@ internal class RemoteAdbBatchExecutor(
                             current = observed
                             RemoteAdbStepReceipt(index, "screenshot", "completed",
                                 observed.packageName, observed.treeSha256,
-                                Base64.getEncoder().encodeToString(png), observed.nodes)
+                                Base64.getEncoder().encodeToString(png), "image/jpeg",
+                                observed.screenWidth, observed.screenHeight, observed.nodes)
                         }
                         is RemoteAdbStep.Tap -> {
                             val before = requireFreshSnapshot(step.expectedTreeSha256)
@@ -232,7 +238,8 @@ internal class RemoteAdbBatchExecutor(
     }
 
     private fun validateSnapshot(snapshot: RemoteAdbUiSnapshot) {
-        require(snapshot.packageName.length in 1..255 && HASH_PATTERN.matches(snapshot.treeSha256)) {
+        require(snapshot.packageName.length in 1..255 && HASH_PATTERN.matches(snapshot.treeSha256) &&
+            snapshot.screenWidth in 1..8192 && snapshot.screenHeight in 1..8192) {
             "remote_adb_snapshot_invalid"
         }
         require(snapshot.nodes.size <= MAX_UI_NODES && snapshot.visibleText.size <= MAX_UI_NODES) {
@@ -250,7 +257,7 @@ internal class RemoteAdbBatchExecutor(
                 "remote_adb_editable_text_must_be_redacted"
             }
         }
-        require(snapshot.visibleText.all { it.length <= 256 }) { "remote_adb_visible_text_invalid" }
+        require(snapshot.visibleText.all { it.length <= 96 }) { "remote_adb_visible_text_invalid" }
     }
 
     private fun validateBatch(steps: List<RemoteAdbStep>) {
@@ -309,8 +316,8 @@ internal class RemoteAdbBatchExecutor(
         const val MAX_STEPS = 12
         const val MAX_TEXT_CHARS = 20_000
         const val MAX_BATCH_TEXT_CHARS = 24_000
-        const val MAX_SCREENSHOT_BYTES = 32 * 1024
-        const val MAX_UI_NODES = 300
+        const val MAX_SCREENSHOT_BYTES = 20 * 1024
+        const val MAX_UI_NODES = 80
         const val STEP_TIMEOUT_MS = 10_000L
         val HASH_PATTERN = Regex("^[0-9a-f]{64}$")
         val FAILURE_CODE_PATTERN = Regex("^[a-z][a-z0-9_]{1,63}$")
