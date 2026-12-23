@@ -1,0 +1,92 @@
+package ai.friday.assistant.remoteadb
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class RemoteAdbTlsPinPolicyTest {
+    private class MemoryPinStore : RemoteAdbCertificatePinStore {
+        private val pins = mutableMapOf<String, String>()
+        override fun getFingerprint(deviceId: String): String? = pins[deviceId]
+        override fun putFingerprintIfAbsent(deviceId: String, fingerprint: String): Boolean {
+            if (pins.containsKey(deviceId)) return false
+            pins[deviceId] = fingerprint
+            return true
+        }
+        override fun removeFingerprint(deviceId: String): Boolean = pins.remove(deviceId) != null
+    }
+
+    @Test fun unpinnedPeerIsRejectedOutsideExplicitPairing() {
+        val policy = RemoteAdbTlsPinPolicy(MemoryPinStore())
+        assertFalse(policy.verifyPinnedPeer("galaxy-tab-a7", byteArrayOf(1, 2, 3)))
+    }
+
+    @Test fun ownerApprovedPairingPinsOnlyAfterSuccessfulPakeCompletion() {
+        val store = MemoryPinStore()
+        val policy = RemoteAdbTlsPinPolicy(store)
+        val attempt = policy.beginPairing("galaxy-tab-a7", "192.168.1.42", ownerApproved = true)
+        val fingerprint = policy.observePairingPeer(attempt, "192.168.1.42", byteArrayOf(1, 2, 3))
+        assertEquals(null, store.getFingerprint("galaxy-tab-a7"))
+        assertEquals(fingerprint, policy.completePairing(attempt))
+        assertTrue(policy.verifyPinnedPeer("galaxy-tab-a7", byteArrayOf(1, 2, 3)))
+    }
+
+    @Test fun pairingRequiresExplicitOwnerApprovalAndExactHost() {
+        val policy = RemoteAdbTlsPinPolicy(MemoryPinStore())
+        assertThrows(IllegalArgumentException::class.java) {
+            policy.beginPairing("galaxy-tab-a7", "192.168.1.42", ownerApproved = false)
+        }
+        val attempt = policy.beginPairing("galaxy-tab-a7", "192.168.1.42", ownerApproved = true)
+        assertThrows(IllegalArgumentException::class.java) {
+            policy.observePairingPeer(attempt, "192.168.1.43", byteArrayOf(1))
+        }
+    }
+
+    @Test fun abortedPairingNeverPersistsCandidatePin() {
+        val store = MemoryPinStore()
+        val policy = RemoteAdbTlsPinPolicy(store)
+        val attempt = policy.beginPairing("galaxy-tab-a7", "tablet.local", ownerApproved = true)
+        policy.observePairingPeer(attempt, "tablet.local", byteArrayOf(7, 8, 9))
+        policy.abortPairing(attempt)
+        assertEquals(null, store.getFingerprint("galaxy-tab-a7"))
+        assertThrows(IllegalStateException::class.java) { policy.completePairing(attempt) }
+    }
+
+    @Test fun certificateChangeCannotSilentlyRotateExistingPin() {
+        val store = MemoryPinStore()
+        val policy = RemoteAdbTlsPinPolicy(store)
+        val first = policy.beginPairing("galaxy-tab-a7", "tablet.local", ownerApproved = true)
+        policy.observePairingPeer(first, "tablet.local", byteArrayOf(1, 2, 3))
+        val original = policy.completePairing(first)
+        assertFalse(policy.verifyPinnedPeer("galaxy-tab-a7", byteArrayOf(3, 2, 1)))
+        val second = policy.beginPairing("galaxy-tab-a7", "tablet.local", ownerApproved = true)
+        assertThrows(SecurityException::class.java) {
+            policy.observePairingPeer(second, "tablet.local", byteArrayOf(3, 2, 1))
+        }
+        assertEquals(original, store.getFingerprint("galaxy-tab-a7"))
+    }
+
+    @Test fun samePairingSessionCannotObserveTwoDifferentCertificates() {
+        val policy = RemoteAdbTlsPinPolicy(MemoryPinStore())
+        val attempt = policy.beginPairing("galaxy-tab-a7", "tablet.local", ownerApproved = true)
+        policy.observePairingPeer(attempt, "tablet.local", byteArrayOf(1))
+        assertThrows(SecurityException::class.java) {
+            policy.observePairingPeer(attempt, "tablet.local", byteArrayOf(2))
+        }
+    }
+
+    @Test fun pinRevocationRequiresOwnerApproval() {
+        val store = MemoryPinStore()
+        val policy = RemoteAdbTlsPinPolicy(store)
+        val attempt = policy.beginPairing("galaxy-tab-a7", "tablet.local", ownerApproved = true)
+        policy.observePairingPeer(attempt, "tablet.local", byteArrayOf(1))
+        policy.completePairing(attempt)
+        assertThrows(IllegalArgumentException::class.java) {
+            policy.revokePin("galaxy-tab-a7", ownerApproved = false)
+        }
+        policy.revokePin("galaxy-tab-a7", ownerApproved = true)
+        assertFalse(policy.verifyPinnedPeer("galaxy-tab-a7", byteArrayOf(1)))
+    }
+}
