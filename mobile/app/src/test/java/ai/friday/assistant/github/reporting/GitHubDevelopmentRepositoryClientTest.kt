@@ -1166,15 +1166,17 @@ class GitHubDevelopmentRepositoryClientTest {
             assertEquals(content.toByteArray(Charsets.UTF_8).size, result.bytes)
             assertEquals("https://github.com/mhw77655-hue/Friday/commit/$sha5", result.commitUrl)
             assertEquals(7, server.requestCount)
+            server.takeRequest() // absent site branch
+            repeat(2) { server.takeRequest() } // main ref and base commit
             val blobRequest = server.takeRequest()
-            repeat(2) { server.takeRequest() }
-            val blob = JSONObject(server.takeRequest().body.readUtf8())
+            assertEquals("POST", blobRequest.method)
+            val blob = JSONObject(blobRequest.body.readUtf8())
             assertEquals(content, blob.getString("content"))
             val tree = JSONObject(server.takeRequest().body.readUtf8()).getJSONArray("tree")
             assertEquals("docs/sites/cafe/index.html", tree.getJSONObject(0).getString("path"))
             val commit = JSONObject(server.takeRequest().body.readUtf8())
             assertEquals(sha1, commit.getJSONArray("parents").getString(0))
-            assertEquals("POST", blobRequest.method)
+            server.takeRequest() // create the candidate branch
         } finally {
             server.shutdown()
         }
