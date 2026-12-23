@@ -51,6 +51,8 @@ class GitHubDevelopmentRepositoryClient(
         val number: Int
     )
 
+    data class PullRequestResult(val url: String, val number: Int, val created: Boolean)
+
     data class FileEdit(
         val operation: String,
         val path: String,
@@ -236,7 +238,7 @@ class GitHubDevelopmentRepositoryClient(
 
     fun createPullRequestFromBranches(
         title: String, body: String, head: String, base: String = "main"
-    ): Pair<String, Int> {
+    ): PullRequestResult {
         validateAgentBranchName(head)
         require(base.matches(Regex("[A-Za-z0-9._/-]{1,120}")) &&
             base.split("/").none { it.isBlank() || it == "." || it == ".." } && head != base) {
@@ -244,7 +246,36 @@ class GitHubDevelopmentRepositoryClient(
         }
         require(title.isNotBlank() && title.length <= 180 && body.isNotBlank() && body.length <= 20_000)
         require(!SECRET_PATTERN.containsMatchIn(title + "\\n" + body)) { "github_pull_request_content_looks_sensitive" }
-        return findExistingPullRequest(head, base) ?: createPullRequest(title, body, head, base)
+        val existing = findExistingPullRequest(head, base)
+        if (existing != null) return PullRequestResult(existing.first, existing.second, false)
+        val created = createPullRequest(title, body, head, base)
+        return PullRequestResult(created.first, created.second, true)
+    }
+
+    fun closePullRequest(number: Int) {
+        require(number > 0)
+        val response = request(
+            apiRoot + "/pulls/" + number,
+            "PATCH",
+            JSONObject().put("state", "closed").toString()
+        )
+        response.use { result ->
+            if (result.isSuccessful) return
+            throw IOException(apiError(result.code, "close Claude-created pull request"))
+        }
+    }
+
+    fun deleteAgentBranch(branchName: String) {
+        validateAgentBranchName(branchName)
+        val response = request(
+            apiRoot + "/git/refs/heads/" + encodePath(branchName),
+            "DELETE",
+            null
+        )
+        response.use { result ->
+            if (result.code == 204 || result.code == 404) return
+            throw IOException(apiError(result.code, "delete Claude-created branch"))
+        }
     }
 
     fun commentPullRequest(number: Int, body: String): String = commentIssue(number, body)
