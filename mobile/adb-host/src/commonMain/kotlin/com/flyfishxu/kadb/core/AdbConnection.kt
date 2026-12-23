@@ -134,7 +134,9 @@ internal class AdbConnection internal constructor(
                             // AOSP host always sends STLS with the fixed protocol value A_STLS_VERSION.
                             // https://android.googlesource.com/platform/packages/modules/adb/+/1cf2f017d312f73b3dc53bda85ef2610e35a80e9/adb.cpp#318
                             writer.writeStls(AdbProtocol.A_STLS_VERSION)
-                            val sslContext = SslUtils.getSslContext(hostKeySet)
+                            val peerVerifier = options.peerCertificateVerifier
+                                ?: throw SecurityException("adb_peer_certificate_verifier_required")
+                            val sslContext = SslUtils.getSslContext(hostKeySet, peerVerifier)
                             val engine = SslUtils.newClientEngine(sslContext, host, port)
                             val tlsChannel = TlsNioChannel(channel, engine)
                             try {
