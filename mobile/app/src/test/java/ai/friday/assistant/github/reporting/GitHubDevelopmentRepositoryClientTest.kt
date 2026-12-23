@@ -1111,35 +1111,34 @@ class GitHubDevelopmentRepositoryClientTest {
         }
     }
 
-    @Test fun `Claude candidate publisher accepts service source and workflow edits only with explicit grant`() {
+    @Test fun `Claude candidate publisher appends new root and workflow changes to an existing branch`() {
         val server = MockWebServer()
-        server.enqueue(MockResponse().setResponseCode(404).setBody("""{"message":"Not Found"}"""))
-        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"object":{"sha":"$sha1"}}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"object":{"sha":"$sha3"}}"""))
         server.enqueue(MockResponse().setResponseCode(200).setBody("""{"tree":{"sha":"$sha2"}}"""))
-        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha3"}"""))
         server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha4"}"""))
         server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha1"}"""))
-        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"ref":"refs/heads/friday/candidate/claude-task-0001"}"""))
-        server.enqueue(MockResponse().setResponseCode(201).setBody(
-            """{"html_url":"https://github.com/mhw77655-hue/Friday/pull/234","number":234}"""
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha5"}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"ref":"refs/heads/friday/candidate/claude-task-0001"}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setBody(
+            """[{"html_url":"https://github.com/mhw77655-hue/Friday/pull/234","number":234}]"""
         ))
         server.start()
         try {
             val apiRoot = server.url("/repos/mhw77655-hue/Friday").toString().trimEnd('/')
             val client = GitHubDevelopmentRepositoryClient(token, OkHttpClient(), apiRoot)
-            val failure = runCatching {
-                client.publishCandidate(
-                    taskId = "claude-task-0002", title = "Claude proposal", body = "Review",
-                    changes = mapOf(".github/workflows/build.yml" to "name: changed")
-                )
-            }.exceptionOrNull()
-            assertTrue(failure is IllegalArgumentException)
             val result = client.publishCandidate(
                 taskId = "claude-task-0001", title = "Claude proposal", body = "Review",
-                changes = mapOf("services/friday-live-control-v2/src/server.js" to "const safe = true;")
+                changes = mapOf(
+                    "README.md" to "new root content",
+                    ".github/workflows/build.yml" to "name: changed"
+                )
             )
+            assertEquals(sha5, result.commitSha)
             assertEquals(234, result.number)
-            assertEquals(8, server.requestCount)
+            assertEquals(7, server.requestCount)
+            val requests = (0 until 7).map { server.takeRequest() }
+            assertEquals(listOf("GET", "GET", "POST", "POST", "POST", "PATCH", "GET"), requests.map { it.method })
+            assertTrue(requests[5].body.readUtf8().contains(sha5))
         } finally {
             server.shutdown()
         }
