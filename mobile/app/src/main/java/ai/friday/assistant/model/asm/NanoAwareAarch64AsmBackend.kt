@@ -48,7 +48,7 @@ internal fun modelWorkingSetEstimate(
     // Raw GGUF stays anonymous. Only OfflineModelLibrary's verified ASMBIN
     // profile may carry a file-backed subset into Nano admission.
     fileBackedWeightBytes = profile.fileBackedWeightBytes,
-    nativeArtifactVerified = profile.nativeArtifactVerified,
+    nativeArtifactProof = profile.nativeArtifactProof,
     contextBytesPerToken = profile.contextBytesPerToken
 )
 
