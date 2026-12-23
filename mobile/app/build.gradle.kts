@@ -116,6 +116,10 @@ plugins {
     }
 
     packaging {
+        resources {
+            // Duplicate OSGi container metadata from cryptographic dependencies is unused on Android.
+            excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
+        }
         jniLibs {
             pickFirsts += "**/libonnxruntime.so"
             if (fridayKeepNativeDebugSymbols) {

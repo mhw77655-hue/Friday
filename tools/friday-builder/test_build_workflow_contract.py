@@ -18,19 +18,17 @@ class BuildWorkflowContractTests(unittest.TestCase):
         ids = self.job_ids()
         self.assertEqual(
             ids,
-            ["cancel-stale-runs", "prepare-omniroute-android", "debug-apk", "jvm-unit-tests", "jvm-test-results", "android-emulator", "full-source-audit", "mainline-release-gate", "report-failure", "verified-debug-apk"],
+            ["cancel-stale-runs", "debug-apk", "jvm-unit-tests", "jvm-test-results", "android-emulator", "full-source-audit", "mainline-release-gate", "report-failure", "verified-debug-apk"],
         )
         self.assertEqual(len(ids), len(set(ids)))
 
-    def test_embedded_node_runtime_packages_android_shared_cxx_for_each_abi(self):
-        prepare = (ROOT / "scripts" / "prepare_omniroute_android.sh").read_text(encoding="utf-8")
-        self.assertIn('SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager', self.workflow)
-        self.assertIn('"$SDKMANAGER" --install "ndk;27.3.13750724"', self.workflow)
-        self.assertIn('NDK_ROOT="${ANDROID_NDK_HOME:-${ANDROID_HOME:-}/ndk/27.3.13750724}"', prepare)
-        self.assertIn('NDK_TRIPLE="aarch64-linux-android"', prepare)
-        self.assertIn('NDK_TRIPLE="x86_64-linux-android"', prepare)
-        self.assertIn('libc++_shared.so', prepare)
-        self.assertIn('test -s "$ROOT/mobile/app/src/main/jniLibs/$ABI/libc++_shared.so"', prepare)
+    def test_removed_embedded_node_runtime_is_not_a_build_or_package_dependency(self):
+        self.assertNotIn("prepare-omniroute-android", self.job_ids())
+        self.assertFalse((ROOT / "scripts" / "prepare_omniroute_android.sh").exists())
+        self.assertFalse((ROOT / "mobile" / "app" / "src" / "main" / "cpp" / "omniroute_node_jni.cpp").exists())
+        self.assertFalse((ROOT / "mobile" / "app" / "src" / "main" / "java" / "ai" / "friday" / "assistant" / "runtime" / "OmniRouteNodeRuntime.kt").exists())
+        self.assertNotIn("OMNIROUTE_NODE", self.workflow)
+        self.assertNotIn("prepare-omniroute-android", self.workflow)
 
     def test_jvm_unit_tests_are_sharded_and_each_shard_must_execute_tests(self):
         self.assertIn("shard: [0, 1, 2, 3, 4, 5]", self.workflow)
