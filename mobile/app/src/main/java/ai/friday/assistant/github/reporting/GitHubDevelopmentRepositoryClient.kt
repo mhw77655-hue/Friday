@@ -60,6 +60,140 @@ class GitHubDevelopmentRepositoryClient(
         val newPath: String = ""
     )
 
+    fun copyFileToCandidate(
+        taskId: String,
+        title: String,
+        body: String,
+        sourceRepository: String,
+        sourceRef: String,
+        sourcePath: String,
+        destinationPath: String,
+        baseBranch: String = "main",
+        allowWorkflowChanges: Boolean = false
+    ): CandidatePullRequest {
+        require(sourceRepository.matches(Regex("[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}"))) {
+            "github_source_repository_invalid"
+        }
+        validatePath(sourcePath)
+        require(!isSensitiveRepositoryPath(sourcePath)) { "github_source_path_sensitive" }
+        val source = GitHubDevelopmentRepositoryClient(
+            token, http, repositoryFullName = sourceRepository
+        )
+        val bytes = source.getFileBytes(sourcePath, sourceRef)
+            ?: throw IOException("GitHub source file was not found: " + sourcePath)
+        require(bytes.isNotEmpty() && bytes.size <= MAX_FILE_BYTES) {
+            "github_copy_source_exceeds_one_mib"
+        }
+        return publishCandidateBinaryFiles(
+            taskId, title, body, mapOf(destinationPath to bytes), baseBranch, allowWorkflowChanges
+        )
+    }
+
+    fun savePublicUrlToCandidate(
+        taskId: String,
+        title: String,
+        body: String,
+        url: String,
+        destinationPath: String,
+        baseBranch: String = "main",
+        allowWorkflowChanges: Boolean = false
+    ): CandidatePullRequest {
+        validatePath(destinationPath)
+        require(!isSensitiveRepositoryPath(destinationPath)) { "github_destination_path_sensitive" }
+        val bytes = downloadPublicHttpsFile(url)
+        return publishCandidateBinaryFiles(
+            taskId, title, body, mapOf(destinationPath to bytes), baseBranch, allowWorkflowChanges
+        )
+    }
+
+    private fun getFileBytes(path: String, ref: String): ByteArray? {
+        validatePath(path)
+        val response = request(apiRoot + "/contents/" + encodePath(path) + "?ref=" + encode(ref), "GET", null)
+        response.use {
+            if (it.code == 404) return null
+            if (!it.isSuccessful) throw IOException(apiError(it.code, "read copy source"))
+            val json = JSONObject(it.body?.string().orEmpty())
+            require(json.optString("encoding") == "base64") { "github_source_encoding_unsupported" }
+            val bytes = runCatching {
+                Base64.getDecoder().decode(json.optString("content").replace("\\n", "").replace("\\r", ""))
+            }.getOrElse { throw IOException("GitHub source file could not be decoded.") }
+            require(bytes.size <= MAX_FILE_BYTES) { "github_copy_source_exceeds_one_mib" }
+            return bytes
+        }
+    }
+
+    private fun downloadPublicHttpsFile(value: String): ByteArray {
+        val initial = runCatching { java.net.URI(value) }.getOrElse {
+            throw IllegalArgumentException("github_download_url_invalid")
+        }
+        require(initial.scheme.equals("https", ignoreCase = true) &&
+            !initial.host.isNullOrBlank() && initial.userInfo == null &&
+            initial.rawQuery == null && initial.rawFragment == null && initial.port in setOf(-1, 443)) {
+            "github_download_url_must_be_public_https_without_credentials_or_query"
+        }
+        val client = http.newBuilder().followRedirects(false).followSslRedirects(false).build()
+        var current = initial
+        repeat(4) { attempt ->
+            requirePublicHost(current.host)
+            val request = Request.Builder().url(current.toString()).get()
+                .header("User-Agent", "Friday-Android-Development").build()
+            val response = client.newCall(request).execute()
+            response.use {
+                if (it.code in 300..399) {
+                    require(attempt < 3) { "github_download_redirect_limit" }
+                    val location = it.header("Location") ?: throw IOException("github_download_redirect_missing_location")
+                    current = current.resolve(location)
+                        ?: throw IOException("github_download_redirect_invalid")
+                    require(current.scheme.equals("https", ignoreCase = true) &&
+                        current.userInfo == null && current.rawQuery == null &&
+                        current.rawFragment == null && current.port in setOf(-1, 443)) {
+                        "github_download_redirect_not_public_https"
+                    }
+                    return@repeat
+                }
+                if (!it.isSuccessful) throw IOException("github_download_http_" + it.code)
+                val body = it.body ?: throw IOException("github_download_body_missing")
+                require(body.contentLength() in -1L..MAX_FILE_BYTES.toLong()) {
+                    "github_download_exceeds_one_mib"
+                }
+                val output = java.io.ByteArrayOutputStream()
+                body.byteStream().use { input ->
+                    val buffer = ByteArray(16 * 1024)
+                    var total = 0
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        require(total <= MAX_FILE_BYTES) { "github_download_exceeds_one_mib" }
+                        output.write(buffer, 0, count)
+                    }
+                }
+                val bytes = output.toByteArray()
+                require(bytes.isNotEmpty()) { "github_download_empty" }
+                return bytes
+            }
+        }
+        throw IOException("github_download_redirect_limit")
+    }
+
+    private fun requirePublicHost(host: String) {
+        require(host.isNotBlank() && !host.equals("localhost", true) &&
+            !host.endsWith(".localhost", true) && !host.endsWith(".local", true)) {
+            "github_download_private_host_blocked"
+        }
+        val addresses = runCatching { java.net.InetAddress.getAllByName(host) }
+            .getOrElse { throw IOException("github_download_dns_failed") }
+        require(addresses.isNotEmpty() && addresses.all { address ->
+            val raw = address.address
+            !address.isAnyLocalAddress && !address.isLoopbackAddress &&
+                !address.isLinkLocalAddress && !address.isSiteLocalAddress &&
+                !address.isMulticastAddress &&
+                !(raw.size == 16 && (raw[0].toInt() and 0xfe) == 0xfc) &&
+                !(raw.size == 4 && (raw[0].toInt() and 0xff) == 100 &&
+                    (raw[1].toInt() and 0xff) in 64..127)
+        }) { "github_download_private_host_blocked" }
+    }
+
     fun createBranch(branchName: String, baseRef: String = "main"): String {
         validateAgentBranchName(branchName)
         require(baseRef.matches(Regex("[A-Za-z0-9._/-]{1,120}")) &&
