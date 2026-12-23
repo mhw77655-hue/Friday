@@ -42,13 +42,24 @@ data class GgufRuntimeMemoryProfile(
      * Direct bytes remain in the total so accounting can subtract only the verified
      * file-backed subset; auxiliary vectors and KV cache remain resident.
      */
-    fun withVerifiedNativeAsmbin(): GgufRuntimeMemoryProfile {
+    internal fun withVerifiedNativeAsmbin(
+        artifact: VerifiedNativeModelArtifact
+    ): GgufRuntimeMemoryProfile {
+        val pinned = OfflineModelCatalog.resident
         require(!nativeArtifactVerified && fileBackedWeightBytes == 0L)
-        require(directWeightBytes > 0L && convertedWeightBytes == 0L) {
+        require(artifact.assetId == pinned.id &&
+            artifact.sha256.equals(pinned.nativeArtifactSha256, ignoreCase = true) &&
+            artifact.bytes == pinned.nativeArtifactBytes &&
+            artifact.sourceSha256.equals(pinned.sha256, ignoreCase = true) &&
+            artifact.file.isFile && artifact.file.length() == artifact.bytes) {
+            "The native artifact token does not match Friday's pinned Qwen3 ASMBIN."
+        }
+        require(directWeightBytes > 0L && convertedWeightBytes == 0L &&
+            artifact.mappedWeightBytes == directWeightBytes) {
             "Only the pinned direct Q8_0 matrix profile is eligible for ASMBIN file-backed accounting."
         }
         return copy(
-            fileBackedWeightBytes = directWeightBytes,
+            fileBackedWeightBytes = artifact.mappedWeightBytes,
             nativeArtifactVerified = true
         )
     }
