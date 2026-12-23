@@ -171,7 +171,6 @@ export const CLAUDE_GITHUB_OPERATIONS = new Set([
   "claude.github.read_commit", "claude.github.inventory",
   "claude.github.issues.list", "claude.github.issues.read",
   "claude.github.pulls.list", "claude.github.pulls.read", "claude.github.actions.runs",
-  "claude.github.share.list",
   "claude.github.actions.jobs", "claude.github.actions.logs",
   "claude.github.share.list", "claude.github.share.commit", "claude.github.candidate.create"
 ]);
@@ -195,7 +194,7 @@ export const CLAUDE_MCP_READ_ONLY_OPERATIONS = new Set([
   "claude.github.read_commit", "claude.github.inventory",
   "claude.github.issues.list", "claude.github.issues.read",
   "claude.github.pulls.list", "claude.github.pulls.read", "claude.github.actions.runs",
-  "claude.github.actions.jobs", "claude.github.actions.logs"
+  "claude.github.actions.jobs", "claude.github.actions.logs", "claude.github.share.list"
 ]);
 
 const CLAUDE_FRIDAY_ARGUMENT_CONTRACTS = Object.freeze(Object.fromEntries(
@@ -767,7 +766,7 @@ function validateClaudeGitHubArguments(operation, args, argumentKeys) {
               !["replace", "append", "create", "rename", "delete"].includes(edit.operation) ||
               !safeRepositoryPath(edit.path) ||
               (edit.path.startsWith(".github/workflows/") && args.allow_workflow_changes !== true) ||
-              /(?:keystore|secret|credential|signing|\\.env(?:\\.|$)|\\.jks$|\\.p12$|\\.pem$|\\.key$|\\.p8$)/i.test(edit.path)) {
+              isSensitiveGitHubPath(edit.path)) {
             throw new Error("engineering_command_arguments_invalid");
           }
           for (const key of ["find", "replacement", "content", "new_path"]) {
@@ -779,7 +778,7 @@ function validateClaudeGitHubArguments(operation, args, argumentKeys) {
           if (edit.operation === "rename" &&
               (!safeRepositoryPath(edit.new_path) ||
                (edit.new_path.startsWith(".github/workflows/") && args.allow_workflow_changes !== true) ||
-               /(?:keystore|secret|credential|signing|\\.env(?:\\.|$)|\\.jks$|\\.p12$|\\.pem$|\\.key$|\\.p8$)/i.test(edit.new_path))) {
+               isSensitiveGitHubPath(edit.new_path))) {
             throw new Error("engineering_command_arguments_invalid");
           }
         }
@@ -794,7 +793,7 @@ function validateClaudeGitHubArguments(operation, args, argumentKeys) {
         for (const [path, source] of entries) {
           if (!safeRepositoryPath(path) ||
               (path.startsWith(".github/workflows/") && args.allow_workflow_changes !== true) ||
-              /(?:keystore|secret|credential|signing|\\.env(?:\\.|$)|\\.jks$|\\.p12$|\\.pem$|\\.key$|\\.p8$)/i.test(path) ||
+              isSensitiveGitHubPath(path) ||
               typeof source !== "string" || Buffer.byteLength(source, "utf8") > 1024 * 1024) {
             throw new Error("engineering_command_arguments_invalid");
           }
@@ -807,6 +806,14 @@ function validateClaudeGitHubArguments(operation, args, argumentKeys) {
     default:
       throw new Error("engineering_operation_not_allowlisted");
   }
+}
+
+function isSensitiveGitHubPath(path) {
+  const normalized = String(path).toLowerCase();
+  const segments = normalized.split("/");
+  return segments.some(segment => segment.startsWith(".env")) ||
+    ["keystore", "secret", "credential", "signing"].some(part => normalized.includes(part)) ||
+    [".jks", ".p12", ".pem", ".key", ".p8"].some(suffix => normalized.endsWith(suffix));
 }
 
 function quoteEngineeringJsonString(value) {
