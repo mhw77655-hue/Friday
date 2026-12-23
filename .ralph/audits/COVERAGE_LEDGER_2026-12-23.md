@@ -38,6 +38,13 @@ Done means verified integration and behaviour in the shipped app, with source/CI
 - PR #523 — open draft. Explicitly do not merge while memory accounting under-counts.
 - PR #550 — instrumentation thread failure was observed in a prior run; exact latest head and current status not re-audited here.
 
+## Latest checkpoint — 2026-12-23 05:55 UTC
+
+- PR #542 exact-head workflow run `51259947982`: all six JVM shards passed; embedded runtime preparation passed; source inventory, debug APK and disposable phone-twin instrumentation remained in progress at this checkpoint. The real-model converter golden result is not yet available.
+- PR #553 service test run `51260445885` passed on exact head `1545138d4d57ac799fa7494be8696cde84e33320`. A subsequent Android workflow run `51260479281` was still in progress; the PR then received additional owner-priority plan/asset updates and requires a new exact-head run.
+- PR #553 now records owner priority in section 52 of the canonical delivery plan and APK-bundled copy; those two files were written with identical blob hash `6726afcb6ea0e8dab013a5895768ce082740253a` on the candidate branch. This is not merged to main.
+- PR #553 also updates the Claude business skill: the local Friday ledger is canonical when connected; up to ten individually researched prospects/day; complete Arabic-first site and marketing package; no bulk spam or fixed price assumption. Not yet merged or phone-verified.
+
 ## Coverage summary
 
 ### Found and examined
