@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 import unittest
 
 
@@ -10,13 +11,13 @@ class ZeroCloudBuilderPolicyTest(unittest.TestCase):
     def test_github_builder_workflow_cannot_call_external_inference(self):
         source = BUILDER_WORKFLOW.read_text(encoding="utf-8")
         agent = re.search(
-            r"(?ms)^  agent:\\n(.*?)(?=^  [a-zA-Z0-9_-]+:\\n|\\Z)",
+            r"(?ms)^  agent:\n(.*?)(?=^  [a-zA-Z0-9_-]+:\n|\Z)",
             source,
         )
         self.assertIsNotNone(agent, "the legacy hosted-agent job must remain present as a disabled policy tombstone")
         self.assertRegex(
             agent.group(1),
-            r"(?m)^    if:\\s*\\$\\{\\{\\s*false\\s*\\}\\}\\s*$",
+            r"(?m)^    if:\s*\$\{\{\s*false\s*\}\}\s*$",
             "the cloud coding-agent job must remain hard-disabled under the on-device-only policy",
         )
         for forbidden in (

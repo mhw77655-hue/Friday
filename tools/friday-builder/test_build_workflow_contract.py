@@ -30,6 +30,18 @@ class BuildWorkflowContractTests(unittest.TestCase):
         self.assertNotIn("OMNIROUTE_NODE", self.workflow)
         self.assertNotIn("prepare-omniroute-android", self.workflow)
 
+
+    def test_http_test_fixtures_do_not_pull_legacy_kotlin_jdk_shims(self):
+        app_gradle = (ROOT / "mobile" / "app" / "build.gradle.kts").read_text(encoding="utf-8")
+        self.assertGreaterEqual(
+            app_gradle.count('exclude(group = "org.jetbrains.kotlin", module = "kotlin-stdlib-jdk7")'),
+            3,
+        )
+        self.assertGreaterEqual(
+            app_gradle.count('exclude(group = "org.jetbrains.kotlin", module = "kotlin-stdlib-jdk8")'),
+            3,
+        )
+
     def test_jvm_unit_tests_are_sharded_and_each_shard_must_execute_tests(self):
         self.assertIn("shard: [0, 1, 2, 3, 4, 5]", self.workflow)
         self.assertIn("run_jvm_test_shard.py", self.workflow)
