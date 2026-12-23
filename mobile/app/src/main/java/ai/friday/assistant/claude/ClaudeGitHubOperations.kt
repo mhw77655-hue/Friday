@@ -221,7 +221,6 @@ internal object ClaudeGitHubOperations {
                         args.optString("title"), args.optString("body"),
                         args.optString("head"), args.optString("base", "main")
                     )
-                    store.recordClaudeCreatedPullRequest(pr.second)
                     JSONObject().put("created", true).put("url", pr.first).put("number", pr.second)
                 }
                 "claude.github.pulls.comment" -> {
