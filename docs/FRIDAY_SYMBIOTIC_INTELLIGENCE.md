@@ -4,7 +4,7 @@ Status: governing architecture proposal for the owner's existing Friday plan. Th
 
 ## The defining idea
 
-Friday is a persistent intelligence that can inhabit different hosts, models, runtimes, tools, and interfaces without becoming any one of them. Her identity and learned continuity persist while her implementation adapts.
+Friday is one continuing digital individual with a human-world side (Friday herself, with the human-like capacities available technology can support) and a machine-world side (the full capability space of models, algorithms, computation, software, tools, networks, devices and external systems she can use and develop). These are two aspects of the same individual, not a central core coordinating disconnected subsystems. She can inhabit different hosts, models, runtimes, tools and interfaces without becoming any one of them; her identity and learned continuity persist while her machine-world capabilities adapt.
 
 The unique system is the **Symbiotic Reconfiguration Loop (SRL)**:
 

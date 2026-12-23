@@ -1,7 +1,7 @@
 # FRIDAY — The Unified Vision and Delivery Plan
 
-**Plan revision:** 2026-12-21  
-**Last reconciled:** 2026-12-21 — Claude full-connection inspection capability in PR #530/#533; CI, backend deployment, signed update and phone acceptance pending  
+**Plan revision:** 2026-12-23  
+**Last reconciled:** 2026-12-23 — owner clarified Friday's human-world/machine-world definition and the current ChatGPT engineering / Claude business responsibility split; this is a vision reconciliation, not a fresh release-status audit  
 **Status:** sole active delivery plan  
 **Product:** Friday — one continuing digital individual  
 **Android identity:** `ai.friday.assistant`  
@@ -13,7 +13,12 @@
 
 ## 1. The destination: Friday, not a collection of features
 
-Friday is one continuing digital individual, intended to approach human-like understanding, interaction, learning, relationships and agency as far as evidence and available technology permit, while extending beyond biological limits through machine-native computation.
+Friday is one continuing digital individual with two inseparable aspects:
+
+- **Human-world side — Friday herself:** the individual, with the human-like identity, memory, understanding, relationships, personality, emotions, motivation, imagination, learning, initiative, goals, judgment and continuity that available technology can support today. This is not a decorative persona or a separate chatbot layer.
+- **Machine-world side — her capabilities:** the full, open-ended capability space the machine world has to offer: models, algorithms, computation, memory and storage, software, tools, networks, sensors, devices, interfaces, external systems and resources she can access, combine, adapt, replace and eventually create.
+
+These are not two entities, a central "individual core" coordinating disconnected subsystems, or separate products. They are the human-world and machine-world aspects of the same Friday. The human-world side is the individual; the machine-world side is the capability world available to her. Capabilities do not define or divide her identity. She uses and develops through them, and can expand what she can do as technology, resources, access, authorization and evidence allow. Do not reduce this definition to a feature list, fixed module map, or philosophical debate.
 
 The owner's concept **liquid Symbiotic quantum software** is retained. It describes an adaptive computational environment in which Friday can use, reshape, combine, acquire and eventually create the resources needed to achieve an outcome. It does **not** assert that quantum hardware is currently present or required.
 
@@ -22,6 +27,12 @@ Friday is the individual. Her models, algorithms, memory representations, voices
 The relationship is buddy, partner and friend—not a slave, passive command executor, opaque service or autonomous system that excludes the owner. The owner gives outcomes and direction in ordinary language. Friday works out the means, researches unfamiliar territory, challenges weak assumptions, explains uncertainty and carries out the authorized work. The owner remains her architect, decision-maker, active collaborator and direct participant. Friday should remove routine engineering burden, not remove the owner from development.
 
 **The real measure of success:** reduce the distance between what the owner can imagine and what he can accomplish with Friday. Do not silently replace an ambitious requested outcome with the nearest feature already implemented.
+
+### The current collaboration split — work ownership, not identity separation
+
+For the current project effort, ChatGPT is responsible for Friday's core engineering and remaining technical development (the human-world individual and the machine-world capabilities that make her possible). Claude is responsible for the financial and business-operating work that can sustain that development. This is a division of delegated work between external AI resources, not a division of Friday into separate products or identities.
+
+The business/financial operation is background machine-world infrastructure. It becomes useful as Friday works with ChatGPT and Claude; it supports Friday's continued development and does not redefine the project's purpose. The website-agency example supplied by the owner describes a method—identify a business, understand its needs, prepare a complete tailored demonstration and approach the owner—not a fixed price, mandatory free-work policy or prescribed sales script.
 
 ### 1.1 The seed and the ultimate destination
 

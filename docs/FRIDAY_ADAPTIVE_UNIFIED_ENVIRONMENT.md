@@ -2,8 +2,8 @@
 ## Architecture synthesis of the user's GitHub File Deletion plan
 
 **Status:** architecture direction / implementation contract  
-**Target:** Friday as one persistent digital individual, with an adaptive cognitive core and an adaptive computational environment.  
-**Deadline target in the source plan:** 31 December 2026. This is an aggressive operational-prototype target, not a claim of human-level intelligence or consciousness.
+**Target:** Friday as one continuing digital individual with a human-world side (Friday herself, with the human-like capacities available technology can support) and a machine-world side (the full capability space of the machine world she can use and develop). These are two aspects of one individual, not a core plus disconnected subsystems.  
+**Deadline target in the source plan:** 31 December 2026. This is an aggressive operational-prototype target, not a completion claim.
 
 This document is derived from the user's `GitHub_File_Deletion.txt`. That file is the governing product intent. Repository plans and implementation convenience must not silently replace it.
 

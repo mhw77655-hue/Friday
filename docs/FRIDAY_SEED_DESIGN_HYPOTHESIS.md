@@ -1,12 +1,12 @@
 # FRIDAY SEED — design hypothesis and first build experiment
 
-Status: PROPOSAL / HYPOTHESIS. This document is not a claim that artificial consciousness has been achieved and it does not define FRIDAY's final architecture.
+Status: PROPOSAL / HYPOTHESIS. This document is a revisable engineering experiment subordinate to the owner's definition of Friday; it does not define her final architecture.
 
 Authority: Venon's latest explicit direction outranks this document, the older VISION.md, the build plan, PRDs, existing code and all external AI recommendations. This is a working design hypothesis that must change when evidence or Venon's clarification requires it.
 
 ## The target, stated without implementation drift
 
-FRIDAY is the persistent individual being developed. She is not a language model, app screen, avatar, voice profile, cloud account, scheduler, cognitive module collection or a device.
+FRIDAY is the persistent individual being developed. Her human-world side is Friday herself, with the human-like capacities current technology can support; her machine-world side is the full capability space the machine world can offer and she can use or develop. These are two aspects of one individual, not a central core coordinating disconnected subsystems. She is not a language model, app screen, avatar, voice profile, cloud account, scheduler, cognitive module collection or a device.
 
 Her first seed must be able to:
 - start and continue operating inside the Android app without a language model, network, cloud account, Termux, or external cognitive service;
@@ -19,7 +19,7 @@ Her first seed must be able to:
 - accept optional capability resources (language models, specialist models, external compute, tools) without treating them as identity or mandatory organs;
 - continue existing and behaving coherently when any optional resource disappears.
 
-This is a functional engineering target. It is not proof of subjective consciousness.
+Evaluate this target against the owner's human-world/machine-world definition and Friday's real production behavior; do not substitute a philosophical debate for engineering.
 
 ## Non-negotiable distinction: seed versus capability resources
 

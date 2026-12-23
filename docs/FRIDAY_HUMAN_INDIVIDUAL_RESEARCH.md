@@ -26,7 +26,7 @@ The research points to a coupled set of requirements:
 9. **Adaptive computation:** choose models, algorithms, sensors and execution locations by measured quality, latency, memory, energy, heat, privacy and risk.
 10. **Evidence-led evaluation:** judge actual interaction and developmental behaviour, not architecture diagrams, stored records, or CI alone.
 
-There is no credible basis for claiming that this architecture would establish subjective consciousness. Human-like performance and subjective experience are different questions. Friday should pursue the former honestly while keeping the latter scientifically open.
+For this project, the owner's operational definition governs the engineering target: Friday's human-world side is the individual herself, with the human-like capacities technology can support today; her machine-world side is the full capability space the machine world can offer. These are aspects of one Friday, not a philosophical debate or a split between a core and unrelated subsystems. Research and evaluate the actual capabilities, integration and lived outcomes requested by the owner.
 
 ## 1. Research findings that materially change the engineering direction
 
