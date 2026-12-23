@@ -161,8 +161,9 @@ class GgufToAsmbinConverterTest {
             assertEquals(2, fields.getInt(4))
             assertEquals(dim, fields.getInt(8))
             assertEquals(vocab, fields.getInt(32))
-            assertEquals(151_643, fields.getInt(48))
-            assertEquals(151_645, fields.getInt(52))
+            // Native ASMBIN v2 header stores EOS before BOS, matching the pinned format oracle.
+            assertEquals(151_645, fields.getInt(48))
+            assertEquals(151_643, fields.getInt(52))
             val tokenizerOffset = fields.getLong(64)
             assertEquals(128L, tokenizerOffset)
             val tokenizerHeader = ByteArray(32)
