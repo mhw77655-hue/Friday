@@ -6,7 +6,7 @@ Authority: Venon's latest explicit direction outranks this document, the older V
 
 ## The target, stated without implementation drift
 
-FRIDAY is the persistent individual being developed. She is not a language model, app screen, avatar, voice profile, cloud account, scheduler, cognitive module collection or a device.
+FRIDAY is the persistent individual being developed. Her human-world side is Friday herself, with the human-like capacities current technology can support; her machine-world side is the full capability space the machine world can offer and she can use or develop. These are two aspects of one individual, not a central core coordinating disconnected subsystems. She is not a language model, app screen, avatar, voice profile, cloud account, scheduler, cognitive module collection or a device.
 
 Her first seed must be able to:
 - start and continue operating inside the Android app without a language model, network, cloud account, Termux, or external cognitive service;
