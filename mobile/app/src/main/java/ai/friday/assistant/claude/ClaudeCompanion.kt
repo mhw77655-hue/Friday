@@ -59,6 +59,22 @@ internal class ClaudeCompanionStore(context: Context) {
     }
     fun isGitHubRepositoryApproved(repository: String): Boolean =
         repository in approvedGitHubRepositories()
+    fun recordClaudeCreatedCandidate(branch: String, pullRequestNumber: Int) {
+        require(branch.startsWith("friday/candidate/") && pullRequestNumber > 0)
+        val branches = preferences.getStringSet("github_claude_created_branches", emptySet())?.toMutableSet() ?: mutableSetOf()
+        val pulls = preferences.getStringSet("github_claude_created_pulls", emptySet())?.toMutableSet() ?: mutableSetOf()
+        branches += branch
+        pulls += pullRequestNumber.toString()
+        check(preferences.edit()
+            .putStringSet("github_claude_created_branches", branches)
+            .putStringSet("github_claude_created_pulls", pulls)
+            .commit()) { "github_candidate_provenance_persist_failed" }
+    }
+    fun isClaudeCreatedBranch(branch: String): Boolean =
+        branch in (preferences.getStringSet("github_claude_created_branches", emptySet()) ?: emptySet())
+    fun isClaudeCreatedPullRequest(number: Int): Boolean =
+        number > 0 && number.toString() in
+            (preferences.getStringSet("github_claude_created_pulls", emptySet()) ?: emptySet())
     fun isFridayMemoryReadEnabled() = prefs.getBoolean("friday_memory_read", false)
     fun setFridayMemoryReadEnabled(value: Boolean) { check(prefs.edit().putBoolean("friday_memory_read", value).commit()) }
     fun isFridayMemoryWriteEnabled() = prefs.getBoolean("friday_memory_write", false)
