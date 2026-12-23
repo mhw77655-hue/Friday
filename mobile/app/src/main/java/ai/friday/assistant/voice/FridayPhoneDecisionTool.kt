@@ -22,6 +22,15 @@ class FridayPhoneDecisionTool {
         utterance: String,
         command: PhoneControlCommand
     ): Result {
+        val directlyParsedCommand = PhoneCommandInterpreter.parse(utterance)
+        if (directlyParsedCommand != command) {
+            return Result(
+                Verdict.CONFIRM,
+                Source.FRIDAY_LOCAL_POLICY,
+                1.0,
+                "The proposed action does not match a direct, unambiguous command in the original utterance. Explicit confirmation is required."
+            )
+        }
         val risk = PhoneCommandInterpreter.risk(command)
         val requiresConfirmation = PhoneCommandInterpreter.requiresExplicitConfirmation(command)
         return if (!requiresConfirmation && risk == "low") {

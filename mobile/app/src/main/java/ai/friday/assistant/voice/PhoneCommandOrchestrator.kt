@@ -148,7 +148,7 @@ class PhoneCommandOrchestrator(
         }
         val decisionStartedAt = System.nanoTime()
         val decision = try {
-            tool.judge(command = command)
+            tool.judge(utterance = utterance, command = command)
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
         } catch (_: Exception) {
