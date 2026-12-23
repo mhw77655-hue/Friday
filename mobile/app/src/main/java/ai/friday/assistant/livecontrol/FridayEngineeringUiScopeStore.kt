@@ -5,6 +5,19 @@ internal class FridayEngineeringUiScopeStore(context: Context) {
     private val appContext = context.applicationContext
     private val preferences = appContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
 
+    init {
+        if (!preferences.getBoolean(KEY_INITIALIZED, false)) {
+            @Suppress("DEPRECATION")
+            val installedDefaults = DEFAULT_APPROVED_PACKAGES.filter { packageName ->
+                runCatching { appContext.packageManager.getApplicationInfo(packageName, 0) }.isSuccess
+            }.toSet()
+            check(preferences.edit()
+                .putStringSet(KEY_APPROVED, installedDefaults)
+                .putBoolean(KEY_INITIALIZED, true)
+                .commit()) { "ui_default_package_approval_persist_failed" }
+        }
+    }
+
     fun approvedPackages(): Set<String> =
         (preferences.getStringSet(KEY_APPROVED, emptySet()) ?: emptySet()) + appContext.packageName
 
@@ -32,6 +45,12 @@ internal class FridayEngineeringUiScopeStore(context: Context) {
     companion object {
         private const val PREFERENCES = "friday_engineering_ui_scope"
         private const val KEY_APPROVED = "approved_packages"
+        private const val KEY_INITIALIZED = "defaults_initialized"
+        private val DEFAULT_APPROVED_PACKAGES = setOf(
+            "com.android.chrome",
+            "com.google.android.apps.nbu.files",
+            "com.google.android.documentsui"
+        )
         private val PACKAGE_NAME = Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$")
     }
 }
