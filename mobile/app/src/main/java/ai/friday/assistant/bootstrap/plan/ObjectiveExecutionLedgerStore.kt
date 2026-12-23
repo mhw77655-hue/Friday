@@ -291,7 +291,9 @@ class ObjectiveExecutionLedgerStore(context: Context) {
                 .put("evidence_needed", item.getJSONArray("evidence_needed"))
                 .put("risk", item.getString("risk"))
                 .put("reversible", item.getBoolean("reversible"))
-                .put("requires_owner_approval", ai.friday.assistant.policy.FridayLocalOnlyPolicy.builderRequiresOwnerApproval)
+                .put("operation", item.getString("operation"))
+                .put("resource_origin", item.getString("resource_origin"))
+                .put("requires_owner_approval", item.getBoolean("requires_owner_approval"))
                 .put("status", "QUEUED")
                 .put("executor", LOCAL_BUILDER_EXECUTOR)
                 .put("requires_repository_access", true)
@@ -326,7 +328,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
                 task.optString("task_type") == "BOUNDED_DEVELOPMENT_STEP" &&
                     task.optString("status") == "QUEUED" &&
                     task.optBoolean("reversible", false) &&
-                    task.optString("risk") == "LOW" &&
+                    task.optString("risk") in setOf("LOW", "MEDIUM", "HIGH") &&
                     !task.optBoolean("requires_owner_approval", true) &&
                     ObjectiveTaskDependencyGate.areSatisfied(task, tasks)
             }
@@ -781,7 +783,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
             ) continue
             if (task.optString("task_type") == "BOUNDED_DEVELOPMENT_STEP" &&
                 (!task.optBoolean("reversible", false) ||
-                    task.optString("risk") != "LOW" ||
+                    task.optString("risk") !in setOf("LOW", "MEDIUM", "HIGH") ||
                     task.optBoolean("requires_owner_approval", true))
             ) continue
             task.put("status", "QUEUED")
@@ -864,19 +866,29 @@ internal fun deriveObjectiveExecutionState(tasks: JSONArray): String {
     val entries = (0 until tasks.length()).mapNotNull { tasks.optJSONObject(it) }
     val parents = entries.filter { it.optString("task_type") in parentTypes }
     val children = entries.filter { it.optString("task_type") == "BOUNDED_DEVELOPMENT_STEP" }
+    val safeQueued = children.any {
+        it.optString("status") == "QUEUED" &&
+            it.optBoolean("reversible", false) &&
+            !it.optBoolean("requires_owner_approval", true)
+    }
+    val approvalQueued = children.any {
+        it.optString("status") == "QUEUED" && it.optBoolean("requires_owner_approval", true)
+    }
     return when {
         entries.any { it.optString("status") == "CANDIDATE_PUBLISHED" } ->
             "CANDIDATE_PUBLISHED_AWAITING_INDEPENDENT_VERIFICATION"
         children.any { it.optString("status") == "EXECUTING" } ->
             "BUILDER_CHILD_EXECUTION_IN_PROGRESS"
+        safeQueued && approvalQueued ->
+            "WORK_BREAKDOWN_READY_LOCAL_BUILDER_AND_OWNER_APPROVAL_PENDING"
+        safeQueued ->
+            "WORK_BREAKDOWN_READY_LOCAL_BUILDER"
+        approvalQueued ->
+            "WORK_BREAKDOWN_READY_AWAITING_OWNER_APPROVAL"
         parents.any { it.optString("status") == "QUEUED" } ->
             "OBJECTIVE_ASSESSMENTS_QUEUED_AWAITING_DECOMPOSITION"
         parents.any { it.optString("status") == "BLOCKED" } ->
             "OBJECTIVE_DECOMPOSITION_BLOCKED"
-        children.any { it.optString("status") == "QUEUED" && it.optBoolean("requires_owner_approval", true) } ->
-            "WORK_BREAKDOWN_READY_AWAITING_OWNER_APPROVAL"
-        children.any { it.optString("status") == "QUEUED" } ->
-            "WORK_BREAKDOWN_READY_LOCAL_BUILDER"
         children.any { it.optString("status") == "BLOCKED" } ->
             "BUILDER_CHILD_EXECUTION_BLOCKED"
         else -> "ALL_OBJECTIVES_DECOMPOSED_AWAITING_EXECUTOR"

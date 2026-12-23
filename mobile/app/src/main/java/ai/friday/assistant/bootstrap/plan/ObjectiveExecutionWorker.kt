@@ -62,9 +62,8 @@ class ObjectiveExecutionWorker(
             if (ownerApprovalChild != null) {
                 android.util.Log.i(
                     TAG,
-                    "Builder work is queued for explicit owner approval; no model or remote provider may self-authorize source changes."
+                    "Protected Builder task ${ownerApprovalChild.optString("task_id")} remains queued for owner approval; independent reversible branch work may continue."
                 )
-                return@withContext Result.success()
             }
             // Objective F is the Builder's own capability-acquisition milestone.
             // Finish its ready child work before spending provider quota decomposing

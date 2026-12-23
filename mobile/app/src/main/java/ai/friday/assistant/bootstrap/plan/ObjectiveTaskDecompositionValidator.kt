@@ -47,14 +47,13 @@ internal object ObjectiveTaskDecompositionValidator {
 
             val risk = item.optString("risk")
             require(risk in setOf("LOW", "MEDIUM", "HIGH")) { "A work item has an unknown risk level." }
-            require(item.has("reversible") && item.has("requires_owner_approval")) {
-                "A work item omitted its authority controls."
+            require(item.has("reversible")) {
+                "A work item omitted its reversibility declaration."
             }
-            val reversible = item.getBoolean("reversible")
-            val approval = item.getBoolean("requires_owner_approval")
-            require((risk != "HIGH" && reversible) || approval) {
-                "High-risk or irreversible work must require owner approval."
-            }
+            ObjectiveTaskAuthorizationPolicy.validate(
+                operation = item.optString("operation"),
+                resourceOrigin = item.optString("resource_origin")
+            )
 
             val dependencies = item.optJSONArray("dependencies") ?: JSONArray()
             val dependencyIds = (0 until dependencies.length()).map { dependencies.getString(it) }

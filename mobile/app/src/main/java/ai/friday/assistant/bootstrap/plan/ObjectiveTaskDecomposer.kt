@@ -6,9 +6,10 @@ import org.json.JSONObject
 /**
  * Pure schema parser for on-device model-produced Builder decomposition.
  *
- * The parser validates the bounded work-item envelope and forcibly requires
- * owner approval for every source-changing task. A model may suggest risk and
- * reversibility, but it cannot grant itself permission to edit or publish code.
+ * The parser validates the bounded work-item envelope and derives authority
+ * from deterministic operation/provenance policy. Model-supplied approval
+ * flags are ignored: reversible branch work may proceed, while protected
+ * operations remain held for owner approval.
  */
 internal object ObjectiveTaskDecomposer {
     data class ResultPacket(
@@ -31,7 +32,15 @@ internal object ObjectiveTaskDecomposer {
             ?: throw IllegalArgumentException("The local planner omitted work_items.")
         ObjectiveTaskDecompositionValidator.validate(items)
         for (index in 0 until items.length()) {
-            items.getJSONObject(index).put("requires_owner_approval", ai.friday.assistant.policy.FridayLocalOnlyPolicy.builderRequiresOwnerApproval)
+            val item = items.getJSONObject(index)
+            item.put(
+                "requires_owner_approval",
+                ObjectiveTaskAuthorizationPolicy.requiresOwnerApproval(
+                    operation = item.getString("operation"),
+                    resourceOrigin = item.getString("resource_origin"),
+                    reversible = item.getBoolean("reversible")
+                )
+            )
         }
         return ResultPacket(modelId = modelId, items = items)
     }

@@ -83,17 +83,21 @@ class LocalOnlyAppRuntimePolicyTest(unittest.TestCase):
             self.assertNotIn(forbidden, worker)
 
         ledger = self.read("mobile/app/src/main/java/ai/friday/assistant/bootstrap/plan/ObjectiveExecutionLedgerStore.kt")
-        self.assertIn("FridayLocalOnlyPolicy.builderRequiresOwnerApproval", ledger)
         self.assertIn("nextOwnerApprovalTask()", ledger)
         self.assertIn("WORK_BREAKDOWN_READY_AWAITING_OWNER_APPROVAL", ledger)
+        self.assertIn("WORK_BREAKDOWN_READY_LOCAL_BUILDER_AND_OWNER_APPROVAL_PENDING", ledger)
+        self.assertNotIn("FridayLocalOnlyPolicy.builderRequiresOwnerApproval", ledger)
 
         decomposer = self.read("mobile/app/src/main/java/ai/friday/assistant/bootstrap/plan/ObjectiveTaskDecomposer.kt")
         self.assertIn("parseModelResponse", decomposer)
-        self.assertIn("FridayLocalOnlyPolicy.builderRequiresOwnerApproval", decomposer)
+        self.assertIn("ObjectiveTaskAuthorizationPolicy.requiresOwnerApproval", decomposer)
+        self.assertNotIn("FridayLocalOnlyPolicy.builderRequiresOwnerApproval", decomposer)
         self.assertNotIn("OmniRoute", decomposer)
 
-        policy = self.read("mobile/app/src/main/java/ai/friday/assistant/policy/FridayLocalOnlyPolicy.kt")
-        self.assertIn("const val builderRequiresOwnerApproval: Boolean = true", policy)
+        authorization = self.read("mobile/app/src/main/java/ai/friday/assistant/bootstrap/plan/ObjectiveTaskAuthorizationPolicy.kt")
+        for protected in ("MERGE_MAIN", "INSTALL_BUILD", "SPEND_MONEY", "CHANGE_SECRETS", "UNKNOWN"):
+            self.assertIn(f'"{protected}"', authorization)
+        self.assertIn('resourceOrigin != "FRIDAY_CREATED"', authorization)
 
         retired_workers = (
             "mobile/app/src/main/java/ai/friday/assistant/bootstrap/plan/BuilderCloudTaskWorker.kt",

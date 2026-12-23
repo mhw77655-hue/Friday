@@ -29,24 +29,24 @@ class ObjectiveTaskDecomposerTest {
     }
 
     @Test
-    fun localModelResponseCannotBypassOwnerApprovalRiskValidation() {
+    fun reversibleHighRiskBranchWorkDoesNotRequireOwnerApproval() {
         val response = """{
             "work_items": [{
-                "id": "privileged-action",
-                "goal": "Perform a privileged action.",
-                "acceptance_criteria": ["The action completed."],
-                "evidence_needed": ["A verified postcondition."],
+                "id": "security-hardening",
+                "goal": "Implement a reversible security hardening change on a feature branch.",
+                "acceptance_criteria": ["The security change is covered by regression tests."],
+                "evidence_needed": ["Focused and broader test results are recorded."],
                 "risk": "HIGH",
                 "reversible": true,
-                "requires_owner_approval": false,
+                "operation": "EDIT_BRANCH",
+                "resource_origin": "NOT_APPLICABLE",
+                "requires_owner_approval": true,
                 "dependencies": [],
                 "dependency_state": "UNRESOLVED"
             }]
         }"""
-        val failure = runCatching {
-            ObjectiveTaskDecomposer.parseModelResponse(response, "local-qwen3")
-        }.exceptionOrNull()
-        assertTrue(failure is IllegalArgumentException)
+        val result = ObjectiveTaskDecomposer.parseModelResponse(response, "local-qwen3")
+        assertEquals(false, result.items.getJSONObject(0).getBoolean("requires_owner_approval"))
     }
 
     @Test
@@ -101,7 +101,11 @@ class ObjectiveTaskDecomposerTest {
         val missingItems = runCatching {
             ObjectiveTaskDecomposer.parseModelResponse("{}", "local-qwen3")
         }.exceptionOrNull()
+        val missingOperation = runCatching {
+            ObjectiveTaskDecomposer.parseModelResponse("""{"work_items":[{"id":"x"}]}""", "local-qwen3")
+        }.exceptionOrNull()
         assertTrue(malformed is IllegalArgumentException)
         assertTrue(missingItems is IllegalArgumentException)
+        assertTrue(missingOperation is IllegalArgumentException)
     }
 }

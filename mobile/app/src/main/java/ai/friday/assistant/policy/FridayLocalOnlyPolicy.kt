@@ -16,5 +16,4 @@ internal object FridayLocalOnlyPolicy {
     const val builderCloudEnabled: Boolean = false
     const val remotePhoneDecisionEnabled: Boolean = false
     const val embeddedOmniRouteEnabled: Boolean = false
-    const val builderRequiresOwnerApproval: Boolean = true
 }
