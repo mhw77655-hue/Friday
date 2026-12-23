@@ -1145,4 +1145,77 @@ class GitHubDevelopmentRepositoryClientTest {
         }
     }
 
+
+    @Test fun `site content creates exact html on isolated branch`() {
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setResponseCode(404).setBody("""{"message":"Not Found"}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"object":{"sha":"$sha1"}}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"tree":{"sha":"$sha2"}}"""))
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha3"}"""))
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha4"}"""))
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha5"}"""))
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"ref":"refs/heads/friday/candidate/site-cafe"}"""))
+        server.start()
+        try {
+            val content = "<!doctype html>\n<html><body> Café &amp; Co </body></html>\n"
+            val apiRoot = server.url("/repos/mhw77655-hue/Friday").toString().trimEnd('/')
+            val result = GitHubDevelopmentRepositoryClient(token, OkHttpClient(), apiRoot)
+                .publishSiteContent("cafe", content)
+            assertEquals("friday/candidate/site-cafe", result.branch)
+            assertEquals("docs/sites/cafe/index.html", result.path)
+            assertEquals(content.toByteArray(Charsets.UTF_8).size, result.bytes)
+            assertEquals("https://github.com/mhw77655-hue/Friday/commit/$sha5", result.commitUrl)
+            assertEquals(7, server.requestCount)
+            val blobRequest = server.takeRequest()
+            repeat(2) { server.takeRequest() }
+            val blob = JSONObject(server.takeRequest().body.readUtf8())
+            assertEquals(content, blob.getString("content"))
+            val tree = JSONObject(server.takeRequest().body.readUtf8()).getJSONArray("tree")
+            assertEquals("docs/sites/cafe/index.html", tree.getJSONObject(0).getString("path"))
+            val commit = JSONObject(server.takeRequest().body.readUtf8())
+            assertEquals(sha1, commit.getJSONArray("parents").getString(0))
+            assertEquals("POST", blobRequest.method)
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test fun `site content advances existing branch without force`() {
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"object":{"sha":"$sha1"}}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"tree":{"sha":"$sha2"}}"""))
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha3"}"""))
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha4"}"""))
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha5"}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"ref":"refs/heads/friday/candidate/site-cafe"}"""))
+        server.start()
+        try {
+            val apiRoot = server.url("/repos/mhw77655-hue/Friday").toString().trimEnd('/')
+            GitHubDevelopmentRepositoryClient(token, OkHttpClient(), apiRoot)
+                .publishSiteContent("cafe", "<h1>Updated</h1>")
+            assertEquals(6, server.requestCount)
+            repeat(5) { server.takeRequest() }
+            val update = server.takeRequest()
+            assertEquals("PATCH", update.method)
+            assertTrue(update.path!!.contains("/git/refs/heads/friday/candidate/site-cafe"))
+            assertFalse(JSONObject(update.body.readUtf8()).getBoolean("force"))
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test fun `site content rejects invalid names secrets and over 500 kib before network`() {
+        val server = MockWebServer()
+        server.start()
+        try {
+            val apiRoot = server.url("/repos/mhw77655-hue/Friday").toString().trimEnd('/')
+            val client = GitHubDevelopmentRepositoryClient(token, OkHttpClient(), apiRoot)
+            assertTrue(runCatching { client.publishSiteContent("Bad_Name", "<p>safe</p>") }.isFailure)
+            assertTrue(runCatching { client.publishSiteContent("safe", "<p>password=supersecret123</p>") }.isFailure)
+            assertTrue(runCatching { client.publishSiteContent("safe", "x".repeat(500 * 1024 + 1)) }.isFailure)
+            assertEquals(0, server.requestCount)
+        } finally {
+            server.shutdown()
+        }
+    }
 }
