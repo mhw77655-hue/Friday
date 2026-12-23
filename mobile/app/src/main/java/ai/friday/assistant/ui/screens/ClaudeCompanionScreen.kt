@@ -42,6 +42,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.documentfile.provider.DocumentFile
 import ai.friday.assistant.claude.ClaudeCompanionStore
+import ai.friday.assistant.claude.PendingGitHubMerge
 import ai.friday.assistant.claude.ClaudeSkillLibrary
 import ai.friday.assistant.claude.ClaudeSkillBundleLibrary
 import ai.friday.assistant.github.reporting.GitHubCredentialStore
@@ -71,6 +72,8 @@ fun ClaudeCompanionScreen() {
     var githubReadEnabled by remember { mutableStateOf(store.isGitHubReadEnabled()) }
     var githubWriteEnabled by remember { mutableStateOf(store.isGitHubWriteEnabled()) }
     var githubWorkflowWriteEnabled by remember { mutableStateOf(store.isGitHubWorkflowWriteEnabled()) }
+    var pendingGitHubMerges by remember { mutableStateOf(store.pendingGitHubMerges()) }
+    var mergeApprovalBusy by remember { mutableStateOf(false) }
     var memoryReadEnabled by remember { mutableStateOf(store.isFridayMemoryReadEnabled()) }
     var memoryWriteEnabled by remember { mutableStateOf(store.isFridayMemoryWriteEnabled()) }
     var fridayUiEnabled by remember { mutableStateOf(store.isFridayUiEnabled()) }
@@ -496,6 +499,77 @@ fun ClaudeCompanionScreen() {
                     style = FridayType.Label,
                     color = FridayColors.TextSecondary
                 )
+            }
+        }
+
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("GITHUB MERGE APPROVALS", style = FridayType.Technical, color = FridayColors.CoreIdle)
+                Text(
+                    "Claude can prepare merge requests, but it cannot merge. A merge happens only after you tap Approve & merge here; Friday re-checks the PR head SHA and target branch before sending the merge.",
+                    style = FridayType.Label,
+                    color = FridayColors.TextSecondary
+                )
+                if (pendingGitHubMerges.isEmpty()) {
+                    Text("No pending merge requests.", style = FridayType.Body, color = FridayColors.TextSecondary)
+                } else {
+                    pendingGitHubMerges.forEach { pending ->
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("PR #${pending.number} • ${pending.repository}", style = FridayType.Label)
+                            Text(pending.title, style = FridayType.Body)
+                            Text("Target: ${pending.baseBranch} • Expected head: ${pending.headSha.take(12)}…", style = FridayType.Technical, color = FridayColors.TextSecondary)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(
+                                    onClick = {
+                                        mergeApprovalBusy = true
+                                        scope.launch {
+                                            val result = runCatching {
+                                                withContext(Dispatchers.IO) {
+                                                    require(store.isGitHubRepositoryApproved(pending.repository)) {
+                                                        "Repository approval was revoked."
+                                                    }
+                                                    val token = GitHubCredentialStore(context).read()
+                                                        ?: throw IllegalStateException("GitHub credential is unavailable.")
+                                                    val client = GitHubDevelopmentRepositoryClient(
+                                                        token, repositoryFullName = pending.repository
+                                                    )
+                                                    val current = client.getPullRequestMergeContext(pending.number)
+                                                    if (current.headSha != pending.headSha ||
+                                                        current.baseBranch != pending.baseBranch ||
+                                                        current.state != "open" || current.merged) {
+                                                        store.removePendingGitHubMerge(pending.repository, pending.number)
+                                                        throw IllegalStateException("PR changed after the request. Ask Claude to request a fresh approval.")
+                                                    }
+                                                    require(current.mergeable != false) { "GitHub reports merge conflicts or a blocked merge." }
+                                                    client.mergePullRequest(pending.number, pending.headSha)
+                                                    store.removePendingGitHubMerge(pending.repository, pending.number)
+                                                }
+                                            }
+                                            pendingGitHubMerges = store.pendingGitHubMerges()
+                                            githubVerificationMessage = result.fold(
+                                                onSuccess = { "Merged PR #${pending.number} with your approval." },
+                                                onFailure = { it.message ?: "Merge failed; no success was assumed." }
+                                            )
+                                            mergeApprovalBusy = false
+                                        }
+                                    },
+                                    enabled = !mergeApprovalBusy && githubCredentialConfigured,
+                                ) { Text("Approve & merge") }
+                                TextButton(
+                                    onClick = {
+                                        store.removePendingGitHubMerge(pending.repository, pending.number)
+                                        pendingGitHubMerges = store.pendingGitHubMerges()
+                                        githubVerificationMessage = "Merge request rejected."
+                                    },
+                                    enabled = !mergeApprovalBusy
+                                ) { Text("Reject") }
+                            }
+                        }
+                    }
+                }
+                if (githubVerificationMessage.isNotBlank()) {
+                    Text(githubVerificationMessage, style = FridayType.Label, color = FridayColors.TextSecondary)
+                }
             }
         }
 
