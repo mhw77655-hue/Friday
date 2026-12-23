@@ -399,6 +399,50 @@ class NanoSymbioticPolicyTest {
     }
 
     @Test
+    fun `mmap admission does not charge legacy reserve or worker allowance`() {
+        val host = HostResourceState(
+            availableMemoryMb = 2_170,
+            cpuLoadPercent = 20.0,
+            thermalLevel = 0,
+            batteryPercent = 80,
+            isCharging = false,
+            availableStorageMb = 8192,
+            totalMemoryMb = 7_397,
+            memoryThresholdMb = 452
+        )
+        val admission = policy.admitMmapModel(host, requestedContextTokens = 2048)
+        assertTrue(admission.allowed)
+        assertEquals(1024, admission.contextTokens)
+        assertEquals(0L, admission.requiredMemoryMb)
+        assertFalse(admission.reason.contains("1536"))
+        assertFalse(admission.reason.contains("512 MiB"))
+    }
+
+    @Test
+    fun `mmap admission still refuses Android LOW_MEMORY and severe pressure`() {
+        val lowMemory = policy.admitMmapModel(
+            HostResourceState(
+                availableMemoryMb = 4096, cpuLoadPercent = 10.0, thermalLevel = 0,
+                batteryPercent = 90, isCharging = true, availableStorageMb = 8192,
+                lowMemory = true
+            ),
+            requestedContextTokens = 2048
+        )
+        assertFalse(lowMemory.allowed)
+        assertTrue(lowMemory.reason.contains("LOW_MEMORY"))
+
+        val severePressure = policy.admitMmapModel(
+            HostResourceState(
+                availableMemoryMb = 4096, cpuLoadPercent = 10.0, thermalLevel = 0,
+                batteryPercent = 90, isCharging = true, availableStorageMb = 8192,
+                systemMemoryPressureLevel = 2
+            ),
+            requestedContextTokens = 2048
+        )
+        assertFalse(severePressure.allowed)
+    }
+
+    @Test
     fun `incomplete GGUF memory profile fails closed instead of guessing`() {
         val host = HostResourceState(
             availableMemoryMb = 1800,
