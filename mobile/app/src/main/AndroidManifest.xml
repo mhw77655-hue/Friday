@@ -91,6 +91,11 @@
         </activity>
 
         <activity
+            android:name=".business.BusinessSitePreviewActivity"
+            android:exported="false"
+            android:label="Website preview" />
+
+        <activity
             android:name=".update.FridayPackageInstallStatusActivity"
             android:exported="false"
             android:excludeFromRecents="true"
