@@ -45,10 +45,10 @@ internal fun modelWorkingSetEstimate(
     convertedWeightBytes = profile.convertedWeightBytes,
     auxiliaryBytes = profile.auxiliaryBytes,
     complete = profile.hasCompleteEstimate,
-    // No GGUF matrix is currently proven to be in native engine layout.
-    // The inspector therefore reports zero file-backed bytes until the
-    // install-time converter and SHA-256 verified artifact path are shipped.
+    // Raw GGUF stays anonymous. Only OfflineModelLibrary's verified ASMBIN
+    // profile may carry a file-backed subset into Nano admission.
     fileBackedWeightBytes = profile.fileBackedWeightBytes,
+    nativeArtifactVerified = profile.nativeArtifactVerified,
     contextBytesPerToken = profile.contextBytesPerToken
 )
 
@@ -169,15 +169,27 @@ class NanoAwareAarch64AsmBackend(
             }
         } else for (candidateId in candidateIds) {
             val asset = OfflineModelCatalog.all.firstOrNull { it.id == candidateId } ?: continue
-            val canonicalFile = modelLibrary.installedFile(asset)
+            val sourceFile = modelLibrary.installedFile(asset)
             val configuredFile = config.modelPath?.let(::File)
-            val file = configuredFile ?: canonicalFile
-            if (file.canonicalFile != canonicalFile.canonicalFile) continue
+            val nativeFile = modelLibrary.nativeArtifactFile(asset)
+            if (configuredFile != null &&
+                configuredFile.canonicalFile != sourceFile.canonicalFile &&
+                configuredFile.canonicalFile != nativeFile.canonicalFile) continue
             if (!modelLibrary.isVerifiedInstalled(asset)) continue
-            // Catalog presets must use the same parsed tensor working-set estimate
-            // as imported GGUFs. File size alone misses worker-side Q8_0 conversion.
+            // The native artifact is created and digest-verified before any
+            // file-backed bytes can be credited to the memory admission profile.
+            val convertedFile = try {
+                modelLibrary.ensureNativeArtifact(asset)
+            } catch (error: Exception) {
+                lastReason = error.message ?: "Pinned native ASMBIN conversion failed."
+                continue
+            }
+            if (!modelLibrary.isVerifiedNativeArtifact(asset)) {
+                lastReason = "Pinned native ASMBIN verification marker is missing."
+                continue
+            }
             val inspection = try {
-                GgufInspector.inspect(file)
+                GgufInspector.inspect(sourceFile)
             } catch (error: Exception) {
                 lastReason = error.message ?: "Pinned catalog GGUF structure is invalid."
                 continue
@@ -190,16 +202,22 @@ class NanoAwareAarch64AsmBackend(
                 lastReason = incompatibility
                 continue
             }
+            val nativeProfile = try {
+                inspection.runtimeMemoryProfile.withVerifiedNativeAsmbin()
+            } catch (error: Exception) {
+                lastReason = error.message ?: "Pinned native memory profile is not eligible for file-backed accounting."
+                continue
+            }
             val workingSet = modelWorkingSetEstimate(
-                fileBytes = file.length(),
-                profile = inspection.runtimeMemoryProfile
+                fileBytes = sourceFile.length(),
+                profile = nativeProfile
             )
             val gate = controller.admitModel(workingSet, requestedContext)
             if (!gate.allowed) {
                 lastReason = gate.reason
                 continue
             }
-            selectedFile = file
+            selectedFile = convertedFile
             selectedId = asset.id
             admission = gate
             selectedWorkingSet = workingSet
