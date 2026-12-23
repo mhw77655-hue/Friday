@@ -172,7 +172,8 @@ export const CLAUDE_GITHUB_OPERATIONS = new Set([
   "claude.github.issues.list", "claude.github.issues.read",
   "claude.github.issues.create", "claude.github.issues.comment",
   "claude.github.pulls.list", "claude.github.pulls.read", "claude.github.pulls.create",
-  "claude.github.pulls.comment", "claude.github.pulls.close", "claude.github.actions.runs", "claude.github.actions.rerun",
+  "claude.github.pulls.comment", "claude.github.pulls.close", "claude.github.pulls.merge.request",
+  "claude.github.actions.runs", "claude.github.actions.rerun",
   "claude.github.actions.dispatch_build", "claude.github.actions.jobs", "claude.github.actions.logs",
   "claude.github.branches.create", "claude.github.branches.delete", "claude.github.share.list", "claude.github.share.commit",
   "claude.github.candidate.copy_file", "claude.github.candidate.save_url",
@@ -258,6 +259,10 @@ const CLAUDE_GITHUB_ARGUMENT_CONTRACTS = Object.freeze({
   "claude.github.branches.delete": Object.freeze({
     required: Object.freeze(["branch"]), optional: Object.freeze(["repository"]),
     limits: Object.freeze({ repository: 202, branch: 120 })
+  }),
+  "claude.github.pulls.merge.request": Object.freeze({
+    required: Object.freeze(["number"]), optional: Object.freeze(["repository"]),
+    limits: Object.freeze({ repository: 202, number: 2000000 })
   }),
   "claude.github.pulls.close": Object.freeze({
     required: Object.freeze(["number"]), optional: Object.freeze(["repository"]),
@@ -759,6 +764,9 @@ function validateClaudeGitHubArguments(operation, args, argumentKeys) {
           args.branch.split("/").some(part => !part || part === "." || part === "..")) {
         throw new Error("engineering_command_arguments_invalid");
       }
+      break;
+    case "claude.github.pulls.merge.request":
+      number("number", 2000000);
       break;
     case "claude.github.pulls.close":
       number("number", 2000000);
