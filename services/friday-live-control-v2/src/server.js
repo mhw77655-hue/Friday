@@ -395,7 +395,7 @@ function requestEngineeringCommandStatus(deviceId, commandId) {
   });
 }
 
-async function executeWorkflowEngineeringCommand(deviceId, operation, commandArguments, actor = null) {
+async function executeWorkflowEngineeringCommand(deviceId, operation, commandArguments, actor = null, idempotencyKey = null) {
   const connection = connectedDevices.get(deviceId);
   if (!connection || connection.socket.readyState !== 1) {
     throw new Error("Friday disconnected before the device-intelligence workflow could run.");
@@ -405,7 +405,7 @@ async function executeWorkflowEngineeringCommand(deviceId, operation, commandArg
   const command = buildEngineeringCommand(
     operation,
     commandArguments,
-    "cloud-device-intelligence-" + randomUUID(),
+    idempotencyKey || ("cloud-device-intelligence-" + randomUUID()),
     sourceRevision,
     Date.now(),
     actor
@@ -729,7 +729,7 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
         const started = Date.now();
         try {
           const result = await executeWorkflowEngineeringCommand(
-            deviceId, step.operation, step.arguments, "CLAUDE"
+            deviceId, step.operation, step.arguments, "CLAUDE", step.idempotency_key
           );
           receipts.push({
             operation: step.operation,
