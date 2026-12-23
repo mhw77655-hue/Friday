@@ -9,6 +9,8 @@ The app therefore has two concurrent lanes:
 - **Relational/presence lane:** identity, memory, interaction, voice, environmental context and continuity.
 - **Self-development lane:** host study, architecture study, capability-gap analysis, tool experiments, validation and resource optimization.
 
+These are concurrent activity lanes, not two entities or a division of Friday into a human core and separate machine subsystems. The human-world/machine-world distinction describes two aspects of the same individual: Friday herself and the full capability environment she can use and develop.
+
 Self-development must yield immediately when voice interaction, thermal pressure, memory pressure or battery constraints require the resources.
 
 ## What is now implemented
