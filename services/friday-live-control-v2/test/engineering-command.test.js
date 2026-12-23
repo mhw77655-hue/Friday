@@ -295,6 +295,44 @@ test("Claude endpoint emits an actor-bound v5 command identity without changing 
   ), /actor_invalid/);
 });
 
+test("Claude GitHub write operations allow safe branches issues PRs and candidate builds", () => {
+  const branch = buildEngineeringCommand(
+    "claude.github.branches.create", { branch: "claude/site-redesign", base_ref: "main" },
+    "claude-github-branch-create-01", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  const issue = buildEngineeringCommand(
+    "claude.github.issues.create", { title: "Website audit", body: "Find and fix missing metadata." },
+    "claude-github-issue-create-01", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  const issueComment = buildEngineeringCommand(
+    "claude.github.issues.comment", { number: 42, body: "Audit completed." },
+    "claude-github-issue-comment-01", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  const pr = buildEngineeringCommand(
+    "claude.github.pulls.create",
+    { title: "Site update", body: "Review this candidate.", head: "claude/site-redesign", base: "main" },
+    "claude-github-pr-create-01", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  const dispatch = buildEngineeringCommand(
+    "claude.github.actions.dispatch_build", { ref: "claude/site-redesign" },
+    "claude-github-build-dispatch-01", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  const rerun = buildEngineeringCommand(
+    "claude.github.actions.rerun", { run_id: 123456789 },
+    "claude-github-rerun-01", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  assert.equal(branch.arguments.branch, "claude/site-redesign");
+  assert.equal(issue.arguments.title, "Website audit");
+  assert.equal(issueComment.arguments.number, 42);
+  assert.equal(pr.arguments.head, "claude/site-redesign");
+  assert.equal(dispatch.arguments.ref, "claude/site-redesign");
+  assert.equal(rerun.arguments.run_id, 123456789);
+  assert.throws(() => buildEngineeringCommand(
+    "claude.github.branches.create", { branch: "main", base_ref: "main" },
+    "claude-github-branch-main-01", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
+});
+
 test("Claude can launch only syntactically valid package targets through the phone-side approval gate", () => {
   const launch = buildEngineeringCommand(
     "claude.friday.ui.act",
