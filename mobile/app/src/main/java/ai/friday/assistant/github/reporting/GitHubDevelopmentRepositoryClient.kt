@@ -206,6 +206,47 @@ class GitHubDevelopmentRepositoryClient(
         return CandidatePullRequest(candidateBranch, commit, pr.first, pr.second)
     }
 
+    /** Commit owner-shared binary assets without routing their bytes through Claude. */
+    fun publishCandidateBinaryFiles(
+        taskId: String,
+        title: String,
+        body: String,
+        files: Map<String, ByteArray>,
+        baseBranch: String = "main",
+        allowWorkflowChanges: Boolean = false
+    ): CandidatePullRequest {
+        require(taskId.matches(Regex("[A-Za-z0-9._-]{3,80}"))) { "Task id is malformed." }
+        require(title.isNotBlank() && title.length <= 180 && body.isNotBlank() && body.length <= 20_000)
+        require(files.isNotEmpty() && files.size <= MAX_FILES) { "Candidate binary file count is invalid." }
+        var total = 0
+        files.forEach { (path, bytes) ->
+            validatePath(path)
+            require(allowWorkflowChanges || !path.startsWith(".github/workflows/")) {
+                "Workflow changes require the owner's explicit workflow-write grant."
+            }
+            require(!isSensitiveRepositoryPath(path)) { "This publisher cannot change signing or secret files." }
+            require(bytes.isNotEmpty() && bytes.size <= MAX_FILE_BYTES) { "Candidate binary file exceeds the 1 MiB limit: " + path }
+            total += bytes.size
+            require(total <= MAX_TOTAL_BYTES) { "Candidate exceeds the 5 MiB aggregate limit." }
+        }
+        val candidateBranch = "friday/candidate/" + taskId.lowercase()
+            .replace(Regex("[^a-z0-9._/-]"), "-")
+        val existingCommit = runCatching { getRef(candidateBranch) }.getOrNull()
+        val baseCommit = existingCommit ?: getRef(baseBranch)
+        val entries = JSONArray()
+        files.toSortedMap().forEach { (path, bytes) ->
+            entries.put(JSONObject().put("path", path).put("mode", "100644")
+                .put("type", "blob").put("sha", createBlob(bytes)))
+        }
+        val tree = createTree(getCommitTree(baseCommit), entries)
+        val commit = createCommit("Friday candidate: " + title, tree, baseCommit)
+        if (existingCommit == null) createRef(candidateBranch, commit)
+        else updateRef(candidateBranch, commit, existingCommit)
+        val pr = findExistingPullRequest(candidateBranch, baseBranch)
+            ?: createPullRequest(title, body, candidateBranch, baseBranch)
+        return CandidatePullRequest(candidateBranch, commit, pr.first, pr.second)
+    }
+
     /**
      * Apply small, reference-based edits against the current branch contents.
      * Claude sends only edit instructions and snippets; Friday fetches and
@@ -1678,6 +1719,14 @@ class GitHubDevelopmentRepositoryClient(
         return validSha(json.optString("sha"), "blob")
     }
 
+    private fun createBlob(bytes: ByteArray): String {
+        val json = postJson(
+            apiRoot + "/git/blobs",
+            JSONObject().put("content", Base64.getEncoder().encodeToString(bytes)).put("encoding", "base64")
+        )
+        return validSha(json.optString("sha"), "blob")
+    }
+
     private fun createTree(baseTree: String, entries: JSONArray): String {
         val json = postJson(
             apiRoot + "/git/trees",
@@ -1850,6 +1899,11 @@ class GitHubDevelopmentRepositoryClient(
         }
         require(totalBytes <= MAX_TOTAL_BYTES) { "Candidate exceeds the total patch size limit." }
     }
+
+    private fun isSensitiveRepositoryPath(path: String): Boolean =
+        path.split('/').any { it.startsWith(".env", ignoreCase = true) } ||
+            listOf("keystore", "secret", "credential", "signing").any { path.contains(it, ignoreCase = true) } ||
+            listOf(".jks", ".p12", ".pem", ".key", ".p8").any { path.endsWith(it, ignoreCase = true) }
 
     private fun validatePath(path: String) {
         require(path.isNotBlank() && !path.startsWith("/") &&
