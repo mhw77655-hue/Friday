@@ -29,6 +29,12 @@ std::unordered_map<jlong, std::shared_ptr<Session>> sessions;
 std::atomic<jlong> next_id{1};
 std::once_flag backend_once;
 
+void llama_android_log(enum ggml_log_level level, const char * text, void *) {
+    const int priority = level == GGML_LOG_LEVEL_ERROR ? ANDROID_LOG_ERROR :
+        level == GGML_LOG_LEVEL_WARN ? ANDROID_LOG_WARN :
+        level == GGML_LOG_LEVEL_INFO ? ANDROID_LOG_INFO : ANDROID_LOG_DEBUG;
+    __android_log_write(priority, LOG_TAG, text ? text : "");
+}
 void throw_java(JNIEnv * env, const char * type, const std::string & message) {
     jclass cls = env->FindClass(type);
     if (cls) env->ThrowNew(cls, message.c_str());
@@ -50,14 +56,14 @@ Java_ai_friday_assistant_model_nativeengine_LlamaCppNative_load(
     if (!path) { throw_java(env, "java/lang/IllegalArgumentException", "model_path_missing"); return 0; }
     const char * file = env->GetStringUTFChars(path, nullptr);
     if (!file) return 0;
-    std::call_once(backend_once, [] { llama_backend_init(); });
+    std::call_once(backend_once, [] { llama_log_set(llama_android_log, nullptr); llama_backend_init(); });
     llama_model_params mp = llama_model_default_params();
     mp.load_mode = LLAMA_LOAD_MODE_MMAP;
     mp.n_gpu_layers = 0;
     llama_model * candidate_model = llama_model_load_from_file(file, mp);
     env->ReleaseStringUTFChars(path, file);
     if (!candidate_model) {
-        throw_java(env, "java/lang/IllegalStateException", "llama.cpp b12971 could not load GGUF; inspect FridayLlamaB12971 logcat for native loader diagnostics");
+        throw_java(env, "java/lang/IllegalStateException", "llama.cpp b12971 could not load GGUF; native diagnostics were emitted to FridayLlamaB12971 logcat");
         return 0;
     }
     llama_context_params cp = llama_context_default_params();
