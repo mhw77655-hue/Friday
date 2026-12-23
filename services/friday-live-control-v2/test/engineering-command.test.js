@@ -295,6 +295,23 @@ test("Claude endpoint emits an actor-bound v5 command identity without changing 
   ), /actor_invalid/);
 });
 
+test("Claude cleanup tools accept only Claude-owned branch namespaces and PR numbers", () => {
+  const branchDelete = buildEngineeringCommand(
+    "claude.github.branches.delete", { branch: "friday/candidate/task-0001" },
+    "claude-github-branch-delete-01", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  const prClose = buildEngineeringCommand(
+    "claude.github.pulls.close", { number: 237 },
+    "claude-github-pr-close-01", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  assert.equal(branchDelete.arguments.branch, "friday/candidate/task-0001");
+  assert.equal(prClose.arguments.number, 237);
+  assert.throws(() => buildEngineeringCommand(
+    "claude.github.branches.delete", { branch: "main" },
+    "claude-github-branch-delete-main-01", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
+});
+
 test("Claude can copy approved repository files and save public HTTPS URLs by reference", () => {
   const copy = buildEngineeringCommand(
     "claude.github.candidate.copy_file",
