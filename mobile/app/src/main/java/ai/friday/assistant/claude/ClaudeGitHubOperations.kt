@@ -173,14 +173,56 @@ internal object ClaudeGitHubOperations {
                         )
                     } else {
                         val allowed = setOf(
-                            "task_id", "title", "body", "changes", "base_branch", "allow_workflow_changes"
+                            "task_id", "title", "body", "changes", "edits", "base_branch", "allow_workflow_changes"
                         )
                         require(args.keys().asSequence().all { it in allowed }) {
                             "command_argument_keys_invalid"
                         }
-                        val changesJson = args.optJSONObject("changes")
-                            ?: throw IllegalArgumentException("github_candidate_changes_required")
-                        require(changesJson.length() in 1..100) { "github_candidate_file_count_invalid" }
+                        val taskId = args.optString("task_id")
+                        val title = args.optString("title")
+                        val body = args.optString("body")
+                        val baseBranch = args.optString("base_branch", "main")
+                        val allowWorkflowChanges = args.optBoolean("allow_workflow_changes", false)
+                        require(!allowWorkflowChanges || store.isGitHubWorkflowWriteEnabled()) {
+                            "claude_workflow_edit_permission_denied"
+                        }
+                        if (args.has("edits")) {
+                            require(!args.has("changes")) { "github_candidate_choose_edits_or_changes" }
+                            val editsJson = args.optJSONArray("edits")
+                                ?: throw IllegalArgumentException("github_candidate_edits_required")
+                            require(editsJson.length() in 1..100) { "github_candidate_edit_count_invalid" }
+                            var instructionBytes = 0
+                            val edits = (0 until editsJson.length()).map { index ->
+                                val item = editsJson.optJSONObject(index)
+                                    ?: throw IllegalArgumentException("github_candidate_edit_invalid")
+                                require(item.keys().asSequence().all {
+                                    it in setOf("operation", "path", "find", "replacement", "content", "new_path")
+                                }) { "github_candidate_edit_keys_invalid" }
+                                val edit = GitHubDevelopmentRepositoryClient.FileEdit(
+                                    operation = item.optString("operation"),
+                                    path = item.optString("path"),
+                                    find = item.optString("find"),
+                                    replacement = item.optString("replacement"),
+                                    content = item.optString("content"),
+                                    newPath = item.optString("new_path")
+                                )
+                                instructionBytes += listOf(edit.path, edit.find, edit.replacement, edit.content, edit.newPath)
+                                    .sumOf { it.toByteArray(Charsets.UTF_8).size }
+                                require(instructionBytes <= MAX_EDIT_INSTRUCTION_BYTES) {
+                                    "github_candidate_edit_instructions_too_large"
+                                }
+                                edit
+                            }
+                            val result = client.publishCandidateEdits(
+                                taskId, title, body, edits, baseBranch, allowWorkflowChanges
+                            )
+                            JSONObject().put("branch", result.branch).put("commit_sha", result.commitSha)
+                                .put("pull_request_number", result.number).put("pull_request_url", result.url)
+                                .put("merged", false).put("release_published", false)
+                        } else {
+                            val changesJson = args.optJSONObject("changes")
+                                ?: throw IllegalArgumentException("github_candidate_changes_required")
+                            require(changesJson.length() in 1..100) { "github_candidate_file_count_invalid" }
                         val changes = linkedMapOf<String, String>()
                         var totalBytes = 0
                         val keys = changesJson.keys()
@@ -197,17 +239,9 @@ internal object ClaudeGitHubOperations {
                             }
                             changes[filePath] = source
                         }
-                        val allowWorkflowChanges = args.optBoolean("allow_workflow_changes", false)
-                        require(!allowWorkflowChanges || store.isGitHubWorkflowWriteEnabled()) {
-                            "claude_workflow_edit_permission_denied"
-                        }
                         val result = client.publishCandidate(
-                            taskId = args.optString("task_id"),
-                            title = args.optString("title"),
-                            body = args.optString("body"),
-                            changes = changes,
-                            baseBranch = args.optString("base_branch", "main"),
-                            allowWorkflowChanges = allowWorkflowChanges
+                            taskId = taskId, title = title, body = body, changes = changes,
+                            baseBranch = baseBranch, allowWorkflowChanges = allowWorkflowChanges
                         )
                         JSONObject()
                             .put("branch", result.branch)
@@ -216,6 +250,7 @@ internal object ClaudeGitHubOperations {
                             .put("pull_request_url", result.url)
                             .put("merged", false)
                             .put("release_published", false)
+                        }
                     }
                 }
                 else -> throw IllegalArgumentException("claude_github_operation_not_supported")
@@ -226,4 +261,5 @@ internal object ClaudeGitHubOperations {
     private const val MAX_TEXT_RESPONSE_CHARS = 48 * 1024
     private const val MAX_CANDIDATE_FILE_BYTES = 1024 * 1024
     private const val MAX_CANDIDATE_TOTAL_BYTES = 5 * 1024 * 1024
+    private const val MAX_EDIT_INSTRUCTION_BYTES = 24 * 1024
 }
