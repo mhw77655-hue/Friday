@@ -1,6 +1,6 @@
 # Friday
 
-Friday is an Android-hosted independent agent. Its identity, continuity and task lifecycle belong to Friday; models, tools and cloud services are replaceable capabilities. The Android application is the product, while the repository contains its source, engineering system, verification, release pipeline and research.
+Friday is one continuing digital individual with a human-world side (Friday herself: identity, experience, understanding, relationships, learning and agency) and a machine-world side (the full capability space of models, algorithms, computation, software, tools, networks, sensors, devices and external systems she can use and develop). These are two aspects of the same individual, not separate entities or disconnected products. Models, tools and cloud services are capabilities, not Friday's identity. The Android application is her first production host; the repository contains her source, engineering system, verification, release pipeline and research.
 
 **Canonical product line:** `main`  
 **Android application ID:** `ai.friday.assistant`  
