@@ -1111,6 +1111,43 @@ class GitHubDevelopmentRepositoryClientTest {
         }
     }
 
+    @Test fun `reference-based append fetches source in Friday and commits only the small edit instruction`() {
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setResponseCode(404).setBody("""{"message":"Not Found"}"""))
+        server.enqueue(MockResponse().setResponseCode(404).setBody("""{"message":"Not Found"}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"object":{"sha":"$sha1"}}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"tree":{"sha":"$sha2"}}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setBody(
+            """{"encoding":"base64","content":"aGVsbG8K"}"""
+        ))
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha3"}"""))
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha4"}"""))
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha5"}"""))
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"ref":"refs/heads/friday/candidate/edit-task-01"}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("[]"))
+        server.enqueue(MockResponse().setResponseCode(201).setBody(
+            """{"html_url":"https://github.com/mhw77655-hue/Friday/pull/236","number":236}"""
+        ))
+        server.start()
+        try {
+            val apiRoot = server.url("/repos/mhw77655-hue/Friday").toString().trimEnd('/')
+            val result = GitHubDevelopmentRepositoryClient(token, OkHttpClient(), apiRoot)
+                .publishCandidateEdits(
+                    "edit-task-01", "Append README", "Reference-based change.",
+                    listOf(GitHubDevelopmentRepositoryClient.FileEdit(
+                        operation = "append", path = "README.md", content = "appended"
+                    ))
+                )
+            assertEquals(236, result.number)
+            assertEquals(11, server.requestCount)
+            val requests = (0 until 11).map { server.takeRequest() }
+            assertEquals("/repos/mhw77655-hue/Friday/contents/README.md?ref=main", requests[4].path)
+            assertTrue(requests[5].body.readUtf8().contains("hello\\nappended"))
+        } finally {
+            server.shutdown()
+        }
+    }
+
     @Test fun `shared binary assets are uploaded as base64 Git blobs without text conversion`() {
         val server = MockWebServer()
         server.enqueue(MockResponse().setResponseCode(404).setBody("""{"message":"Not Found"}"""))
