@@ -144,8 +144,14 @@ class BusinessSiteArtifactStore(context: Context) {
         val target = File(exportRoot, "site-$siteId.zip")
         val staging = File(exportRoot, "site-$siteId.zip.tmp")
         val backup = File(exportRoot, "site-$siteId.zip.backup")
+        if (backup.exists() && !target.exists()) {
+            if (!backup.renameTo(target)) {
+                throw IllegalStateException("business_site_export_backup_recovery_failed")
+            }
+        } else {
+            backup.delete()
+        }
         staging.delete()
-        backup.delete()
         FileOutputStream(staging).use { raw ->
             val zip = ZipOutputStream(BufferedOutputStream(raw))
             try {
@@ -214,8 +220,14 @@ class BusinessSiteArtifactStore(context: Context) {
         target.parentFile?.mkdirs()
         val staging = File(target.parentFile, target.name + ".tmp")
         val backup = File(target.parentFile, target.name + ".backup")
+        if (backup.exists() && !target.exists()) {
+            if (!backup.renameTo(target)) {
+                throw IllegalStateException("business_site_artifact_backup_recovery_failed")
+            }
+        } else {
+            backup.delete()
+        }
         staging.delete()
-        backup.delete()
         val digest = MessageDigest.getInstance("SHA-256")
         var copied = 0L
         try {
