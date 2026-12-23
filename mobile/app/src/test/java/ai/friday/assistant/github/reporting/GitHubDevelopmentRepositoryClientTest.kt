@@ -1130,6 +1130,38 @@ class GitHubDevelopmentRepositoryClientTest {
         }
     }
 
+    @Test fun `copy file reads bytes by repository reference and commits them without Claude payload`() {
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setResponseCode(404).setBody("""{"message":"Not Found"}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"object":{"sha":"$sha1"}}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setBody(
+            """{"encoding":"base64","content":"AAECAwQ="}"""
+        ))
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha3"}"""))
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha4"}"""))
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha5"}"""))
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"ref":"refs/heads/friday/candidate/copy-task-01"}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("[]"))
+        server.enqueue(MockResponse().setResponseCode(201).setBody(
+            """{"html_url":"https://github.com/mhw77655-hue/Friday/pull/237","number":237}"""
+        ))
+        server.start()
+        try {
+            val apiRoot = server.url("/repos/mhw77655-hue/Friday").toString().trimEnd('/')
+            val result = GitHubDevelopmentRepositoryClient(token, OkHttpClient(), apiRoot)
+                .copyFileToCandidate(
+                    "copy-task-01", "Copy logo", "Copy exact bytes.",
+                    "mhw77655-hue/Friday", "main", "assets/logo.png", "sites/demo/logo.png"
+                )
+            assertEquals(237, result.number)
+            val requests = (0 until 9).map { server.takeRequest() }
+            assertEquals("/repos/mhw77655-hue/Friday/contents/assets/logo.png?ref=main", requests[2].path)
+            assertTrue(requests[3].body.readUtf8().contains("AAECAwQ="))
+        } finally {
+            server.shutdown()
+        }
+    }
+
     @Test fun `reference-based append fetches source in Friday and commits only the small edit instruction`() {
         val server = MockWebServer()
         server.enqueue(MockResponse().setResponseCode(404).setBody("""{"message":"Not Found"}"""))
