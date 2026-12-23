@@ -1,0 +1,75 @@
+# Friday Coverage Ledger — 2026-12-23
+
+Audit branch: `audit/friday-coverage-20261223`
+Repository: `mhw77655-hue/Friday`
+Observed main SHA: `542380d87a87bb94c3b53b98663d764a178475eb`
+
+This is a live, evidence-bounded ledger. It deliberately distinguishes examined items from items not yet examined. A merged PR, passing CI job, or source declaration is not physical-device acceptance.
+
+## Objective definition
+
+Friday is one continuing individual with a human-world core and a machine-world capability surface. The human-world core owns identity, continuity, memory, cognition, self-model, relationships, goals, decision-making, learning and behaviour. The machine-world provides the capabilities available through software and hardware. These are not independent products or a UI facade over disconnected systems: capabilities must be coordinated by the individual core and must influence the same continuing individual through the production execution path.
+
+Done means verified integration and behaviour in the shipped app, with source/CI evidence plus physical-phone acceptance. Source-only and emulator-only results are not device acceptance.
+
+## Current high-priority findings
+
+| ID | Finding | Evidence | Status |
+|---|---|---|---|
+| CORE-001 | Production turn assembly constructs and connects identity/experience substrate, self-model, emotion estimation, relationships, capability fabric, model manager, memory and cognitive engine. | `TurnPathAssembly.kt`, `FridayIndividual.kt`, `HumanCore.kt`, `CompanionCoreHolder.kt` inspected on main. | Examined; production behavioural depth not yet proven. |
+| BRAIN-001 | Kotlin GGUF-to-ASMBIN converter differed from pinned native reference in ASMBIN v2 EOS/BOS header order and Q8_0 row layout. | PR #542 failure run `51086980508`; native `gg_q8_rows` reference in pinned `jpr5/llm.asm`; synthetic test was corrected. | Source fixes committed on draft PR #542; exact-head golden still pending. |
+| BRAIN-002 | Candidate converter is not yet proven to be wired into the production resident-model bootstrap path. | `NanoAwareAarch64AsmBackend.kt`, `ResidentModelBootstrapWorker.kt`, `GgufRuntimeMemoryProfile` inspected. | Not accepted; file-backed memory accounting remains zero until install-time conversion and verified artifact integration. |
+| CI-001 | Android source guard used recursive search over binary assets and was then repaired with source-file filtering; shell escaping required a second correction. | PR #542 workflow logs `51251843976`, `51258390791`, `51258651011`, `51259947982`. | Current run `51259947982` still in progress at ledger creation; prior failures did not establish a production Android defect. |
+| CLAUDE-001 | Claude's bounded owner-reviewed GitHub patch workflow is merged. | PR #548 merged 2026-12-23; exact-head workflow runs `51210949288` and `51210949248` completed successfully. | CI verified; fresh Claude session and physical phone still not verified. |
+| BIZ-001 | Business Workspace exists as app-private SQLite with leads, sites, inbox, message drafts, payments, follow-ups and site-content drafts; share intake and opt-in notification capture exist. | `BusinessLedgerDatabase.kt`, `BusinessShareIntakeRepository.kt`, `BusinessNotificationCaptureStore.kt`, `BusinessFollowUpWorker.kt`, `BusinessWorkspaceScreen.kt` inspected. | Source examined; physical-device behaviour not verified. |
+| BIZ-002 | Before PR #553, Claude MCP had no Business Workspace operations; it could not operate the local business ledger. | `ClaudeCompanionOperations`, `engineering-command.js`, `FridayEngineeringCommandBridge.kt`, MCP tool registry inspected. | Candidate integration in draft PR #553; service tests passed on exact head `1545138d4d57ac799fa7494be8696cde84e33320`; Android CI still in progress. |
+| BIZ-003 | No static website artifact store, local preview, export or deployment integration was found. | Recursive main tree search for website/site-preview/static-site/HTML-preview paths; BusinessSite stores metadata URL only. | Confirmed gap; not implemented. |
+| SAFETY-001 | Payment receipt confirmation, external message sending and website publishing must remain explicit owner actions. | Existing DB uses `PENDING` and `CONFIRMED_BY_OWNER`; Workspace opens reviewable external drafts. | Preserved in PR #553 design; requires exact-head Android verification. |
+
+## Pull requests and changes examined
+
+- PR #552 — merged. Human-world / machine-world definition reconciled into 13 targeted documents. Merge commit: `542380d87a87bb94c3b53b98663d764a178475eb`.
+- PR #548 — merged. Bounded owner-reviewed Claude GitHub patch workflow. Exact-head CI passed; no physical-device verification.
+- PR #547 — merged. Local-first Business Workspace. Source inspected; no claim of phone acceptance.
+- PR #546 — merged. Complete skill-bundle persistence. Full implementation and fresh Claude session acceptance not re-audited in this pass.
+- PR #542 — open draft. Converter corrections and plan/brief parity sync committed; exact-head CI pending. Do not merge until real-model golden, Kotlin/native parity, production integration and memory accounting are proven.
+- PR #553 — open draft. Permissioned Claude Business Workspace MCP operations and skill updates. Service tests pass; Android CI pending. Do not merge until Android tests and exact-head checks pass.
+- PR #523 — open draft. Explicitly do not merge while memory accounting under-counts.
+- PR #550 — instrumentation thread failure was observed in a prior run; exact latest head and current status not re-audited here.
+
+## Coverage summary
+
+### Found and examined
+- Main branch SHA and selected PR metadata/heads.
+- PR #552 definition change and 13-document reconciliation.
+- PR #548 merge and exact-head CI result.
+- PR #542 converter, native Q8 row routine, golden/unit tests, candidate model backend and resident bootstrap code.
+- PR #542 workflow logs and exact job states through run `51259947982`.
+- Business Workspace database schema/API, UI, share intake, notification capture and follow-up scheduler.
+- Claude Companion permission store/policy/UI, MCP operation registry, server validation and Android command dispatch.
+- PR #553 service tests and exact-head Android workflow state through run `51260479281`.
+
+### Not yet examined
+- Every repository branch, issue, PR and comment exhaustively.
+- Every directory/module/package, native binary, asset, manifest, Gradle configuration and dependency/license.
+- Entire canonical delivery plan and every other plan/spec/objective file, line by line.
+- Complete objective execution ledger and every objective's acceptance evidence.
+- Every CI workflow and every recent run/artifact, including durations/flakiness/skips.
+- Full test inventory and assertion quality.
+- All closed PRs, releases, artifacts and repository history/bloat.
+- Other connected repositories/services beyond the selected Railway/Supabase/GitHub surfaces.
+- Live connected phone telemetry, crash logs, installed versionCode, installed source revision, model runtime reports, memory ledger and physical behaviour.
+- Signed release candidate and install/update path.
+- Fresh Claude session, live MCP tool discovery and business workflow acceptance.
+- Actual customer prospecting, website generation, deployment, outreach or revenue outcomes.
+
+## Acceptance rules
+
+1. Never infer physical-device acceptance from source or emulator tests.
+2. Never credit GGUF file-backed memory until the converted artifact is generated, hash-verified, consumed by the production loader and accounted without under-counting.
+3. Keep the Android reserve and worker allowance unchanged until measured, device-backed evidence authorizes a change.
+4. Keep #523 unmerged.
+5. Keep Claude business reads/writes behind separate explicit on-device grants.
+6. Never expose payment confirmation, external sending or site publishing as autonomous Claude actions.
+7. Keep website artifact creation, preview, export and deployment marked incomplete until implemented and verified.
+8. Append evidence with exact commit/run/job IDs and before/after measurements; do not overwrite failures with success summaries.
