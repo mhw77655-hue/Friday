@@ -358,7 +358,11 @@ internal object FridayEngineeringCommandBridge {
         "claude.skills.bundle.list_files",
         "claude.skills.bundle.read_file",
         "claude.skills.bundle.export",
-        "claude.business.snapshot"
+        "claude.business.snapshot",
+        "claude.business.site_file.list",
+        "claude.business.site_file.read",
+        "claude.business.site.preview",
+        "claude.business.site.export"
     )
 
     private suspend fun execute(context: Context, commandId: String, bytes: ByteArray): JSONObject {
@@ -476,7 +480,14 @@ internal object FridayEngineeringCommandBridge {
             "claude.business.message.create_draft",
             "claude.business.followup.schedule",
             "claude.business.payment.record_pending",
-            "claude.business.site_content.create_draft" -> ClaudeCompanionOperations.execute(context, operation, args)
+            "claude.business.site_content.create_draft",
+            "claude.business.site_file.write",
+            "claude.business.site_file.list",
+            "claude.business.site_file.read",
+            "claude.business.site_file.attach_inbox_media",
+            "claude.business.site_file.delete",
+            "claude.business.site.preview",
+            "claude.business.site.export" -> ClaudeCompanionOperations.execute(context, operation, args)
             "runtime.refresh_inventory" -> {
                 // Backward-compatible package inventory transport for already
                 // connected MCP clients whose published operation enum has not
@@ -2069,6 +2080,9 @@ internal object FridayEngineeringCommandBridge {
         "claude.business.snapshot", "claude.business.lead.create", "claude.business.site.create",
         "claude.business.message.create_draft", "claude.business.followup.schedule",
         "claude.business.payment.record_pending", "claude.business.site_content.create_draft",
+        "claude.business.site_file.write", "claude.business.site_file.list",
+        "claude.business.site_file.read", "claude.business.site_file.attach_inbox_media",
+        "claude.business.site_file.delete", "claude.business.site.preview", "claude.business.site.export",
         "claude.friday.tasks.list", "claude.friday.models.status",
         "claude.friday.models.set_active_provider", "claude.friday.models.load_model",
         "claude.friday.models.unload_model", "claude.friday.models.refresh_health",
