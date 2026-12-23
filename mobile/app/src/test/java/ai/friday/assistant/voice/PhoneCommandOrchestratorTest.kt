@@ -30,7 +30,7 @@ class PhoneCommandOrchestratorTest {
 
     @Test fun `arbitrary screen tap requires confirmation before execution`() = runBlocking {
         var executions = 0
-        val commandRouter = router { executions++; PhoneControlResult.Success }
+        val commandRouter = router(execute = { executions++; PhoneControlResult.Success })
         val result = commandRouter.handle("tap Continue")
         assertTrue(result is PhoneCommandOrchestrator.Outcome.ConfirmationNeeded)
         assertEquals(0, executions)
@@ -39,7 +39,7 @@ class PhoneCommandOrchestratorTest {
 
     @Test fun `model planned action uses the same local confirmation gate`() = runBlocking {
         var executions = 0
-        val commandRouter = router { executions++; PhoneControlResult.Success }
+        val commandRouter = router(execute = { executions++; PhoneControlResult.Success })
         val planned = commandRouter.handlePlanned("Please tap Send", PhoneControlCommand.TapText("Send"))
         assertTrue(planned is PhoneCommandOrchestrator.Outcome.ConfirmationNeeded)
         assertEquals(0, executions)
@@ -50,7 +50,7 @@ class PhoneCommandOrchestratorTest {
 
     @Test fun `confirmation is one shot and executes only after explicit yes`() = runBlocking {
         var executions = 0
-        val commandRouter = router { executions++; PhoneControlResult.Success }
+        val commandRouter = router(execute = { executions++; PhoneControlResult.Success })
         commandRouter.handle("tap Send")
         val confirmed = commandRouter.handle("yes")
         assertTrue(confirmed is PhoneCommandOrchestrator.Outcome.ActionResult)
@@ -62,7 +62,7 @@ class PhoneCommandOrchestratorTest {
 
     @Test fun `cancel clears pending command without executing it`() = runBlocking {
         var executions = 0
-        val commandRouter = router { executions++; PhoneControlResult.Success }
+        val commandRouter = router(execute = { executions++; PhoneControlResult.Success })
         commandRouter.handle("tap Send")
         val cancelled = commandRouter.handle("cancel")
         assertEquals(PhoneCommandOrchestrator.Outcome.Cancelled, cancelled)
@@ -72,7 +72,7 @@ class PhoneCommandOrchestratorTest {
 
     @Test fun `unrelated utterance invalidates pending confirmation`() = runBlocking {
         var executions = 0
-        val commandRouter = router { executions++; PhoneControlResult.Success }
+        val commandRouter = router(execute = { executions++; PhoneControlResult.Success })
         commandRouter.handle("tap Send")
         assertNull(commandRouter.handle("what time is it"))
         assertNull(commandRouter.handle("yes"))
@@ -97,11 +97,11 @@ class PhoneCommandOrchestratorTest {
     @Test fun `overlapping voice commands are serialized`() = runBlocking {
         val started = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
-        val commandRouter = router {
+        val commandRouter = router(execute = {
             started.complete(Unit)
             release.await()
             PhoneControlResult.Success
-        }
+        })
         val first = async { commandRouter.handle("go home") }
         started.await()
         val second = commandRouter.handle("go back")
@@ -111,7 +111,7 @@ class PhoneCommandOrchestratorTest {
     }
 
     @Test fun `Android execution exception becomes a contained unavailable result`() = runBlocking {
-        val commandRouter = router { throw IllegalStateException("platform bridge failure") }
+        val commandRouter = router(execute = { throw IllegalStateException("platform bridge failure") })
         val result = commandRouter.handle("go home")
         assertTrue(result is PhoneCommandOrchestrator.Outcome.ActionResult)
         assertTrue((result as PhoneCommandOrchestrator.Outcome.ActionResult).result is PhoneControlResult.Unavailable)
