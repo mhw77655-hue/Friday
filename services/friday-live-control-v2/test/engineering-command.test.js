@@ -295,6 +295,38 @@ test("Claude endpoint emits an actor-bound v5 command identity without changing 
   ), /actor_invalid/);
 });
 
+test("Claude can copy approved repository files and save public HTTPS URLs by reference", () => {
+  const copy = buildEngineeringCommand(
+    "claude.github.candidate.copy_file",
+    { source_repository: "owner/source", source_ref: "main", source_path: "assets/logo.png",
+      path: "sites/demo/logo.png", task_id: "copy-task-01", title: "Copy logo",
+      body: "Copy from approved source.", repository: "owner/sites" },
+    "claude-github-copy-file-01", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  const save = buildEngineeringCommand(
+    "claude.github.candidate.save_url",
+    { url: "https://cdn.example.com/logo.png", path: "sites/demo/logo.png",
+      task_id: "url-task-01", title: "Save logo", body: "Fetch directly on phone." },
+    "claude-github-save-url-01", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  assert.equal(copy.arguments.source_repository, "owner/source");
+  assert.equal(copy.arguments.path, "sites/demo/logo.png");
+  assert.equal(save.arguments.url, "https://cdn.example.com/logo.png");
+  assert.throws(() => buildEngineeringCommand(
+    "claude.github.candidate.save_url",
+    { url: "https://cdn.example.com/logo.png?token=secret", path: "sites/demo/logo.png",
+      task_id: "url-task-02", title: "Save logo", body: "Unsafe signed URL." },
+    "claude-github-save-url-02", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "claude.github.candidate.copy_file",
+    { source_repository: "owner/source", source_ref: "main", source_path: ".env",
+      path: "sites/demo/.env", task_id: "copy-task-02", title: "Copy secret",
+      body: "Must reject secret paths." },
+    "claude-github-copy-file-02", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
+});
+
 test("Claude GitHub write operations allow safe branches issues PRs and candidate builds", () => {
   const branch = buildEngineeringCommand(
     "claude.github.branches.create", { branch: "claude/site-redesign", base_ref: "main" },
