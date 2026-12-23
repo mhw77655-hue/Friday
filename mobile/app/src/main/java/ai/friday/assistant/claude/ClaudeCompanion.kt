@@ -1,6 +1,7 @@
 package ai.friday.assistant.claude
 
 import android.content.Context
+import ai.friday.assistant.business.BusinessSiteArtifactStore
 import android.net.Uri
 import android.util.AtomicFile
 import androidx.documentfile.provider.DocumentFile
@@ -817,6 +818,112 @@ internal object ClaudeCompanionOperations {
                         )
                         JSONObject().put("created", true).put("draft_id", id).put("status", "NEEDS_OWNER_PUBLISH")
                     } finally { db.close() }
+                }
+                "claude.business.site_file.write" -> {
+                    requireBusinessWrite(context)
+                    requireOnlyKeys(args, setOf("site_id", "path", "mime_type", "content"))
+                    val content = requiredString(args, "content", 16 * 1024)
+                    require(content.toByteArray(Charsets.UTF_8).size <= 24 * 1024) {
+                        "business_site_mcp_text_payload_too_large"
+                    }
+                    val store = BusinessSiteArtifactStore(context)
+                    try {
+                        val artifact = store.writeTextFile(
+                            requiredLong(args, "site_id"),
+                            requiredString(args, "path", 180),
+                            requiredString(args, "mime_type", 64),
+                            content
+                        )
+                        JSONObject().put("written", true).put("path", artifact.relativePath)
+                            .put("mime_type", artifact.mimeType).put("bytes", artifact.bytes)
+                            .put("sha256", artifact.sha256)
+                    } finally { store.close() }
+                }
+                "claude.business.site_file.list" -> {
+                    requireBusinessRead(context)
+                    requireOnlyKeys(args, setOf("site_id"))
+                    val store = BusinessSiteArtifactStore(context)
+                    try {
+                        val files = store.listFiles(requiredLong(args, "site_id"))
+                        JSONObject().put("site_id", requiredLong(args, "site_id"))
+                            .put("count", files.size)
+                            .put("files", JSONArray().apply {
+                                files.forEach { artifact ->
+                                    put(JSONObject().put("path", artifact.relativePath)
+                                        .put("mime_type", artifact.mimeType).put("bytes", artifact.bytes)
+                                        .put("sha256", artifact.sha256).put("updated_at_epoch_ms", artifact.updatedAt))
+                                }
+                            })
+                    } finally { store.close() }
+                }
+                "claude.business.site_file.read" -> {
+                    requireBusinessRead(context)
+                    requireOnlyKeys(args, setOf("site_id", "path"))
+                    val siteId = requiredLong(args, "site_id")
+                    val path = requiredString(args, "path", 180)
+                    val store = BusinessSiteArtifactStore(context)
+                    try {
+                        val content = store.readTextFile(siteId, path)
+                        require(content.toByteArray(Charsets.UTF_8).size <= 24 * 1024) {
+                            "business_site_mcp_text_response_too_large"
+                        }
+                        val artifact = store.listFiles(siteId).firstOrNull { it.relativePath == path }
+                            ?: throw IllegalArgumentException("business_site_artifact_not_found")
+                        JSONObject().put("site_id", siteId).put("path", path)
+                            .put("mime_type", artifact.mimeType).put("sha256", artifact.sha256)
+                            .put("content", content)
+                    } finally { store.close() }
+                }
+                "claude.business.site_file.attach_inbox_media" -> {
+                    requireBusinessWrite(context)
+                    requireOnlyKeys(args, setOf("site_id", "inbox_item_id", "path"))
+                    val store = BusinessSiteArtifactStore(context)
+                    try {
+                        val artifact = store.copyInboxMedia(
+                            requiredLong(args, "site_id"),
+                            requiredLong(args, "inbox_item_id"),
+                            requiredString(args, "path", 180)
+                        )
+                        JSONObject().put("attached", true).put("path", artifact.relativePath)
+                            .put("mime_type", artifact.mimeType).put("bytes", artifact.bytes)
+                            .put("sha256", artifact.sha256)
+                    } finally { store.close() }
+                }
+                "claude.business.site_file.delete" -> {
+                    requireBusinessWrite(context)
+                    requireOnlyKeys(args, setOf("site_id", "path"))
+                    val store = BusinessSiteArtifactStore(context)
+                    try {
+                        JSONObject().put("deleted", store.deleteFile(
+                            requiredLong(args, "site_id"),
+                            requiredString(args, "path", 180)
+                        ))
+                    } finally { store.close() }
+                }
+                "claude.business.site.preview" -> {
+                    requireBusinessRead(context)
+                    requireOnlyKeys(args, setOf("site_id"))
+                    val siteId = requiredLong(args, "site_id")
+                    val store = BusinessSiteArtifactStore(context)
+                    try {
+                        val files = store.listFiles(siteId)
+                        val index = files.firstOrNull { it.relativePath == "index.html" }
+                        JSONObject().put("site_id", siteId).put("preview_ready", store.hasPreview(siteId))
+                            .put("file_count", files.size).put("total_bytes", files.sumOf { it.bytes })
+                            .put("index_html_sha256", index?.sha256 ?: JSONObject.NULL)
+                            .put("preview_location", "Friday Business Workspace > Sites > Preview draft")
+                    } finally { store.close() }
+                }
+                "claude.business.site.export" -> {
+                    requireBusinessRead(context)
+                    requireOnlyKeys(args, setOf("site_id"))
+                    val store = BusinessSiteArtifactStore(context)
+                    try {
+                        val export = store.exportZip(requiredLong(args, "site_id"))
+                        JSONObject().put("export_ready", true).put("file_name", export.fileName)
+                            .put("bytes", export.bytes).put("sha256", export.sha256)
+                            .put("owner_action", "Use Friday Business Workspace > Sites > Export ZIP to save/share the package.")
+                    } finally { store.close() }
                 }
                 else -> throw IllegalArgumentException("claude_operation_not_supported")
             }
