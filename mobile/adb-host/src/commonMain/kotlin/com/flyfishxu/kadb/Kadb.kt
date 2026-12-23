@@ -1,5 +1,7 @@
 package com.flyfishxu.kadb
 
+import com.flyfishxu.kadb.AdbPeerCertificateVerifier
+
 import com.flyfishxu.kadb.cert.CertUtils.loadKeyPair
 import com.flyfishxu.kadb.cert.CertUtils.loadKeySet
 import com.flyfishxu.kadb.cert.platform.defaultDeviceName
@@ -472,10 +474,17 @@ class Kadb(
         private const val SHELL_TYPE_PTY = "pty"
         private const val DEFAULT_TERM_TYPE = "xterm-256color"
 
-        suspend fun pair(host: String, port: Int, pairingCode: String, name: String = defaultDeviceName()) =
-            withContext(Dispatchers.Default) {
-                PairingConnectionCtx(host, port, pairingCode.toByteArray(), loadKeyPair(), name).use { it.start() }
-            }
+        suspend fun pair(
+            host: String,
+            port: Int,
+            pairingCode: String,
+            peerCertificateVerifier: AdbPeerCertificateVerifier,
+            name: String = defaultDeviceName()
+        ) = withContext(Dispatchers.Default) {
+            PairingConnectionCtx(
+                host, port, pairingCode.toByteArray(), loadKeyPair(), peerCertificateVerifier, name
+            ).use { it.start() }
+        }
 
         fun create(
             host: String,
