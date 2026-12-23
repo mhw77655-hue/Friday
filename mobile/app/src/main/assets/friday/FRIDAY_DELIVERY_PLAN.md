@@ -5384,3 +5384,30 @@ This objective extends section 50: Friday remains the only Android app and autho
 Hold findings while completing Phases 1–4; do not substitute progress narration or a plan for the work. After Phase 4, send one consolidated report in this order: (1) top 10 ranked findings with evidence, impact and cost; (2) coverage ledger summary with found/examined/not examined counts and explicit gaps; (3) the first Phase 5 objective being executed. Then begin Phase 5 immediately without waiting for another prompt.
 
 **Status at this revision:** PR #530 is still in verification; the original Claude screen compilation repair has passed a full PR CI run. The combined inventory/service revision has a passing Live Control v2 service test run, while its Android debug APK and disposable phone-twin gates are still running. The updater-state, repository metadata and full commit-history additions are in stacked PR #533 and are not yet merged or CI-verified. No signed release has been produced or installed. The live phone remains version 1.0.1516 / versionCode 2516 / source revision 8d4d127ff443ea2ead08c17008d1226f9a953bfb. The business skill remains deferred.
+
+
+## 52. Owner priority correction — Claude business capability first, then stronger models, then deepen Friday's individual core — 2026-12-23
+
+This section records the owner's latest execution priority. It does not split Friday into separate products and does not change the definition in `OWNER_WORDS.md`, `VISION.md` and `FRIDAY_VISION_CONTRACT.md`.
+
+### Unchanged product definition
+
+Friday is one continuing digital individual. Her human-world core owns identity, continuity, cognition, memory, self-model, goals, decisions, relationships, learning and behaviour. The machine-world is the full set of software/hardware capabilities she can use. Business operations, GitHub, voice, device control, model runtimes and other systems are capabilities of the same individual, not separate products or disconnected subsystems. The core must coordinate them through real production execution paths.
+
+### Current owner execution order
+
+1. **Equip Claude to operate Friday's business capability.** Claude is a reasoning client using Friday's authenticated, permissioned MCP capabilities; it is not a separate Friday core or a separate Android app. Connect Claude to the local Business Workspace, persistent business records, prospect research workflow, website/marketing package production, owner-reviewed outreach, follow-ups and pending payment records. The business workflow must use the Friday individual core's identity, memory, goals and decision boundaries where relevant.
+2. **Make the business workflow produce real, measurable value within zero-budget constraints.** The intended method is to identify up to ten qualified businesses per day with missing or weak websites, research each individually, build a complete personalized website and marketing package before outreach, then prepare a tailored proposal. The package includes Arabic-first RTL website copy/design, verified local SEO, lead magnet, email follow-up sequence where a real email channel exists, and WhatsApp drafts where appropriate. Ten is a target, not permission to scrape or spam. No fixed price or payment demand is implied by the example transcript; terms are decided with the owner and customer.
+3. **Complete the business artifact lifecycle.** Friday must let Claude persist bounded website source/assets, preview safely on-device, export a customer deliverable and support an owner-reviewed publishing path. No static-site artifact store, preview/export or deployment integration is currently accepted; this remains open work. Never claim a website is deployed merely because files or a site URL were saved.
+4. **After the business workflow is genuinely usable and producing evidence, improve access to stronger models using the resulting resources.** Do not assume a particular free tier, price, model entitlement or external API. Verify the actual available option and its cost before use. Preserve the zero-budget rule unless the owner explicitly changes it.
+5. **Then continue deepening Friday's individual core and machine capabilities** with the stronger resources where available. This includes neural cognition/model activation, memory/continuity, voice, learning, adaptive resource selection, device capabilities and safe self-development. The business priority changes execution order, not the unity of the product or the importance of these objectives.
+
+### Business safety and acceptance
+
+- Business Workspace data remains local-first in Friday's app-private storage; Claude access requires separate explicit on-device read and write grants.
+- Claude may research, create leads, sites, content/message drafts, follow-ups and pending payment records. Payment receipt confirmation, external message sending and website publishing remain explicit owner actions.
+- Prospect facts, contact details, prices, claims, testimonials, rankings and SEO assertions must be verified. Never invent a business fact or imply a contact, payment or publication occurred without evidence.
+- Prospecting is individualized and quality-controlled. No bulk spam, mass unsolicited messaging or fabricated lead details.
+- A business workflow is accepted only after a fresh Claude session discovers the live tools, reads/writes the real Friday ledger under grants, produces a complete site/marketing artifact, demonstrates safe preview/export, and records owner-approved outreach/follow-up evidence. A merged PR, skill file or green CI alone is not business acceptance.
+
+**Priority status:** the local Business Workspace is implemented in source, but Claude's business MCP bridge is in draft PR #553 and is not yet Android/phone accepted. Website artifact storage, preview, export and deployment remain unimplemented. The owner priority is business capability first, then verified stronger-model access, then continued individual-core completion.
