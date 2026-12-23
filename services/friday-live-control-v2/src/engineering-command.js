@@ -735,7 +735,7 @@ function validateClaudeGitHubArguments(operation, args, argumentKeys) {
     case "claude.github.branches.create":
       text("branch", 120, true);
       text("base_ref", 120);
-      if (!/^(?:claude|friday\\/candidate)\\/[A-Za-z0-9._/-]{1,100}$/.test(args.branch) ||
+      if (!/^(?:claude|friday\/candidate)\/[A-Za-z0-9._/-]{1,100}$/.test(args.branch) ||
           args.branch.split("/").some(part => !part || part === "." || part === "..") ||
           (Object.hasOwn(args, "base_ref") &&
            (!/^[A-Za-z0-9._/-]{1,120}$/.test(args.base_ref) ||
@@ -752,7 +752,7 @@ function validateClaudeGitHubArguments(operation, args, argumentKeys) {
       break;
     case "claude.github.pulls.create":
       text("title", 180, true); text("body", 20000, true); text("head", 120, true); text("base", 120);
-      if (!/^(?:claude|friday\\/candidate)\\/[A-Za-z0-9._/-]{1,100}$/.test(args.head) ||
+      if (!/^(?:claude|friday\/candidate)\/[A-Za-z0-9._/-]{1,100}$/.test(args.head) ||
           args.head.split("/").some(part => !part || part === "." || part === "..") ||
           (Object.hasOwn(args, "base") &&
            (!/^[A-Za-z0-9._/-]{1,120}$/.test(args.base) ||
@@ -765,7 +765,7 @@ function validateClaudeGitHubArguments(operation, args, argumentKeys) {
       break;
     case "claude.github.actions.dispatch_build":
       text("ref", 120, true);
-      if (!/^(?:claude|friday\\/candidate)\\/[A-Za-z0-9._/-]{1,100}$/.test(args.ref) ||
+      if (!/^(?:claude|friday\/candidate)\/[A-Za-z0-9._/-]{1,100}$/.test(args.ref) ||
           args.ref.split("/").some(part => !part || part === "." || part === "..")) {
         throw new Error("engineering_command_arguments_invalid");
       }
