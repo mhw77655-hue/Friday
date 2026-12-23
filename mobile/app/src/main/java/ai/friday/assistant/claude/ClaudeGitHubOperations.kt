@@ -237,6 +237,23 @@ internal object ClaudeGitHubOperations {
                     store.forgetClaudeCreatedBranch(branchName)
                     JSONObject().put("deleted", true).put("branch", branchName)
                 }
+                "claude.github.pulls.merge.request" -> {
+                    require(store.isGitHubWriteEnabled()) { "github_write_permission_denied" }
+                    require(args.keys().asSequence().all { it in setOf("repository", "number") }) {
+                        "command_argument_keys_invalid"
+                    }
+                    val number = args.optInt("number", -1)
+                    val merge = client.getPullRequestMergeContext(number)
+                    require(merge.state == "open" && !merge.merged) { "github_pull_request_not_open" }
+                    require(merge.mergeable != false) { "github_pull_request_not_mergeable" }
+                    store.addPendingGitHubMerge(
+                        selectedRepository, number, merge.title, merge.baseBranch, merge.headSha
+                    )
+                    JSONObject().put("approval_required", true).put("approval_surface", "Friday > Claude Companion")
+                        .put("pull_request_number", number).put("title", merge.title)
+                        .put("base_branch", merge.baseBranch).put("expected_head_sha", merge.headSha)
+                        .put("merged", false)
+                }
                 "claude.github.pulls.close" -> {
                     require(store.isGitHubWriteEnabled()) { "github_write_permission_denied" }
                     require(args.keys().asSequence().all { it in setOf("repository", "number") }) {
