@@ -126,8 +126,10 @@ data class ModelWorkingSetEstimate(
     val convertedWeightBytes: Long,
     val auxiliaryBytes: Long,
     val complete: Boolean,
-    /** Reserved for a future verifier-backed native artifact; currently must be zero. */
+    /** Subset of weights mapped read-only from a verified native artifact. */
     val fileBackedWeightBytes: Long = 0L,
+    /** True only after the pinned artifact digest and loader selection are verified. */
+    val nativeArtifactVerified: Boolean = false,
     /** Native K+V cache bytes per token, derived from GGUF architecture metadata. */
     val contextBytesPerToken: Long? = null
 ) {
@@ -138,8 +140,10 @@ data class ModelWorkingSetEstimate(
             Math.addExact(directWeightBytes, convertedWeightBytes),
             auxiliaryBytes
         )
-        require(fileBackedWeightBytes == 0L) {
-            "No verified native-layout artifact proof is available; all model weights must be charged as anonymous."
+        require(fileBackedWeightBytes >= 0L &&
+            fileBackedWeightBytes <= directWeightBytes + convertedWeightBytes)
+        require(fileBackedWeightBytes == 0L || nativeArtifactVerified) {
+            "File-backed weight credit requires a verified native artifact and loader path."
         }
         require(contextBytesPerToken == null || contextBytesPerToken > 0L)
         require(!complete || contextBytesPerToken != null) {
