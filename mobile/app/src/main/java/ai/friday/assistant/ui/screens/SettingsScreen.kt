@@ -1555,6 +1555,7 @@ fun SettingsScreen(
             Text(text = shizukuAcceptanceReport, style = FridayType.Technical, modifier = Modifier.padding(vertical = 6.dp))
         }
 
+        RemoteAndroidDeviceSettingsSection(context)
         }
         SettingsGroup("GitHub and advanced development", "GitHub token, repository access, REA repair, memory and Builder controls", developmentExpanded, { developmentExpanded = !developmentExpanded }) {
             var antiGemExpanded by remember { mutableStateOf(false) }

@@ -197,6 +197,8 @@ dependencies {
 
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")
+    // Pure-Kotlin ADB host for authenticated Android Wireless Debugging TLS sessions.
+    implementation("com.flyfishxu:kadb:2.1.5")
     // Hidden framework types are compile-only; the UserService resolves the real boot-classpath classes.
     compileOnly(project(":mobile:shizuku-hidden-api-stub"))
 
