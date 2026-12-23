@@ -21,6 +21,7 @@ class GitHubDevelopmentRepositoryClientTest {
     private val sha2 = "2".repeat(40)
     private val sha3 = "3".repeat(40)
     private val sha4 = "4".repeat(40)
+    private val sha5 = "5".repeat(40)
 
     @Test fun `owner reviewed patch dispatch sends only bounded workflow inputs`() {
         val server = MockWebServer()
