@@ -45,7 +45,7 @@ class BusinessSiteArtifactStoreInstrumentedTest {
         val leadId = ledger.createLead("Example Cafe")
         val siteId = ledger.createSite(leadId, "Example Cafe website", "https://example.test")
         val store = BusinessSiteArtifactStore(context)
-        val html = "<!doctype html><html><head><title>Example Cafe</title><link rel=\\"stylesheet\\" href=\\"styles.css\\"></head><body><h1>Example Cafe</h1><a href=\\"mailto:hello@example.test\\">Contact</a></body></html>"
+        val html = "<!doctype html><html><head><title>Example Cafe</title><link rel=\"stylesheet\" href=\"styles.css\"></head><body><h1>Example Cafe</h1><a href=\"mailto:hello@example.test\">Contact</a></body></html>"
         val css = "body { font-family: sans-serif; margin: 2rem; }"
 
         try {
