@@ -49,8 +49,21 @@ internal object GgufToAsmbinConverter {
         val nativeRow = ByteArray(expectedBytes)
         repeat(blockCount) { block ->
             val sourceOffset = block * Q8_0_BLOCK_BYTES
-            System.arraycopy(ggufRow, sourceOffset + Q8_0_SCALE_BYTES, nativeRow, sourceOffset, Q8_0_VALUES_BYTES)
-            System.arraycopy(ggufRow, sourceOffset, nativeRow, sourceOffset + Q8_0_VALUES_BYTES, Q8_0_SCALE_BYTES)
+            // Native rows are split: K int8 values first, then all K/32 fp16 scales.
+            System.arraycopy(
+                ggufRow,
+                sourceOffset + Q8_0_SCALE_BYTES,
+                nativeRow,
+                block * 32,
+                Q8_0_VALUES_BYTES
+            )
+            System.arraycopy(
+                ggufRow,
+                sourceOffset,
+                nativeRow,
+                elements + block * Q8_0_SCALE_BYTES,
+                Q8_0_SCALE_BYTES
+            )
         }
         return nativeRow
     }
