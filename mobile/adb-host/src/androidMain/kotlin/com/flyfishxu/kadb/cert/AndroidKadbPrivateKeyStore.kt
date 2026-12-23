@@ -16,7 +16,7 @@ import java.security.SecureRandom
  * leaves Android Keystore; a lost key fails closed instead of regenerating an
  * identity that would unexpectedly change the tablet's authorized host.
  */
-internal class AndroidKadbPrivateKeyStore(context: Context) : KadbPrivateKeyStore {
+class AndroidKadbPrivateKeyStore(context: Context) : KadbPrivateKeyStore {
     private val preferences = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     override fun readPrivateKeyPem(): ByteArray? = synchronized(lock) {
