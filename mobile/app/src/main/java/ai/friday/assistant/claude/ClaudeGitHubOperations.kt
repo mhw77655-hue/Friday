@@ -9,6 +9,17 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 /**
+ * Branch-name validation shared by Claude's patch dispatch and its regression tests.
+ * Main is a valid PR base: the workflow always applies changes to a separate
+ * claude-patch/* branch and never pushes to the selected base.
+ */
+internal object ClaudeGitHubPatchPolicy {
+    fun isValidBaseRef(baseRef: String): Boolean =
+        baseRef.matches(Regex("^[A-Za-z0-9._/-]{1,120}$")) &&
+            baseRef.split("/").none { it.isBlank() || it == "." || it == ".." }
+}
+
+/**
  * Claude's repository bridge is deliberately fixed to Friday's repository.
  * The GitHub token is read from Android Keystore-backed storage and is never
  * returned in a tool result, log message, or exception payload.
@@ -142,9 +153,7 @@ internal object ClaudeGitHubOperations {
                         val patchBase64 = args.optString("patch_base64")
                         val patchBytes = runCatching { Base64.getDecoder().decode(patchBase64) }.getOrNull()
                             ?: throw IllegalArgumentException("github_patch_base64_invalid")
-                        require(baseRef.matches(Regex("^[A-Za-z0-9._/-]{1,120}$")) &&
-                            baseRef !in setOf("main", "master") &&
-                            baseRef.split("/").none { it.isBlank() || it == "." || it == ".." }) {
+                        require(ClaudeGitHubPatchPolicy.isValidBaseRef(baseRef)) {
                             "github_patch_base_ref_invalid"
                         }
                         require(targetBranch.matches(Regex("^claude-patch/[a-z0-9][a-z0-9-]{2,50}$"))) {
