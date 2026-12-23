@@ -124,11 +124,14 @@ class GitHubDevelopmentRepositoryClientTest {
         }
     }
 
-    @Test fun `retry reuses an existing candidate branch and pull request after process death`() {
+    @Test fun `retry appends changes to an existing candidate branch instead of dropping them`() {
         val server = MockWebServer()
-        server.enqueue(MockResponse().setResponseCode(200).setBody(
-            """{"object":{"sha":"$sha3"}}"""
-        ))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"object":{"sha":"$sha3"}}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"tree":{"sha":"$sha2"}}"""))
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha4"}"""))
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha1"}"""))
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha5"}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"ref":"refs/heads/friday/candidate/phase0-test"}"""))
         server.enqueue(MockResponse().setResponseCode(200).setBody(
             """[{"html_url":"https://github.com/mhw77655-hue/Friday/pull/123","number":123}]"""
         ))
@@ -137,18 +140,15 @@ class GitHubDevelopmentRepositoryClientTest {
             val apiRoot = server.url("/repos/mhw77655-hue/Friday").toString().trimEnd('/')
             val client = GitHubDevelopmentRepositoryClient(token, OkHttpClient(), apiRoot)
             val result = client.publishCandidate(
-                taskId = "phase0-test",
-                title = "Friday candidate: phase 0 evidence",
-                body = "Evidence and acceptance criteria.",
-                changes = mapOf(
-                    "mobile/app/src/main/java/ai/friday/assistant/Example.kt" to "class Example"
-                )
+                taskId = "phase0-test", title = "Friday candidate update", body = "Append evidence.",
+                changes = mapOf("README.md" to "new content")
             )
-            assertEquals(sha3, result.commitSha)
+            assertEquals(sha5, result.commitSha)
             assertEquals(123, result.number)
-            assertEquals(2, server.requestCount)
-            assertEquals("GET", server.takeRequest().method)
-            assertEquals("GET", server.takeRequest().method)
+            assertEquals(7, server.requestCount)
+            val requests = (0 until 7).map { server.takeRequest() }
+            assertEquals(listOf("GET", "GET", "POST", "POST", "POST", "PATCH", "GET"), requests.map { it.method })
+            assertTrue(requests[5].body.readUtf8().contains(sha5))
         } finally {
             server.shutdown()
         }
