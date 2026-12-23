@@ -131,10 +131,18 @@ class GitHubDevelopmentRepositoryClient(
             initial.rawQuery == null && initial.rawFragment == null && initial.port in setOf(-1, 443)) {
             "github_download_url_must_be_public_https_without_credentials_or_query"
         }
-        val client = http.newBuilder().followRedirects(false).followSslRedirects(false).build()
         var current = initial
         repeat(4) { attempt ->
-            requirePublicHost(current.host)
+            val requestHost = current.host
+            val pinnedAddresses = requirePublicHost(requestHost)
+            val client = http.newBuilder()
+                .followRedirects(false)
+                .followSslRedirects(false)
+                .dns { requestedHost ->
+                    if (requestedHost.equals(requestHost, ignoreCase = true)) pinnedAddresses
+                    else throw java.net.UnknownHostException("Unvalidated redirect host")
+                }
+                .build()
             val request = Request.Builder().url(current.toString()).get()
                 .header("User-Agent", "Friday-Android-Development").build()
             val response = client.newCall(request).execute()
@@ -176,12 +184,12 @@ class GitHubDevelopmentRepositoryClient(
         throw IOException("github_download_redirect_limit")
     }
 
-    private fun requirePublicHost(host: String) {
+    private fun requirePublicHost(host: String): List<java.net.InetAddress> {
         require(host.isNotBlank() && !host.equals("localhost", true) &&
             !host.endsWith(".localhost", true) && !host.endsWith(".local", true)) {
             "github_download_private_host_blocked"
         }
-        val addresses = runCatching { java.net.InetAddress.getAllByName(host) }
+        val addresses = runCatching { java.net.InetAddress.getAllByName(host).toList() }
             .getOrElse { throw IOException("github_download_dns_failed") }
         require(addresses.isNotEmpty() && addresses.all { address ->
             val raw = address.address
@@ -192,6 +200,7 @@ class GitHubDevelopmentRepositoryClient(
                 !(raw.size == 4 && (raw[0].toInt() and 0xff) == 100 &&
                     (raw[1].toInt() and 0xff) in 64..127)
         }) { "github_download_private_host_blocked" }
+        return addresses
     }
 
     fun createBranch(branchName: String, baseRef: String = "main"): String {
