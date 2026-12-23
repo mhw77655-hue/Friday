@@ -116,6 +116,11 @@ plugins {
     }
 
     packaging {
+        resources {
+            // Bouncy Castle and jspecify both ship this multi-release OSGi
+            // manifest path; it is metadata, not a runtime resource.
+            excludes += "META-INF/versions/**/OSGI-INF/MANIFEST.MF"
+        }
         jniLibs {
             pickFirsts += "**/libonnxruntime.so"
             if (fridayKeepNativeDebugSymbols) {
