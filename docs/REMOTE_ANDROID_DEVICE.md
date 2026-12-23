@@ -11,7 +11,8 @@ Friday can act as an ADB host for a separate Android device over Android 11+ Wir
 - Endpoint input accepts IP literals only; hostnames are rejected to avoid DNS-based target substitution.
 - The current surface verifies model, Android release/API level, screen dimensions and density, and can request an explicitly named app to open.
 - No arbitrary shell string is accepted from callers. Commands are fixed in the client; package names are strictly validated.
-- Transport is local-network only. Never expose ADB ports to the public internet.
+- The client accepts private or link-local IP literals only. Never expose ADB ports to the public internet.
+- Security limitation: the selected ADB library uses TLS encryption but currently accepts any tablet server certificate instead of pinning the target certificate. The tablet authenticates/authorizes Friday's ADB host key; Friday does not yet cryptographically pin the tablet identity. Use only on a trusted private Wi-Fi network, never on public/shared Wi-Fi, and do not treat this increment as suitable for transferring passwords or other highly sensitive content. Certificate pinning is a release blocker before broad unattended use.
 
 ## Pairing
 
@@ -19,7 +20,7 @@ Friday can act as an ADB host for a separate Android device over Android 11+ Wir
 2. On the tablet, enable Developer options and Wireless Debugging.
 3. Choose Pair device with pairing code and enter its IP address, temporary pairing port and six-digit code in Friday.
 4. Return to the Wireless Debugging main screen and enter its separate connect port.
-5. Friday performs authenticated TLS ADB connection and reads a bounded device identity snapshot.
+5. Friday performs a TLS ADB connection and reads a bounded device identity snapshot.
 
 Pairing is authorized by Android's own Wireless Debugging UI. Friday cannot silently enable debugging or bypass the tablet's security boundary.
 

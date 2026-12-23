@@ -41,6 +41,12 @@ object RemoteAdbEndpointPolicy {
                 part.isNotEmpty() && part.length <= 3 && part.all(Char::isDigit) && part.toIntOrNull()?.let { it in 0..255 } == true
             }) { "Use the tablet's IPv4 address, not a hostname." }
         }
+        val address = InetAddress.getByName(host)
+        val privateIpv6 = address is Inet6Address &&
+            (((address.address[0].toInt() and 0xff) and 0xfe) == 0xfc)
+        require(address.isSiteLocalAddress || address.isLinkLocalAddress || privateIpv6) {
+            "Only private or link-local tablet IP addresses are allowed."
+        }
         return host
     }
 

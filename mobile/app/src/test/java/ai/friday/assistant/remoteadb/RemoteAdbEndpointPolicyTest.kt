@@ -7,13 +7,15 @@ import org.junit.Test
 class RemoteAdbEndpointPolicyTest {
     @Test fun acceptsPrivateIpv4AndIpv6Literals() {
         assertEquals("192.168.1.42", RemoteAdbEndpointPolicy.requireHost("192.168.1.42"))
-        assertEquals("2001:db8::1", RemoteAdbEndpointPolicy.requireHost("2001:db8::1"))
+        assertEquals("fd12:3456::1", RemoteAdbEndpointPolicy.requireHost("fd12:3456::1"))
     }
 
     @Test fun rejectsHostnamesMalformedAddressesAndOutOfRangeIpv4() {
         assertThrows(IllegalArgumentException::class.java) { RemoteAdbEndpointPolicy.requireHost("tablet.local") }
         assertThrows(IllegalArgumentException::class.java) { RemoteAdbEndpointPolicy.requireHost("192.168.1.999") }
         assertThrows(IllegalArgumentException::class.java) { RemoteAdbEndpointPolicy.requireHost("192.168.1") }
+        assertThrows(IllegalArgumentException::class.java) { RemoteAdbEndpointPolicy.requireHost("8.8.8.8") }
+        assertThrows(IllegalArgumentException::class.java) { RemoteAdbEndpointPolicy.requireHost("2001:db8::1") }
     }
 
     @Test fun validatesPortsAndSixDigitPairingCode() {

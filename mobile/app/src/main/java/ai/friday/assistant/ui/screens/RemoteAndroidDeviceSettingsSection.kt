@@ -78,7 +78,7 @@ internal fun RemoteAndroidDeviceSettingsSection(context: Context) {
             singleLine = true, modifier = Modifier.fillMaxWidth())
         Button(onClick = {
             busy = true
-            status = "Establishing authenticated TLS connection and verifying tablet identity…"
+            status = "Establishing TLS ADB connection and verifying tablet identity…"
             scope.launch {
                 val result = runCatching { client.connect(host, connectPort.toInt()) }
                 status = result.fold(
