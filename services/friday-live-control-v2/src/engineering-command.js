@@ -172,9 +172,9 @@ export const CLAUDE_GITHUB_OPERATIONS = new Set([
   "claude.github.issues.list", "claude.github.issues.read",
   "claude.github.issues.create", "claude.github.issues.comment",
   "claude.github.pulls.list", "claude.github.pulls.read", "claude.github.pulls.create",
-  "claude.github.pulls.comment", "claude.github.actions.runs", "claude.github.actions.rerun",
+  "claude.github.pulls.comment", "claude.github.pulls.close", "claude.github.actions.runs", "claude.github.actions.rerun",
   "claude.github.actions.dispatch_build", "claude.github.actions.jobs", "claude.github.actions.logs",
-  "claude.github.branches.create", "claude.github.share.list", "claude.github.share.commit",
+  "claude.github.branches.create", "claude.github.branches.delete", "claude.github.share.list", "claude.github.share.commit",
   "claude.github.candidate.copy_file", "claude.github.candidate.save_url",
   "claude.github.candidate.create"
 ]);
@@ -254,6 +254,14 @@ const CLAUDE_GITHUB_ARGUMENT_CONTRACTS = Object.freeze({
   }),
   "claude.github.actions.logs": Object.freeze({
     required: Object.freeze(["job_id"]), optional: Object.freeze(["repository", ]), limits: Object.freeze({ job_id: 9007199254740991 })
+  }),
+  "claude.github.branches.delete": Object.freeze({
+    required: Object.freeze(["branch"]), optional: Object.freeze(["repository"]),
+    limits: Object.freeze({ repository: 202, branch: 120 })
+  }),
+  "claude.github.pulls.close": Object.freeze({
+    required: Object.freeze(["number"]), optional: Object.freeze(["repository"]),
+    limits: Object.freeze({ repository: 202, number: 2000000 })
   }),
   "claude.github.candidate.copy_file": Object.freeze({
     required: Object.freeze(["source_repository", "source_path", "path", "task_id", "title", "body"]),
@@ -744,6 +752,16 @@ function validateClaudeGitHubArguments(operation, args, argumentKeys) {
       break;
     case "claude.github.actions.logs":
       number("job_id", Number.MAX_SAFE_INTEGER);
+      break;
+    case "claude.github.branches.delete":
+      text("branch", 120, true);
+      if (!/^(?:claude|friday\/candidate)\/[A-Za-z0-9._/-]{1,100}$/.test(args.branch) ||
+          args.branch.split("/").some(part => !part || part === "." || part === "..")) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+      break;
+    case "claude.github.pulls.close":
+      number("number", 2000000);
       break;
     case "claude.github.candidate.copy_file":
       text("source_repository", 202, true);
