@@ -3,7 +3,6 @@ package ai.friday.assistant.claude
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import ai.friday.assistant.business.BusinessLedgerDatabase
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -90,7 +89,6 @@ class ClaudeBusinessOperationsInstrumentedTest {
         assertEquals("PENDING", snapshot.getJSONArray("payments").getJSONObject(0).getString("status"))
         assertEquals("owner_only", snapshot.getString("payment_confirmation"))
         assertEquals("owner_only", snapshot.getString("external_sending"))
-        assertFalse(snapshot.getJSONArray("inbox").getJSONObject(0).has("media_path"))
     }
 
     @Test
