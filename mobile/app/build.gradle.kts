@@ -116,6 +116,12 @@ plugins {
     }
 
     packaging {
+        resources {
+            // Several JVM-only libraries carry the same OSGi manifest path.
+            // It is build metadata, not an Android runtime resource; exclude it
+            // rather than choosing one arbitrary library's manifest.
+            excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
+        }
         jniLibs {
             pickFirsts += "**/libonnxruntime.so"
             if (fridayKeepNativeDebugSymbols) {
@@ -239,8 +245,15 @@ dependencies {
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test:core-ktx:1.6.1")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
-    androidTestImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
-    androidTestImplementation("com.squareup.okhttp3:okhttp-tls:4.12.0")
+    androidTestImplementation("com.squareup.okhttp3:mockwebserver:4.12.0") {
+        // AndroidX Test's Kotlin 2.x runtime pins the legacy jdk7 bridge to 1.8.0.
+        // MockWebServer's old 1.8.21 bridge otherwise conflicts under consistent
+        // resolution. Kotlin 2.x stdlib already contains the jdk7 compatibility APIs.
+        exclude(group = "org.jetbrains.kotlin", module = "kotlin-stdlib-jdk7")
+    }
+    androidTestImplementation("com.squareup.okhttp3:okhttp-tls:4.12.0") {
+        exclude(group = "org.jetbrains.kotlin", module = "kotlin-stdlib-jdk7")
+    }
     androidTestImplementation("junit:junit:4.13.2")
     androidTestImplementation(platform("androidx.compose:compose-bom:2024.09.00"))
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
