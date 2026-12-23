@@ -135,6 +135,67 @@ internal object ClaudeGitHubOperations {
                 "claude.github.actions.jobs" -> JSONObject()
                     .put("jobs", client.readRepositoryWorkflowJobs(args.optLong("run_id", -1L)))
                 "claude.github.actions.logs" -> client.readRepositoryWorkflowJobLogs(args.optLong("job_id", -1L))
+                "claude.github.branches.create" -> {
+                    require(store.isGitHubWriteEnabled()) { "github_write_permission_denied" }
+                    require(args.keys().asSequence().all { it in setOf("repository", "branch", "base_ref") }) {
+                        "command_argument_keys_invalid"
+                    }
+                    val branchName = args.optString("branch")
+                    val baseRef = args.optString("base_ref", "main")
+                    val sha = client.createBranch(branchName, baseRef)
+                    JSONObject().put("created", true).put("branch", branchName)
+                        .put("base_ref", baseRef).put("base_commit_sha", sha)
+                }
+                "claude.github.issues.create" -> {
+                    require(store.isGitHubWriteEnabled()) { "github_write_permission_denied" }
+                    require(args.keys().asSequence().all { it in setOf("repository", "title", "body") }) {
+                        "command_argument_keys_invalid"
+                    }
+                    val issue = client.createIssue(args.optString("title"), args.optString("body"))
+                    JSONObject().put("created", true).put("url", issue.first).put("number", issue.second)
+                }
+                "claude.github.issues.comment" -> {
+                    require(store.isGitHubWriteEnabled()) { "github_write_permission_denied" }
+                    require(args.keys().asSequence().all { it in setOf("repository", "number", "body") }) {
+                        "command_argument_keys_invalid"
+                    }
+                    val url = client.commentIssue(args.optInt("number", -1), args.optString("body"))
+                    JSONObject().put("commented", true).put("url", url)
+                }
+                "claude.github.pulls.create" -> {
+                    require(store.isGitHubWriteEnabled()) { "github_write_permission_denied" }
+                    require(args.keys().asSequence().all { it in setOf("repository", "title", "body", "head", "base") }) {
+                        "command_argument_keys_invalid"
+                    }
+                    val pr = client.createPullRequestFromBranches(
+                        args.optString("title"), args.optString("body"),
+                        args.optString("head"), args.optString("base", "main")
+                    )
+                    JSONObject().put("created", true).put("url", pr.first).put("number", pr.second)
+                }
+                "claude.github.pulls.comment" -> {
+                    require(store.isGitHubWriteEnabled()) { "github_write_permission_denied" }
+                    require(args.keys().asSequence().all { it in setOf("repository", "number", "body") }) {
+                        "command_argument_keys_invalid"
+                    }
+                    val url = client.commentPullRequest(args.optInt("number", -1), args.optString("body"))
+                    JSONObject().put("commented", true).put("url", url)
+                }
+                "claude.github.actions.rerun" -> {
+                    require(store.isGitHubWriteEnabled()) { "github_actions_write_permission_denied" }
+                    require(args.keys().asSequence().all { it in setOf("repository", "run_id") }) {
+                        "command_argument_keys_invalid"
+                    }
+                    JSONObject().put("rerun_requested", client.rerunFailedWorkflowRun(args.optLong("run_id", -1L)))
+                }
+                "claude.github.actions.dispatch_build" -> {
+                    require(store.isGitHubWriteEnabled()) { "github_actions_write_permission_denied" }
+                    require(args.keys().asSequence().all { it in setOf("repository", "ref") }) {
+                        "command_argument_keys_invalid"
+                    }
+                    JSONObject().put("dispatched", client.dispatchBuildWorkflow(args.optString("ref")))
+                        .put("workflow", "build.yml").put("ref", args.optString("ref"))
+                }
                 "claude.github.share.list" -> {
                     require(store.isBusinessReadEnabled()) { "claude_business_read_permission_denied" }
                     require(args.keys().asSequence().all { it in setOf("repository", "limit") }) {
