@@ -34,7 +34,7 @@ internal object RemoteTabletActionPolicy {
                 Kind.SNAPSHOT, Kind.UI_TREE, Kind.SCREENSHOT, Kind.BACK ->
                     require(step.hasNoArguments()) { "remote_step_arguments_invalid_$index" }
                 Kind.TAP -> {
-                    require(step.x in 0..100_000 && step.y in 0..100_000) {
+                    require(step.x != null && step.x in 0..100_000 && step.y != null && step.y in 0..100_000) {
                         "remote_tap_coordinates_invalid_$index"
                     }
                     require(step.endX == null && step.endY == null && step.text == null &&
@@ -43,8 +43,8 @@ internal object RemoteTabletActionPolicy {
                     }
                 }
                 Kind.SWIPE -> {
-                    require(step.x in 0..100_000 && step.y in 0..100_000 &&
-                        step.endX in 0..100_000 && step.endY in 0..100_000) {
+                    require(step.x != null && step.x in 0..100_000 && step.y != null && step.y in 0..100_000 &&
+                        step.endX != null && step.endX in 0..100_000 && step.endY != null && step.endY in 0..100_000) {
                         "remote_swipe_coordinates_invalid_$index"
                     }
                     require(step.text == null && step.packageName == null && step.waitMs == null) {
