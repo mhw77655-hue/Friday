@@ -861,8 +861,12 @@ internal object FridayEngineeringCommandBridge {
                 val file = library.installedFile(asset)
                 val filePresent = file.isFile && file.canRead()
                 val verified = library.isInstalled(asset)
+                val nativeArtifact = library.verifiedNativeArtifact(asset)
                 val profile = if (verified) {
-                    runCatching { GgufInspector.inspect(file).runtimeMemoryProfile }.getOrNull()
+                    runCatching {
+                        val raw = GgufInspector.inspect(file).runtimeMemoryProfile
+                        if (nativeArtifact != null) raw.withVerifiedNativeAsmbin(nativeArtifact) else raw
+                    }.getOrNull()
                 } else null
                 val admission = profile?.let { memory ->
                     FridayEngine.nanoSymbiosis?.admitModel(
@@ -873,6 +877,7 @@ internal object FridayEngineeringCommandBridge {
                             auxiliaryBytes = memory.auxiliaryBytes,
                             complete = memory.hasCompleteEstimate,
                             fileBackedWeightBytes = memory.fileBackedWeightBytes,
+                            nativeArtifactProof = memory.nativeArtifactProof,
                             contextBytesPerToken = memory.contextBytesPerToken
                         ),
                         requestedContextTokens = 512
@@ -886,6 +891,9 @@ internal object FridayEngineeringCommandBridge {
                     .put("file_present", filePresent)
                     .put("file_bytes", if (filePresent) file.length() else 0L)
                     .put("verified_installed", verified)
+                    .put("native_artifact_verified", nativeArtifact != null)
+                    .put("native_artifact_bytes", nativeArtifact?.bytes ?: 0L)
+                    .put("native_artifact_sha256_prefix", nativeArtifact?.sha256?.take(12) ?: JSONObject.NULL)
                     .put("memory_preflight", profile?.let {
                         modelMemoryPreflightJson(it, admission, requestedContextTokens = 512)
                     } ?: JSONObject().put("status", if (verified) "inspection_failed" else "not_installed"))
