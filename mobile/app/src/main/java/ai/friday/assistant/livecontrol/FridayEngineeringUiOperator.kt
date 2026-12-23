@@ -50,7 +50,7 @@ internal object FridayEngineeringUiOperator {
         result.put("display_id", displayId)
             .put("source", "friday_virtual_display")
             .put("mirrors_main_display", false)
-        if (includeScreenshot) {
+        if (includeScreenshot && result.optString("package") == context.packageName) {
             val image = FridayVirtualScreenRuntime.screenshot(maxBytes = 20 * 1024)
             result.put("screenshot_mime_type", image.optString("mime_type"))
                 .put("screenshot_base64", image.optString("image_base64"))
@@ -58,6 +58,9 @@ internal object FridayEngineeringUiOperator {
                 .put("screenshot_height", image.optInt("image_height"))
                 .put("screenshot_ephemeral", true)
                 .put("ephemeral_image", true)
+        } else if (includeScreenshot) {
+            result.put("screenshot_suppressed", true)
+                .put("screenshot_suppressed_reason", "external_app_screenshots_are_not_shared_with_claude")
         }
         return result
     }
