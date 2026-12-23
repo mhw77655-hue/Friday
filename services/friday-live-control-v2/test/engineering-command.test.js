@@ -295,6 +295,20 @@ test("Claude endpoint emits an actor-bound v5 command identity without changing 
   ), /actor_invalid/);
 });
 
+test("Claude can launch only syntactically valid package targets through the phone-side approval gate", () => {
+  const launch = buildEngineeringCommand(
+    "claude.friday.ui.act",
+    { action: "launch_app", expected_package: "com.android.chrome" },
+    "claude-ui-launch-chrome-01", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  assert.equal(launch.arguments.expected_package, "com.android.chrome");
+  assert.throws(() => buildEngineeringCommand(
+    "claude.friday.ui.act",
+    { action: "launch_app", expected_package: "../chrome" },
+    "claude-ui-launch-invalid-01", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
+});
+
 test("Claude Friday wrappers retain the existing typed operation argument validation", () => {
   const status = buildEngineeringCommand(
     "claude.friday.models.status", {},
