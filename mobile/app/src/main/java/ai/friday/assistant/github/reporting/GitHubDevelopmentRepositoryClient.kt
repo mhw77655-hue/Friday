@@ -60,6 +60,82 @@ class GitHubDevelopmentRepositoryClient(
         val newPath: String = ""
     )
 
+    fun createBranch(branchName: String, baseRef: String = "main"): String {
+        validateAgentBranchName(branchName)
+        require(baseRef.matches(Regex("[A-Za-z0-9._/-]{1,120}")) &&
+            baseRef.split("/").none { it.isBlank() || it == "." || it == ".." }) {
+            "github_base_ref_invalid"
+        }
+        val sha = getRef(baseRef)
+        createRef(branchName, sha)
+        return sha
+    }
+
+    fun createIssue(title: String, body: String): Pair<String, Int> {
+        require(title.isNotBlank() && title.length <= 180 && body.isNotBlank() && body.length <= 20_000)
+        require(!SECRET_PATTERN.containsMatchIn(title + "\\n" + body)) { "github_issue_content_looks_sensitive" }
+        val issue = postJson(apiRoot + "/issues", JSONObject().put("title", title).put("body", body), "create issue")
+        val url = issue.optString("html_url")
+        val number = issue.optInt("number", -1)
+        require(url.startsWith("https://github.com/") && number > 0) { "github_issue_metadata_invalid" }
+        return url to number
+    }
+
+    fun commentIssue(number: Int, body: String): String {
+        require(number > 0 && body.isNotBlank() && body.length <= 8_000)
+        require(!SECRET_PATTERN.containsMatchIn(body)) { "github_comment_content_looks_sensitive" }
+        val comment = postJson(apiRoot + "/issues/" + number + "/comments",
+            JSONObject().put("body", body), "comment on issue")
+        return comment.optString("html_url").takeIf { it.startsWith("https://github.com/") }
+            ?: throw IOException("GitHub returned incomplete issue-comment metadata.")
+    }
+
+    fun createPullRequestFromBranches(
+        title: String, body: String, head: String, base: String = "main"
+    ): Pair<String, Int> {
+        validateAgentBranchName(head)
+        require(base.matches(Regex("[A-Za-z0-9._/-]{1,120}")) &&
+            base.split("/").none { it.isBlank() || it == "." || it == ".." } && head != base) {
+            "github_pull_request_branch_invalid"
+        }
+        require(title.isNotBlank() && title.length <= 180 && body.isNotBlank() && body.length <= 20_000)
+        require(!SECRET_PATTERN.containsMatchIn(title + "\\n" + body)) { "github_pull_request_content_looks_sensitive" }
+        return findExistingPullRequest(head, base) ?: createPullRequest(title, body, head, base)
+    }
+
+    fun commentPullRequest(number: Int, body: String): String = commentIssue(number, body)
+
+    fun rerunFailedWorkflowRun(runId: Long): Boolean {
+        require(runId > 0L)
+        val response = request(apiRoot + "/actions/runs/" + runId + "/rerun-failed-jobs", "POST", "{}")
+        response.use { result ->
+            if (result.code == 201 || result.code == 202 || result.code == 204) return true
+            throw IOException(apiError(result.code, "re-run failed workflow jobs"))
+        }
+    }
+
+    fun dispatchBuildWorkflow(ref: String): Boolean {
+        validateAgentBranchName(ref)
+        val response = request(
+            apiRoot + "/actions/workflows/build.yml/dispatches",
+            "POST",
+            JSONObject().put("ref", ref).toString()
+        )
+        response.use { result ->
+            if (result.code == 204) return true
+            throw IOException(apiError(result.code, "dispatch candidate build workflow"))
+        }
+    }
+
+    private fun validateAgentBranchName(value: String) {
+        require(value.length in 3..120 &&
+            (value.startsWith("claude/") || value.startsWith("friday/candidate/")) &&
+            value.split("/").none { it.isBlank() || it == "." || it == ".." } &&
+            !value.contains("@{") && !value.endsWith(".lock")) {
+            "github_agent_branch_name_invalid"
+        }
+    }
+
     fun verifyDevelopmentAccess(baseBranch: String = "main"): String {
         val head = getRef(baseBranch)
         val plan = getFile(".ralph/FRIDAY_DELIVERY_PLAN.md", baseBranch)
