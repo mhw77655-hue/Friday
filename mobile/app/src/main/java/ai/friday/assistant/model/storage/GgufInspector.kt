@@ -16,8 +16,10 @@ data class GgufRuntimeMemoryProfile(
     val convertedWeightBytes: Long = 0L,
     val auxiliaryBytes: Long = 0L,
     val unknownTensorCount: Int = 0,
-    /** Reserved for a future verifier-backed native artifact; raw GGUF must always report zero. */
+    /** Subset of weight bytes mapped read-only from a verified native artifact. */
     val fileBackedWeightBytes: Long = 0L,
+    /** True only after OfflineModelLibrary verifies the pinned native artifact and the loader selects it. */
+    val nativeArtifactVerified: Boolean = false,
     /** Native K+V cache bytes allocated per token by the pinned AArch64 engine. */
     val contextBytesPerToken: Long? = null
 ) {
@@ -27,9 +29,28 @@ data class GgufRuntimeMemoryProfile(
             auxiliaryBytes
         )
         require(directWeightBytes >= 0L && convertedWeightBytes >= 0L && auxiliaryBytes >= 0L)
-        require(fileBackedWeightBytes == 0L) {
-            "No verified native-layout artifact path is installed; all GGUF weight bytes must remain anonymous."
+        require(fileBackedWeightBytes >= 0L &&
+            fileBackedWeightBytes <= directWeightBytes + convertedWeightBytes)
+        require(fileBackedWeightBytes == 0L || nativeArtifactVerified) {
+            "File-backed weight credit requires a verified native-layout artifact."
         }
+    }
+
+    /**
+     * Only the pinned Q8_0 conversion path may call this after the private artifact
+     * has been hash-verified and the native loader is guaranteed to mmap its rows.
+     * Direct bytes remain in the total so accounting can subtract only the verified
+     * file-backed subset; auxiliary vectors and KV cache remain resident.
+     */
+    fun withVerifiedNativeAsmbin(): GgufRuntimeMemoryProfile {
+        require(!nativeArtifactVerified && fileBackedWeightBytes == 0L)
+        require(directWeightBytes > 0L && convertedWeightBytes == 0L) {
+            "Only the pinned direct Q8_0 matrix profile is eligible for ASMBIN file-backed accounting."
+        }
+        return copy(
+            fileBackedWeightBytes = directWeightBytes,
+            nativeArtifactVerified = true
+        )
     }
 
     val hasCompleteEstimate: Boolean get() = unknownTensorCount == 0 && contextBytesPerToken != null
