@@ -253,7 +253,7 @@ const CLAUDE_GITHUB_ARGUMENT_CONTRACTS = Object.freeze({
   "claude.github.candidate.create": Object.freeze({
     required: Object.freeze(["task_id", "title", "body"]),
     optional: Object.freeze(["repository", "base_branch", "allow_workflow_changes", "changes", "edits",
-      "base_ref", "target_branch", "patch_base64", "repository"]),
+      "base_ref", "target_branch", "patch_base64"]),
     limits: Object.freeze({
       task_id: 80, title: 160, body: 8000, base_branch: 120, base_ref: 120,
       target_branch: 64, patch_base64: 44 * 1024,
