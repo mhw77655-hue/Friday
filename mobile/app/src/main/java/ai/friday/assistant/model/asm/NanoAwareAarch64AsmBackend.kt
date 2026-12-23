@@ -171,23 +171,13 @@ class NanoAwareAarch64AsmBackend(
             val asset = OfflineModelCatalog.all.firstOrNull { it.id == candidateId } ?: continue
             val sourceFile = modelLibrary.installedFile(asset)
             val configuredFile = config.modelPath?.let(::File)
+            val hasPinnedNativeArtifact = asset.nativeArtifactSha256 != null &&
+                (asset.nativeArtifactBytes ?: 0L) > 0L
             val nativeFile = modelLibrary.nativeArtifactFile(asset)
             if (configuredFile != null &&
                 configuredFile.canonicalFile != sourceFile.canonicalFile &&
-                configuredFile.canonicalFile != nativeFile.canonicalFile) continue
+                (!hasPinnedNativeArtifact || configuredFile.canonicalFile != nativeFile.canonicalFile)) continue
             if (!modelLibrary.isVerifiedInstalled(asset)) continue
-            // The native artifact is created and digest-verified before any
-            // file-backed bytes can be credited to the memory admission profile.
-            val convertedArtifact = try {
-                modelLibrary.ensureNativeArtifact(asset)
-            } catch (error: Exception) {
-                lastReason = error.message ?: "Pinned native ASMBIN conversion failed."
-                continue
-            }
-            if (!modelLibrary.isVerifiedNativeArtifact(asset) || !convertedArtifact.file.isFile) {
-                lastReason = "Pinned native ASMBIN verification marker is missing."
-                continue
-            }
             val inspection = try {
                 GgufInspector.inspect(sourceFile)
             } catch (error: Exception) {
@@ -202,22 +192,43 @@ class NanoAwareAarch64AsmBackend(
                 lastReason = incompatibility
                 continue
             }
-            val nativeProfile = try {
-                inspection.runtimeMemoryProfile.withVerifiedNativeAsmbin(convertedArtifact)
-            } catch (error: Exception) {
-                lastReason = error.message ?: "Pinned native memory profile is not eligible for file-backed accounting."
-                continue
+            val selectedArtifactFile: File
+            val profileForAdmission: ai.friday.assistant.model.storage.GgufRuntimeMemoryProfile
+            if (hasPinnedNativeArtifact) {
+                // Only the pinned Q8_0 resident model has an independently
+                // verified ASMBIN conversion. Other catalog GGUFs remain fully
+                // anonymous and receive no file-backed memory credit.
+                val convertedArtifact = try {
+                    modelLibrary.ensureNativeArtifact(asset)
+                } catch (error: Exception) {
+                    lastReason = error.message ?: "Pinned native ASMBIN conversion failed."
+                    continue
+                }
+                if (!modelLibrary.isVerifiedNativeArtifact(asset) || !convertedArtifact.file.isFile) {
+                    lastReason = "Pinned native ASMBIN verification marker is missing."
+                    continue
+                }
+                selectedArtifactFile = convertedArtifact.file
+                profileForAdmission = try {
+                    inspection.runtimeMemoryProfile.withVerifiedNativeAsmbin(convertedArtifact)
+                } catch (error: Exception) {
+                    lastReason = error.message ?: "Pinned native memory profile is not eligible for file-backed accounting."
+                    continue
+                }
+            } else {
+                selectedArtifactFile = sourceFile
+                profileForAdmission = inspection.runtimeMemoryProfile
             }
             val workingSet = modelWorkingSetEstimate(
                 fileBytes = sourceFile.length(),
-                profile = nativeProfile
+                profile = profileForAdmission
             )
             val gate = controller.admitModel(workingSet, requestedContext)
             if (!gate.allowed) {
                 lastReason = gate.reason
                 continue
             }
-            selectedFile = convertedArtifact.file
+            selectedFile = selectedArtifactFile
             selectedId = asset.id
             admission = gate
             selectedWorkingSet = workingSet
