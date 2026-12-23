@@ -70,6 +70,15 @@ Read-only inspection was performed through the enrolled phone; no model load, me
 
 **Acceptance consequence:** Friday is installed and reachable, but the current production response path is still heuristic, not neural. The installed Qwen3 0.6B cannot pass memory admission with the current loader/working-set accounting. The ASMBIN converter and production loader integration remain the highest technical path to resolving this without reducing reserves. Voice/native crashes and missing telemetry require separate diagnosis. Do not relax reserves or load larger models.
 
+## MCP and live-runtime correction — 2026-12-23
+
+- Railway project `Friday Live Inspection`, service `friday-live-control-v2`, production deployment `e8b01e27-6b5a-4156-b40c-aa3ebc4a987a` is `SUCCESS` at source `1945e651b43ad4313b62819d86d6bab6286af1b9`. Railway logs show MCP `initialize`, `tools/list`, and `tools/call` requests returning HTTP 200. This proves the MCP service is live and receiving clients; it does not prove every tool call succeeded.
+- The current Android snapshot also reports `inference_active_model_count=1`, `model_bootstrap_state=MODEL_READY`, and `inference_readiness=model_loaded`. No generation was active at capture. The resident model is loaded; generation self-test was refused by thermal admission, not by a missing model.
+- `mcp__Friday__friday_bridge_health` separately failed with `Tunnel-client has not been seen for 300 seconds`. Treat this as an auxiliary Android-hosted bridge health failure; do not conflate it with the live Railway MCP service.
+- The latest phone snapshot reports Shizuku readiness `ready`, but an actual read-only `ui.snapshot` command still fails with `shizuku_helper_unavailable`. The status flag is therefore not proof that the helper can execute UI operations.
+- Business Operator skill PR #529 is merged (`de9c6bae`). The skill is present in GitHub main. Its import into Friday's private skill-bundle library is not verified; ChatGPT's current phone-control schema does not expose `claude.skills.bundle.import`, although the app's Claude MCP operation exists. Do not claim it is installed in Claude's account-level Skills library.
+- The production Railway deployment still runs source `1945e651`; PR #553's new Business Workspace MCP operations are not live until that PR merges and a new deployment succeeds.
+
 ## Phone-control acceptance checkpoint — 2026-12-23
 
 - Read-only `ui.snapshot` was attempted through the enrolled phone and returned `SHIZUKU_HELPER_UNAVAILABLE`; no UI tree or screenshot was obtained. Do not retry blindly or bypass the helper/grant.
