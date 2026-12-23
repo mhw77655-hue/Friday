@@ -128,9 +128,17 @@ class ResidentModelBootstrapWorker(
             check(compatibilityFailure == null) {
                 "The resident GGUF is incompatible with Friday's packaged AArch64 worker: ${compatibilityFailure ?: "unsupported model"}"
             }
+            // The converter streams one tensor row at a time and writes an immutable
+            // app-private artifact. The pinned output digest is checked before the
+            // working-set profile is allowed to count any matrix bytes as file-backed.
+            val nativeFile = modelLibrary.ensureNativeArtifact(asset)
+            check(modelLibrary.isVerifiedNativeArtifact(asset) && nativeFile.isFile) {
+                "The resident model's native ASMBIN artifact is not fully verified."
+            }
+            val nativeProfile = inspection.runtimeMemoryProfile.withVerifiedNativeAsmbin()
             val workingSet = modelWorkingSetEstimate(
                 modelFile.length(),
-                inspection.runtimeMemoryProfile
+                nativeProfile
             )
             check(workingSet.complete) {
                 "The resident GGUF has an incomplete runtime memory estimate; admission was refused."
@@ -168,7 +176,9 @@ class ResidentModelBootstrapWorker(
                     "state" to "MODEL_READY",
                     "model_id" to asset.id,
                     "model_bytes" to modelFile.length(),
-                    "model_sha256" to asset.sha256
+                    "model_sha256" to asset.sha256,
+                    "native_artifact_bytes" to nativeFile.length(),
+                    "native_artifact_sha256" to asset.nativeArtifactSha256
                 )
             )
         } catch (cancelled: CancellationException) {
