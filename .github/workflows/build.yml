@@ -222,11 +222,11 @@ jobs:
           set -euo pipefail
           # Inspect source files only. Recursive grep over src/main also scans
           # bundled ZIP/native runtime assets and can report binary false positives.
-          if find mobile/app/src/main -type f \( -name '*.kt' -o -name '*.java' -o -name '*.xml' \\) -print0 | xargs -0 -r grep -n -F "friday-omniroute-production.up.railway.app"; then
+          if find mobile/app/src/main -type f \( -name '*.kt' -o -name '*.java' -o -name '*.xml' \) -print0 | xargs -0 -r grep -n -F "friday-omniroute-production.up.railway.app"; then
             echo "::error::Production Android source still references the retired Railway OmniRoute gateway."
             exit 1
           fi
-          if find mobile/app/src/main -type f \( -name '*.kt' -o -name '*.java' -o -name '*.xml' \\) -print0 | xargs -0 -r grep -n -F "OmniRoute server URL"; then
+          if find mobile/app/src/main -type f \( -name '*.kt' -o -name '*.java' -o -name '*.xml' \) -print0 | xargs -0 -r grep -n -F "OmniRoute server URL"; then
             echo "::error::Friday Settings must not request a remote OmniRoute server URL."
             exit 1
           fi
