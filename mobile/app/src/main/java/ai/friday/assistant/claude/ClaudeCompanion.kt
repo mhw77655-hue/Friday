@@ -30,6 +30,10 @@ internal class ClaudeCompanionStore(context: Context) {
     fun setObsidianWriteEnabled(value: Boolean) { check(prefs.edit().putBoolean("obsidian_write", value).commit()) }
     fun isSkillImportEnabled() = prefs.getBoolean("skill_import", false)
     fun setSkillImportEnabled(value: Boolean) { check(prefs.edit().putBoolean("skill_import", value).commit()) }
+    fun isBusinessReadEnabled() = prefs.getBoolean("business_read", false)
+    fun setBusinessReadEnabled(value: Boolean) { check(prefs.edit().putBoolean("business_read", value).commit()) }
+    fun isBusinessWriteEnabled() = prefs.getBoolean("business_write", false)
+    fun setBusinessWriteEnabled(value: Boolean) { check(prefs.edit().putBoolean("business_write", value).commit()) }
 
     fun isGitHubReadEnabled() = prefs.getBoolean("github_read", false)
     fun setGitHubReadEnabled(value: Boolean) { check(prefs.edit().putBoolean("github_read", value).commit()) }
@@ -57,6 +61,8 @@ internal class ClaudeCompanionStore(context: Context) {
                 obsidianRead = isObsidianReadEnabled(),
                 obsidianWrite = isObsidianWriteEnabled(),
                 skillImport = isSkillImportEnabled(),
+                businessRead = isBusinessReadEnabled(),
+                businessWrite = isBusinessWriteEnabled(),
                 githubRead = isGitHubReadEnabled(),
                 githubWrite = isGitHubWriteEnabled(),
                 githubWorkflowWrite = isGitHubWorkflowWriteEnabled(),
@@ -81,6 +87,8 @@ internal data class ClaudeCompanionGrantSnapshot(
     val obsidianRead: Boolean = false,
     val obsidianWrite: Boolean = false,
     val skillImport: Boolean = false,
+    val businessRead: Boolean = false,
+    val businessWrite: Boolean = false,
     val githubRead: Boolean = false,
     val githubWrite: Boolean = false,
     val githubWorkflowWrite: Boolean = false,
@@ -106,6 +114,11 @@ internal object ClaudeCompanionPolicy {
             "claude.skills.import", "claude.skills.bundle.import" -> grants.skillImport
             "claude.skills.bundle.list_files", "claude.skills.bundle.read_file",
             "claude.skills.bundle.export" -> true
+            "claude.business.snapshot" -> grants.businessRead
+            "claude.business.lead.create", "claude.business.site.create",
+            "claude.business.message.create_draft", "claude.business.followup.schedule",
+            "claude.business.payment.record_pending", "claude.business.site_content.create_draft" ->
+                grants.businessWrite
             "claude.github.status", "claude.github.tree", "claude.github.read_file",
             "claude.github.read_commit", "claude.github.inventory",
             "claude.github.issues.list", "claude.github.issues.read",
@@ -710,10 +723,168 @@ internal object ClaudeCompanionOperations {
                         optionalInt(args, "cursor", 0, 0, 64)
                     )
                 }
+                "claude.business.snapshot" -> {
+                    requireBusinessRead(context)
+                    requireOnlyKeys(args, emptySet())
+                    businessSnapshot(context)
+                }
+                "claude.business.lead.create" -> {
+                    requireBusinessWrite(context)
+                    requireOnlyKeys(args, setOf("name", "phone", "email", "notes"))
+                    val db = ai.friday.assistant.business.BusinessLedgerDatabase(context)
+                    try {
+                        val id = db.createLead(
+                            requiredString(args, "name", 160),
+                            optionalString(args, "phone", 64) ?: "",
+                            optionalString(args, "email", 254) ?: "",
+                            optionalString(args, "notes", 8_000) ?: ""
+                        )
+                        JSONObject().put("created", true).put("lead_id", id).put("stage", "LEAD")
+                    } finally { db.close() }
+                }
+                "claude.business.site.create" -> {
+                    requireBusinessWrite(context)
+                    requireOnlyKeys(args, setOf("lead_id", "title", "url", "platform"))
+                    val db = ai.friday.assistant.business.BusinessLedgerDatabase(context)
+                    try {
+                        val id = db.createSite(
+                            requiredLong(args, "lead_id"),
+                            requiredString(args, "title", 120),
+                            requiredString(args, "url", 2_048),
+                            optionalString(args, "platform", 20) ?: "CUSTOM"
+                        )
+                        JSONObject().put("created", true).put("site_id", id)
+                    } finally { db.close() }
+                }
+                "claude.business.message.create_draft" -> {
+                    requireBusinessWrite(context)
+                    requireOnlyKeys(args, setOf("lead_id", "channel", "recipient", "body"))
+                    val leadId = optionalLong(args, "lead_id")
+                    val db = ai.friday.assistant.business.BusinessLedgerDatabase(context)
+                    try {
+                        val id = db.createMessageDraft(
+                            leadId,
+                            requiredString(args, "channel", 24).uppercase(),
+                            requiredString(args, "recipient", 254),
+                            requiredString(args, "body", 16_384)
+                        )
+                        JSONObject().put("created", true).put("draft_id", id).put("status", "DRAFT")
+                    } finally { db.close() }
+                }
+                "claude.business.followup.schedule" -> {
+                    requireBusinessWrite(context)
+                    requireOnlyKeys(args, setOf("lead_id", "due_at_epoch_ms", "note"))
+                    val db = ai.friday.assistant.business.BusinessLedgerDatabase(context)
+                    try {
+                        val id = db.scheduleFollowUp(
+                            requiredLong(args, "lead_id"),
+                            requiredLong(args, "due_at_epoch_ms"),
+                            optionalString(args, "note", 1_000) ?: ""
+                        )
+                        ai.friday.assistant.business.BusinessFollowUpScheduler.schedule(context)
+                        JSONObject().put("created", true).put("followup_id", id).put("status", "OPEN")
+                    } finally { db.close() }
+                }
+                "claude.business.payment.record_pending" -> {
+                    requireBusinessWrite(context)
+                    requireOnlyKeys(args, setOf("lead_id", "amount_minor", "currency", "provider", "reference", "source_inbox_id", "notes"))
+                    val db = ai.friday.assistant.business.BusinessLedgerDatabase(context)
+                    try {
+                        val id = db.createPayment(
+                            optionalLong(args, "lead_id"),
+                            requiredLong(args, "amount_minor"),
+                            optionalString(args, "currency", 3)?.uppercase() ?: "EGP",
+                            optionalString(args, "provider", 100) ?: "",
+                            optionalString(args, "reference", 160) ?: "",
+                            optionalLong(args, "source_inbox_id"),
+                            optionalString(args, "notes", 2_000) ?: ""
+                        )
+                        JSONObject().put("created", true).put("payment_id", id).put("status", "PENDING")
+                    } finally { db.close() }
+                }
+                "claude.business.site_content.create_draft" -> {
+                    requireBusinessWrite(context)
+                    requireOnlyKeys(args, setOf("site_id", "inbox_item_id", "caption"))
+                    val db = ai.friday.assistant.business.BusinessLedgerDatabase(context)
+                    try {
+                        val id = db.createSiteContentDraft(
+                            requiredLong(args, "site_id"),
+                            requiredLong(args, "inbox_item_id"),
+                            optionalString(args, "caption", 2_000) ?: ""
+                        )
+                        JSONObject().put("created", true).put("draft_id", id).put("status", "NEEDS_OWNER_PUBLISH")
+                    } finally { db.close() }
+                }
                 else -> throw IllegalArgumentException("claude_operation_not_supported")
             }
         }
 
+    private fun requireBusinessRead(context: Context) {
+        val store = ClaudeCompanionStore(context)
+        require(store.isEnabled()) { "claude_companion_disabled" }
+        require(store.isBusinessReadEnabled()) { "business_read_consent_required" }
+    }
+    private fun requireBusinessWrite(context: Context) {
+        val store = ClaudeCompanionStore(context)
+        require(store.isEnabled()) { "claude_companion_disabled" }
+        require(store.isBusinessWriteEnabled()) { "business_write_consent_required" }
+    }
+    private fun businessSnapshot(context: Context): JSONObject {
+        val db = ai.friday.assistant.business.BusinessLedgerDatabase(context)
+        try {
+            val leads = JSONArray().apply { db.listLeads().take(100).forEach { lead ->
+                put(JSONObject().put("id", lead.id).put("name", lead.name).put("phone", lead.phone)
+                    .put("email", lead.email).put("stage", lead.stage).put("notes", lead.notes)
+                    .put("next_follow_up_at", lead.nextFollowUpAt ?: JSONObject.NULL))
+            } }
+            val sites = JSONArray().apply { db.listSites().take(100).forEach { site ->
+                put(JSONObject().put("id", site.id).put("lead_id", site.leadId).put("title", site.title)
+                    .put("url", site.url).put("platform", site.platform).put("status", site.status))
+            } }
+            val inbox = JSONArray().apply { db.listInbox(100).forEach { item ->
+                put(JSONObject().put("id", item.id).put("kind", item.kind).put("body", item.body)
+                    .put("mime_type", item.mimeType ?: JSONObject.NULL).put("source_package", item.sourcePackage ?: JSONObject.NULL)
+                    .put("sha256", item.sha256 ?: JSONObject.NULL).put("possible_payment", item.possiblePayment)
+                    .put("status", item.status).put("lead_id", item.leadId ?: JSONObject.NULL))
+            } }
+            val drafts = JSONArray().apply { db.listMessageDrafts(100).forEach { draft ->
+                put(JSONObject().put("id", draft.id).put("lead_id", draft.leadId ?: JSONObject.NULL)
+                    .put("channel", draft.channel).put("recipient", draft.recipient).put("body", draft.body)
+                    .put("status", draft.status))
+            } }
+            val payments = JSONArray().apply { db.listPayments(100).forEach { payment ->
+                put(JSONObject().put("id", payment.id).put("lead_id", payment.leadId ?: JSONObject.NULL)
+                    .put("amount_minor", payment.amountMinor).put("currency", payment.currency)
+                    .put("provider", payment.provider).put("reference", payment.reference)
+                    .put("status", payment.status).put("notes", payment.notes))
+            } }
+            val followups = JSONArray().apply { db.listFollowUps(100).forEach { follow ->
+                put(JSONObject().put("id", follow.id).put("lead_id", follow.leadId).put("lead_name", follow.leadName)
+                    .put("due_at_epoch_ms", follow.dueAt).put("note", follow.note).put("status", follow.status))
+            } }
+            val contentDrafts = JSONArray().apply { db.listSiteContentDrafts().take(100).forEach { draft ->
+                put(JSONObject().put("id", draft.id).put("site_id", draft.siteId).put("inbox_item_id", draft.inboxItemId)
+                    .put("caption", draft.caption).put("status", draft.status))
+            } }
+            return JSONObject().put("schema", "friday-business-snapshot-v1")
+                .put("leads", leads).put("sites", sites).put("inbox", inbox)
+                .put("message_drafts", drafts).put("payments", payments)
+                .put("followups", followups).put("site_content_drafts", contentDrafts)
+                .put("external_sending", "owner_only").put("payment_confirmation", "owner_only")
+                .put("site_publishing", "owner_only")
+        } finally { db.close() }
+    }
+    private fun requiredLong(args: JSONObject, key: String): Long {
+        val value = args.opt(key)
+        require(value is Number && value.toLong() > 0L && value.toDouble() == value.toLong().toDouble()) {
+            "command_argument_invalid"
+        }
+        return value.toLong()
+    }
+    private fun optionalLong(args: JSONObject, key: String): Long? {
+        if (!args.has(key) || args.isNull(key)) return null
+        return requiredLong(args, key)
+    }
     private fun requireEnabled(context: Context) {
         require(ClaudeCompanionStore(context).isEnabled()) { "claude_companion_disabled" }
     }
