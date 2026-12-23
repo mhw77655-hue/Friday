@@ -1815,18 +1815,24 @@ class GitHubDevelopmentRepositoryClient(
             "A candidate must contain between 1 and " + MAX_FILES + " changed files."
         }
         var totalBytes = 0
-        (changes.keys + deletions).forEach(::validatePath)
-        changes.forEach { (path, source) ->
+        (changes.keys + deletions).forEach { path ->
             validatePath(path)
-            // Any ordinary repository path is eligible, including root config,
-            // Android resources/manifests, Gradle and workflow files. Secret-like
-            // paths and signing material remain denied below.
-            require(!path.contains("keystore", ignoreCase = true) &&
+            require(allowWorkflowChanges || !path.startsWith(".github/workflows/")) {
+                "Workflow changes require the owner's explicit workflow-write grant."
+            }
+            require(!path.split('/').any { it.startsWith(".env", ignoreCase = true) } &&
+                !path.contains("keystore", ignoreCase = true) &&
                 !path.contains("secret", ignoreCase = true) &&
+                !path.contains("credential", ignoreCase = true) &&
+                !path.contains("signing", ignoreCase = true) &&
                 !path.endsWith(".jks", ignoreCase = true) &&
                 !path.endsWith(".p12", ignoreCase = true) &&
-                !path.endsWith(".pem", ignoreCase = true)
+                !path.endsWith(".pem", ignoreCase = true) &&
+                !path.endsWith(".key", ignoreCase = true) &&
+                !path.endsWith(".p8", ignoreCase = true)
             ) { "This publisher cannot change signing or secret files." }
+        }
+        changes.forEach { (path, source) ->
             require(source.toByteArray(StandardCharsets.UTF_8).size <= MAX_FILE_BYTES) { "Candidate file exceeds the 1 MiB limit: " + path }
             require(!SECRET_PATTERN.containsMatchIn(source)) {
                 "Candidate source was blocked because it resembles a credential."
