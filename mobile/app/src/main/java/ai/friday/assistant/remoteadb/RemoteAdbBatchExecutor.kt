@@ -1,29 +1,33 @@
 package ai.friday.assistant.remoteadb
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
+import java.net.URI
 import java.util.Base64
 
 /** Claude can request only these semantic actions; there is deliberately no shell step. */
 internal sealed interface RemoteAdbStep {
     data object Snapshot : RemoteAdbStep
     data object Screenshot : RemoteAdbStep
-
+    data class OpenUrl(
+        val url: String,
+        val expectedVisibleTextAfter: String = "Google AI Studio"
+    ) : RemoteAdbStep
     data class Tap(
         val x: Int,
         val y: Int,
         val expectedTreeSha256: String,
-        val expectedVisibleTextAfter: String? = null,
-        val expectedPackageAfter: String? = null
+        val expectedVisibleTextAfter: String
     ) : RemoteAdbStep
-
     data class Type(
         val text: String,
         val expectedTreeSha256: String,
         val expectedFocusedInputLengthAfter: Int
     ) : RemoteAdbStep
-
     data class Swipe(
         val startX: Int,
         val startY: Int,
@@ -31,13 +35,11 @@ internal sealed interface RemoteAdbStep {
         val endY: Int,
         val durationMs: Int,
         val expectedTreeSha256: String,
-        val expectedVisibleTextAfter: String? = null
+        val expectedVisibleTextAfter: String
     ) : RemoteAdbStep
-
     data class Back(
         val expectedTreeSha256: String,
-        val expectedVisibleTextAfter: String? = null,
-        val expectedPackageAfter: String? = null
+        val expectedVisibleTextAfter: String
     ) : RemoteAdbStep
 }
 
@@ -55,7 +57,8 @@ internal data class RemoteAdbUiNode(
     val clickable: Boolean = false,
     val editable: Boolean = false,
     val enabled: Boolean = true,
-    val scrollable: Boolean = false
+    val scrollable: Boolean = false,
+    val focused: Boolean = false
 )
 
 internal data class RemoteAdbUiSnapshot(
@@ -65,13 +68,9 @@ internal data class RemoteAdbUiSnapshot(
     val focusedEditableTextLength: Int? = null,
     val nodes: List<RemoteAdbUiNode> = emptyList(),
     val screenWidth: Int = 1,
-    val screenHeight: Int = 1
-)
-
-internal data class RemoteAdbObservation(
-    val snapshot: RemoteAdbUiSnapshot,
-    /** One-shot screenshot bytes; never persisted by the batch executor. */
-    val screenshotPng: ByteArray? = null
+    val screenHeight: Int = 1,
+    /** Host only; never expose the full URL or query string to Claude. */
+    val browserHost: String? = null
 )
 
 internal interface RemoteAdbTransport {
@@ -79,6 +78,7 @@ internal interface RemoteAdbTransport {
     val screenHeight: Int get() = 1
     suspend fun snapshot(): RemoteAdbUiSnapshot
     suspend fun screenshot(): ByteArray
+    suspend fun openUrl(url: String)
     suspend fun tap(x: Int, y: Int)
     suspend fun type(text: String)
     suspend fun swipe(startX: Int, startY: Int, endX: Int, endY: Int, durationMs: Int)
@@ -107,8 +107,9 @@ internal data class RemoteAdbBatchResult(
 )
 
 /**
- * Runs a complete list as one serialized operation. It never continues after
- * a failed precondition, transport error, or failed postcondition.
+ * Runs one serialized list as one Claude operation. It is restricted to
+ * aistudio.google.com in Chrome, requires fresh-tree preconditions, blocks
+ * high-impact owner taps, and stops on the first failure.
  */
 internal class RemoteAdbBatchExecutor(
     private val transport: RemoteAdbTransport
@@ -119,7 +120,7 @@ internal class RemoteAdbBatchExecutor(
         val receipts = mutableListOf<RemoteAdbStepReceipt>()
         try {
             validateBatch(steps)
-        } catch (failure: Throwable) {
+        } catch (failure: Exception) {
             val code = failure.message?.takeIf { it.matches(FAILURE_CODE_PATTERN) }
                 ?: "remote_adb_batch_invalid"
             return@withLock RemoteAdbBatchResult(
@@ -127,68 +128,88 @@ internal class RemoteAdbBatchExecutor(
                 listOf(RemoteAdbStepReceipt(0, "batch_validation", "failed", failureCode = code))
             )
         }
-        var current: RemoteAdbUiSnapshot? = null
 
+        var current: RemoteAdbUiSnapshot? = null
         for ((index, step) in steps.withIndex()) {
             try {
                 val receipt = withTimeout(STEP_TIMEOUT_MS) {
                     when (step) {
                         RemoteAdbStep.Snapshot -> {
                             val observed = transport.snapshot().also(::validateSnapshot)
+                            requireAiStudioContext(observed)
                             current = observed
                             RemoteAdbStepReceipt(index, "snapshot", "completed",
                                 observed.packageName, observed.treeSha256, uiTree = observed.nodes)
                         }
                         RemoteAdbStep.Screenshot -> {
-                            val png = transport.screenshot()
-                            require(png.isNotEmpty() && png.size <= MAX_SCREENSHOT_BYTES) {
+                            val image = transport.screenshot()
+                            require(image.isNotEmpty() && image.size <= MAX_SCREENSHOT_BYTES) {
                                 "remote_adb_screenshot_size_invalid"
                             }
                             val observed = transport.snapshot().also(::validateSnapshot)
+                            requireAiStudioContext(observed)
                             current = observed
-                            RemoteAdbStepReceipt(index, "screenshot", "completed",
+                            RemoteAdbStepReceipt(
+                                index, "screenshot", "completed",
                                 observed.packageName, observed.treeSha256,
-                                Base64.getEncoder().encodeToString(png), "image/jpeg",
-                                observed.screenWidth, observed.screenHeight, observed.nodes)
+                                Base64.getEncoder().encodeToString(image),
+                                "image/jpeg", observed.screenWidth, observed.screenHeight, observed.nodes
+                            )
+                        }
+                        is RemoteAdbStep.OpenUrl -> {
+                            validateAiStudioUrl(step.url)
+                            transport.openUrl(step.url)
+                            val observed = waitForAiStudioPage(step.expectedVisibleTextAfter)
+                            current = observed
+                            RemoteAdbStepReceipt(index, "open_url", "completed",
+                                observed.packageName, observed.treeSha256)
                         }
                         is RemoteAdbStep.Tap -> {
                             val before = requireFreshSnapshot(step.expectedTreeSha256)
+                            requireAiStudioContext(before)
+                            requireSafeTapTarget(before, step.x, step.y)
                             transport.tap(step.x, step.y)
-                            val after = transport.snapshot().also(::validateSnapshot)
-                            requirePostcondition(after, step.expectedVisibleTextAfter, step.expectedPackageAfter, before)
+                            val after = waitForPostcondition(before, step.expectedVisibleTextAfter)
                             current = after
                             RemoteAdbStepReceipt(index, "tap", "completed",
-                                after.packageName, after.treeSha256, uiTree = after.nodes)
+                                after.packageName, after.treeSha256)
                         }
                         is RemoteAdbStep.Type -> {
                             val before = requireFreshSnapshot(step.expectedTreeSha256)
+                            requireAiStudioContext(before)
+                            val focused = before.nodes.firstOrNull { it.editable && it.focused }
+                                ?: throw IllegalStateException("remote_adb_focused_input_not_found")
+                            require(!ADDRESS_BAR_PATTERN.containsMatchIn(focused.resourceId.orEmpty())) {
+                                "remote_adb_address_bar_control_blocked"
+                            }
                             transport.type(step.text)
                             val after = transport.snapshot().also(::validateSnapshot)
+                            requireAiStudioContext(after)
                             require(after.focusedEditableTextLength == step.expectedFocusedInputLengthAfter &&
                                 after.focusedEditableTextLength != before.focusedEditableTextLength) {
                                 "remote_adb_type_postcondition_failed"
                             }
                             current = after
                             RemoteAdbStepReceipt(index, "type", "completed",
-                                after.packageName, after.treeSha256, uiTree = after.nodes)
+                                after.packageName, after.treeSha256)
                         }
                         is RemoteAdbStep.Swipe -> {
                             val before = requireFreshSnapshot(step.expectedTreeSha256)
+                            requireAiStudioContext(before)
                             transport.swipe(step.startX, step.startY, step.endX, step.endY, step.durationMs)
-                            val after = transport.snapshot().also(::validateSnapshot)
-                            requirePostcondition(after, step.expectedVisibleTextAfter, null, before)
+                            val after = waitForPostcondition(before, step.expectedVisibleTextAfter)
                             current = after
                             RemoteAdbStepReceipt(index, "swipe", "completed",
-                                after.packageName, after.treeSha256, uiTree = after.nodes)
+                                after.packageName, after.treeSha256)
                         }
                         is RemoteAdbStep.Back -> {
                             val before = requireFreshSnapshot(step.expectedTreeSha256)
+                            requireAiStudioContext(before)
                             transport.back()
-                            val after = transport.snapshot().also(::validateSnapshot)
-                            requirePostcondition(after, step.expectedVisibleTextAfter, step.expectedPackageAfter, before)
+                            val after = waitForPostcondition(before, step.expectedVisibleTextAfter)
                             current = after
                             RemoteAdbStepReceipt(index, "back", "completed",
-                                after.packageName, after.treeSha256, uiTree = after.nodes)
+                                after.packageName, after.treeSha256)
                         }
                     }
                 }
@@ -198,11 +219,11 @@ internal class RemoteAdbBatchExecutor(
                     }
                 }
                 receipts += receipt
-            } catch (failure: kotlinx.coroutines.TimeoutCancellationException) {
+            } catch (failure: TimeoutCancellationException) {
                 receipts += RemoteAdbStepReceipt(index, actionName(step), "failed",
                     current?.packageName, current?.treeSha256, failureCode = "remote_adb_step_timeout")
                 return@withLock RemoteAdbBatchResult("failed", receipts.count { it.status == "completed" }, index, receipts)
-            } catch (failure: kotlinx.coroutines.CancellationException) {
+            } catch (failure: CancellationException) {
                 throw failure
             } catch (failure: Exception) {
                 val code = failure.message?.takeIf { it.matches(FAILURE_CODE_PATTERN) }
@@ -222,25 +243,61 @@ internal class RemoteAdbBatchExecutor(
         return observed
     }
 
-    private fun requirePostcondition(
-        after: RemoteAdbUiSnapshot,
-        expectedVisibleText: String?,
-        expectedPackage: String?,
-        before: RemoteAdbUiSnapshot
-    ) {
-        require(expectedVisibleText != null || expectedPackage != null) {
-            "remote_adb_postcondition_required"
+    private suspend fun waitForPostcondition(
+        before: RemoteAdbUiSnapshot,
+        expectedVisibleText: String
+    ): RemoteAdbUiSnapshot {
+        repeat(16) {
+            val after = transport.snapshot().also(::validateSnapshot)
+            requireAiStudioContext(after)
+            if (after.treeSha256 != before.treeSha256 &&
+                after.visibleText.any { it.equals(expectedVisibleText, ignoreCase = true) }) return after
+            delay(250)
         }
-        if (expectedVisibleText != null) {
-            require(after.visibleText.any { it.equals(expectedVisibleText, ignoreCase = true) }) {
-                "remote_adb_visible_text_postcondition_failed"
-            }
+        throw IllegalStateException("remote_adb_visible_text_postcondition_failed")
+    }
+
+    private suspend fun waitForAiStudioPage(expectedVisibleText: String): RemoteAdbUiSnapshot {
+        repeat(24) {
+            val after = transport.snapshot().also(::validateSnapshot)
+            if (after.packageName == CHROME_PACKAGE &&
+                after.browserHost == AI_STUDIO_HOST &&
+                after.visibleText.any { it.equals(expectedVisibleText, ignoreCase = true) }) return after
+            delay(250)
         }
-        if (expectedPackage != null) {
-            require(after.packageName == expectedPackage) { "remote_adb_package_postcondition_failed" }
+        throw IllegalStateException("remote_adb_ai_studio_page_not_verified")
+    }
+
+    private fun requireAiStudioContext(snapshot: RemoteAdbUiSnapshot) {
+        require(snapshot.packageName == CHROME_PACKAGE && snapshot.browserHost == AI_STUDIO_HOST) {
+            "remote_adb_outside_approved_ai_studio_origin"
         }
-        require(after.treeSha256 != before.treeSha256 || after.packageName != before.packageName) {
-            "remote_adb_tree_did_not_change"
+    }
+
+    private fun requireSafeTapTarget(snapshot: RemoteAdbUiSnapshot, x: Int, y: Int) {
+        val target = snapshot.nodes
+            .filter { x >= it.left && x <= it.right && y >= it.top && y <= it.bottom }
+            .minByOrNull { (it.right - it.left).toLong() * (it.bottom - it.top).toLong() }
+            ?: throw IllegalArgumentException("remote_adb_tap_target_not_in_ui_tree")
+        require(target.enabled && (target.clickable || target.editable)) {
+            "remote_adb_tap_target_not_actionable"
+        }
+        require(!ADDRESS_BAR_PATTERN.containsMatchIn(target.resourceId.orEmpty())) {
+            "remote_adb_address_bar_control_blocked"
+        }
+        val label = listOfNotNull(target.text, target.contentDescription, target.resourceId).joinToString(" ")
+        require(!OWNER_TAP_REQUIRED_PATTERN.containsMatchIn(label)) {
+            "remote_adb_owner_approval_required"
+        }
+    }
+
+    private fun validateAiStudioUrl(value: String) {
+        val uri = runCatching { URI(value) }.getOrNull()
+            ?: throw IllegalArgumentException("remote_adb_url_invalid")
+        require(uri.scheme.equals("https", ignoreCase = true) &&
+            uri.host.equals(AI_STUDIO_HOST, ignoreCase = true) &&
+            uri.userInfo == null && (uri.port == -1 || uri.port == 443)) {
+            "remote_adb_url_not_approved"
         }
     }
 
@@ -249,14 +306,17 @@ internal class RemoteAdbBatchExecutor(
             snapshot.screenWidth in 1..8192 && snapshot.screenHeight in 1..8192) {
             "remote_adb_snapshot_invalid"
         }
+        require(snapshot.browserHost == null || HOST_PATTERN.matches(snapshot.browserHost)) {
+            "remote_adb_browser_host_invalid"
+        }
         require(snapshot.nodes.size <= MAX_UI_NODES && snapshot.visibleText.size <= MAX_UI_NODES) {
             "remote_adb_ui_tree_too_large"
         }
         snapshot.nodes.forEach { node ->
-            require(node.index >= 0 && node.className.length <= 256 &&
-                (node.resourceId?.length ?: 0) <= 512 &&
-                (node.text?.length ?: 0) <= 256 &&
-                (node.contentDescription?.length ?: 0) <= 256 &&
+            require(node.index >= 0 && node.className.length <= 96 &&
+                (node.resourceId?.length ?: 0) <= 128 &&
+                (node.text?.length ?: 0) <= 96 &&
+                (node.contentDescription?.length ?: 0) <= 96 &&
                 node.left >= 0 && node.top >= 0 && node.right >= node.left && node.bottom >= node.top) {
                 "remote_adb_ui_node_invalid"
             }
@@ -273,14 +333,17 @@ internal class RemoteAdbBatchExecutor(
         steps.forEach { step ->
             when (step) {
                 RemoteAdbStep.Snapshot, RemoteAdbStep.Screenshot -> Unit
-                is RemoteAdbStep.Tap -> {
-                    require(step.x >= 0 && step.y >= 0 && HASH_PATTERN.matches(step.expectedTreeSha256)) {
-                        "remote_adb_tap_arguments_invalid"
-                    }
-                    require(step.expectedVisibleTextAfter != null || step.expectedPackageAfter != null) {
-                        "remote_adb_postcondition_required"
+                is RemoteAdbStep.OpenUrl -> {
+                    validateAiStudioUrl(step.url)
+                    require(step.expectedVisibleTextAfter.isNotBlank() &&
+                        step.expectedVisibleTextAfter.length <= 96) {
+                        "remote_adb_open_url_arguments_invalid"
                     }
                 }
+                is RemoteAdbStep.Tap -> require(
+                    step.x >= 0 && step.y >= 0 && HASH_PATTERN.matches(step.expectedTreeSha256) &&
+                        step.expectedVisibleTextAfter.isNotBlank()
+                ) { "remote_adb_tap_arguments_invalid" }
                 is RemoteAdbStep.Type -> {
                     require(step.text.isNotEmpty() && step.text.length <= MAX_TEXT_CHARS &&
                         step.text.none { it == '\u0000' || it.isISOControl() && it != '\n' && it != '\t' }) {
@@ -292,19 +355,14 @@ internal class RemoteAdbBatchExecutor(
                     }
                     totalText += step.text.length
                 }
-                is RemoteAdbStep.Swipe -> {
-                    require(listOf(step.startX, step.startY, step.endX, step.endY).all { it >= 0 } &&
-                        step.durationMs in 80..5_000 && HASH_PATTERN.matches(step.expectedTreeSha256)) {
-                        "remote_adb_swipe_arguments_invalid"
-                    }
-                    require(step.expectedVisibleTextAfter != null) { "remote_adb_postcondition_required" }
-                }
-                is RemoteAdbStep.Back -> {
-                    require(HASH_PATTERN.matches(step.expectedTreeSha256)) { "remote_adb_back_arguments_invalid" }
-                    require(step.expectedVisibleTextAfter != null || step.expectedPackageAfter != null) {
-                        "remote_adb_postcondition_required"
-                    }
-                }
+                is RemoteAdbStep.Swipe -> require(
+                    listOf(step.startX, step.startY, step.endX, step.endY).all { it >= 0 } &&
+                        step.durationMs in 80..5_000 && HASH_PATTERN.matches(step.expectedTreeSha256) &&
+                        step.expectedVisibleTextAfter.isNotBlank()
+                ) { "remote_adb_swipe_arguments_invalid" }
+                is RemoteAdbStep.Back -> require(
+                    HASH_PATTERN.matches(step.expectedTreeSha256) && step.expectedVisibleTextAfter.isNotBlank()
+                ) { "remote_adb_back_arguments_invalid" }
             }
         }
         require(totalText <= MAX_BATCH_TEXT_CHARS) { "remote_adb_batch_text_limit_exceeded" }
@@ -316,6 +374,7 @@ internal class RemoteAdbBatchExecutor(
     private fun actionName(step: RemoteAdbStep): String = when (step) {
         RemoteAdbStep.Snapshot -> "snapshot"
         RemoteAdbStep.Screenshot -> "screenshot"
+        is RemoteAdbStep.OpenUrl -> "open_url"
         is RemoteAdbStep.Tap -> "tap"
         is RemoteAdbStep.Type -> "type"
         is RemoteAdbStep.Swipe -> "swipe"
@@ -329,7 +388,15 @@ internal class RemoteAdbBatchExecutor(
         const val MAX_SCREENSHOT_BYTES = 20 * 1024
         const val MAX_UI_NODES = 80
         const val STEP_TIMEOUT_MS = 10_000L
+        const val CHROME_PACKAGE = "com.android.chrome"
+        const val AI_STUDIO_HOST = "aistudio.google.com"
         val HASH_PATTERN = Regex("^[0-9a-f]{64}$")
+        val HOST_PATTERN = Regex("^[A-Za-z0-9.-]{1,253}$")
         val FAILURE_CODE_PATTERN = Regex("^[a-z][a-z0-9_]{1,63}$")
+        val ADDRESS_BAR_PATTERN = Regex("(url_bar|location_bar|omnibox)", RegexOption.IGNORE_CASE)
+        val OWNER_TAP_REQUIRED_PATTERN = Regex(
+            "\\b(send|pay|delete|remove|purchase|buy|publish|submit|generate|run|install|merge|confirm)\\b",
+            RegexOption.IGNORE_CASE
+        )
     }
 }
