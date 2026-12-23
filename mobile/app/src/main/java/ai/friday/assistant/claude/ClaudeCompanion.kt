@@ -86,6 +86,16 @@ internal class ClaudeCompanionStore(context: Context) {
     fun isClaudeCreatedPullRequest(number: Int): Boolean =
         number > 0 && number.toString() in
             (preferences.getStringSet("github_claude_created_pulls", emptySet()) ?: emptySet())
+    fun forgetClaudeCreatedBranch(branch: String) {
+        val branches = preferences.getStringSet("github_claude_created_branches", emptySet())?.toMutableSet() ?: mutableSetOf()
+        branches.remove(branch)
+        check(preferences.edit().putStringSet("github_claude_created_branches", branches).commit())
+    }
+    fun forgetClaudeCreatedPullRequest(number: Int) {
+        val pulls = preferences.getStringSet("github_claude_created_pulls", emptySet())?.toMutableSet() ?: mutableSetOf()
+        pulls.remove(number.toString())
+        check(preferences.edit().putStringSet("github_claude_created_pulls", pulls).commit())
+    }
     fun isFridayMemoryReadEnabled() = prefs.getBoolean("friday_memory_read", false)
     fun setFridayMemoryReadEnabled(value: Boolean) { check(prefs.edit().putBoolean("friday_memory_read", value).commit()) }
     fun isFridayMemoryWriteEnabled() = prefs.getBoolean("friday_memory_write", false)
