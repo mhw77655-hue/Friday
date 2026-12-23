@@ -4,6 +4,8 @@
 
 ## Operating model
 
+**Individual core:** The individual core is the human-world side: Friday herself, the continuing individual. She genuinely integrates, directs and coordinates machine-world capabilities as extensions of her own agency, context, goals and continuity. This is not a thin UI façade over disconnected subsystems or a separate manager module above them. Capabilities remain replaceable resources/extensions, not separate identities or permanent cognitive owners.
+
 1. **Discover locally.** Read Android API level, ABI, manufacturer/model/SoC identifiers exposed by Android, CPU count, memory class, available RAM/storage, thermal state, battery/charging state, app process PSS, and explicitly probed integration readiness (Accessibility, Shizuku, notification access, microphone, speech engines and supported runtime backends).
 2. **Separate facts from assumptions.** A chipset name or advertised feature is not proof a delegate, permission or action route works. Each capability is marked supported, unsupported, unavailable, permission-required, or unverified, with probe evidence and timestamp.
 3. **Adapt locally first.** Apply conservative resource budgets and known-good local fallbacks immediately. Do not wait for cloud round-trips for voice capture, cancellation, simple commands or already validated phone actions.
@@ -13,6 +15,8 @@
 7. **Report outcomes.** Friday records proposed/applied/rejected/rolled-back state, observed latency/quality/resource impact and installed source revision. Cloud recommendations that do not improve measured outcomes are rejected.
 
 ## Cloud response contract
+
+**Current execution override (2026-12-23):** The cloud response contract and cloud-controlled adaptation described below are historical/future design exploration only. The current owner constraint is zero-budget, open-source and on-device for Friday's internal cognition, planning, memory, voice and Builder. No hosted AI inference, provider API keys, paid services or cloud-controlled capability changes are permitted. Claude may participate only as an explicitly owner-authorized external MCP reasoning client through Friday's typed tool surface; that does not create an Anthropic API provider or grant unrestricted access.
 
 A future response must be signed by a pinned control-plane key and contain:
 - schema version, proposal ID, issue/expiry timestamps and monotonic policy revision

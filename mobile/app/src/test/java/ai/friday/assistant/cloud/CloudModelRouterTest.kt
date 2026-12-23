@@ -31,7 +31,7 @@ class CloudModelRouterTest {
     fun `unconfigured resources are hidden until credentials become available`() {
         var ready = false
         val provider = object : CloudProvider {
-            override val id = "omniroute"
+            override val id = "external-provider"
             override val isAvailable: Boolean get() = ready
             override fun generate(prompt: String) = CloudResult.Success("answer", id)
         }
@@ -41,7 +41,7 @@ class CloudModelRouterTest {
         assertFalse(router.submit(CloudReasoningRequest("before setup")).succeeded)
 
         ready = true
-        assertEquals(listOf("omniroute"), router.resourceIds())
+        assertEquals(listOf("external-provider"), router.resourceIds())
         assertTrue(router.submit(CloudReasoningRequest("after setup")).succeeded)
     }
 
@@ -85,24 +85,24 @@ class CloudModelRouterTest {
 
     @Test
     fun `provider can forbid failover to prevent an unapproved paid fallback`() {
-        val primary = FakeCloudProvider("chatgpt-plan") {
+        val primary = FakeCloudProvider("provider-primary") {
             CloudResult.Failure(
-                providerId = "chatgpt-plan",
+                providerId = "provider-primary",
                 reason = "ChatGPT plan usage is rate-limited.",
                 rateLimited = true,
                 fallbackAllowed = false
             )
         }
-        val paidFallback = succeeding("anthropic-claude", "claude")
+        val paidFallback = succeeding("provider-paid-fallback", "claude")
         val router = CloudModelRouter(
             listOf(primary, paidFallback),
-            preferredProviderId = "chatgpt-plan"
+            preferredProviderId = "provider-primary"
         )
 
         val result = router.submit(CloudReasoningRequest("hello"))
 
         assertFalse(result.succeeded)
-        assertEquals(listOf("chatgpt-plan"), result.failures.map { it.providerId })
+        assertEquals(listOf("provider-primary"), result.failures.map { it.providerId })
         assertEquals(0, paidFallback.calls)
     }
 
@@ -268,20 +268,20 @@ class CloudModelRouterTest {
             cacheCreationInputTokens = 20,
             cacheReadInputTokens = 60
         )
-        val provider = FakeCloudProvider("anthropic-claude") {
+        val provider = FakeCloudProvider("provider-paid-fallback") {
             CloudResult.Success(
                 text = "bounded result",
-                providerId = "anthropic-claude",
+                providerId = "provider-paid-fallback",
                 usage = usage,
                 requestId = "req-123",
-                model = "claude-opus-5-5"
+                model = "provider-model-x"
             )
         }
         val result = CloudModelRouter(listOf(provider)).submit(CloudReasoningRequest("task"))
 
         assertEquals(usage, result.usage)
         assertEquals("req-123", result.requestId)
-        assertEquals("claude-opus-5-5", result.model)
+        assertEquals("provider-model-x", result.model)
     }
 
     @Test

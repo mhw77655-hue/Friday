@@ -10,8 +10,6 @@ import ai.friday.assistant.diagnostics.ProcessExitDiagnostics
 import ai.friday.assistant.bootstrap.plan.ObjectiveExecutionLedgerStore
 import ai.friday.assistant.bootstrap.plan.ObjectiveExecutionWorker
 import ai.friday.assistant.bootstrap.plan.ObjectiveCloudDecompositionWorker
-import ai.friday.assistant.aiworkforce.table.ChatGPTPlanAuth
-import ai.friday.assistant.aiworkforce.table.ChatGPTPlanBackgroundConsentStore
 import ai.friday.assistant.github.reporting.GitHubCredentialStore
 import ai.friday.assistant.FridayEngine
 import ai.friday.assistant.ScreenBridge
@@ -577,8 +575,9 @@ internal object FridayEngineeringCommandBridge {
                 ObjectiveExecutionWorker.UNIQUE_FOLLOWUP_TAG
             ).get(5, TimeUnit.SECONDS).map { it.state.name }
         }.getOrNull()
-        val consentEnabled = ChatGPTPlanBackgroundConsentStore(context).isEnabled()
-        val chatGptConnected = ChatGPTPlanAuth(context).isConnected()
+        // Retired external ChatGPT seat fields remain false for diagnostics schema compatibility.
+        val consentEnabled = false
+        val chatGptConnected = false
         val githubConfigured = GitHubCredentialStore(context).isConfigured()
         val localGenerationOptionsAvailable = FridayEngine.modelManager
             ?.supportsPerRequestGenerationOptions() == true
@@ -586,7 +585,7 @@ internal object FridayEngineeringCommandBridge {
             ?.isTierAvailable(ModelTier.RESIDENT) == true
         val reasoningAvailable = FridayEngine.modelManager
             ?.isTierAvailable(ModelTier.ON_DEMAND_REASONING) == true
-        val builderCloudResources = FridayEngine.builderCloudModelRouter?.resourceIds().orEmpty()
+        val builderCloudResources = emptyList<String>()
         val readiness = summarizeBuilderReadiness(
             chatGptConsentEnabled = consentEnabled,
             chatGptConnected = chatGptConnected,

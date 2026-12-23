@@ -4,11 +4,11 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Pure schema parser for cloud-produced Builder decomposition.
+ * Pure schema parser for on-device model-produced Builder decomposition.
  *
- * This class does not load, select or invoke any on-device model. Production
- * decomposition is supplied by the Builder's configured OmniRoute route;
- * this parser only validates the returned work-item envelope.
+ * The parser validates the bounded work-item envelope and forcibly requires
+ * owner approval for every source-changing task. A model may suggest risk and
+ * reversibility, but it cannot grant itself permission to edit or publish code.
  */
 internal object ObjectiveTaskDecomposer {
     data class ResultPacket(
@@ -16,7 +16,8 @@ internal object ObjectiveTaskDecomposer {
         val items: JSONArray
     )
 
-    fun parseCloudResponse(content: String, modelId: String): ResultPacket {
+    fun parseModelResponse(content: String, modelId: String): ResultPacket {
+        require(modelId.isNotBlank()) { "The local model identity is required." }
         val trimmed = content.trim()
             .removePrefix("```json")
             .removePrefix("```")
@@ -24,11 +25,14 @@ internal object ObjectiveTaskDecomposer {
             .trim()
         val start = trimmed.indexOf('{')
         val end = trimmed.lastIndexOf('}')
-        require(start >= 0 && end > start) { "The planner did not return JSON." }
+        require(start >= 0 && end > start) { "The local planner did not return JSON." }
         val root = JSONObject(trimmed.substring(start, end + 1))
         val items = root.optJSONArray("work_items")
-            ?: throw IllegalArgumentException("The planner omitted work_items.")
+            ?: throw IllegalArgumentException("The local planner omitted work_items.")
         ObjectiveTaskDecompositionValidator.validate(items)
+        for (index in 0 until items.length()) {
+            items.getJSONObject(index).put("requires_owner_approval", ai.friday.assistant.policy.FridayLocalOnlyPolicy.builderRequiresOwnerApproval)
+        }
         return ResultPacket(modelId = modelId, items = items)
     }
 }
