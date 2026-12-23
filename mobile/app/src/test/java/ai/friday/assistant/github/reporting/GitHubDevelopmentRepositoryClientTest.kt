@@ -7,8 +7,10 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import okio.Buffer
 import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -1205,17 +1207,34 @@ class GitHubDevelopmentRepositoryClientTest {
 
     @Test fun `shared binary assets are uploaded as base64 Git blobs without text conversion`() {
         val server = MockWebServer()
-        server.enqueue(MockResponse().setResponseCode(404).setBody("""{"message":"Not Found"}"""))
-        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"object":{"sha":"$sha1"}}"""))
-        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"tree":{"sha":"$sha2"}}"""))
-        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha3"}"""))
-        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha4"}"""))
-        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha5"}"""))
-        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"ref":"refs/heads/friday/candidate/binary-task-01"}"""))
-        server.enqueue(MockResponse().setResponseCode(200).setBody("[]"))
-        server.enqueue(MockResponse().setResponseCode(201).setBody(
-            """{"html_url":"https://github.com/mhw77655-hue/Friday/pull/235","number":235}"""
-        ))
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val path = request.path.orEmpty()
+                return when {
+                    request.method == "GET" && path.endsWith("/git/ref/heads/friday/candidate/binary-task-01") ->
+                        MockResponse().setResponseCode(404).setBody("""{"message":"Not Found"}""")
+                    request.method == "GET" && path.endsWith("/git/ref/heads/main") ->
+                        MockResponse().setResponseCode(200).setBody("""{"object":{"sha":"$sha1"}}""")
+                    request.method == "GET" && path.endsWith("/git/commits/$sha1") ->
+                        MockResponse().setResponseCode(200).setBody("""{"tree":{"sha":"$sha2"}}""")
+                    request.method == "POST" && path.endsWith("/git/blobs") ->
+                        MockResponse().setResponseCode(201).setBody("""{"sha":"$sha3"}""")
+                    request.method == "POST" && path.endsWith("/git/trees") ->
+                        MockResponse().setResponseCode(201).setBody("""{"sha":"$sha4"}""")
+                    request.method == "POST" && path.endsWith("/git/commits") ->
+                        MockResponse().setResponseCode(201).setBody("""{"sha":"$sha5"}""")
+                    request.method == "POST" && path.endsWith("/git/refs") ->
+                        MockResponse().setResponseCode(201).setBody("""{"ref":"refs/heads/friday/candidate/binary-task-01"}""")
+                    request.method == "GET" && path.contains("/pulls?state=open") ->
+                        MockResponse().setResponseCode(200).setBody("[]")
+                    request.method == "POST" && path.endsWith("/pulls") ->
+                        MockResponse().setResponseCode(201).setBody(
+                            """{"html_url":"https://github.com/mhw77655-hue/Friday/pull/235","number":235}"""
+                        )
+                    else -> MockResponse().setResponseCode(500).setBody("Unexpected request: ${request.method} $path")
+                }
+            }
+        }
         server.start()
         try {
             val apiRoot = server.url("/repos/mhw77655-hue/Friday").toString().trimEnd('/')
