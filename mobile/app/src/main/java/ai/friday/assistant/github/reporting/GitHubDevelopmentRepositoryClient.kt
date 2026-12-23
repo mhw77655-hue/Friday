@@ -29,9 +29,10 @@ class GitHubDevelopmentRepositoryClient(
         .writeTimeout(30, TimeUnit.SECONDS)
         .callTimeout(60, TimeUnit.SECONDS)
         .build(),
-    private val apiRoot: String = API_ROOT,
+    apiRootOverride: String? = null,
     private val repositoryFullName: String = REPOSITORY
 ) {
+    private val apiRoot: String = apiRootOverride ?: "https://api.github.com/repos/" + repositoryFullName
     private val repositoryOwner: String = repositoryFullName.substringBefore('/').also {
         require(repositoryFullName.matches(Regex("[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}"))) {
             "GitHub repository must be an approved owner/name pair."
