@@ -1196,7 +1196,7 @@ class GitHubDevelopmentRepositoryClientTest {
             assertEquals(236, result.number)
             assertEquals(11, server.requestCount)
             val requests = (0 until 11).map { server.takeRequest() }
-            assertEquals("/repos/mhw77655-hue/Friday/contents/README.md?ref=main", requests[4].path)
+            assertEquals("/repos/mhw77655-hue/Friday/contents/README.md?ref=main", requests[1].path)
             assertTrue(requests[5].body.readUtf8().contains("hello\\nappended"))
         } finally {
             server.shutdown()
@@ -1263,10 +1263,10 @@ class GitHubDevelopmentRepositoryClientTest {
             )
             assertEquals(sha5, result.commitSha)
             assertEquals(234, result.number)
-            assertEquals(7, server.requestCount)
-            val requests = (0 until 7).map { server.takeRequest() }
-            assertEquals(listOf("GET", "GET", "POST", "POST", "POST", "PATCH", "GET"), requests.map { it.method })
-            assertTrue(requests[5].body.readUtf8().contains(sha5))
+            assertEquals(8, server.requestCount)
+            val requests = (0 until 8).map { server.takeRequest() }
+            assertEquals(listOf("GET", "GET", "POST", "POST", "POST", "POST", "PATCH", "GET"), requests.map { it.method })
+            assertTrue(requests[6].body.readUtf8().contains(sha5))
         } finally {
             server.shutdown()
         }
