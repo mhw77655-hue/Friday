@@ -51,6 +51,15 @@ class GitHubDevelopmentRepositoryClient(
         val number: Int
     )
 
+    data class FileEdit(
+        val operation: String,
+        val path: String,
+        val find: String = "",
+        val replacement: String = "",
+        val content: String = "",
+        val newPath: String = ""
+    )
+
     fun verifyDevelopmentAccess(baseBranch: String = "main"): String {
         val head = getRef(baseBranch)
         val plan = getFile(".ralph/FRIDAY_DELIVERY_PLAN.md", baseBranch)
