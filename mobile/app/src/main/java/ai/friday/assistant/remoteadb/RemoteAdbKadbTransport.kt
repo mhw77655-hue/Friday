@@ -9,6 +9,7 @@ import kotlinx.coroutines.withContext
 import org.xmlpull.v1.XmlPullParser
 import java.io.ByteArrayOutputStream
 import java.io.StringReader
+import java.net.URI
 import java.security.MessageDigest
 
 /** ADB-backed, typed UI transport. Claude never receives a shell-command field. */
@@ -37,6 +38,17 @@ internal class RemoteAdbKadbTransport(
         } finally {
             original.recycle()
         }
+    }
+
+    override suspend fun openUrl(url: String) = withContext(Dispatchers.IO) {
+        val uri = runCatching { URI(url) }.getOrNull()
+            ?: throw IllegalArgumentException("remote_adb_url_invalid")
+        require(uri.scheme.equals("https", true) && uri.host.equals(APPROVED_HOST, true) &&
+            uri.userInfo == null && (uri.port == -1 || uri.port == 443)) {
+            "remote_adb_url_not_approved"
+        }
+        runShell("am start -a android.intent.action.VIEW -d ${shellQuote(url)} -p com.android.chrome")
+        Unit
     }
 
     override suspend fun tap(x: Int, y: Int) = withContext(Dispatchers.IO) {
@@ -141,6 +153,7 @@ internal class RemoteAdbKadbTransport(
         val nodes = mutableListOf<RemoteAdbUiNode>()
         val visibleText = linkedSetOf<String>()
         var packageName = "unknown"
+        var browserHost: String? = null
         var focusedEditableTextLength: Int? = null
         var index = 0
 
@@ -153,6 +166,9 @@ internal class RemoteAdbKadbTransport(
                 ?.take(MAX_RESOURCE_ID_CHARS)
             val rawText = parser.getAttributeValue(null, "text").orEmpty()
             val rawDescription = parser.getAttributeValue(null, "content-desc").orEmpty()
+            if (browserHost == null && resourceId?.let(ADDRESS_BAR_PATTERN::containsMatchIn) == true) {
+                browserHost = parseBrowserHost(rawText)
+            }
             val editable = className.contains("EditText", ignoreCase = true) ||
                 parser.getAttributeValue(null, "password") == "true"
             val focused = parser.getAttributeValue(null, "focused") == "true"
@@ -182,7 +198,8 @@ internal class RemoteAdbKadbTransport(
                 clickable = parser.getAttributeValue(null, "clickable") == "true",
                 editable = editable,
                 enabled = parser.getAttributeValue(null, "enabled") != "false",
-                scrollable = parser.getAttributeValue(null, "scrollable") == "true"
+                scrollable = parser.getAttributeValue(null, "scrollable") == "true",
+                focused = focused
             )
             index++
         }
@@ -197,7 +214,8 @@ internal class RemoteAdbKadbTransport(
             focusedEditableTextLength = focusedEditableTextLength,
             nodes = nodes,
             screenWidth = width,
-            screenHeight = height
+            screenHeight = height,
+            browserHost = browserHost
         )
     }
 
@@ -206,6 +224,15 @@ internal class RemoteAdbKadbTransport(
         val values = (1..4).map { match.groupValues[it].toIntOrNull() ?: return null }
         if (values[0] < 0 || values[1] < 0 || values[2] < values[0] || values[3] < values[1]) return null
         return values.toIntArray()
+    }
+
+    private fun parseBrowserHost(value: String): String? {
+        val trimmed = value.trim()
+        if (trimmed.isEmpty()) return null
+        val uri = runCatching {
+            URI(if (trimmed.contains("://")) trimmed else "https://$trimmed")
+        }.getOrNull() ?: return null
+        return uri.host?.lowercase()?.takeIf { it.matches(HOST_PATTERN) }
     }
 
     private fun redactSensitive(value: String): String? {
@@ -231,6 +258,9 @@ internal class RemoteAdbKadbTransport(
         const val MAX_NODE_FIELD_CHARS = 96
         const val MAX_RESOURCE_ID_CHARS = 128
         const val MAX_PACKAGE_CHARS = 255
+        const val APPROVED_HOST = "aistudio.google.com"
+        val HOST_PATTERN = Regex("^[A-Za-z0-9.-]{1,253}$")
+        val ADDRESS_BAR_PATTERN = Regex("(url_bar|location_bar|omnibox)", RegexOption.IGNORE_CASE)
         val SCREENSHOT_WIDTH_LIMITS = listOf(480, 400, 320, 240, 180)
         val JPEG_QUALITIES = listOf(60, 50, 40, 30)
         val BOUNDS_PATTERN = Regex("^\\[(\\d+),(\\d+)]\\[(\\d+),(\\d+)]$")
