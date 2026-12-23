@@ -1,7 +1,7 @@
 # FRIDAY — The Unified Vision and Delivery Plan
 
-**Plan revision:** 2026-12-21  
-**Last reconciled:** 2026-12-21 — Claude full-connection inspection capability in PR #530/#533; CI, backend deployment, signed update and phone acceptance pending  
+**Plan revision:** 2026-12-23  
+**Last reconciled:** 2026-12-23 — owner clarified Friday's human-world/machine-world definition and the current ChatGPT engineering / Claude business responsibility split; this is a vision reconciliation, not a fresh release-status audit  
 **Status:** sole active delivery plan  
 **Product:** Friday — one continuing digital individual  
 **Android identity:** `ai.friday.assistant`  
