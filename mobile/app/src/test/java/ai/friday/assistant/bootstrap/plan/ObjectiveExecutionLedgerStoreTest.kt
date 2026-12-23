@@ -29,10 +29,34 @@ class ObjectiveExecutionLedgerStoreTest {
                 .put("status", "DECOMPOSED"))
             .put(org.json.JSONObject()
                 .put("task_type", "BOUNDED_DEVELOPMENT_STEP")
+                .put("risk", "LOW")
+                .put("reversible", true)
+                .put("requires_owner_approval", false)
                 .put("status", "QUEUED"))
-        assertEquals("WORK_BREAKDOWN_READY_AWAITING_OWNER_APPROVAL", deriveObjectiveExecutionState(tasks))
+        assertEquals("WORK_BREAKDOWN_READY_LOCAL_BUILDER", deriveObjectiveExecutionState(tasks))
         tasks.getJSONObject(1).put("status", "EXECUTING")
         assertEquals("BUILDER_CHILD_EXECUTION_IN_PROGRESS", deriveObjectiveExecutionState(tasks))
+    }
+
+    @Test
+    fun safeBranchWorkIsNotStarvedByASeparateOwnerApprovalTask() {
+        val tasks = org.json.JSONArray()
+            .put(org.json.JSONObject()
+                .put("task_type", "BOUNDED_DEVELOPMENT_STEP")
+                .put("status", "QUEUED")
+                .put("risk", "LOW")
+                .put("reversible", true)
+                .put("requires_owner_approval", false))
+            .put(org.json.JSONObject()
+                .put("task_type", "BOUNDED_DEVELOPMENT_STEP")
+                .put("status", "QUEUED")
+                .put("risk", "HIGH")
+                .put("reversible", true)
+                .put("requires_owner_approval", true))
+        assertEquals(
+            "WORK_BREAKDOWN_READY_LOCAL_BUILDER_AND_OWNER_APPROVAL_PENDING",
+            deriveObjectiveExecutionState(tasks)
+        )
     }
 
     @Test

@@ -6,7 +6,7 @@ import org.junit.Test
 
 class ObjectiveTaskDecomposerTest {
     @Test
-    fun localModelResponseUsesTheBoundedDecompositionValidatorAndCannotSelfApprove() {
+    fun reversibleBranchWorkDoesNotRequireOwnerApproval() {
         val response = """{
             "work_items": [{
                 "id": "inspect-plan",
@@ -15,7 +15,9 @@ class ObjectiveTaskDecomposerTest {
                 "evidence_needed": ["Repository commit and relevant source paths."],
                 "risk": "LOW",
                 "reversible": true,
-                "requires_owner_approval": false,
+                "operation": "EDIT_BRANCH",
+                "resource_origin": "NOT_APPLICABLE",
+                "requires_owner_approval": true,
                 "dependencies": [],
                 "dependency_state": "UNRESOLVED"
             }]
@@ -23,7 +25,7 @@ class ObjectiveTaskDecomposerTest {
         val result = ObjectiveTaskDecomposer.parseModelResponse(response, "local-qwen3")
         assertEquals("local-qwen3", result.modelId)
         assertEquals(1, result.items.length())
-        assertTrue(result.items.getJSONObject(0).getBoolean("requires_owner_approval"))
+        assertEquals(false, result.items.getJSONObject(0).getBoolean("requires_owner_approval"))
     }
 
     @Test
@@ -45,6 +47,50 @@ class ObjectiveTaskDecomposerTest {
             ObjectiveTaskDecomposer.parseModelResponse(response, "local-qwen3")
         }.exceptionOrNull()
         assertTrue(failure is IllegalArgumentException)
+    }
+
+    @Test
+    fun protectedOperationsRequireApprovalEvenWhenTheModelClaimsTheyDoNot() {
+        val response = """{
+            "work_items": [{
+                "id": "merge-main",
+                "goal": "Merge the verified pull request into main.",
+                "acceptance_criteria": ["The protected main branch contains the verified change."],
+                "evidence_needed": ["All required checks passed and merge commit is recorded."],
+                "risk": "LOW",
+                "reversible": true,
+                "operation": "MERGE_MAIN",
+                "resource_origin": "NOT_APPLICABLE",
+                "requires_owner_approval": false,
+                "dependencies": [],
+                "dependency_state": "UNRESOLVED"
+            }]
+        }"""
+        val result = ObjectiveTaskDecomposer.parseModelResponse(response, "local-qwen3")
+        assertEquals(true, result.items.getJSONObject(0).getBoolean("requires_owner_approval"))
+    }
+
+    @Test
+    fun deletingFridayCreatedArtifactsCanProceedButOwnerCreatedResourcesNeedApproval() {
+        fun packet(origin: String) = """{
+            "work_items": [{
+                "id": "delete-artifact",
+                "goal": "Delete the verified generated artifact.",
+                "acceptance_criteria": ["Only the named generated artifact is deleted."],
+                "evidence_needed": ["The artifact provenance and deletion result are recorded."],
+                "risk": "LOW",
+                "reversible": true,
+                "operation": "DELETE_RESOURCE",
+                "resource_origin": "$origin",
+                "requires_owner_approval": true,
+                "dependencies": [],
+                "dependency_state": "UNRESOLVED"
+            }]
+        }"""
+        val fridayCreated = ObjectiveTaskDecomposer.parseModelResponse(packet("FRIDAY_CREATED"), "local-qwen3")
+        val ownerCreated = ObjectiveTaskDecomposer.parseModelResponse(packet("OWNER_CREATED"), "local-qwen3")
+        assertEquals(false, fridayCreated.items.getJSONObject(0).getBoolean("requires_owner_approval"))
+        assertEquals(true, ownerCreated.items.getJSONObject(0).getBoolean("requires_owner_approval"))
     }
 
     @Test
