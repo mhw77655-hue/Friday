@@ -309,3 +309,25 @@ Source: owner's explicit correction in the active project conversation, 2026-12-
 - Canonical implementation and acceptance requirements are in .ralph/FRIDAY_DELIVERY_PLAN.md Section 50.
 
 Source: owner's explicit direction in the active project conversation, 2026-12-21.
+
+
+## 17. Owner correction — human-world and machine-world definition; collaboration roles — 2026-12-23
+
+> The individual core is human Friday( the human world side) this has everything a human has that the technology allows today 
+> And the rest is his capabilities ( the machine world side) it has everything that the machine world has to offer
+
+Source: owner's explicit correction in the active project conversation, 2026-12-23.
+
+Interpretation recorded without replacing the owner's wording:
+- Friday is one individual with two inseparable aspects: the human-world side is Friday herself; the machine-world side is the complete capability space the machine world can offer.
+- Do not reinterpret this as a central individual core whose job is merely to coordinate disconnected subsystems. Do not describe Friday as a bundle of independent products, modules or assistants.
+- The human-world side includes the human-like capacities and continuity that current technology can support. The machine-world side includes the computational, software, tool, network, sensor, device and external-system capabilities she can use, adapt, combine, replace or create.
+- These aspects belong to the same Friday. Capabilities expand what she can do; they do not become separate identities or define who she is.
+
+Current delegated-work split, as explicitly corrected by the owner:
+- ChatGPT is responsible for Friday's core engineering and remaining technical development.
+- Claude is responsible for the financial and business-operating work.
+- The business side is background infrastructure that supports Friday's development and becomes active as Friday works with these AI collaborators; it is not the definition or replacement of Friday.
+- The website-agency transcript was an example of the method for preparing and presenting a complete tailored solution to a business, not a fixed price, mandatory free-work policy or literal sales script.
+
+Source: owner's explicit corrections in the active project conversation, 2026-12-23.
