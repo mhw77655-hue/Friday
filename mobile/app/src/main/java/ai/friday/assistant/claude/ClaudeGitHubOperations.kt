@@ -221,7 +221,34 @@ internal object ClaudeGitHubOperations {
                         args.optString("title"), args.optString("body"),
                         args.optString("head"), args.optString("base", "main")
                     )
-                    JSONObject().put("created", true).put("url", pr.first).put("number", pr.second)
+                    if (pr.created) store.recordClaudeCreatedPullRequest(pr.number)
+                    JSONObject().put("created", pr.created).put("url", pr.url).put("number", pr.number)
+                }
+                "claude.github.branches.delete" -> {
+                    require(store.isGitHubWriteEnabled()) { "github_write_permission_denied" }
+                    require(args.keys().asSequence().all { it in setOf("repository", "branch") }) {
+                        "command_argument_keys_invalid"
+                    }
+                    val branchName = args.optString("branch")
+                    require(store.isClaudeCreatedBranch(branchName)) {
+                        "github_branch_not_created_by_claude"
+                    }
+                    client.deleteAgentBranch(branchName)
+                    store.forgetClaudeCreatedBranch(branchName)
+                    JSONObject().put("deleted", true).put("branch", branchName)
+                }
+                "claude.github.pulls.close" -> {
+                    require(store.isGitHubWriteEnabled()) { "github_write_permission_denied" }
+                    require(args.keys().asSequence().all { it in setOf("repository", "number") }) {
+                        "command_argument_keys_invalid"
+                    }
+                    val number = args.optInt("number", -1)
+                    require(store.isClaudeCreatedPullRequest(number)) {
+                        "github_pull_request_not_created_by_claude"
+                    }
+                    client.closePullRequest(number)
+                    store.forgetClaudeCreatedPullRequest(number)
+                    JSONObject().put("closed", true).put("number", number)
                 }
                 "claude.github.pulls.comment" -> {
                     require(store.isGitHubWriteEnabled()) { "github_write_permission_denied" }
