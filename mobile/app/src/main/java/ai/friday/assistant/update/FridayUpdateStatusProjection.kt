@@ -12,11 +12,14 @@ internal data class FridayUpdateStatusProjectionResult(
  */
 internal object FridayUpdateStatusProjection {
     private val upToDateVersion = Regex(
-        """up to date \\(version code ([0-9]+)\\)""",
+        """up to date \(version code ([0-9]+)\)""",
         RegexOption.IGNORE_CASE
     )
 
-    fun project(lastRecordedStatus: String, installedVersionCode: Long?): FridayUpdateStatusProjectionResult {
+    fun project(
+        lastRecordedStatus: String,
+        installedVersionCode: Long?
+    ): FridayUpdateStatusProjectionResult {
         val recorded = upToDateVersion.find(lastRecordedStatus)
             ?.groupValues?.getOrNull(1)?.toLongOrNull()
         val stale = recorded != null &&
