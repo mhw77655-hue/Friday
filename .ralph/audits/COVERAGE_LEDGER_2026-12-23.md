@@ -45,6 +45,13 @@ Done means verified integration and behaviour in the shipped app, with source/CI
 - PR #553 now records owner priority in section 52 of the canonical delivery plan and APK-bundled copy; those two files were written with identical blob hash `6726afcb6ea0e8dab013a5895768ce082740253a` on the candidate branch. This is not merged to main.
 - PR #553 also updates the Claude business skill: the local Friday ledger is canonical when connected; up to ten individually researched prospects/day; complete Arabic-first site and marketing package; no bulk spam or fixed price assumption. Not yet merged or phone-verified.
 
+## Release and repository inventory checkpoint — 2026-12-23
+
+- Latest published release found: `friday-v1.0.1178`, published 2026-12-07, commit `fae62552bdaca55cbbda3a2bf7c7e058fab1b8c8`; APK asset size 54,902,194 bytes. Release notes say its certificate is checked against the pinned fingerprint.
+- Current main at this checkpoint: `542380d87a87bb94c3b53b98663d764a178475eb`, commit time 2026-12-23T04:56:45Z. The latest published release therefore predates current main by more than two weeks. No signed release candidate from current main has been verified in this audit.
+- GitHub branch listing returned the first 100 branches; it includes many historical audit/build branches. Complete pagination and per-branch disposition are not yet examined.
+- The latest 10 published releases were inspected; no release after `friday-v1.0.1178` appeared in that page. Complete historical release/artifact enumeration remains not examined.
+
 ## Coverage summary
 
 ### Found and examined
