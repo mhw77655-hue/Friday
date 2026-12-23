@@ -1111,6 +1111,40 @@ class GitHubDevelopmentRepositoryClientTest {
         }
     }
 
+    @Test fun `shared binary assets are uploaded as base64 Git blobs without text conversion`() {
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setResponseCode(404).setBody("""{"message":"Not Found"}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"object":{"sha":"$sha1"}}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"tree":{"sha":"$sha2"}}"""))
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha3"}"""))
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha4"}"""))
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha5"}"""))
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"ref":"refs/heads/friday/candidate/binary-task-01"}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("[]"))
+        server.enqueue(MockResponse().setResponseCode(201).setBody(
+            """{"html_url":"https://github.com/mhw77655-hue/Friday/pull/235","number":235}"""
+        ))
+        server.start()
+        try {
+            val apiRoot = server.url("/repos/mhw77655-hue/Friday").toString().trimEnd('/')
+            val bytes = byteArrayOf(0, 1, 2, 127, -1)
+            val result = GitHubDevelopmentRepositoryClient(token, OkHttpClient(), apiRoot)
+                .publishCandidateBinaryFiles(
+                    "binary-task-01", "Add shared logo", "Owner-shared binary asset.",
+                    mapOf("sites/demo/logo.png" to bytes)
+                )
+            assertEquals(235, result.number)
+            val requests = (0 until 9).map { server.takeRequest() }
+            assertEquals(listOf("GET", "GET", "GET", "POST", "POST", "POST", "POST", "GET", "POST"),
+                requests.map { it.method })
+            val blob = requests[3].body.readUtf8()
+            assertTrue(blob.contains("\"encoding\":\"base64\""))
+            assertTrue(blob.contains(java.util.Base64.getEncoder().encodeToString(bytes)))
+        } finally {
+            server.shutdown()
+        }
+    }
+
     @Test fun `Claude candidate publisher appends new root and workflow changes to an existing branch`() {
         val server = MockWebServer()
         server.enqueue(MockResponse().setResponseCode(200).setBody("""{"object":{"sha":"$sha3"}}"""))
