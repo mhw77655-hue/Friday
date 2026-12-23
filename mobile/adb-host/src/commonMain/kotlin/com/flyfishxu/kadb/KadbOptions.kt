@@ -10,7 +10,13 @@ data class KadbOptions(
     val delayedAckMode: DelayedAckMode = DelayedAckMode.AOSP_DEFAULT,
 
     /** Best effort platform TCP timings; unsupported platforms retain OS defaults. */
-    val tcpKeepAlive: TcpKeepAlive? = null
+    val tcpKeepAlive: TcpKeepAlive? = null,
+
+    /**
+     * Required before a TCP/TLS ADB connection is allowed. Null deliberately
+     * fails closed; callers must pin the paired device certificate.
+     */
+    val peerCertificateVerifier: AdbPeerCertificateVerifier? = null
 )
 
 /**
