@@ -44,8 +44,8 @@ class BusinessShareIntakeRepository(context: Context) {
             var imageCount = 0
             for (uri in uris) {
                 val mime = app.contentResolver.getType(uri).orEmpty().lowercase()
-                require(mime in ALLOWED_IMAGE_MIME_TYPES) { "business_share_image_type_unsupported" }
-                inboxIds += importImage(uri, mime, caption)
+                require(mime in ALLOWED_SHARE_MIME_TYPES) { "business_share_file_type_unsupported" }
+                inboxIds += importFile(uri, mime, caption)
                 imageCount++
             }
             var textCount = 0
@@ -81,7 +81,7 @@ class BusinessShareIntakeRepository(context: Context) {
     }
 
     @Synchronized
-    private fun importImage(uri: Uri, mimeType: String, caption: String): Long {
+    private fun importFile(uri: Uri, mimeType: String, caption: String): Long {
         val declaredSize = querySize(uri)
         val currentBytes = mediaRoot.listFiles().orEmpty().filter { it.isFile && !it.name.endsWith(".part") }
             .sumOf { it.length() }
@@ -197,9 +197,11 @@ class BusinessShareIntakeRepository(context: Context) {
         private const val MAX_LIBRARY_BYTES = 200L * 1024 * 1024
         private const val MIN_FREE_BYTES = 64L * 1024 * 1024
         private const val MAX_IMAGES_PER_SHARE = 10
-        private val ALLOWED_IMAGE_MIME_TYPES = setOf(
+        private val ALLOWED_SHARE_MIME_TYPES = setOf(
             "image/jpeg", "image/jpg", "image/png", "image/webp", "image/gif",
-            "image/heic", "image/heif", "image/avif"
+            "image/heic", "image/heif", "image/avif",
+            "text/plain", "text/markdown", "text/css", "text/html", "application/json",
+            "application/pdf", "application/zip", "application/octet-stream"
         )
     }
 }
