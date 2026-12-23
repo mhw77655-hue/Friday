@@ -217,6 +217,13 @@ class GitHubDevelopmentRepositoryClient(
     ): CandidatePullRequest {
         require(taskId.matches(Regex("[A-Za-z0-9._-]{3,80}"))) { "Task id is malformed." }
         require(title.isNotBlank() && title.length <= 180 && body.isNotBlank() && body.length <= 20_000)
+        require(!SECRET_PATTERN.containsMatchIn(title + "\\n" + body)) {
+            "Candidate metadata was blocked because it resembles a credential."
+        }
+        require(baseBranch.matches(Regex("[A-Za-z0-9._/-]{1,120}")) &&
+            baseBranch.split("/").none { it.isBlank() || it == "." || it == ".." }) {
+            "Candidate base branch is invalid."
+        }
         require(files.isNotEmpty() && files.size <= MAX_FILES) { "Candidate binary file count is invalid." }
         var total = 0
         files.forEach { (path, bytes) ->
@@ -1730,6 +1737,9 @@ class GitHubDevelopmentRepositoryClient(
             val bytes = runCatching {
                 Base64.getDecoder().decode(encoded.replace("\n", "").replace("\r", ""))
             }.getOrElse { throw IOException("GitHub returned an unreadable source file.") }
+            require(bytes.size <= MAX_FILE_BYTES) {
+                "GitHub source file exceeds the 1 MiB edit limit: " + path
+            }
             return String(bytes, StandardCharsets.UTF_8)
         }
     }
