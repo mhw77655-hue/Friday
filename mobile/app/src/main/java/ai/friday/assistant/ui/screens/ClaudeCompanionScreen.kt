@@ -46,6 +46,7 @@ import ai.friday.assistant.claude.ClaudeSkillLibrary
 import ai.friday.assistant.claude.ClaudeSkillBundleLibrary
 import ai.friday.assistant.github.reporting.GitHubCredentialStore
 import ai.friday.assistant.github.reporting.GitHubDevelopmentRepositoryClient
+import ai.friday.assistant.livecontrol.FridayEngineeringUiScopeStore
 import ai.friday.assistant.livecontrol.FridayLiveControlRuntime
 import ai.friday.assistant.ui.theme.FridayColors
 import ai.friday.assistant.ui.theme.FridayType
@@ -73,6 +74,9 @@ fun ClaudeCompanionScreen() {
     var memoryReadEnabled by remember { mutableStateOf(store.isFridayMemoryReadEnabled()) }
     var memoryWriteEnabled by remember { mutableStateOf(store.isFridayMemoryWriteEnabled()) }
     var fridayUiEnabled by remember { mutableStateOf(store.isFridayUiEnabled()) }
+    val uiScopeStore = remember(context) { FridayEngineeringUiScopeStore(context) }
+    var approvedUiPackages by remember { mutableStateOf(uiScopeStore.approvedPackages().sorted()) }
+    var uiPackageInput by remember { mutableStateOf("") }
     var deviceInspectionEnabled by remember { mutableStateOf(store.isFridayDeviceInspectionEnabled()) }
     var modelControlEnabled by remember { mutableStateOf(store.isFridayModelControlEnabled()) }
     var builderEnabled by remember { mutableStateOf(store.isFridayBuilderEnabled()) }
@@ -299,7 +303,7 @@ fun ClaudeCompanionScreen() {
                 )
                 PermissionSwitch(
                     title = "Allow Claude to inspect and operate Friday's UI",
-                    detail = "Requires Android accessibility to be enabled separately. Actions remain scoped to Friday's package.",
+                    detail = "Requires Android accessibility and an approved app below. Claude operates only on the isolated virtual display; unapproved apps remain blocked.",
                     checked = fridayUiEnabled,
                     enabled = !(showGitHubTokenEntry && githubTokenInput.isNotBlank()),
                     onChange = {
@@ -311,6 +315,41 @@ fun ClaudeCompanionScreen() {
                         }
                     }
                 )
+                Text("Approved apps for isolated UI control", style = FridayType.Label, color = FridayColors.TextPrimary)
+                Text("Approve only apps you trust. Suggested packages: Chrome com.android.chrome; Files by Google com.google.android.apps.nbu.files. Approval does not grant access to passwords or bypass app security.", style = FridayType.Technical.copy(color = FridayColors.TextSecondary))
+                approvedUiPackages.filter { it != context.packageName }.forEach { packageName ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(packageName, style = FridayType.Technical, color = FridayColors.TextSecondary)
+                        TextButton(onClick = {
+                            uiScopeStore.revoke(packageName)
+                            approvedUiPackages = uiScopeStore.approvedPackages().sorted()
+                        }) { Text("Revoke") }
+                    }
+                }
+                OutlinedTextField(
+                    value = uiPackageInput,
+                    onValueChange = { uiPackageInput = it.trim() },
+                    label = { Text("Installed app package name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Button(
+                    onClick = {
+                        runCatching { uiScopeStore.approve(uiPackageInput.trim()) }
+                            .onSuccess {
+                                approvedUiPackages = uiScopeStore.approvedPackages().sorted()
+                                uiPackageInput = ""
+                                message = "App approved for isolated UI control."
+                            }
+                            .onFailure { message = it.message ?: "App approval failed." }
+                    },
+                    enabled = uiPackageInput.contains(".") && uiPackageInput.length <= 200,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Approve installed app") }
                 PermissionSwitch(
                     title = "Allow Claude to inspect device packages",
                     detail = "Read-only inventory; requires the existing supported device inspection path.",
