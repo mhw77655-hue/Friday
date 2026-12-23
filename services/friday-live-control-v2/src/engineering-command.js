@@ -31,6 +31,12 @@ export const CLAUDE_COMPANION_READ_ONLY_OPERATIONS = new Set([
   "claude.skills.bundle.list_files", "claude.skills.bundle.read_file",
   "claude.skills.bundle.export", "claude.business.snapshot"
 ]);
+const CLAUDE_MCP_BUSINESS_OPERATIONS = new Set([
+  "claude.business.site_file.write", "claude.business.site_file.list",
+  "claude.business.site_file.read", "claude.business.site_file.attach_inbox_media",
+  "claude.business.site_file.delete", "claude.business.site.preview",
+  "claude.business.site.export"
+]);
 export const ENGINEERING_OPERATIONS = new Set([
   ...ENGINEERING_V3_OPERATIONS, ...CLAUDE_COMPANION_OPERATIONS
 ]);
@@ -169,10 +175,13 @@ export const CLAUDE_GITHUB_OPERATIONS = new Set([
 ]);
 
 export const CLAUDE_MCP_OPERATIONS = new Set([
-  ...CLAUDE_COMPANION_OPERATIONS, ...CLAUDE_FRIDAY_OPERATIONS, ...CLAUDE_GITHUB_OPERATIONS
+  ...CLAUDE_COMPANION_OPERATIONS, ...CLAUDE_MCP_BUSINESS_OPERATIONS,
+  ...CLAUDE_FRIDAY_OPERATIONS, ...CLAUDE_GITHUB_OPERATIONS
 ]);
 export const CLAUDE_MCP_READ_ONLY_OPERATIONS = new Set([
   ...CLAUDE_COMPANION_READ_ONLY_OPERATIONS,
+  "claude.business.site_file.list", "claude.business.site_file.read",
+  "claude.business.site.preview", "claude.business.site.export",
   "claude.friday.tasks.list", "claude.friday.models.status", "claude.friday.runtime.status",
   "claude.friday.diagnostics.status", "claude.friday.diagnostics.failures",
   "claude.friday.diagnostics.process_exits",
