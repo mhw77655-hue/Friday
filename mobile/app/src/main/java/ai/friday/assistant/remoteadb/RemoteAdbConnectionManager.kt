@@ -29,8 +29,8 @@ internal class RemoteAdbConnectionManager(context: Context) {
     private val appContext = context.applicationContext
     private val pinPolicy = RemoteAdbTlsPinPolicy(AndroidRemoteAdbCertificatePinStore(appContext))
     private val connectionMutex = Mutex()
-    private var transport: RemoteAdbKadbTransport? = null
-    private var batchExecutor: RemoteAdbBatchExecutor? = null
+    @Volatile private var transport: RemoteAdbKadbTransport? = null
+    @Volatile private var batchExecutor: RemoteAdbBatchExecutor? = null
 
     suspend fun pairAndConnect(
         host: String,
@@ -133,9 +133,10 @@ internal class RemoteAdbConnectionManager(context: Context) {
         if (old != null) withContext(Dispatchers.IO) { old.close() }
     }
 
-    private fun configureHostIdentity() {
+    private suspend fun configureHostIdentity() = withContext(Dispatchers.IO) {
         RemoteAdbIdentityBootstrap.configure(appContext)
         KadbCert.ensureReady()
+        Unit
     }
 
     private suspend fun resolvePrivateHosts(host: String): Set<String> = withContext(Dispatchers.IO) {
