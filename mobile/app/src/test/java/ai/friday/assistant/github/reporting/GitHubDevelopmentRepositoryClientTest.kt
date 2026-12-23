@@ -169,10 +169,10 @@ class GitHubDevelopmentRepositoryClientTest {
             )
             assertEquals(sha5, result.commitSha)
             assertEquals(123, result.number)
-            assertEquals(8, server.requestCount)
-            val requests = (0 until 8).map { server.takeRequest() }
-            assertEquals(listOf("GET", "GET", "POST", "POST", "POST", "POST", "PATCH", "GET"), requests.map { it.method })
-            assertTrue(requests[6].body.readUtf8().contains(sha5))
+            assertEquals(7, server.requestCount)
+            val requests = (0 until 7).map { server.takeRequest() }
+            assertEquals(listOf("GET", "GET", "POST", "POST", "POST", "PATCH", "GET"), requests.map { it.method })
+            assertTrue(requests[5].body.readUtf8().contains(sha5))
         } finally {
             server.shutdown()
         }
@@ -1142,8 +1142,8 @@ class GitHubDevelopmentRepositoryClientTest {
         ))
         server.enqueue(MockResponse().setResponseCode(404).setBody("""{"message":"Not Found"}"""))
         server.enqueue(MockResponse().setResponseCode(200).setBody("""{"object":{"sha":"$sha1"}}"""))
-        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"tree":{"sha":"$sha2"}}"""))
         server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha3"}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"tree":{"sha":"$sha2"}}"""))
         server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha4"}"""))
         server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha5"}"""))
         server.enqueue(MockResponse().setResponseCode(201).setBody("""{"ref":"refs/heads/friday/candidate/copy-task-01"}"""))
@@ -1162,7 +1162,7 @@ class GitHubDevelopmentRepositoryClientTest {
             assertEquals(237, result.number)
             val requests = (0 until 10).map { server.takeRequest() }
             assertEquals("/repos/mhw77655-hue/Friday/contents/assets/logo.png?ref=main", requests[0].path)
-            assertTrue(requests[4].body.readUtf8().contains("AAECAwQ="))
+            assertTrue(requests[3].body.readUtf8().contains("AAECAwQ="))
         } finally {
             server.shutdown()
         }
@@ -1246,9 +1246,9 @@ class GitHubDevelopmentRepositoryClientTest {
                 )
             assertEquals(235, result.number)
             val requests = (0 until 9).map { server.takeRequest() }
-            assertEquals(listOf("GET", "GET", "GET", "POST", "POST", "POST", "POST", "GET", "POST"),
+            assertEquals(listOf("GET", "GET", "POST", "GET", "POST", "POST", "POST", "GET", "POST"),
                 requests.map { it.method })
-            val blob = requests[3].body.readUtf8()
+            val blob = requests[2].body.readUtf8()
             assertTrue(blob.contains("\"encoding\":\"base64\""))
             assertTrue(blob.contains(java.util.Base64.getEncoder().encodeToString(bytes)))
         } finally {
