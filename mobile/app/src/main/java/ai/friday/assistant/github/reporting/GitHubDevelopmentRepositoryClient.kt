@@ -153,7 +153,8 @@ class GitHubDevelopmentRepositoryClient(
         body: String,
         changes: Map<String, String>,
         baseBranch: String = "main",
-        allowWorkflowChanges: Boolean = false
+        allowWorkflowChanges: Boolean = false,
+        deletions: Set<String> = emptySet()
     ): CandidatePullRequest {
         require(taskId.matches(Regex("[A-Za-z0-9._-]{3,80}"))) { "Task id is malformed." }
         require(title.isNotBlank() && title.length <= 180) { "Candidate title is invalid." }
@@ -161,7 +162,7 @@ class GitHubDevelopmentRepositoryClient(
         require(!SECRET_PATTERN.containsMatchIn(title + "\n" + body)) {
             "Candidate metadata was blocked because it resembles a credential."
         }
-        validateChanges(changes, allowWorkflowChanges)
+        validateChanges(changes, allowWorkflowChanges, deletions)
         val candidateBranch = "friday/candidate/" + taskId.lowercase()
             .replace(Regex("[^a-z0-9._/-]"), "-")
 
@@ -180,6 +181,10 @@ class GitHubDevelopmentRepositoryClient(
                     .put("sha", createBlob(source))
             )
         }
+        deletions.sorted().forEach { path ->
+            entries.put(JSONObject().put("path", path).put("mode", "100644")
+                .put("type", "blob").put("sha", JSONObject.NULL))
+        }
         val tree = createTree(baseTree, entries)
         val commit = createCommit("Friday candidate: " + title, tree, baseCommit)
         if (existingCommit == null) {
@@ -190,6 +195,61 @@ class GitHubDevelopmentRepositoryClient(
         val pr = findExistingPullRequest(candidateBranch, baseBranch)
             ?: createPullRequest(title, body, candidateBranch, baseBranch)
         return CandidatePullRequest(candidateBranch, commit, pr.first, pr.second)
+    }
+
+    /**
+     * Apply small, reference-based edits against the current branch contents.
+     * Claude sends only edit instructions and snippets; Friday fetches and
+     * transforms the source file locally, then commits the resulting blobs.
+     */
+    fun publishCandidateEdits(
+        taskId: String,
+        title: String,
+        body: String,
+        edits: List<FileEdit>,
+        baseBranch: String = "main",
+        allowWorkflowChanges: Boolean = false
+    ): CandidatePullRequest {
+        require(edits.isNotEmpty() && edits.size <= MAX_FILES) { "Candidate edit count is invalid." }
+        val candidateBranch = "friday/candidate/" + taskId.lowercase()
+            .replace(Regex("[^a-z0-9._/-]"), "-")
+        val sourceRef = if (runCatching { getRef(candidateBranch) }.isSuccess) candidateBranch else baseBranch
+        val changes = linkedMapOf<String, String>()
+        val deletions = linkedSetOf<String>()
+        edits.forEach { edit ->
+            validatePath(edit.path)
+            val current = if (edit.path in changes) changes.getValue(edit.path) else
+                runCatching { getFile(edit.path, sourceRef) }.getOrDefault("")
+            when (edit.operation) {
+                "replace" -> {
+                    require(edit.find.isNotEmpty()) { "github_edit_find_required" }
+                    val matches = current.windowed(edit.find.length).count { it == edit.find }
+                    require(matches == 1) { "github_edit_expected_one_match:" + edit.path }
+                    changes[edit.path] = current.replaceFirst(edit.find, edit.replacement)
+                }
+                "append" -> changes[edit.path] = current + edit.content
+                "create" -> {
+                    require(current.isEmpty()) { "github_edit_target_already_exists:" + edit.path }
+                    require(edit.content.isNotEmpty()) { "github_edit_content_required" }
+                    changes[edit.path] = edit.content
+                }
+                "rename" -> {
+                    require(current.isNotEmpty() && edit.newPath.isNotBlank()) { "github_edit_rename_source_missing" }
+                    validatePath(edit.newPath)
+                    changes[edit.newPath] = current
+                    deletions += edit.path
+                }
+                "delete" -> {
+                    require(current.isNotEmpty()) { "github_edit_delete_source_missing" }
+                    deletions += edit.path
+                    changes.remove(edit.path)
+                }
+                else -> throw IllegalArgumentException("github_edit_operation_unsupported")
+            }
+        }
+        return publishCandidate(
+            taskId, title, body, changes, baseBranch, allowWorkflowChanges, deletions
+        )
     }
 
     /**
@@ -1745,11 +1805,17 @@ class GitHubDevelopmentRepositoryClient(
         .header("X-GitHub-Api-Version", "2022-11-28")
         .header("User-Agent", "Friday-Android-Development")
 
-    private fun validateChanges(changes: Map<String, String>, allowWorkflowChanges: Boolean = false) {
-        require(changes.isNotEmpty() && changes.size <= MAX_FILES) {
+    private fun validateChanges(
+        changes: Map<String, String>,
+        allowWorkflowChanges: Boolean = false,
+        deletions: Set<String> = emptySet()
+    ) {
+        require((changes.isNotEmpty() || deletions.isNotEmpty()) &&
+            changes.size + deletions.size <= MAX_FILES) {
             "A candidate must contain between 1 and " + MAX_FILES + " changed files."
         }
         var totalBytes = 0
+        (changes.keys + deletions).forEach(::validatePath)
         changes.forEach { (path, source) ->
             validatePath(path)
             // Any ordinary repository path is eligible, including root config,
