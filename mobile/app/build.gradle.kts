@@ -183,6 +183,7 @@ kotlin {
 }
 
 dependencies {
+    implementation(project(":mobile:adb-host"))
     // Camera-based presence perception is optional at runtime but must compile.
     implementation("androidx.camera:camera-camera2:1.4.2")
     implementation("androidx.camera:camera-lifecycle:1.4.2")
