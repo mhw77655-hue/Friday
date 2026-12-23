@@ -255,6 +255,39 @@ class NanoSymbioticPolicy {
     }
 
     /**
+     * Admission for llama.cpp mmap-backed GGUF models.
+     *
+     * Unlike the retired resident-copy worker, mmap does not eagerly copy every
+     * quantized matrix into a second Q8 arena. Do not charge the legacy 1.5 GiB
+     * reserve or 512 MiB worker allowance to this path. Android's explicit
+     * low-memory signal, severe kernel pressure/OOM history, thermal pressure,
+     * and storage viability remain hard blockers. The context is still bounded
+     * by NAE's current workload plan.
+     */
+    fun admitMmapModel(
+        host: HostResourceState,
+        requestedContextTokens: Int
+    ): ModelAdmission {
+        val currentPlan = plan(host)
+        val blockedReason = when {
+            host.lowMemory -> "Android reports LOW_MEMORY; mmap model load is deferred."
+            host.systemMemoryPressureLevel == 2 || host.recentOomKills > 0L ->
+                "Android reports severe system-wide memory pressure or recent OOM kills."
+            host.thermalLevel >= 2 -> "Thermal pressure is high; wait for the phone to cool."
+            host.availableStorageMb in 0L..255L -> "Free storage is too low to preserve model data."
+            else -> null
+        }
+        val context = min(requestedContextTokens.coerceAtLeast(512), currentPlan.contextTokenBudget)
+        return ModelAdmission(
+            allowed = blockedReason == null,
+            contextTokens = if (blockedReason == null) context else 0,
+            requiredMemoryMb = 0L,
+            reason = blockedReason ?: "Admitted through mmap path; no legacy Android reserve or worker allowance charged.",
+            plan = currentPlan
+        )
+    }
+
+    /**
      * Admit another inference turn for a model whose weights are already resident.
      * The OS free-memory reading already accounts for those weights; counting them
      * again here double-charges the same allocation and can make a loaded model
