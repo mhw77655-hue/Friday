@@ -11,13 +11,12 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
- *
  */
 
 package com.flyfishxu.kadb.pair
 
+import com.flyfishxu.kadb.AdbPeerCertificateVerifier
 import com.flyfishxu.kadb.cert.AdbKeyPair
-import com.flyfishxu.kadb.cert.CertUtils
 import com.flyfishxu.kadb.cert.HostKeySet
 import org.bouncycastle.asn1.x500.X500Name
 import org.bouncycastle.asn1.x500.style.BCStyle
@@ -27,28 +26,24 @@ import java.security.Principal
 import java.security.PrivateKey
 import java.security.Provider
 import java.security.SecureRandom
+import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
 import java.util.Locale
 import javax.net.ssl.KeyManager
 import javax.net.ssl.SSLEngine
 import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLSocket
 import javax.net.ssl.X509ExtendedKeyManager
-import javax.net.ssl.X509TrustManager
+import javax.net.ssl.X509ExtendedTrustManager
 
+/**
+ * ADB's self-signed TLS certificate is not trusted through the public CA store.
+ * Friday therefore verifies the exact peer certificate against the pin learned
+ * during an owner-approved ADB PAKE pairing. There is no trust-all fallback.
+ */
 internal object SslUtils {
     @Volatile
     var customConscrypt = false
-
-    private val lock = Any()
-
-    @Volatile
-    private var cachedContext: CachedContext? = null
-
-    private data class CachedContext(
-        val hostKeyCacheKey: String,
-        val context: SSLContext,
-        val customConscrypt: Boolean
-    )
 
     private data class ClientIdentity(
         val alias: String,
@@ -63,41 +58,24 @@ internal object SslUtils {
         return engine
     }
 
-    fun getSslContext(hostKeySet: HostKeySet): SSLContext {
-        val hostKeyCacheKey = buildCacheKey(hostKeySet)
-
-        cachedContext?.let {
-            if (it.hostKeyCacheKey == hostKeyCacheKey) {
-                customConscrypt = it.customConscrypt
-                return it.context
-            }
-        }
-
-        synchronized(lock) {
-            cachedContext?.let {
-                if (it.hostKeyCacheKey == hostKeyCacheKey) {
-                    customConscrypt = it.customConscrypt
-                    return it.context
-                }
-            }
-
-            val context = createSslContext(hostKeySet)
-            val cached = CachedContext(
-                hostKeyCacheKey = hostKeyCacheKey,
-                context = context.first,
-                customConscrypt = context.second
-            )
-            cachedContext = cached
-            customConscrypt = cached.customConscrypt
-            return cached.context
-        }
+    fun getSslContext(
+        hostKeySet: HostKeySet,
+        peerCertificateVerifier: AdbPeerCertificateVerifier
+    ): SSLContext {
+        val (context, usesCustomConscrypt) = createSslContext(hostKeySet, peerCertificateVerifier)
+        customConscrypt = usesCustomConscrypt
+        return context
     }
 
-    fun getSslContext(keyPair: AdbKeyPair): SSLContext {
-        return getSslContext(HostKeySet.single(keyPair))
-    }
+    fun getSslContext(
+        keyPair: AdbKeyPair,
+        peerCertificateVerifier: AdbPeerCertificateVerifier
+    ): SSLContext = getSslContext(HostKeySet.single(keyPair), peerCertificateVerifier)
 
-    private fun createSslContext(hostKeySet: HostKeySet): Pair<SSLContext, Boolean> {
+    private fun createSslContext(
+        hostKeySet: HostKeySet,
+        peerCertificateVerifier: AdbPeerCertificateVerifier
+    ): Pair<SSLContext, Boolean> {
         var sslContext: SSLContext
         var isCustomConscrypt: Boolean
         try {
@@ -114,11 +92,85 @@ internal object SslUtils {
 
         sslContext.init(
             arrayOf<KeyManager>(newClientKeyManager(hostKeySet)),
-            arrayOf(getAllAcceptingTrustManager()),
+            arrayOf(getPinnedTrustManager(peerCertificateVerifier)),
             SecureRandom()
         )
-
         return sslContext to isCustomConscrypt
+    }
+
+    private fun getPinnedTrustManager(
+        verifier: AdbPeerCertificateVerifier
+    ): X509ExtendedTrustManager = object : X509ExtendedTrustManager() {
+        override fun checkClientTrusted(
+            chain: Array<out X509Certificate>?,
+            authType: String?
+        ): Unit = throw CertificateException("unexpected_adb_tls_client_auth_request")
+
+        override fun checkServerTrusted(
+            chain: Array<out X509Certificate>?,
+            authType: String?
+        ): Unit = throw CertificateException("adb_tls_peer_context_required")
+
+        override fun checkClientTrusted(
+            chain: Array<out X509Certificate>?,
+            authType: String?,
+            socket: Socket?
+        ): Unit = throw CertificateException("unexpected_adb_tls_client_auth_request")
+
+        override fun checkServerTrusted(
+            chain: Array<out X509Certificate>?,
+            authType: String?,
+            socket: Socket?
+        ) {
+            val host = (socket as? SSLSocket)?.handshakeSession?.peerHost
+                ?: socket?.inetAddress?.hostAddress
+                ?: throw CertificateException("adb_tls_peer_host_unavailable")
+            val port = socket.port
+            verifyPeer(chain, authType, host, port, verifier)
+        }
+
+        override fun checkClientTrusted(
+            chain: Array<out X509Certificate>?,
+            authType: String?,
+            engine: SSLEngine?
+        ): Unit = throw CertificateException("unexpected_adb_tls_client_auth_request")
+
+        override fun checkServerTrusted(
+            chain: Array<out X509Certificate>?,
+            authType: String?,
+            engine: SSLEngine?
+        ) {
+            val host = engine?.peerHost?.takeIf { it.isNotBlank() }
+                ?: throw CertificateException("adb_tls_peer_host_unavailable")
+            val port = engine.peerPort
+            verifyPeer(chain, authType, host, port, verifier)
+        }
+
+        override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
+    }
+
+    private fun verifyPeer(
+        chain: Array<out X509Certificate>?,
+        authType: String?,
+        host: String,
+        port: Int,
+        verifier: AdbPeerCertificateVerifier
+    ) {
+        if (authType.isNullOrBlank() || port !in 1..65535) {
+            throw CertificateException("adb_tls_peer_identity_invalid")
+        }
+        val leaf = chain?.firstOrNull() ?: throw CertificateException("adb_tls_peer_certificate_missing")
+        val encoded = try {
+            leaf.encoded
+        } catch (failure: Throwable) {
+            throw CertificateException("adb_tls_peer_certificate_encoding_failed", failure)
+        }
+        val accepted = try {
+            verifier.verify(host, port, encoded)
+        } catch (failure: Throwable) {
+            throw CertificateException("adb_tls_peer_verification_failed", failure)
+        }
+        if (!accepted) throw CertificateException("adb_peer_certificate_pin_mismatch")
     }
 
     internal fun newClientKeyManager(hostKeySet: HostKeySet): X509ExtendedKeyManager {
@@ -126,7 +178,7 @@ internal object SslUtils {
             ClientIdentity(
                 alias = "key-$index",
                 keyPair = keyPair,
-                adbTlsFingerprintHex = CertUtils.adbTlsFingerprintHex(keyPair.publicKey)
+                adbTlsFingerprintHex = com.flyfishxu.kadb.cert.CertUtils.adbTlsFingerprintHex(keyPair.publicKey)
             )
         }
         val identityByAlias = identities.associateBy { it.alias }
@@ -142,17 +194,13 @@ internal object SslUtils {
                 keyTypes: Array<out String>?,
                 issuers: Array<out Principal>?,
                 socket: Socket?
-            ): String? {
-                return chooseAlias(keyTypes, issuers, defaultAlias, identities)
-            }
+            ): String? = chooseAlias(keyTypes, issuers, defaultAlias, identities)
 
             override fun chooseEngineClientAlias(
                 keyTypes: Array<out String>?,
                 issuers: Array<out Principal>?,
                 engine: SSLEngine?
-            ): String? {
-                return chooseAlias(keyTypes, issuers, defaultAlias, identities)
-            }
+            ): String? = chooseAlias(keyTypes, issuers, defaultAlias, identities)
 
             override fun getServerAliases(keyType: String?, issuers: Array<out Principal>?): Array<String>? = null
 
@@ -167,23 +215,8 @@ internal object SslUtils {
                 return arrayOf(identity.keyPair.certificate as X509Certificate)
             }
 
-            override fun getPrivateKey(alias: String?): PrivateKey? {
-                return identityByAlias[alias]?.keyPair?.privateKey
-            }
-        }
-    }
-
-    private fun getAllAcceptingTrustManager(): X509TrustManager {
-        return object : X509TrustManager {
-            override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) = Unit
-            override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) = Unit
-            override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
-        }
-    }
-
-    private fun buildCacheKey(hostKeySet: HostKeySet): String {
-        return hostKeySet.keyPairs.joinToString("|") {
-            CertUtils.fingerprintSha256(it.certificate)
+            override fun getPrivateKey(alias: String?): PrivateKey? =
+                identityByAlias[alias]?.keyPair?.privateKey
         }
     }
 
@@ -198,17 +231,13 @@ internal object SslUtils {
         } else {
             emptyList()
         }
-        if (compatibleIdentities.isEmpty()) {
-            return null
-        }
+        if (compatibleIdentities.isEmpty()) return null
 
         if (!issuers.isNullOrEmpty()) {
             for (issuer in issuers) {
                 val fingerprintHex = parseAdbKeyFingerprintHexFromIssuer(issuer) ?: continue
                 val matched = compatibleIdentities.firstOrNull { it.adbTlsFingerprintHex == fingerprintHex }
-                if (matched != null) {
-                    return matched.alias
-                }
+                if (matched != null) return matched.alias
             }
         }
 
@@ -224,13 +253,10 @@ internal object SslUtils {
     internal fun parseAdbKeyFingerprintHexFromIssuer(issuer: Principal): String? {
         val name = runCatching { X500Name(issuer.name) }.getOrNull() ?: return null
         val organization = name.getRDNs(BCStyle.O).firstOrNull()?.first?.value?.toString() ?: return null
-        if (organization != "AdbKey-0") {
-            return null
-        }
+        if (organization != "AdbKey-0") return null
         val commonName = name.getRDNs(BCStyle.CN).firstOrNull()?.first?.value?.toString() ?: return null
-        if (commonName.length != 64 || commonName.any { !it.isDigit() && it !in 'a'..'f' && it !in 'A'..'F' }) {
-            return null
-        }
+        if (commonName.length != 64 ||
+            commonName.any { !it.isDigit() && it !in 'a'..'f' && it !in 'A'..'F' }) return null
         return commonName.uppercase(Locale.US)
     }
 }
