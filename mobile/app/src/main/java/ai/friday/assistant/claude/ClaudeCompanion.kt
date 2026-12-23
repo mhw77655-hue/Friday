@@ -114,11 +114,14 @@ internal object ClaudeCompanionPolicy {
             "claude.skills.import", "claude.skills.bundle.import" -> grants.skillImport
             "claude.skills.bundle.list_files", "claude.skills.bundle.read_file",
             "claude.skills.bundle.export" -> true
-            "claude.business.snapshot" -> grants.businessRead
+            "claude.business.snapshot",
+            "claude.business.site_file.list", "claude.business.site_file.read",
+            "claude.business.site.preview", "claude.business.site.export" -> grants.businessRead
             "claude.business.lead.create", "claude.business.site.create",
             "claude.business.message.create_draft", "claude.business.followup.schedule",
-            "claude.business.payment.record_pending", "claude.business.site_content.create_draft" ->
-                grants.businessWrite
+            "claude.business.payment.record_pending", "claude.business.site_content.create_draft",
+            "claude.business.site_file.write", "claude.business.site_file.attach_inbox_media",
+            "claude.business.site_file.delete" -> grants.businessWrite
             "claude.github.status", "claude.github.tree", "claude.github.read_file",
             "claude.github.read_commit", "claude.github.inventory",
             "claude.github.issues.list", "claude.github.issues.read",
