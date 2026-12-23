@@ -56,7 +56,7 @@ data class OfflineModelInstallState(
 }
 
 /** Capability token created only after OfflineModelLibrary verifies the native artifact marker. */
-data class VerifiedNativeModelArtifact internal constructor(
+class VerifiedNativeModelArtifact internal constructor(
     val assetId: String,
     val file: File,
     val sha256: String,
