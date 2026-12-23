@@ -11,7 +11,7 @@ import org.json.JSONObject
 /**
  * Branch-name validation shared by Claude's patch dispatch and its regression tests.
  * Main is a valid PR base: the workflow always applies changes to a separate
- * claude-patch/* branch and never pushes to the selected base.
+ * branch prefixed with claude-patch/ and never pushes to the selected base.
  */
 internal object ClaudeGitHubPatchPolicy {
     fun isValidBaseRef(baseRef: String): Boolean =
