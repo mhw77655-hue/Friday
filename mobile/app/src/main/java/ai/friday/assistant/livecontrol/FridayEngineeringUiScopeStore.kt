@@ -1,8 +1,6 @@
 package ai.friday.assistant.livecontrol
 
 import android.content.Context
-import android.content.pm.PackageManager
-
 internal class FridayEngineeringUiScopeStore(context: Context) {
     private val appContext = context.applicationContext
     private val preferences = appContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
@@ -12,10 +10,10 @@ internal class FridayEngineeringUiScopeStore(context: Context) {
 
     fun isApproved(packageName: String): Boolean = packageName in approvedPackages()
 
+    @Suppress("DEPRECATION")
     fun approve(packageName: String) {
         require(packageName.matches(PACKAGE_NAME)) { "ui_package_name_invalid" }
         require(packageName != appContext.packageName) { "ui_primary_package_already_approved" }
-        @Suppress("DEPRECATION")
         appContext.packageManager.getApplicationInfo(packageName, 0)
         val updated = approvedPackages().toMutableSet().apply { add(packageName) }
         check(preferences.edit().putStringSet(KEY_APPROVED, updated).commit()) {
