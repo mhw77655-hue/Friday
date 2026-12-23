@@ -23,7 +23,7 @@ const claudeCommand = (operation, args = {}) => buildEngineeringCommand(
 
 test("Claude companion operations use the independently versioned v4 manifest", () => {
   assert.equal(CLAUDE_COMPANION_MANIFEST_HASH, "938f2651a48bd70032783108f31581aac83b62e732a87a138766d47143906c57");
-  assert.equal(CLAUDE_COMPANION_OPERATIONS.size, 13);
+  assert.equal(CLAUDE_COMPANION_OPERATIONS.size, 20);
   for (const operation of CLAUDE_COMPANION_OPERATIONS) {
     const args = operation === "claude.obsidian.read" ? { path: "Notes/test.md" } :
       operation === "claude.skills.read" ? { skill_id: "0123456789abcdef01234567" } :
@@ -36,17 +36,25 @@ test("Claude companion operations use the independently versioned v4 manifest", 
         ? { bundle_id: "0123456789abcdef01234567", cursor: 0 } :
       operation === "claude.obsidian.search" ? { query: "Friday" } :
       operation === "claude.obsidian.create" || operation === "claude.obsidian.update"
-        ? { path: "Notes/test.md", content: "hello" } : {};
+        ? { path: "Notes/test.md", content: "hello" } :
+      operation === "claude.business.lead.create" ? { name: "Example lead" } :
+      operation === "claude.business.site.create" ? { lead_id: 1, title: "Preview", url: "https://example.test" } :
+      operation === "claude.business.message.create_draft" ? { channel: "WHATSAPP", recipient: "+201001234567", body: "Draft" } :
+      operation === "claude.business.followup.schedule" ? { lead_id: 1, due_at_epoch_ms: 1 } :
+      operation === "claude.business.payment.record_pending" ? { amount_minor: 100 } :
+      operation === "claude.business.site_content.create_draft" ? { site_id: 1, inbox_item_id: 1 } : {};
     assert.equal(command(operation, args).manifest_hash, CLAUDE_COMPANION_MANIFEST_HASH);
   }
   for (const operation of ["claude.obsidian.status", "claude.obsidian.list", "claude.obsidian.search",
     "claude.obsidian.read", "claude.skills.list", "claude.skills.read",
     "claude.skills.bundle.list_files", "claude.skills.bundle.read_file",
-    "claude.skills.bundle.export"]) {
+    "claude.skills.bundle.export", "claude.business.snapshot"]) {
     assert.ok(CLAUDE_COMPANION_READ_ONLY_OPERATIONS.has(operation));
   }
   for (const operation of ["claude.obsidian.create", "claude.obsidian.update", "claude.skills.import",
-    "claude.skills.bundle.import"]) {
+    "claude.skills.bundle.import", "claude.business.lead.create", "claude.business.site.create",
+    "claude.business.message.create_draft", "claude.business.followup.schedule",
+    "claude.business.payment.record_pending", "claude.business.site_content.create_draft"]) {
     assert.ok(!CLAUDE_COMPANION_READ_ONLY_OPERATIONS.has(operation));
   }
 });
