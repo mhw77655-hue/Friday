@@ -167,6 +167,7 @@ class BusinessLedgerDatabaseInstrumentedTest {
         val database = BusinessLedgerDatabase(context)
         val leadId = database.createLead("Safe customer")
         assertTrue(runCatching { database.createSite(leadId, "Bad site", "javascript:alert(1)") }.isFailure)
+        assertTrue(runCatching { database.createSite(leadId, "Credential URL", "https://user:pass@example.test") }.isFailure)
         assertTrue(runCatching { database.createPayment(leadId, -1) }.isFailure)
         assertTrue(runCatching {
             database.updateLead(leadId, "Safe customer", "", "", "ADMIN", "")
