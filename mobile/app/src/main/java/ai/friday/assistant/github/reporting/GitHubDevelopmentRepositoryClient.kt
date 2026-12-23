@@ -29,8 +29,14 @@ class GitHubDevelopmentRepositoryClient(
         .writeTimeout(30, TimeUnit.SECONDS)
         .callTimeout(60, TimeUnit.SECONDS)
         .build(),
-    private val apiRoot: String = API_ROOT
+    private val apiRoot: String = API_ROOT,
+    private val repositoryFullName: String = REPOSITORY
 ) {
+    private val repositoryOwner: String = repositoryFullName.substringBefore('/').also {
+        require(repositoryFullName.matches(Regex("[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}"))) {
+            "GitHub repository must be an approved owner/name pair."
+        }
+    }
     init {
         require(GitHubCredentialStore.isPlausibleToken(token)) {
             "GitHub development credential is not configured."
@@ -205,7 +211,7 @@ class GitHubDevelopmentRepositoryClient(
                 if (!issue.optString("body").contains(marker)) continue
                 if (!issue.optString("title").startsWith("[Friday Task $taskId] ")) continue
                 val author = issue.optJSONObject("user")?.optString("login").orEmpty()
-                if (!author.equals(REPOSITORY_OWNER, ignoreCase = true)) continue
+                if (!author.equals(repositoryOwner, ignoreCase = true)) continue
                 val number = issue.optInt("number", -1)
                 val url = issue.optString("html_url")
                 if (number > 0 && url.startsWith("https://github.com/")) {
@@ -1664,7 +1670,7 @@ class GitHubDevelopmentRepositoryClient(
         base: String
     ): Pair<String, Int> {
         val payload = JSONObject().put("title", title).put("body", body)
-            .put("head", REPOSITORY_OWNER + ":" + head).put("base", base)
+            .put("head", repositoryOwner + ":" + head).put("base", base)
         val response = request(apiRoot + "/pulls", "POST", payload.toString())
         response.use { result ->
             val text = result.body?.string().orEmpty()
@@ -1792,7 +1798,6 @@ class GitHubDevelopmentRepositoryClient(
 
     companion object {
         const val REPOSITORY = "mhw77655-hue/Friday"
-        private const val REPOSITORY_OWNER = "mhw77655-hue"
         private const val API_ROOT = "https://api.github.com/repos/" + REPOSITORY
         private const val MAX_FILES = 100
         private const val MAX_TASK_SEARCH_PAGES = 3
