@@ -92,10 +92,10 @@ class RemoteAndroidDeviceClient(context: Context) {
         }
         try {
             val snapshot = inspect(candidate)
-            synchronized(this) {
-                connection?.close()
-                connection = candidate
+            val previous = synchronized(this) {
+                connection.also { connection = candidate }
             }
+            withContext(Dispatchers.IO) { previous?.close() }
             return snapshot
         } catch (failure: Throwable) {
             withContext(Dispatchers.IO) { candidate.close() }
@@ -116,6 +116,11 @@ class RemoteAndroidDeviceClient(context: Context) {
     suspend fun disconnect() {
         val previous = synchronized(this) { connection.also { connection = null } }
         withContext(Dispatchers.IO) { previous?.close() }
+    }
+
+    fun close() {
+        val previous = synchronized(this) { connection.also { connection = null } }
+        previous?.close()
     }
 
     private suspend fun ensureHostIdentity() {

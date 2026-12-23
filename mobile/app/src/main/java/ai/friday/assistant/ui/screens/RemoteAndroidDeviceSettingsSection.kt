@@ -38,7 +38,7 @@ internal fun RemoteAndroidDeviceSettingsSection(context: Context) {
     var connected by remember { mutableStateOf(false) }
 
     DisposableEffect(client) {
-        onDispose { scope.launch(Dispatchers.IO) { client.disconnect() } }
+        onDispose { client.close() }
     }
 
     Column(
@@ -84,7 +84,7 @@ internal fun RemoteAndroidDeviceSettingsSection(context: Context) {
                 status = result.fold(
                     {
                         connected = true
-                        "Verified: " + it.model + " · Android " + it.androidRelease +
+                        "Connected; tablet reports: " + it.model + " · Android " + it.androidRelease +
                             " (API " + it.sdk + ") · " + it.width + "×" + it.height + " · " + it.densityDpi + " dpi."
                     },
                     {
@@ -123,6 +123,10 @@ internal fun RemoteAndroidDeviceSettingsSection(context: Context) {
         }, enabled = connected && !busy, modifier = Modifier.fillMaxWidth()) { Text("Disconnect tablet") }
 
         Text(status, style = FridayType.Technical)
+        Text(
+            "Security limit: the current ADB library does not pin the tablet's server certificate. Use only a trusted private Wi-Fi network; do not use public Wi-Fi or send passwords/sensitive data. Certificate pinning is required before unattended use.",
+            style = FridayType.Technical
+        )
         Text(
             "On the tablet open Developer options → Wireless debugging → Pair device with pairing code. Enter its IP, temporary pairing port and six-digit code here. Then return to the Wireless debugging main screen and enter its separate connect port. Friday stores its ADB private key encrypted with Android Keystore. No arbitrary shell command is exposed to Claude.",
             style = FridayType.Technical
