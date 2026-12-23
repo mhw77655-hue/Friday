@@ -496,6 +496,25 @@ function validateClaudeCompanionArguments(operation, args, argumentKeys) {
           !Number.isSafeInteger(args.inbox_item_id) || args.inbox_item_id <= 0) throw new Error("engineering_command_arguments_invalid");
       text("caption", 2000);
       break;
+    case "claude.business.site_file.write":
+      if (!Number.isSafeInteger(args.site_id) || args.site_id <= 0) throw new Error("engineering_command_arguments_invalid");
+      text("path", 180, true); text("mime_type", 64, true); text("content", 16384, true);
+      break;
+    case "claude.business.site_file.list":
+    case "claude.business.site.preview":
+    case "claude.business.site.export":
+      if (!Number.isSafeInteger(args.site_id) || args.site_id <= 0) throw new Error("engineering_command_arguments_invalid");
+      break;
+    case "claude.business.site_file.read":
+    case "claude.business.site_file.delete":
+      if (!Number.isSafeInteger(args.site_id) || args.site_id <= 0) throw new Error("engineering_command_arguments_invalid");
+      text("path", 180, true);
+      break;
+    case "claude.business.site_file.attach_inbox_media":
+      if (!Number.isSafeInteger(args.site_id) || args.site_id <= 0 ||
+          !Number.isSafeInteger(args.inbox_item_id) || args.inbox_item_id <= 0) throw new Error("engineering_command_arguments_invalid");
+      text("path", 180, true);
+      break;
     default:
       throw new Error("engineering_operation_not_allowlisted");
   }
