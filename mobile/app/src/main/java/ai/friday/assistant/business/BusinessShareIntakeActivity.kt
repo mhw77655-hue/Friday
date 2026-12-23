@@ -28,8 +28,13 @@ import java.io.IOException
 class BusinessShareIntakeActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (isSiteTextShare(intent)) showSiteBranchDialog(readSharedSiteContent(intent))
-        else importBusinessInboxShare()
+        if (isSiteTextShare(intent)) {
+            val shared = runCatching { readSharedSiteContent(intent) }
+            shared.exceptionOrNull()?.let { error ->
+                Toast.makeText(this, "Cannot read shared website content: ${error.message ?: error.javaClass.simpleName}", Toast.LENGTH_LONG).show()
+            }
+            showSiteBranchDialog(shared.getOrNull())
+        } else importBusinessInboxShare()
     }
 
     private fun isSiteTextShare(source: Intent): Boolean {
