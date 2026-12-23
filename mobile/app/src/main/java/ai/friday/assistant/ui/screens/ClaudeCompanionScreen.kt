@@ -92,6 +92,8 @@ fun ClaudeCompanionScreen() {
         FridayLiveControlRuntime.isEnabled(context)
     val engineeringGrant = FridayLiveControlRuntime.isEngineeringControlEnabled(context)
     var githubCredentialConfigured by remember { mutableStateOf(GitHubCredentialStore(context).isConfigured()) }
+    var approvedRepositories by remember { mutableStateOf(store.approvedGitHubRepositories().sorted()) }
+    var repositoryToApprove by remember { mutableStateOf("") }
     var githubTokenInput by remember { mutableStateOf("") }
     var showGitHubTokenEntry by remember { mutableStateOf(!githubCredentialConfigured) }
     var githubCredentialBusy by remember { mutableStateOf(false) }
@@ -343,6 +345,42 @@ fun ClaudeCompanionScreen() {
                     style = FridayType.Label,
                     color = FridayColors.TextSecondary
                 )
+                Text("Approved repositories", style = FridayType.Label, color = FridayColors.TextPrimary)
+                approvedRepositories.forEach { repository ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(repository, style = FridayType.Technical, color = FridayColors.TextSecondary)
+                        if (repository != GitHubDevelopmentRepositoryClient.REPOSITORY) {
+                            TextButton(onClick = {
+                                store.revokeGitHubRepository(repository)
+                                approvedRepositories = store.approvedGitHubRepositories().sorted()
+                            }) { Text("Revoke") }
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = repositoryToApprove,
+                    onValueChange = { repositoryToApprove = it.trim() },
+                    label = { Text("Repository owner/name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Button(
+                    onClick = {
+                        runCatching { store.approveGitHubRepository(repositoryToApprove.trim()) }
+                            .onSuccess {
+                                approvedRepositories = store.approvedGitHubRepositories().sorted()
+                                repositoryToApprove = ""
+                                githubVerificationMessage = "Repository approved locally. GitHub access is still checked when Claude uses it."
+                            }
+                            .onFailure { githubVerificationMessage = it.message ?: "Repository approval failed." }
+                    },
+                    enabled = repositoryToApprove.contains("/") && repositoryToApprove.length <= 202,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Approve repository for Claude") }
                 TextButton(
                     onClick = { uriHandler.openUri("https://github.com/settings/personal-access-tokens/new") },
                     modifier = Modifier.fillMaxWidth()
@@ -415,7 +453,7 @@ fun ClaudeCompanionScreen() {
                     onChange = { store.setGitHubWorkflowWriteEnabled(it); githubWorkflowWriteEnabled = it }
                 )
                 Text(
-                    "Repository scope is fixed to mhw77655-hue/Friday. Friday never returns the GitHub token to Claude. Candidate changes are limited by path, file count and size; credential/signing file paths are blocked, but ordinary source text is not comprehensively secret-scanned, so review diffs before merging. Merges, releases and signing remain owner-controlled.",
+                    "Friday's repository is always available. Additional owner/name repositories must be explicitly approved above and must also be accessible to the stored GitHub credential. Friday never returns the token to Claude. Candidate changes can target ordinary repository paths; secret and signing paths are blocked. Merges, releases, signing and destructive actions remain owner-controlled.",
                     style = FridayType.Label,
                     color = FridayColors.TextSecondary
                 )
