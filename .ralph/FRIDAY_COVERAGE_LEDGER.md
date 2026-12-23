@@ -111,3 +111,71 @@ Read-only Live Control v2 status and snapshot were fresh at capture time. No pri
 5. Build tablet remote control as a permissioned closed loop; add certificate pinning before unattended use.
 6. Reconcile Claude MCP/skills/GitHub and Builder against sections 50–51, with live OAuth and signed phone acceptance.
 7. Continue full coverage on this audit branch; never treat this ledger as a completed audit.
+
+
+## Live inventory refresh — 2026-12-23 (supersedes older lower-bound counts above)
+
+### Repository metadata and complete GitHub pagination
+
+Observed against live GitHub API pages, with pagination exhausted:
+
+| Surface | Exact count | Result |
+|---|---:|---|
+| Main branch | 1 | `e82e437c7867b479433be587840aa7b950c5c8cd` |
+| Branches | 566 | 0 report as protected; no branch protection evidence |
+| Pull requests | 502 | 26 open, 476 closed; 106 currently marked draft across states |
+| Issues (excluding PR records) | 59 | 48 open, 11 closed |
+| Releases | 89 | Latest is `friday-v1.0.1178`, published 2026-12-07 |
+| Workflows | 18 | All 18 workflow files enumerated from the main tree |
+| Repository size | 233,072 KiB | GitHub metadata; not a measurement of installed app data |
+| SPDX repository licence | none | No root or nested LICENSE/COPYING/NOTICE file found in main tree |
+
+Main-tree snapshot: 1,845 tree entries (1,505 files, 340 directories), 1,131 Kotlin files, 6 Java files, 43 Python files, 191 Markdown/text documents, 18 workflow YAML files, 5 Gradle/settings/version files, 53 Android instrumentation source files and 422 JVM test source files. Counts describe the main tree at the observed SHA, not every historical branch.
+
+The repository has no protected branches according to the complete branch listing. I did not change repository settings: branch-protection changes require owner authorization. Do not delete the 566 branches or close historical PRs as cleanup without an explicit retention decision.
+
+### Candidate PR #561 — current integration checkpoint
+
+- PR #561 is an open draft against `main`, not merged. Candidate branch: `feat/local-only-runtime-mainline-20261223`. Current candidate head at this refresh: `75f9b8426b5651e7e34097ae02ec9153ff22384e`.
+- It is a 96-file integration candidate combining the local-only runtime removal, corrected individual-core definition, Kadb JitPack routing, Builder task authorization and related CI repairs. It is not a release.
+- Run `51298608659` exposed: obsolete cloud-provider/OmniRoute workflow assertions; a stale wall-clock allowlist; Builder test fixtures not carrying operation/provenance fields; duplicate OSGi metadata; Kotlin 1.8 JDK7/JDK8 shim conflicts in OkHttp test fixtures; and Android instrumentation tests still importing the removed `JevApiKeyStore`.
+- Repairs committed to the candidate: remove stale allowlist entries; align workflow tests with the local-only build; exclude only the obsolete Kotlin JDK7/JDK8 shim artifacts from test-only OkHttp fixtures; exclude duplicate OSGi metadata; migrate settings instrumentation to the current local-only/GitHub credential UI. No provider was restored to satisfy old tests.
+- Run `51300516538` on the repaired head: all six JVM shards, aggregate JVM evidence, debug APK, Android Lint and whole-repository source audit passed. The disposable-phone job successfully compiled the app and instrumentation APKs; its pinned AArch64 worker build and runtime instrumentation were still in progress at the time of this ledger update. This is not yet a fully green run.
+- No signed release, release publication, merge or physical-phone install was performed.
+
+### Source-audit artifact interpretation
+
+The CI inventory for the PR candidate reports 1,201 tracked code/config files and 216,234 lines, with 628 production Kotlin files passed through the vision scan, 42 Python files syntax-compiled and 7 shell scripts syntax-checked. Its source/test heuristic has 151 production Kotlin files with no matching test candidate. Treat those as coverage leads, not proof of dead or untested code.
+
+The static vision scan reported 334 candidate deviations and 600 observations (mostly named-wire, fixed-classification and threshold patterns). It is a heuristic with false positives; none of those 334 is accepted as a verified defect without source-path tracing and a regression test. The audit is a report, not an automatic rewrite instruction.
+
+### Cross-PR reconciliation
+
+- PR #561 already contains the six owner-definition files changed by PR #560 and the filtered JitPack repository configuration from PR #559. The JitPack regression test from #559 is not yet in #561.
+- PR #527 (removal of unreachable proprietary ML Kit vision prototype) remains a separate open draft and is not yet incorporated into #561. The candidate still contains the ML Kit dependency; local-only dependency compliance is therefore incomplete.
+- PR #558 (updater installed-identity truth) remains open and is not incorporated.
+- PR #557 (batched read-only Claude operations), #556 (reference-based GitHub/phone operator), #553/#550 (Business Workspace MCP and local business tools), #551 (website-growth agency package), #540 (model-storage deduplication), and #542 (Qwen3 brain candidate) remain separate open workstreams. They are not made complete by PR #561.
+- PR #523 remains explicitly DO NOT MERGE while its memory accounting under-count is unresolved.
+- Issue #505 is the automated incident record for failed run #51298608659; keep it open until a subsequent exact-head run fully verifies the repair.
+
+### Additional verified release/security blockers
+
+1. Latest published release is `friday-v1.0.1178`, 54,902,194-byte APK, published 2026-12-07. No signed release from current main or PR #561 is verified.
+2. The repository has no declared SPDX licence. The Kadb dependency is published as Apache-2.0, but its transitive `com.github.Flyfish233:spake2-java` is listed GPL-3.0. Do not distribute a production APK with this unresolved licence combination until the owner selects/approves the repository licence and dependency strategy.
+3. Kadb's current TLS utility accepts any peer certificate. The tablet adapter does not pin the Samsung tablet's TLS identity; it is not safe for unattended sensitive UI control. Pairing and host-key authorization do not replace server-certificate validation.
+4. Friday's task authorization currently derives deletion origin from model-produced task JSON. A model's `resource_origin=FRIDAY_CREATED` assertion is not independent provenance. Until a trusted provenance store is connected, deletion must remain owner-approved; also ensure release publication and PR close/merge operations cannot self-authorize.
+5. The candidate still includes proprietary `com.google.mlkit:face-detection` even though its only vision prototype is unreachable. PR #527 removes this dead prototype and its bundled model payload; incorporate and verify that removal before claiming no vendor SDKs.
+6. OmniShizuku is the owner's provider, not Shizuku-Next. Friday's manifest already includes package visibility for `com.krishna.omnishizuku`, and the app uses the standard Rikka Shizuku API. Source compatibility is supported by the provider's standard API_V23 binder contract; an actual physical binder/UID operation has not been verified in this pass.
+7. No current physical-phone snapshot was obtained in this pass. The older phone snapshot above is historical and must not be treated as current. The Samsung Tab A7 has not been paired or controlled.
+
+### Updated NOT EXAMINED
+
+- Contents of every PR review/comment thread and every closed PR diff; 502 PRs make this a separate exhaustive review task.
+- Per-branch age, ancestry, purpose, open-PR relation and retention decision for all 566 branches.
+- All 89 release asset digests/signing certificates and all workflow artifacts.
+- Full logs/durations/flakiness/skip reasons for every historical workflow run.
+- Full resolved dependency graph/SBOM and licences of every transitive dependency.
+- Complete repository history/blob-size analysis and app-private installed-data accounting.
+- Current live phone telemetry, signing identity, installed version/source revision, model state, voice state, Shizuku binder state and helper process inventory.
+- Physical OmniShizuku permission grant and real operation test.
+- Physical Samsung Tab A7 pairing, TLS identity pinning, screenshots, UI hierarchy, text entry, recovery and postcondition verification.
