@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.weight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedTextField
@@ -122,8 +123,8 @@ internal fun RemoteAdbSettingsSection(context: Context) {
                 }
             },
             enabled = !busy && host.isNotBlank() &&
-                pairingPort.toIntOrNull() in 1024..65535 &&
-                connectPort.toIntOrNull() in 1024..65535 &&
+                pairingPort.toIntOrNull()?.let { it in 1024..65535 } == true &&
+                connectPort.toIntOrNull()?.let { it in 1024..65535 } == true &&
                 pairingPort.toIntOrNull() != connectPort.toIntOrNull() &&
                 pairingCode.length == 6,
             modifier = Modifier.fillMaxWidth()
