@@ -135,6 +135,55 @@ internal object ClaudeGitHubOperations {
                 "claude.github.actions.jobs" -> JSONObject()
                     .put("jobs", client.readRepositoryWorkflowJobs(args.optLong("run_id", -1L)))
                 "claude.github.actions.logs" -> client.readRepositoryWorkflowJobLogs(args.optLong("job_id", -1L))
+                "claude.github.candidate.copy_file" -> {
+                    require(store.isGitHubWriteEnabled()) { "github_write_permission_denied" }
+                    require(args.keys().asSequence().all {
+                        it in setOf("repository", "source_repository", "source_ref", "source_path",
+                            "path", "task_id", "title", "body", "base_branch", "allow_workflow_changes")
+                    }) { "command_argument_keys_invalid" }
+                    val sourceRepository = args.optString("source_repository")
+                    require(store.isGitHubRepositoryApproved(sourceRepository)) {
+                        "github_source_repository_not_owner_approved"
+                    }
+                    val workflowWrite = args.optBoolean("allow_workflow_changes", false)
+                    require(!workflowWrite || store.isGitHubWorkflowWriteEnabled()) {
+                        "claude_workflow_edit_permission_denied"
+                    }
+                    val result = client.copyFileToCandidate(
+                        args.optString("task_id"), args.optString("title"), args.optString("body"),
+                        sourceRepository, args.optString("source_ref", "main"),
+                        args.optString("source_path"), args.optString("path"),
+                        args.optString("base_branch", "main"), workflowWrite
+                    )
+                    store.recordClaudeCreatedCandidate(result.branch, result.number)
+                    JSONObject().put("copied", true).put("source_repository", sourceRepository)
+                        .put("source_ref", args.optString("source_ref", "main"))
+                        .put("source_path", args.optString("source_path"))
+                        .put("destination_path", args.optString("path"))
+                        .put("branch", result.branch).put("commit_sha", result.commitSha)
+                        .put("pull_request_number", result.number).put("pull_request_url", result.url)
+                }
+                "claude.github.candidate.save_url" -> {
+                    require(store.isGitHubWriteEnabled()) { "github_write_permission_denied" }
+                    require(args.keys().asSequence().all {
+                        it in setOf("repository", "url", "path", "task_id", "title", "body",
+                            "base_branch", "allow_workflow_changes")
+                    }) { "command_argument_keys_invalid" }
+                    val workflowWrite = args.optBoolean("allow_workflow_changes", false)
+                    require(!workflowWrite || store.isGitHubWorkflowWriteEnabled()) {
+                        "claude_workflow_edit_permission_denied"
+                    }
+                    val result = client.savePublicUrlToCandidate(
+                        args.optString("task_id"), args.optString("title"), args.optString("body"),
+                        args.optString("url"), args.optString("path"),
+                        args.optString("base_branch", "main"), workflowWrite
+                    )
+                    store.recordClaudeCreatedCandidate(result.branch, result.number)
+                    JSONObject().put("saved", true).put("source_url", args.optString("url"))
+                        .put("destination_path", args.optString("path"))
+                        .put("branch", result.branch).put("commit_sha", result.commitSha)
+                        .put("pull_request_number", result.number).put("pull_request_url", result.url)
+                }
                 "claude.github.branches.create" -> {
                     require(store.isGitHubWriteEnabled()) { "github_write_permission_denied" }
                     require(args.keys().asSequence().all { it in setOf("repository", "branch", "base_ref") }) {
