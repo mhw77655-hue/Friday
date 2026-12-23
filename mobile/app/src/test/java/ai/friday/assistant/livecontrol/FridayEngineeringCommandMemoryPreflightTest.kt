@@ -51,7 +51,7 @@ class FridayEngineeringCommandMemoryPreflightTest {
         assertEquals(1164L, result.getLong("estimated_resident_mb"))
         assertEquals(0L, result.getLong("file_backed_weight_mb"))
         assertFalse(result.getBoolean("file_backed_layout_verified"))
-        assertEquals("no_verifier_backed_native_layout_proof_all_weight_bytes_are_anonymous", result.getString("file_backed_accounting_semantics"))
+        assertEquals("no_verified_native_layout_proof_all_weight_bytes_remain_anonymous", result.getString("file_backed_accounting_semantics"))
         assertEquals(1164L, result.getLong("anonymous_resident_mb"))
         assertEquals(1164L, result.getLong("total_weight_working_set_mb"))
         assertEquals(1164L, result.getLong("estimated_weight_working_set_mb"))
