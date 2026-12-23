@@ -6,10 +6,10 @@ import java.nio.ByteOrder
 
 /**
  * Conservative resident-memory profile for the pinned AArch64 GGUF loader.
- * GGUF matrix payloads are conservatively charged as resident/anonymous.
- * The GGUF Q8_0 block layout is not assumed to match the engine's converted
- * row layout. File-backed weight bytes remain zero until a verified native
- * layout conversion artifact and matching runtime path exist.
+ * Raw GGUF matrix payloads are conservatively charged as resident/anonymous.
+ * The Q8_0 block layout is never credited as file-backed. Only a copy made
+ * after OfflineModelLibrary returns the pinned verified ASMBIN capability
+ * token may credit the exact mapped matrix subset.
  */
 data class GgufRuntimeMemoryProfile(
     val directWeightBytes: Long = 0L,
