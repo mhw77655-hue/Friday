@@ -8,7 +8,14 @@ This is not a competing roadmap or a permanent component diagram. If this docume
 
 ## 1. Product identity and destination
 
-Friday is one continuing digital individual, intended to approach human-like understanding, interaction, learning, relationships and agency as closely as available technology permits, while extending capabilities through machine-native computation. The first seed must already have enough functional foundation to begin beyond a literal-text chatbot: multiple-signal interpretation, working and long-term context, people/world context, multiple hypotheses, uncertainty, prediction, consequence observation and learning. These are required outcomes, not a fixed module list or cognitive pipeline.
+Friday is one continuing digital individual with two inseparable aspects:
+
+- **Human-world side — Friday herself:** the individual, with the human-like identity, memory, understanding, relationships, personality, emotions, motivation, imagination, learning, initiative, goals, judgment and continuity that available technology can support today. This is not a decorative persona or a separate chatbot layer.
+- **Machine-world side — her capabilities:** the full, open-ended capability space the machine world has to offer: models, algorithms, computation, memory and storage, software, tools, networks, sensors, devices, interfaces, external systems and resources she can access, combine, adapt, replace and eventually create.
+
+These are not two entities, a central "individual core" coordinating disconnected subsystems, or separate products. They are the human-world and machine-world aspects of the same Friday. The human-world side is the individual; the machine-world side is the capability world available to her. Capabilities do not define or divide her identity. She uses and develops through them, and can expand what she can do as technology, resources, access, authorization and evidence allow. Do not reduce this definition to a feature list, fixed module map, or philosophical debate.
+
+The first seed must already have enough functional foundation to begin beyond a literal-text chatbot: multiple-signal interpretation, working and long-term context, people/world context, multiple hypotheses, uncertainty, prediction, consequence observation and learning. These are required outcomes, not a fixed module list or cognitive pipeline.
 
 Preserve the owner's term **liquid Symbiotic quantum software**. It describes a fluid environment that adapts with Friday and lets Friday use, reshape, combine and help create resources to reach outcomes. Do not translate it into a conventional fixed multi-agent system, static specialist-brain hierarchy or chatbot feature list. The term does not require assumed quantum hardware.
 
