@@ -128,8 +128,8 @@ data class ModelWorkingSetEstimate(
     val complete: Boolean,
     /** Subset of weights mapped read-only from a verified native artifact. */
     val fileBackedWeightBytes: Long = 0L,
-    /** True only after the pinned artifact digest and loader selection are verified. */
-    val nativeArtifactVerified: Boolean = false,
+    /** Unforgeable-by-call-site proof returned by OfflineModelLibrary after digest verification. */
+    val nativeArtifactProof: ai.friday.assistant.model.storage.VerifiedNativeModelArtifact? = null,
     /** Native K+V cache bytes per token, derived from GGUF architecture metadata. */
     val contextBytesPerToken: Long? = null
 ) {
@@ -142,9 +142,14 @@ data class ModelWorkingSetEstimate(
         )
         require(fileBackedWeightBytes >= 0L &&
             fileBackedWeightBytes <= directWeightBytes + convertedWeightBytes)
-        require(fileBackedWeightBytes == 0L || nativeArtifactVerified) {
-            "File-backed weight credit requires a verified native artifact and loader path."
+        require(fileBackedWeightBytes == 0L ||
+            nativeArtifactProof?.mappedWeightBytes == fileBackedWeightBytes) {
+            "File-backed weight credit requires the exact verified native artifact proof."
         }
+        require(nativeArtifactProof == null || (
+            nativeArtifactProof.file.isFile &&
+                nativeArtifactProof.file.length() == nativeArtifactProof.bytes
+        )) { "The verified native artifact proof no longer points to the expected file." }
         require(contextBytesPerToken == null || contextBytesPerToken > 0L)
         require(!complete || contextBytesPerToken != null) {
             "A complete GGUF working-set estimate must include native K/V cache geometry."
