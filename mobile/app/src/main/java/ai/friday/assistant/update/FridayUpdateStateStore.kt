@@ -397,8 +397,17 @@ class FridayUpdateStateStore(context: Context) {
                     .put("apk_size_bytes", failed.apk?.takeIf { it.isFile }?.length() ?: 0L)
             )
         }
+        val recordedStatus = lastStatus()
+        val installedIdentity = installedIdentitySnapshot()
+        val installedVersionCode = installedIdentity?.optLong("version_code")?.takeIf { it > 0L }
+        val statusProjection = FridayUpdateStatusProjection.project(recordedStatus, installedVersionCode)
+
         return JSONObject()
-            .put("status", lastStatus().take(240))
+            .put("status", statusProjection.status.take(240))
+            .put("last_recorded_status", recordedStatus.take(240))
+            .put("status_is_stale", statusProjection.isStale)
+            .put("status_reported_version_code", statusProjection.reportedVersionCode ?: JSONObject.NULL)
+            .put("installed_identity", installedIdentity ?: JSONObject.NULL)
             .put("progress", progressJson)
             .put("staged_candidate", stagedJson)
             .put("pending_candidate", pendingJson)
@@ -413,6 +422,27 @@ class FridayUpdateStateStore(context: Context) {
             .put("failed_artifacts", failedJson)
             .put("staging_is_app_private", true)
     }
+
+    @Suppress("DEPRECATION")
+    private fun installedIdentitySnapshot(): JSONObject? = runCatching {
+        val info = if (Build.VERSION.SDK_INT >= 33) {
+            appContext.packageManager.getPackageInfo(
+                appContext.packageName,
+                PackageManager.PackageInfoFlags.of(0L)
+            )
+        } else {
+            appContext.packageManager.getPackageInfo(appContext.packageName, 0)
+        }
+        val versionCode = if (Build.VERSION.SDK_INT >= 28) {
+            info.longVersionCode
+        } else {
+            info.versionCode.toLong()
+        }
+        JSONObject()
+            .put("version_code", versionCode)
+            .put("version_name", info.versionName ?: "")
+            .put("source_revision", ai.friday.assistant.BuildConfig.SOURCE_REVISION)
+    }.getOrNull()
 
     fun clearProgress() {
         prefs.edit()
