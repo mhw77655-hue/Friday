@@ -93,35 +93,6 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Set up Node.js for manual runtime preparation
-        if: steps.signing.outputs.configured == 'true' && github.event_name == 'workflow_dispatch'
-        uses: actions/setup-node@v4
-        with:
-          node-version: 24.22.1
-
-      - name: Restore the exact CI-built embedded OmniRoute runtime
-        if: steps.signing.outputs.configured == 'true' && github.event_name == 'workflow_run'
-        uses: actions/download-artifact@v4
-        with:
-          name: friday-omniroute-android-runtime
-          github-token: ${{ github.token }}
-          repository: ${{ github.repository }}
-          run-id: ${{ github.event.workflow_run.id }}
-          path: .
-
-      - name: Prepare embedded runtime for an owner-dispatched build
-        if: steps.signing.outputs.configured == 'true' && github.event_name == 'workflow_dispatch'
-        run: bash scripts/prepare_omniroute_android.sh
-
-      - name: Install embedded OmniRoute build inputs
-        if: steps.signing.outputs.configured == 'true'
-        run: |
-          set -euo pipefail
-          test -s friday-omniroute-android-runtime.zip
-          unzip -oq friday-omniroute-android-runtime.zip -d .
-          test -s mobile/app/src/main/jniLibs/arm64-v8a/libnode.so
-          test -s mobile/app/src/main/assets/omniroute-runtime.zip
-
       - name: Verify APK-bundled delivery plan matches canonical source
         if: steps.signing.outputs.configured == 'true'
         run: |

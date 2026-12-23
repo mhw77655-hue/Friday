@@ -1,3 +1,5 @@
+> **Historical / superseded — 2026-12-19.** This document records an earlier proposal only. The current owner constraint is zero-budget and local-only: no ChatGPT plan-seat accounts, OpenAI hosted inference, vendor accounts or cloud AI APIs. The account flow, provider, task worker and settings UI have been removed from the shipped app. Do not re-enable this design without a new explicit owner decision and a complete privacy/security review. Current authority: `.ralph/FRIDAY_DELIVERY_PLAN.md` §50.5–50.6 and `FridayLocalOnlyPolicy`.
+
 # Friday ChatGPT plan Seat
 
 ## Purpose
@@ -38,3 +40,5 @@ When background consent is enabled and the account has the direct-plan scope, th
 Instrumentation tests cover Android Keystore credential round-tripping and ciphertext-only persistence, explicit consent default-off behavior, private-data rejection before token/network access, Responses API request flags and stream-completion handling, rate-limit/no-paid-fallback behavior, and RS256 ID-token verification against a test JWKS.
 
 A successful CI run proves the implementation and mocked protocol contracts. Actual account authorization, account eligibility, model availability and real inference must still be verified by the owner completing the in-app sign-in and Friday recording a successful Seat turn. Plan limits and account eligibility are controlled by OpenAI, not Friday.
+
+> **Superseded for current execution (2026-12-19):** the ChatGPT plan seat is a historical proposal only. The current owner constraint forbids provider accounts, hosted model APIs and external AI workers. Do not implement or connect this seat unless the owner explicitly changes the zero-cloud policy.

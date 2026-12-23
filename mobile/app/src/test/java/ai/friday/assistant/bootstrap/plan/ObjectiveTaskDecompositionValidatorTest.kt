@@ -2,6 +2,7 @@ package ai.friday.assistant.bootstrap.plan
 
 import org.json.JSONArray
 import org.json.JSONObject
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
@@ -12,7 +13,9 @@ class ObjectiveTaskDecompositionValidatorTest {
         reversible: Boolean = true,
         approval: Boolean = false,
         dependencies: List<String> = emptyList(),
-        dependencyState: String = "UNRESOLVED"
+        dependencyState: String = "UNRESOLVED",
+        operation: String = "EDIT_BRANCH",
+        resourceOrigin: String = "NOT_APPLICABLE"
     ) = JSONObject()
         .put("id", id)
         .put("goal", "Collect and verify bounded evidence for $id.")
@@ -20,6 +23,8 @@ class ObjectiveTaskDecompositionValidatorTest {
         .put("evidence_needed", JSONArray().put("Source and timestamp are recorded."))
         .put("risk", risk)
         .put("reversible", reversible)
+        .put("operation", operation)
+        .put("resource_origin", resourceOrigin)
         .put("requires_owner_approval", approval)
         .put("dependencies", JSONArray(dependencies))
         .put("dependency_state", dependencyState)
@@ -30,18 +35,27 @@ class ObjectiveTaskDecompositionValidatorTest {
         )
     }
 
-    @Test fun `rejects high-risk work without owner approval`() {
-        assertThrows(IllegalArgumentException::class.java) {
-            ObjectiveTaskDecompositionValidator.validate(
-                JSONArray().put(item("privileged-change", risk = "HIGH", approval = false))
-            )
-        }
+    @Test fun `accepts reversible high-risk branch work independent of risk label`() {
+        ObjectiveTaskDecompositionValidator.validate(
+            JSONArray().put(item("security-hardening", risk = "HIGH", reversible = true, approval = false))
+        )
+        assertEquals(
+            false,
+            ObjectiveTaskAuthorizationPolicy.requiresOwnerApproval("EDIT_BRANCH", "NOT_APPLICABLE", true)
+        )
     }
 
-    @Test fun `rejects irreversible work without owner approval`() {
+    @Test fun `irreversible branch work requires owner approval`() {
+        assertEquals(
+            true,
+            ObjectiveTaskAuthorizationPolicy.requiresOwnerApproval("EDIT_BRANCH", "NOT_APPLICABLE", false)
+        )
+    }
+
+    @Test fun `rejects deletion without resource provenance`() {
         assertThrows(IllegalArgumentException::class.java) {
             ObjectiveTaskDecompositionValidator.validate(
-                JSONArray().put(item("destructive-change", reversible = false, approval = false))
+                JSONArray().put(item("delete-resource", operation = "DELETE_RESOURCE"))
             )
         }
     }

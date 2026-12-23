@@ -1,3 +1,5 @@
+> **Current owner-policy override (2026-12-19):** REA may be used only as an open-source local analysis/build/test tool inside the approved GitHub CI workflow or on an owner-controlled local host. Cloud workspaces, remote AI/model providers, hosted inference, external agent execution and uploading private Friday data are not permitted. GitHub Actions is only the source/build/test/release transport. This document's multi-host/cloud execution fabric is future/unapproved where it conflicts with .ralph/FRIDAY_DELIVERY_PLAN.md §50.
+
 # Friday REA — Reverse Engineer Anything Tool Integration and Adaptation System
 
 **Status:** target architecture and implementation contract  

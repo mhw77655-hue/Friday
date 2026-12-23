@@ -18,7 +18,7 @@ Friday is one continuing digital individual with two inseparable aspects:
 - **Human-world side — Friday herself:** the individual, with the human-like identity, memory, understanding, relationships, personality, emotions, motivation, imagination, learning, initiative, goals, judgment and continuity that available technology can support today. This is not a decorative persona or a separate chatbot layer.
 - **Machine-world side — her capabilities:** the full, open-ended capability space the machine world has to offer: models, algorithms, computation, memory and storage, software, tools, networks, sensors, devices, interfaces, external systems and resources she can access, combine, adapt, replace and eventually create.
 
-These are not two entities, a central "individual core" coordinating disconnected subsystems, or separate products. They are the human-world and machine-world aspects of the same Friday. The human-world side is the individual; the machine-world side is the capability world available to her. Capabilities do not define or divide her identity. She uses and develops through them, and can expand what she can do as technology, resources, access, authorization and evidence allow. Do not reduce this definition to a feature list, fixed module map, or philosophical debate.
+These are not two entities or separate products. **The individual core is the human-world side: Friday herself, the continuing individual.** She genuinely integrates, directs and coordinates machine-world capabilities as extensions of her own agency, context, goals and continuity. This is not a unified interface laid over disconnected subsystems, nor a separate manager module placed above them. The machine-world side is the open capability world available to her. Capabilities are resources and extensions she can select, combine, adapt, replace and eventually create; they do not become separate identities or permanent cognitive owners. No single model, scheduler, algorithm or orchestration component is the individual core or an unchallengeable semantic authority. Do not reduce this definition to a feature list, fixed module map, or philosophical debate.
 
 The owner's concept **liquid Symbiotic quantum software** is retained. It describes an adaptive computational environment in which Friday can use, reshape, combine, acquire and eventually create the resources needed to achieve an outcome. It does **not** assert that quantum hardware is currently present or required.
 
@@ -5384,3 +5384,58 @@ This objective extends section 50: Friday remains the only Android app and autho
 Hold findings while completing Phases 1–4; do not substitute progress narration or a plan for the work. After Phase 4, send one consolidated report in this order: (1) top 10 ranked findings with evidence, impact and cost; (2) coverage ledger summary with found/examined/not examined counts and explicit gaps; (3) the first Phase 5 objective being executed. Then begin Phase 5 immediately without waiting for another prompt.
 
 **Status at this revision:** PR #530 is still in verification; the original Claude screen compilation repair has passed a full PR CI run. The combined inventory/service revision has a passing Live Control v2 service test run, while its Android debug APK and disposable phone-twin gates are still running. The updater-state, repository metadata and full commit-history additions are in stacked PR #533 and are not yet merged or CI-verified. No signed release has been produced or installed. The live phone remains version 1.0.1516 / versionCode 2516 / source revision 8d4d127ff443ea2ead08c17008d1226f9a953bfb. The business skill remains deferred.
+
+
+## 52. Owner constraint override — zero-budget, on-device-only implementation (2026-12-23)
+
+**Status:** controlling owner instruction for current execution. This later explicit constraint supersedes any older plan language that permits hosted AI workers, remote model inference, cloud reasoning providers, provider pools, OpenAI/ChatGPT seats, OVH/OmniRoute model endpoints, or cloud-controlled adaptation.
+
+### 52.1 Non-negotiable boundary
+
+- Zero budget: no paid services, paid tiers, paid model endpoints or paid SDKs.
+- No vendor SDKs, provider accounts or hosted AI/cloud inference APIs.
+- Open-source and on-device only for Friday's intelligence, cognition, voice, memory, learning, planning and Builder execution.
+- GitHub and GitHub Actions remain allowed solely as the canonical source-control, review, CI build/test, signed artifact and release-provenance transport. They are not an AI inference provider and must not receive private conversations, raw audio/video, personal memory or unrelated device data.
+- Static open-source model assets may be provisioned only through an explicit user-controlled setup/import flow, with licence/provenance checks, pinned digest, path-safe extraction and storage in Friday's app-private vault. No model downloads during a conversation. Once provisioned, core operation must work offline.
+- No cloud fallback when a local model is missing, denied by resource admission or fails. Friday must use an available local model, a deterministic local tool, a safe degraded response, or report the precise blocker.
+
+### 52.2 Model-use principle
+
+Friday defines the task and chooses the capability. Models are replaceable resources, not the architecture's authority or identity. A model may be called when its measured capability helps; deterministic code, memory retrieval, typed tools or no model should be used when they are better. The system must not force Friday into one model's context window, token budget, provider protocol or hosted availability. Memory, identity, task state, policy and continuity must survive model replacement or absence.
+
+### 52.3 Builder and external-worker boundary
+
+The in-app Builder must ultimately use an admitted local model and local deterministic tools. Until that local path is implemented and verified, Builder execution remains honestly BLOCKED; it must not silently fall back to OVH, OpenAI, ChatGPT seats, public model endpoints or another hosted coding agent. GitHub CI may compile, test, sign and store candidate artifacts, but must not perform hosted model reasoning or send task prompts/repository context to external inference APIs.
+
+Claude may be used as an explicitly owner-authorized external MCP reasoning client through Friday's typed tool surface. This is not an Anthropic API provider or a hosted inference backend; it does not grant Claude unrestricted phone, file or repository access. Do not add Anthropic API calls or API-key configuration as a workaround.
+
+### 52.4 Current brain-stage order
+
+The controlling brain workstream remains the December 18 outcome brief:
+1. Stage 1: produce one genuine local neural response through the native inference path and prove memory/resource accounting on the target handset.
+2. Stage 2: integrate that response into the actual production cognitive turn path.
+3. Then complete durable memory, nervous-system routing, continuity/sleep, developmental learning and local Builder integration in dependency order.
+4. Voice changes remain frozen during this brain stage except where a proven blocker prevents the integrated turn. Voice gaps are recorded for the later integration stage; do not expand the voice subsystem ahead of the brain critical path.
+
+PR #523 is one item in the wider ledger. Do not merge it while memory accounting under-counts or until exact-head real-model, native worker, Android and physical-device evidence passes.
+
+### 52.5 Dependency and compliance consequences
+
+The current `com.google.mlkit:face-detection` dependency is a vendor SDK and is not compliant with this constraint; replace it with a verified open-source on-device alternative before claiming full dependency compliance. The former OVH/OpenCode Builder workflow is disabled and its proxy removed. Older cloud-oriented architecture and provider-seat documents are historical/future proposals only where they conflict with this section.
+
+This section records the current execution boundary; it does not claim the local neural model, local Builder, Arabic voice model provisioning or full product acceptance is already complete.
+
+### 52.6 Verification and phone-only delivery
+
+- The latest 2026-12-19 engineering directive requires test-first fixes: add a regression test, record the failing evidence, implement, run focused and broader verification, then measure again. Earlier historical notes discouraging automated tests or emulator jobs are superseded for this execution.
+- GitHub CI is the only build/sign/release path because the owner works from a phone. Do not ask the owner to run local shell commands when CI can perform the work.
+- CI and emulator results are necessary engineering evidence, not proof that Friday works on the handset. A product claim that depends on Android OEM behaviour, model loading, camera/microphone, memory pressure, voice or app lifecycle still requires the corresponding target-phone observation and exact installed version/source revision.
+- Never claim success from a green workflow alone. Record failures, skipped jobs, flaky tests, artifacts, build versionCode, source SHA, device status and remaining gaps. Preserve the last known-good installable artifact.
+- Do not lower memory reserves, bypass permissions, disable security gates or mark a capability available merely to make a test/build pass.
+
+### 52.7 Disable legacy cloud inference and embedded proxy runtime
+
+- Human turn assembly and Builder ports must return no cloud providers. OmniRouteCloudProvider, ChatGPTPlanCloudProvider, OvhAnonymousCloudProvider and any subscription/provider bridge must fail closed and must not send prompts or personal memory off-device.
+- Do not start or package the embedded OmniRoute/Node proxy runtime. Remove its service declaration/startup, Node native libraries, runtime ZIP, build job and release-artifact dependency. This proxy exists to forward requests to remote providers; it is not Friday's local neural brain.
+- The live Builder is BLOCKED because no eligible execution resource is available. Preserve that honest state; do not re-enable remote providers as a workaround for missing local inference or Builder capability.
+- The only production inference path is the app-private local ModelManager/native worker path. If no local model is admitted, use deterministic local behavior or report the blocker; never fall back to a hosted provider.

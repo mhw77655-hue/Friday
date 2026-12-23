@@ -291,9 +291,11 @@ class ObjectiveExecutionLedgerStore(context: Context) {
                 .put("evidence_needed", item.getJSONArray("evidence_needed"))
                 .put("risk", item.getString("risk"))
                 .put("reversible", item.getBoolean("reversible"))
+                .put("operation", item.getString("operation"))
+                .put("resource_origin", item.getString("resource_origin"))
                 .put("requires_owner_approval", item.getBoolean("requires_owner_approval"))
                 .put("status", "QUEUED")
-                .put("executor", PUBLIC_CLOUD_BUILDER_EXECUTOR)
+                .put("executor", LOCAL_BUILDER_EXECUTOR)
                 .put("requires_repository_access", true)
                 .put("dependencies", childDependencies)
                 .put("dependency_state", item.optString("dependency_state", "UNRESOLVED"))
@@ -326,13 +328,26 @@ class ObjectiveExecutionLedgerStore(context: Context) {
                 task.optString("task_type") == "BOUNDED_DEVELOPMENT_STEP" &&
                     task.optString("status") == "QUEUED" &&
                     task.optBoolean("reversible", false) &&
-                    task.optString("risk") == "LOW" &&
+                    task.optString("risk") in setOf("LOW", "MEDIUM", "HIGH") &&
                     !task.optBoolean("requires_owner_approval", true) &&
                     ObjectiveTaskDependencyGate.areSatisfied(task, tasks)
             }
         }
         val selected = if (preferredObjectiveId == null) eligible.firstOrNull()
         else eligible.firstOrNull { it.optString("objective_id") == preferredObjectiveId }
+        return selected?.let { JSONObject(it.toString()) }
+    }
+
+    @Synchronized
+    fun nextOwnerApprovalTask(): JSONObject? {
+        val tasks = snapshot()?.optJSONArray("tasks") ?: return null
+        val selected = (0 until tasks.length()).mapNotNull { index ->
+            tasks.optJSONObject(index)?.takeIf { task ->
+                task.optString("task_type") == "BOUNDED_DEVELOPMENT_STEP" &&
+                    task.optString("status") == "QUEUED" &&
+                    task.optBoolean("requires_owner_approval", true)
+            }
+        }.firstOrNull()
         return selected?.let { JSONObject(it.toString()) }
     }
 
@@ -768,7 +783,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
             ) continue
             if (task.optString("task_type") == "BOUNDED_DEVELOPMENT_STEP" &&
                 (!task.optBoolean("reversible", false) ||
-                    task.optString("risk") != "LOW" ||
+                    task.optString("risk") !in setOf("LOW", "MEDIUM", "HIGH") ||
                     task.optBoolean("requires_owner_approval", true))
             ) continue
             task.put("status", "QUEUED")
@@ -825,7 +840,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
     companion object {
         private val TERMINAL_TASK_STATES = setOf("ACCEPTED", "REJECTED", "CANCELLED", "STALE_PLAN_CHANGED", "DECOMPOSED")
         private val PARENT_TASK_TYPES = setOf("PHASE_EVIDENCE_ASSESSMENT", "OBJECTIVE_SCOPE_ASSESSMENT")
-        internal const val PUBLIC_CLOUD_BUILDER_EXECUTOR = "CLOUD_OMNIROUTE"
+        internal const val LOCAL_BUILDER_EXECUTOR = "LOCAL_MODEL_REQUIRED"
         internal const val MAX_AUTOMATIC_BUILDER_ATTEMPTS = 3
         internal const val MAX_AUTOMATIC_DECOMPOSITION_ATTEMPTS = 6
         internal const val MAX_REMOTE_AGENT_POLL_ATTEMPTS = 40
@@ -851,17 +866,29 @@ internal fun deriveObjectiveExecutionState(tasks: JSONArray): String {
     val entries = (0 until tasks.length()).mapNotNull { tasks.optJSONObject(it) }
     val parents = entries.filter { it.optString("task_type") in parentTypes }
     val children = entries.filter { it.optString("task_type") == "BOUNDED_DEVELOPMENT_STEP" }
+    val safeQueued = children.any {
+        it.optString("status") == "QUEUED" &&
+            it.optBoolean("reversible", false) &&
+            !it.optBoolean("requires_owner_approval", true)
+    }
+    val approvalQueued = children.any {
+        it.optString("status") == "QUEUED" && it.optBoolean("requires_owner_approval", true)
+    }
     return when {
         entries.any { it.optString("status") == "CANDIDATE_PUBLISHED" } ->
             "CANDIDATE_PUBLISHED_AWAITING_INDEPENDENT_VERIFICATION"
         children.any { it.optString("status") == "EXECUTING" } ->
             "BUILDER_CHILD_EXECUTION_IN_PROGRESS"
+        safeQueued && approvalQueued ->
+            "WORK_BREAKDOWN_READY_LOCAL_BUILDER_AND_OWNER_APPROVAL_PENDING"
+        safeQueued ->
+            "WORK_BREAKDOWN_READY_LOCAL_BUILDER"
+        approvalQueued ->
+            "WORK_BREAKDOWN_READY_AWAITING_OWNER_APPROVAL"
         parents.any { it.optString("status") == "QUEUED" } ->
             "OBJECTIVE_ASSESSMENTS_QUEUED_AWAITING_DECOMPOSITION"
         parents.any { it.optString("status") == "BLOCKED" } ->
             "OBJECTIVE_DECOMPOSITION_BLOCKED"
-        children.any { it.optString("status") == "QUEUED" } ->
-            "WORK_BREAKDOWN_READY_CLOUD_BUILDER"
         children.any { it.optString("status") == "BLOCKED" } ->
             "BUILDER_CHILD_EXECUTION_BLOCKED"
         else -> "ALL_OBJECTIVES_DECOMPOSED_AWAITING_EXECUTOR"

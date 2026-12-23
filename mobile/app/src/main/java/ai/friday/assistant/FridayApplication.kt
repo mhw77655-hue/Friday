@@ -81,12 +81,6 @@ class FridayApplication : Application() {
             // boot or package replacement) resumes Live Control when the owner
             // has authorized it. This is process-scoped, not activity-scoped.
             startupTask("Live Control resume") { resumeLiveControlIfAuthorized() }
-            startupTask("embedded OmniRoute resume") {
-                if (ai.friday.assistant.cloud.OmniRouteCredentialStore(this@FridayApplication)
-                        .isConfigured()) {
-                    ai.friday.assistant.runtime.OmniRouteRuntimeService.start(this@FridayApplication)
-                }
-            }
             startupTask("update scheduling") { scheduleFridayUpdates() }
             // Unique work keeps retries/resumes idempotent across launches.
             startupTask("host bootstrap scheduling") {

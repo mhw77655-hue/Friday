@@ -3,7 +3,6 @@ package ai.friday.assistant.ui
 import ai.friday.assistant.ui.screens.SettingsScreen
 import ai.friday.assistant.ui.theme.FridayTheme
 import ai.friday.assistant.diagnostics.PhoneActionDiagnostics
-import ai.friday.assistant.voice.JevApiKeyStore
 import ai.friday.assistant.voice.VoiceInputSettings
 import ai.friday.assistant.github.reporting.GitHubCredentialStore
 import androidx.test.core.app.ApplicationProvider
@@ -57,7 +56,9 @@ class SettingsScreenInteractionInstrumentedTest {
         compose.onNodeWithText("Friday updates").performScrollTo().performClick()
         compose.onNodeWithText("Check for Friday updates").assertHasClickAction()
         compose.onNodeWithText("Open battery optimization settings").assertHasClickAction()
-        compose.onNodeWithText("Remove key").assertHasClickAction()
+        compose.onNodeWithText("GitHub and advanced development").performScrollTo().performClick()
+        compose.onNodeWithText("GitHub repository and device reporting").performScrollTo().performClick()
+        compose.onNodeWithText("Remove").performScrollTo().assertHasClickAction()
     }
 
     @Test
@@ -86,47 +87,6 @@ class SettingsScreenInteractionInstrumentedTest {
         compose.onNodeWithTag("friday_voice_status")
             .performScrollTo()
             .assertIsDisplayed()
-    }
-
-    @Test
-    fun independentJevStoreInstancesCannotLeaveUndecryptableCredentialState() {
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        val preferences = context.getSharedPreferences("jev_secure", Context.MODE_PRIVATE)
-        val observer = JevApiKeyStore(context)
-        observer.clear()
-
-        repeat(30) { iteration ->
-            val start = java.util.concurrent.CountDownLatch(1)
-            val workers = java.util.concurrent.Executors.newFixedThreadPool(2)
-            try {
-                val save = workers.submit {
-                    start.await()
-                    JevApiKeyStore(context).save("friday-concurrent-fixture-$iteration")
-                }
-                val clear = workers.submit {
-                    start.await()
-                    JevApiKeyStore(context).clear()
-                }
-                start.countDown()
-                save.get(10, java.util.concurrent.TimeUnit.SECONDS)
-                clear.get(10, java.util.concurrent.TimeUnit.SECONDS)
-
-                val ciphertextPresent = preferences.contains("api_ciphertext") ||
-                    preferences.contains("api_iv")
-                val readable = observer.read()
-                assertTrue(
-                    "A persisted encrypted credential must remain decryptable after concurrent save/clear; iteration=$iteration",
-                    !ciphertextPresent || readable != null
-                )
-                assertTrue(
-                    "Only a complete fixture credential may be readable; iteration=$iteration",
-                    readable == null || readable == "friday-concurrent-fixture-$iteration"
-                )
-            } finally {
-                workers.shutdownNow()
-            }
-            observer.clear()
-        }
     }
 
     @Test
@@ -376,49 +336,48 @@ class SettingsScreenInteractionInstrumentedTest {
     }
 
     @Test
-    fun removeCredentialControlExecutesWithoutCrashingSettings() {
+    fun removeCredentialControlClearsEncryptedGitHubStore() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val store = JevApiKeyStore(context)
-        store.save("friday-instrumented-removal-fixture")
-        assertTrue("Credential fixture must be readable before removal.", store.read() == "friday-instrumented-removal-fixture")
-
-        compose.setContent {
-            FridayTheme {
-                SettingsScreen()
+        val store = GitHubCredentialStore(context)
+        val fixtureToken = "friday_instrumented_removal_fixture_12345"
+        store.save(fixtureToken)
+        assertTrue("GitHub credential fixture must be readable before removal.", store.read() == fixtureToken)
+        try {
+            compose.setContent {
+                FridayTheme {
+                    SettingsScreen(githubCredentialStoreOverride = store)
+                }
             }
-        }
 
-        compose.waitForIdle()
-        // Jev controls live inside the collapsed personalization group.
-        compose.onNodeWithText("Voice and device decisions").performScrollTo().performClick()
-        compose.onNodeWithText("Remove key").performScrollTo()
-        compose.waitForIdle()
-        compose.onNodeWithText("Remove key").assertIsDisplayed().performClick()
-        // The removal may complete before performClick returns. Verify the
-        // terminal UI state and encrypted-store contents below instead of
-        // requiring a transient progress label to remain on screen.
-        compose.waitUntil(9_000) {
-            compose.onAllNodesWithText(
-                "Jev credential removed. Friday continues with local deterministic command handling.",
-                substring = true
-            ).fetchSemanticsNodes().isNotEmpty() ||
-                compose.onAllNodesWithText("Jev credential could not be removed:", substring = true)
-                    .fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onRoot().printToLog("FRIDAY_JEV_REMOVE_RESULT")
-        assertTrue(
-            "Settings must publish a successful credential-removal result.",
-            compose.onAllNodesWithText(
-                "Jev credential removed. Friday continues with local deterministic command handling.",
-                substring = true
-            ).fetchSemanticsNodes().isNotEmpty()
-        )
-        compose.waitUntil(9_000) { store.read() == null }
+            compose.waitForIdle()
+            compose.onNodeWithText("GitHub and advanced development")
+                .performScrollTo()
+                .performClick()
+            compose.onNodeWithText("GitHub repository and device reporting")
+                .performScrollTo()
+                .performClick()
+            compose.onNodeWithText("Remove")
+                .performScrollTo()
+                .assertIsEnabled()
+                .performClick()
 
-        assertTrue("Remove key must erase the encrypted credential.", store.read() == null)
-        compose.onNodeWithText("Remove key").assertHasClickAction()
+            compose.waitUntil(9_000) {
+                store.read() == null &&
+                    compose.onAllNodesWithText(
+                        "GitHub credential and automatic-reporting consent removed from this phone.",
+                        substring = true
+                    ).fetchSemanticsNodes().isNotEmpty()
+            }
+            assertTrue("Remove must clear the encrypted GitHub credential.", store.read() == null)
+            assertTrue("Removed credential must no longer be configured.", !store.isConfigured())
+            assertTrue(
+                "The raw token must not be echoed into the UI.",
+                compose.onAllNodesWithText(fixtureToken).fetchSemanticsNodes().isEmpty()
+            )
+        } finally {
+            store.clear()
+        }
     }
-
 
     @Test
     fun settingsGitHubCredentialEntryEncryptsAndPersistsWithoutEchoingToken() {
@@ -551,44 +510,27 @@ class SettingsScreenInteractionInstrumentedTest {
         compose.onNodeWithText("GITHUB REPOSITORY ACCESS — BUILDER + REPORTING").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("GitHub repository credential is not configured. Builder cannot read source or publish candidate PRs.", substring = true).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Clear local journal").assertHasClickAction()
-        compose.onNodeWithText("Remove key").assertHasClickAction()
+        compose.onNodeWithText("Remove").assertHasClickAction()
     }
     @Test
-    fun externalAiProvidersAreNotAdvertisedAsFridayLiveConversationRuntime() {
+    fun externalInferenceProviderControlsAreAbsentUnderLocalOnlyPolicy() {
         compose.setContent {
             FridayTheme { SettingsScreen() }
         }
+        compose.waitForIdle()
 
-        compose.onNodeWithText("EXTERNAL REASONING — OPENAI CHATGPT PLAN")
-            .performScrollTo()
-            .assertIsDisplayed()
-        // Both external-provider descriptions intentionally repeat this local-first
-        // boundary; assert the two disclosures rather than using an ambiguous
-        // single-node selector.
-        assertTrue(
-            compose.onAllNodesWithText(
-                "ordinary Presence, memory and continuity remain local and network-independent.",
-                substring = true
-            ).fetchSemanticsNodes().size == 2
-        )
-        compose.onNodeWithText("ANTHROPIC CLAUDE — EXTERNAL REASONING")
-            .performScrollTo()
-            .assertIsDisplayed()
-        assertTrue(
-            compose.onAllNodesWithText("everyday voice or cognition runtime", substring = true)
-                .fetchSemanticsNodes().size == 2
-        )
-
-        assertTrue(
-            "External providers must not be presented as Friday's everyday voice or cognition runtime.",
-            compose.onAllNodesWithText("live conversation provider", substring = true)
-                .fetchSemanticsNodes().isEmpty()
-        )
-        assertTrue(
-            "External providers must not be presented as the route for ordinary Presence turns.",
-            compose.onAllNodesWithText("normal conversations", substring = true)
-                .fetchSemanticsNodes().isEmpty()
-        )
+        for (retiredLabel in listOf(
+            "EXTERNAL REASONING — OPENAI CHATGPT PLAN",
+            "ANTHROPIC CLAUDE — EXTERNAL REASONING",
+            "Jev API key",
+            "Jev credential"
+        )) {
+            assertTrue(
+                "Retired hosted-provider control must not appear: $retiredLabel",
+                compose.onAllNodesWithText(retiredLabel, substring = true)
+                    .fetchSemanticsNodes().isEmpty()
+            )
+        }
     }
 
 }

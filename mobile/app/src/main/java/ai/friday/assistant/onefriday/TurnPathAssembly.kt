@@ -345,7 +345,11 @@ class TurnPathAssembly private constructor(
             // Network and cloud are resources AROUND this Friday, never a
             // different Friday: an empty provider list is an honest "none
             // configured today", not a separate route to a cognitive outcome.
-            val cloudProviders = ports.cloudProviders()
+            val cloudProviders = if (ai.friday.assistant.policy.FridayLocalOnlyPolicy.externalInferenceEnabled) {
+                ports.cloudProviders()
+            } else {
+                emptyList()
+            }
             // Only provider-declared metadata is trusted; unknown model skills stay unknown.
             cloudProviders.mapNotNull { it.operationalProfile }
                 .forEach(ports::registerModelOperationalProfile)
@@ -359,7 +363,11 @@ class TurnPathAssembly private constructor(
             // It is deliberately not adapted into the human conversation ModelManager.
             // Builder receives a separate, cost-constrained pool. It never
             // inherits paid API-key providers from the general reasoning pool.
-            val builderCloudProviders = ports.builderCloudProviders()
+            val builderCloudProviders = if (ai.friday.assistant.policy.FridayLocalOnlyPolicy.builderCloudEnabled) {
+                ports.builderCloudProviders()
+            } else {
+                emptyList()
+            }
             val builderCloudModelRouter = CloudModelRouter(
                 providers = builderCloudProviders,
                 preferredProviderId = builderCloudProviders.firstOrNull()?.id,

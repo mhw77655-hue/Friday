@@ -1,3 +1,5 @@
+> **Current owner-policy override (2026-12-19):** hosted Jev/ChatGPT seats, remote model APIs and vendor SDK delegates (including QNN/LiteRT/ML Kit paths) are not approved under the current zero-budget, open-source, on-device-only constraint. Any Laya-like typed-decision capability must run through a verified open-source local runtime on the target phone, with license, memory, latency and quality evidence. The historical M3/CoreML and hosted-provider measurements below are research references only, not Friday implementation choices.
+
 # Friday research audit: Laya, typed decisions, and the path to a durable individual
 
 **Audit date:** 2026-11-21  
