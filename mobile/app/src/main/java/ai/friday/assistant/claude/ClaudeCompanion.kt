@@ -231,7 +231,7 @@ internal object ClaudeCompanionPolicy {
             "claude.github.read_commit", "claude.github.inventory",
             "claude.github.issues.list", "claude.github.issues.read",
             "claude.github.pulls.list", "claude.github.pulls.read", "claude.github.actions.runs",
-            "claude.github.actions.jobs", "claude.github.actions.logs",
+            "claude.github.actions.jobs", "claude.github.actions.logs" -> grants.githubRead
             "claude.github.share.list" -> grants.githubRead && grants.businessRead
             "claude.github.share.commit" -> grants.githubRead && grants.githubWrite && grants.businessRead
             "claude.github.branches.create", "claude.github.branches.delete", "claude.github.issues.create",

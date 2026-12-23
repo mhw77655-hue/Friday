@@ -111,6 +111,7 @@ class GitHubDevelopmentRepositoryClientTest {
         server.enqueue(MockResponse().setResponseCode(201).setBody(
             """{"ref":"refs/heads/friday/candidate/phase0-test"}"""
         ))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("[]"))
         server.enqueue(MockResponse().setResponseCode(201).setBody(
             """{"html_url":"https://github.com/mhw77655-hue/Friday/pull/123","number":123}"""
         ))
@@ -131,14 +132,15 @@ class GitHubDevelopmentRepositoryClientTest {
             assertEquals(123, result.number)
             assertEquals("https://github.com/mhw77655-hue/Friday/pull/123", result.url)
 
-            val observed = (0 until 8).map { server.takeRequest() }
+            val observed = (0 until 9).map { server.takeRequest() }
             assertEquals(
-                listOf("GET", "GET", "GET", "POST", "POST", "POST", "POST", "POST"),
+                listOf("GET", "GET", "GET", "POST", "POST", "POST", "POST", "GET", "POST"),
                 observed.map { it.method }
             )
             assertTrue(observed.all { it.getHeader("Authorization") == "Bearer " + token })
             assertTrue(observed[6].body.readUtf8().contains("refs/heads/friday/candidate/phase0-test"))
-            assertTrue(observed[7].body.readUtf8().contains("mhw77655-hue:friday/candidate/phase0-test"))
+            assertTrue(observed[7].path.orEmpty().startsWith("/repos/mhw77655-hue/Friday/pulls?state=open"))
+            assertTrue(observed[8].body.readUtf8().contains("mhw77655-hue:friday/candidate/phase0-test"))
         } finally {
             server.shutdown()
         }
@@ -165,10 +167,10 @@ class GitHubDevelopmentRepositoryClientTest {
             )
             assertEquals(sha5, result.commitSha)
             assertEquals(123, result.number)
-            assertEquals(7, server.requestCount)
-            val requests = (0 until 7).map { server.takeRequest() }
-            assertEquals(listOf("GET", "GET", "POST", "POST", "POST", "PATCH", "GET"), requests.map { it.method })
-            assertTrue(requests[5].body.readUtf8().contains(sha5))
+            assertEquals(8, server.requestCount)
+            val requests = (0 until 8).map { server.takeRequest() }
+            assertEquals(listOf("GET", "GET", "POST", "POST", "POST", "POST", "PATCH", "GET"), requests.map { it.method })
+            assertTrue(requests[6].body.readUtf8().contains(sha5))
         } finally {
             server.shutdown()
         }
@@ -1133,11 +1135,12 @@ class GitHubDevelopmentRepositoryClientTest {
 
     @Test fun `copy file reads bytes by repository reference and commits them without Claude payload`() {
         val server = MockWebServer()
-        server.enqueue(MockResponse().setResponseCode(404).setBody("""{"message":"Not Found"}"""))
-        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"object":{"sha":"$sha1"}}"""))
         server.enqueue(MockResponse().setResponseCode(200).setBody(
             """{"encoding":"base64","content":"AAECAwQ="}"""
         ))
+        server.enqueue(MockResponse().setResponseCode(404).setBody("""{"message":"Not Found"}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"object":{"sha":"$sha1"}}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"tree":{"sha":"$sha2"}}"""))
         server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha3"}"""))
         server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha4"}"""))
         server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha5"}"""))
@@ -1155,9 +1158,9 @@ class GitHubDevelopmentRepositoryClientTest {
                     "mhw77655-hue/Friday", "main", "assets/logo.png", "sites/demo/logo.png"
                 )
             assertEquals(237, result.number)
-            val requests = (0 until 9).map { server.takeRequest() }
-            assertEquals("/repos/mhw77655-hue/Friday/contents/assets/logo.png?ref=main", requests[2].path)
-            assertTrue(requests[3].body.readUtf8().contains("AAECAwQ="))
+            val requests = (0 until 10).map { server.takeRequest() }
+            assertEquals("/repos/mhw77655-hue/Friday/contents/assets/logo.png?ref=main", requests[0].path)
+            assertTrue(requests[4].body.readUtf8().contains("AAECAwQ="))
         } finally {
             server.shutdown()
         }
@@ -1166,12 +1169,12 @@ class GitHubDevelopmentRepositoryClientTest {
     @Test fun `reference-based append fetches source in Friday and commits only the small edit instruction`() {
         val server = MockWebServer()
         server.enqueue(MockResponse().setResponseCode(404).setBody("""{"message":"Not Found"}"""))
-        server.enqueue(MockResponse().setResponseCode(404).setBody("""{"message":"Not Found"}"""))
-        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"object":{"sha":"$sha1"}}"""))
-        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"tree":{"sha":"$sha2"}}"""))
         server.enqueue(MockResponse().setResponseCode(200).setBody(
             """{"encoding":"base64","content":"aGVsbG8K"}"""
         ))
+        server.enqueue(MockResponse().setResponseCode(404).setBody("""{"message":"Not Found"}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"object":{"sha":"$sha1"}}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"tree":{"sha":"$sha2"}}"""))
         server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha3"}"""))
         server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha4"}"""))
         server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha5"}"""))
@@ -1240,6 +1243,7 @@ class GitHubDevelopmentRepositoryClientTest {
         server.enqueue(MockResponse().setResponseCode(200).setBody("""{"tree":{"sha":"$sha2"}}"""))
         server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha4"}"""))
         server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha1"}"""))
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha2"}"""))
         server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha5"}"""))
         server.enqueue(MockResponse().setResponseCode(200).setBody("""{"ref":"refs/heads/friday/candidate/claude-task-0001"}"""))
         server.enqueue(MockResponse().setResponseCode(200).setBody(
