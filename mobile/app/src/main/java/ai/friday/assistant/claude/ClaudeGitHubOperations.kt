@@ -1,8 +1,11 @@
 package ai.friday.assistant.claude
 
 import android.content.Context
+import ai.friday.assistant.business.BusinessLedgerDatabase
 import ai.friday.assistant.github.reporting.GitHubCredentialStore
 import ai.friday.assistant.github.reporting.GitHubDevelopmentRepositoryClient
+import java.io.File
+import java.security.MessageDigest
 import java.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -132,6 +135,86 @@ internal object ClaudeGitHubOperations {
                 "claude.github.actions.jobs" -> JSONObject()
                     .put("jobs", client.readRepositoryWorkflowJobs(args.optLong("run_id", -1L)))
                 "claude.github.actions.logs" -> client.readRepositoryWorkflowJobLogs(args.optLong("job_id", -1L))
+                "claude.github.share.list" -> {
+                    require(store.isBusinessReadEnabled()) { "claude_business_read_permission_denied" }
+                    require(args.keys().asSequence().all { it in setOf("repository", "limit") }) {
+                        "command_argument_keys_invalid"
+                    }
+                    val db = BusinessLedgerDatabase(context)
+                    try {
+                        val items = db.listInbox(args.optInt("limit", 50).coerceIn(1, 100))
+                        JSONObject().put("count", items.size).put("items", org.json.JSONArray().apply {
+                            items.forEach { item ->
+                                val file = item.mediaPath?.let(::File)
+                                put(JSONObject().put("id", item.id).put("kind", item.kind)
+                                    .put("mime_type", item.mimeType ?: JSONObject.NULL)
+                                    .put("bytes", file?.takeIf { it.isFile }?.length() ?: item.body.toByteArray(Charsets.UTF_8).size)
+                                    .put("sha256", item.sha256 ?: JSONObject.NULL)
+                                    .put("status", item.status).put("created_at_epoch_ms", item.createdAt)
+                                    .put("commit_ready", item.kind == "TEXT" || (file?.isFile == true)))
+                            }
+                        })
+                    } finally { db.close() }
+                }
+                "claude.github.share.commit" -> {
+                    require(store.isBusinessReadEnabled() && store.isGitHubWriteEnabled()) {
+                        "claude_shared_item_commit_permission_denied"
+                    }
+                    require(args.keys().asSequence().all {
+                        it in setOf("repository", "inbox_id", "path", "task_id", "title", "body", "base_branch", "allow_workflow_changes")
+                    }) { "command_argument_keys_invalid" }
+                    val inboxId = args.optLong("inbox_id", -1L)
+                    require(inboxId > 0L) { "business_inbox_id_invalid" }
+                    val db = BusinessLedgerDatabase(context)
+                    try {
+                        val item = db.getInboxItem(inboxId) ?: throw IllegalArgumentException("business_inbox_item_not_found")
+                        val destination = args.optString("path")
+                        require(destination.isNotBlank()) { "github_shared_destination_path_required" }
+                        val taskId = args.optString("task_id")
+                        val title = args.optString("title")
+                        val body = args.optString("body")
+                        val base = args.optString("base_branch", "main")
+                        val workflowWrite = args.optBoolean("allow_workflow_changes", false)
+                        require(!workflowWrite || store.isGitHubWorkflowWriteEnabled()) {
+                            "claude_workflow_edit_permission_denied"
+                        }
+                        val result = if (item.kind == "TEXT") {
+                            client.publishCandidate(
+                                taskId, title, body, mapOf(destination to item.body),
+                                base, workflowWrite
+                            )
+                        } else {
+                            require(item.kind in setOf("IMAGE", "FILE")) { "business_inbox_item_not_a_file" }
+                            val root = File(context.filesDir, "business-media").canonicalFile
+                            val file = item.mediaPath?.let(::File)
+                                ?: throw IllegalArgumentException("business_inbox_media_missing")
+                            val canonical = file.canonicalFile
+                            require(canonical.parentFile == root && canonical.isFile &&
+                                canonical.length() in 1..(1024L * 1024L)) {
+                                "business_inbox_media_path_or_size_invalid"
+                            }
+                            val digest = MessageDigest.getInstance("SHA-256")
+                            canonical.inputStream().use { input ->
+                                val buffer = ByteArray(32 * 1024)
+                                while (true) {
+                                    val count = input.read(buffer)
+                                    if (count < 0) break
+                                    digest.update(buffer, 0, count)
+                                }
+                            }
+                            val actual = digest.digest().joinToString("") { "%02x".format(it) }
+                            require(actual == item.sha256) { "business_inbox_media_digest_mismatch" }
+                            client.publishCandidateBinaryFiles(
+                                taskId, title, body, mapOf(destination to canonical.readBytes()),
+                                base, workflowWrite
+                            )
+                        }
+                        JSONObject().put("committed", true).put("inbox_id", inboxId)
+                            .put("path", destination).put("branch", result.branch)
+                            .put("commit_sha", result.commitSha).put("pull_request_number", result.number)
+                            .put("pull_request_url", result.url).put("merged", false)
+                    } finally { db.close() }
+                }
                 "claude.github.candidate.create" -> {
                     if (args.has("patch_base64")) {
                         val allowed = setOf(
