@@ -281,7 +281,7 @@ test("Claude endpoint emits an actor-bound v5 command identity without changing 
   assert.notEqual(command.command_id, chatgptCommand.command_id);
   assert.equal(command.manifest_hash, CLAUDE_MCP_MANIFEST_HASH);
   assert.equal(command.identity_sha256, createHash("sha256").update(identityPayload).digest("hex"));
-  assert.equal(CLAUDE_MCP_MANIFEST_HASH, "7d6f12a76afcdfb5e46a61e7cf9e2894d845d95b4691233b9fa1168d3e5d4ef9");
+  assert.equal(CLAUDE_MCP_MANIFEST_HASH, "6b320bc3c62dd71f1e51ce7ac281b6fb1a753647333486b989744f400a1d18e8");
   assert.ok(CLAUDE_MCP_OPERATIONS.has("claude.friday.ui.act"));
   assert.ok(CLAUDE_MCP_OPERATIONS.has("claude.github.candidate.create"));
   assert.ok(CLAUDE_MCP_READ_ONLY_OPERATIONS.has("claude.github.read_file"));
