@@ -20,7 +20,7 @@ class GgufToAsmbinConverterTest {
     }
 
     @Test
-    fun q8_0RowsMoveEachBlockScaleAfterIts32QuantizedValues() {
+    fun q8_0RowsStoreAllQuantizedValuesBeforeAllBlockScales() {
         val gguf = ByteArray(68)
         gguf[0] = 0x34
         gguf[1] = 0x12
@@ -29,11 +29,12 @@ class GgufToAsmbinConverterTest {
         gguf[35] = 0x56
         for (i in 0 until 32) gguf[36 + i] = (i + 33).toByte()
 
+        // Native gg_q8_rows layout is [K int8 values][K/32 fp16 scales].
         val expected = ByteArray(68)
         for (i in 0 until 32) expected[i] = (i + 1).toByte()
-        expected[32] = 0x34
-        expected[33] = 0x12
-        for (i in 0 until 32) expected[34 + i] = (i + 33).toByte()
+        for (i in 0 until 32) expected[32 + i] = (i + 33).toByte()
+        expected[64] = 0x34
+        expected[65] = 0x12
         expected[66] = 0x78
         expected[67] = 0x56
 
