@@ -107,6 +107,13 @@ class LocalOnlyAppRuntimePolicyTest(unittest.TestCase):
         self.assertNotIn("CloudModelRouter", legacy_worker)
         self.assertNotIn("OmniRoute", legacy_worker)
 
+    def test_builder_diagnostics_do_not_reference_removed_chatgpt_seat_auth(self):
+        bridge = self.read("mobile/app/src/main/java/ai/friday/assistant/livecontrol/FridayEngineeringCommandBridge.kt")
+        self.assertNotIn("ChatGPTPlanAuth", bridge)
+        self.assertNotIn("ChatGPTPlanBackgroundConsentStore", bridge)
+        self.assertIn("val consentEnabled = false", bridge)
+        self.assertIn("val chatGptConnected = false", bridge)
+
     def test_external_ai_provider_implementations_are_not_shipped(self):
         retired = (
             "mobile/app/src/main/java/ai/friday/assistant/aiworkforce/table/ChatGPTPlanAuth.kt",
