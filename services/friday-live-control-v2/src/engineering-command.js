@@ -170,9 +170,12 @@ export const CLAUDE_GITHUB_OPERATIONS = new Set([
   "claude.github.status", "claude.github.tree", "claude.github.read_file",
   "claude.github.read_commit", "claude.github.inventory",
   "claude.github.issues.list", "claude.github.issues.read",
-  "claude.github.pulls.list", "claude.github.pulls.read", "claude.github.actions.runs",
-  "claude.github.actions.jobs", "claude.github.actions.logs",
-  "claude.github.share.list", "claude.github.share.commit", "claude.github.candidate.create"
+  "claude.github.issues.create", "claude.github.issues.comment",
+  "claude.github.pulls.list", "claude.github.pulls.read", "claude.github.pulls.create",
+  "claude.github.pulls.comment", "claude.github.actions.runs", "claude.github.actions.rerun",
+  "claude.github.actions.dispatch_build", "claude.github.actions.jobs", "claude.github.actions.logs",
+  "claude.github.branches.create", "claude.github.share.list", "claude.github.share.commit",
+  "claude.github.candidate.create"
 ]);
 
 export const CLAUDE_MCP_OPERATIONS = new Set([
@@ -250,6 +253,34 @@ const CLAUDE_GITHUB_ARGUMENT_CONTRACTS = Object.freeze({
   }),
   "claude.github.actions.logs": Object.freeze({
     required: Object.freeze(["job_id"]), optional: Object.freeze(["repository", ]), limits: Object.freeze({ job_id: 9007199254740991 })
+  }),
+  "claude.github.branches.create": Object.freeze({
+    required: Object.freeze(["branch"]), optional: Object.freeze(["repository", "base_ref"]),
+    limits: Object.freeze({ repository: 202, branch: 120, base_ref: 120 })
+  }),
+  "claude.github.issues.create": Object.freeze({
+    required: Object.freeze(["title", "body"]), optional: Object.freeze(["repository"]),
+    limits: Object.freeze({ repository: 202, title: 180, body: 20000 })
+  }),
+  "claude.github.issues.comment": Object.freeze({
+    required: Object.freeze(["number", "body"]), optional: Object.freeze(["repository"]),
+    limits: Object.freeze({ repository: 202, number: 2000000, body: 8000 })
+  }),
+  "claude.github.pulls.create": Object.freeze({
+    required: Object.freeze(["title", "body", "head"]), optional: Object.freeze(["repository", "base"]),
+    limits: Object.freeze({ repository: 202, title: 180, body: 20000, head: 120, base: 120 })
+  }),
+  "claude.github.pulls.comment": Object.freeze({
+    required: Object.freeze(["number", "body"]), optional: Object.freeze(["repository"]),
+    limits: Object.freeze({ repository: 202, number: 2000000, body: 8000 })
+  }),
+  "claude.github.actions.rerun": Object.freeze({
+    required: Object.freeze(["run_id"]), optional: Object.freeze(["repository"]),
+    limits: Object.freeze({ repository: 202, run_id: Number.MAX_SAFE_INTEGER })
+  }),
+  "claude.github.actions.dispatch_build": Object.freeze({
+    required: Object.freeze(["ref"]), optional: Object.freeze(["repository"]),
+    limits: Object.freeze({ repository: 202, ref: 120 })
   }),
   "claude.github.share.list": Object.freeze({
     required: Object.freeze([]), optional: Object.freeze(["repository", "limit"]),
@@ -700,6 +731,44 @@ function validateClaudeGitHubArguments(operation, args, argumentKeys) {
       break;
     case "claude.github.actions.logs":
       number("job_id", Number.MAX_SAFE_INTEGER);
+      break;
+    case "claude.github.branches.create":
+      text("branch", 120, true);
+      text("base_ref", 120);
+      if (!/^(?:claude|friday\\/candidate)\\/[A-Za-z0-9._/-]{1,100}$/.test(args.branch) ||
+          args.branch.split("/").some(part => !part || part === "." || part === "..") ||
+          (Object.hasOwn(args, "base_ref") &&
+           (!/^[A-Za-z0-9._/-]{1,120}$/.test(args.base_ref) ||
+            args.base_ref.split("/").some(part => !part || part === "." || part === "..")))) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+      break;
+    case "claude.github.issues.create":
+      text("title", 180, true); text("body", 20000, true);
+      break;
+    case "claude.github.issues.comment":
+    case "claude.github.pulls.comment":
+      number("number", 2000000); text("body", 8000, true);
+      break;
+    case "claude.github.pulls.create":
+      text("title", 180, true); text("body", 20000, true); text("head", 120, true); text("base", 120);
+      if (!/^(?:claude|friday\\/candidate)\\/[A-Za-z0-9._/-]{1,100}$/.test(args.head) ||
+          args.head.split("/").some(part => !part || part === "." || part === "..") ||
+          (Object.hasOwn(args, "base") &&
+           (!/^[A-Za-z0-9._/-]{1,120}$/.test(args.base) ||
+            args.base.split("/").some(part => !part || part === "." || part === "..")))) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+      break;
+    case "claude.github.actions.rerun":
+      number("run_id", Number.MAX_SAFE_INTEGER);
+      break;
+    case "claude.github.actions.dispatch_build":
+      text("ref", 120, true);
+      if (!/^(?:claude|friday\\/candidate)\\/[A-Za-z0-9._/-]{1,100}$/.test(args.ref) ||
+          args.ref.split("/").some(part => !part || part === "." || part === "..")) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
       break;
     case "claude.github.share.list":
       if (Object.hasOwn(args, "limit") &&
