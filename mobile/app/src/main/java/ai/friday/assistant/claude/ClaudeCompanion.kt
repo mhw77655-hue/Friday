@@ -832,39 +832,39 @@ internal object ClaudeCompanionOperations {
     private fun businessSnapshot(context: Context): JSONObject {
         val db = ai.friday.assistant.business.BusinessLedgerDatabase(context)
         try {
-            val leads = JSONArray().apply { db.listLeads().take(100).forEach { lead ->
+            val leads = JSONArray().apply { db.listLeads().take(20).forEach { lead ->
                 put(JSONObject().put("id", lead.id).put("name", lead.name).put("phone", lead.phone)
-                    .put("email", lead.email).put("stage", lead.stage).put("notes", lead.notes)
+                    .put("email", lead.email).put("stage", lead.stage).put("notes", lead.notes.take(500))
                     .put("next_follow_up_at", lead.nextFollowUpAt ?: JSONObject.NULL))
             } }
-            val sites = JSONArray().apply { db.listSites().take(100).forEach { site ->
+            val sites = JSONArray().apply { db.listSites().take(20).forEach { site ->
                 put(JSONObject().put("id", site.id).put("lead_id", site.leadId).put("title", site.title)
                     .put("url", site.url).put("platform", site.platform).put("status", site.status))
             } }
-            val inbox = JSONArray().apply { db.listInbox(100).forEach { item ->
-                put(JSONObject().put("id", item.id).put("kind", item.kind).put("body", item.body)
+            val inbox = JSONArray().apply { db.listInbox(10).forEach { item ->
+                put(JSONObject().put("id", item.id).put("kind", item.kind).put("body", item.body.take(1_024))
                     .put("mime_type", item.mimeType ?: JSONObject.NULL).put("source_package", item.sourcePackage ?: JSONObject.NULL)
                     .put("sha256", item.sha256 ?: JSONObject.NULL).put("possible_payment", item.possiblePayment)
                     .put("status", item.status).put("lead_id", item.leadId ?: JSONObject.NULL))
             } }
-            val drafts = JSONArray().apply { db.listMessageDrafts(100).forEach { draft ->
+            val drafts = JSONArray().apply { db.listMessageDrafts(10).forEach { draft ->
                 put(JSONObject().put("id", draft.id).put("lead_id", draft.leadId ?: JSONObject.NULL)
-                    .put("channel", draft.channel).put("recipient", draft.recipient).put("body", draft.body)
+                    .put("channel", draft.channel).put("recipient", draft.recipient).put("body", draft.body.take(1_024))
                     .put("status", draft.status))
             } }
-            val payments = JSONArray().apply { db.listPayments(100).forEach { payment ->
+            val payments = JSONArray().apply { db.listPayments(20).forEach { payment ->
                 put(JSONObject().put("id", payment.id).put("lead_id", payment.leadId ?: JSONObject.NULL)
                     .put("amount_minor", payment.amountMinor).put("currency", payment.currency)
                     .put("provider", payment.provider).put("reference", payment.reference)
-                    .put("status", payment.status).put("notes", payment.notes))
+                    .put("status", payment.status).put("notes", payment.notes.take(500)))
             } }
-            val followups = JSONArray().apply { db.listFollowUps(100).forEach { follow ->
+            val followups = JSONArray().apply { db.listFollowUps(20).forEach { follow ->
                 put(JSONObject().put("id", follow.id).put("lead_id", follow.leadId).put("lead_name", follow.leadName)
                     .put("due_at_epoch_ms", follow.dueAt).put("note", follow.note).put("status", follow.status))
             } }
-            val contentDrafts = JSONArray().apply { db.listSiteContentDrafts().take(100).forEach { draft ->
+            val contentDrafts = JSONArray().apply { db.listSiteContentDrafts().take(20).forEach { draft ->
                 put(JSONObject().put("id", draft.id).put("site_id", draft.siteId).put("inbox_item_id", draft.inboxItemId)
-                    .put("caption", draft.caption).put("status", draft.status))
+                    .put("caption", draft.caption.take(500)).put("status", draft.status))
             } }
             return JSONObject().put("schema", "friday-business-snapshot-v1")
                 .put("leads", leads).put("sites", sites).put("inbox", inbox)
@@ -872,6 +872,9 @@ internal object ClaudeCompanionOperations {
                 .put("followups", followups).put("site_content_drafts", contentDrafts)
                 .put("external_sending", "owner_only").put("payment_confirmation", "owner_only")
                 .put("site_publishing", "owner_only")
+                .put("snapshot_limits", JSONObject().put("leads", 20).put("sites", 20).put("inbox", 10)
+                    .put("message_drafts", 10).put("payments", 20).put("followups", 20).put("site_content_drafts", 20)
+                    .put("inbox_body_chars", 1_024).put("draft_body_chars", 1_024))
         } finally { db.close() }
     }
     private fun requiredLong(args: JSONObject, key: String): Long {
