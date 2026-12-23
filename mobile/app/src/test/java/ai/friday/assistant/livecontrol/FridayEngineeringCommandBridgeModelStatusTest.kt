@@ -137,7 +137,7 @@ class FridayEngineeringCommandBridgeModelStatusTest {
                 assetId = pinned.id,
                 file = artifactFile,
                 sha256 = pinned.nativeArtifactSha256!!,
-                bytes = pinned.nativeArtifactBytes,
+                bytes = pinned.nativeArtifactBytes!!,
                 sourceSha256 = pinned.sha256!!,
                 mappedWeightBytes = profile.directWeightBytes
             )
