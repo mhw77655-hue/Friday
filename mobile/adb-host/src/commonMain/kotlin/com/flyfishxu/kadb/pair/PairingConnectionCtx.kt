@@ -16,6 +16,8 @@
 
 package com.flyfishxu.kadb.pair
 
+import com.flyfishxu.kadb.AdbPeerCertificateVerifier
+
 import com.flyfishxu.kadb.cert.AdbKeyPair
 import com.flyfishxu.kadb.cert.AndroidPubkey.encodeWithName
 import java.io.Closeable
@@ -37,7 +39,12 @@ private const val EXPORTED_KEY_LABEL = "adb-label\u0000"
 private const val EXPORT_KEY_SIZE = 64
 
 internal class PairingConnectionCtx(
-    host: String, private val mPort: Int, pwd: ByteArray, keyPair: AdbKeyPair, deviceName: String
+    host: String,
+    private val mPort: Int,
+    pwd: ByteArray,
+    keyPair: AdbKeyPair,
+    peerCertificateVerifier: AdbPeerCertificateVerifier,
+    deviceName: String
 ) : Closeable {
     private val mHost: String = Objects.requireNonNull(host)
     private val mPwd: ByteArray = Objects.requireNonNull(pwd)
@@ -46,7 +53,7 @@ internal class PairingConnectionCtx(
             (keyPair.certificate.publicKey as RSAPublicKey), Objects.requireNonNull(deviceName)
         )
     )
-    private val mSslContext: SSLContext = SslUtils.getSslContext(keyPair)
+    private val mSslContext: SSLContext = SslUtils.getSslContext(keyPair, peerCertificateVerifier)
     private val mRole = Role.Client
     private var mInputStream: DataInputStream? = null
     private var mOutputStream: DataOutputStream? = null
