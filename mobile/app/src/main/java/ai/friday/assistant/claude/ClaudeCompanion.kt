@@ -76,8 +76,10 @@ internal class ClaudeCompanionStore(context: Context) {
         }
     }
     fun recordClaudeCreatedCandidate(branch: String, pullRequestNumber: Int) {
+        require(pullRequestNumber > 0)
+        // The candidate branch is definitely created by this operation. The PR
+        // may have pre-existed, so do not claim PR ownership without creation evidence.
         recordClaudeCreatedBranch(branch)
-        recordClaudeCreatedPullRequest(pullRequestNumber)
     }
     fun isClaudeCreatedBranch(branch: String): Boolean =
         branch in (preferences.getStringSet("github_claude_created_branches", emptySet()) ?: emptySet())
