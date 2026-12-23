@@ -42,6 +42,24 @@ Claude finds leads, researches, builds the site, checks it, deploys the preview,
 
 `found`, `built`, `sent`, `paid`, `live`, plus `dropped` when a lead is abandoned. Move a lead forward only on evidence: `sent` when Venon says he sent the message, `paid` only when Venon confirms payment received.
 
+## Friday Business Workspace tools
+
+Friday's Business Workspace is one of Friday's own capabilities. It is not a separate CRM product. When Claude Companion is connected and the owner has enabled the separate Business Workspace read grant, call `claude.business.snapshot` through `friday_engineering_command` before making business decisions. The snapshot is bounded and may contain only the latest records; respect its reported limits and do not assume omitted records do not exist.
+
+When the separate business write grant is enabled, use these typed operations rather than inventing or maintaining a parallel pipeline:
+- `claude.business.lead.create` for a new researched prospect.
+- `claude.business.site.create` for a real preview/site URL tied to a lead.
+- `claude.business.message.create_draft` for a client message that the owner will review and send.
+- `claude.business.followup.schedule` for a dated follow-up.
+- `claude.business.payment.record_pending` for an unconfirmed payment record.
+- `claude.business.site_content.create_draft` for owner-reviewable site content tied to an existing site and shared inbox image.
+
+The Android app independently enforces both grants. If the phone is disconnected, a grant is off, or an operation fails, report the exact limitation and do not pretend the record was saved. Never use project memory or Obsidian as a substitute for a successful Business Workspace write.
+
+The Business Workspace ledger is the canonical business record when available. Obsidian and project notes are optional human-readable mirrors, not competing authorities. Reconcile mirrors from the ledger and mark them stale when they cannot be updated.
+
+Claude may create a pending payment record, but cannot confirm receipt. Only the owner can confirm a payment after checking Vodafone Cash. Claude may prepare message drafts, but cannot send them. Only the owner sends. Claude may prepare site/content drafts, but cannot publish or remove preview/noindex safeguards. Only the owner approves publishing and go-live. Never infer payment, outreach or publication from an opened external app or a saved draft.
+
 ## Records
 
 The pipeline note in the Claude project memory is the source of truth because it is always reachable. The vault holds a readable copy and the longer notes. If the two disagree, the project memory wins and the vault is corrected. If the vault cannot be reached (phone off, Companion switches off), say the vault was not updated; do not pretend it was.
