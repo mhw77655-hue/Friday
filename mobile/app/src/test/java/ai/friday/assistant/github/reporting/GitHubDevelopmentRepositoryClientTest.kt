@@ -1215,6 +1215,7 @@ class GitHubDevelopmentRepositoryClientTest {
             val client = GitHubDevelopmentRepositoryClient(token, OkHttpClient(), apiRoot)
             assertTrue(runCatching { client.publishSiteContent("Bad_Name", "<p>safe</p>") }.isFailure)
             assertTrue(runCatching { client.publishSiteContent("safe", "<p>password=supersecret123</p>") }.isFailure)
+            assertTrue(runCatching { client.publishSiteContent("safe", "<p>token=abcdefghi123</p>") }.isFailure)
             assertTrue(runCatching { client.publishSiteContent("safe", "x".repeat(500 * 1024 + 1)) }.isFailure)
             assertEquals(0, server.requestCount)
         } finally {
