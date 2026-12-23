@@ -183,7 +183,7 @@ class BusinessLedgerDatabase(context: Context) :
         require(title.isNotBlank() && title.length <= 120) { "business_site_title_invalid" }
         val parsed = android.net.Uri.parse(url.trim())
         require(parsed.scheme in setOf("https", "http") && !parsed.host.isNullOrBlank() &&
-            url.length <= 2_048) { "business_site_url_invalid" }
+            parsed.userInfo.isNullOrBlank() && url.length <= 2_048) { "business_site_url_invalid" }
         require(platform in SITE_PLATFORMS) { "business_site_platform_invalid" }
         val now = System.currentTimeMillis()
         return writableDatabase.insertOrThrow("sites", null, ContentValues().apply {
