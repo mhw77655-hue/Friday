@@ -143,6 +143,10 @@ test("Claude v5 GitHub inventory is paginated, read-only and covers all audit re
   assert.equal(CLAUDE_MCP_MANIFEST_HASH, "8f05860d1f185f0e4001db14a46f01290e5beae02ab858162ecfd6d5211abb14");
   assert.ok(CLAUDE_GITHUB_OPERATIONS.has("claude.github.inventory"));
   assert.ok(CLAUDE_MCP_READ_ONLY_OPERATIONS.has("claude.github.inventory"));
+  assert.ok(CLAUDE_GITHUB_OPERATIONS.has("claude.github.share.list"));
+  assert.ok(CLAUDE_GITHUB_OPERATIONS.has("claude.github.share.commit"));
+  assert.ok(CLAUDE_MCP_READ_ONLY_OPERATIONS.has("claude.github.share.list"));
+  assert.equal(CLAUDE_MCP_READ_ONLY_OPERATIONS.has("claude.github.share.commit"), false);
   const args = { resource: "branches", page: 2, per_page: 20 };
   const result = claudeCommand("claude.github.inventory", args);
   assert.equal(result.manifest_hash, CLAUDE_MCP_MANIFEST_HASH);
