@@ -147,6 +147,10 @@ internal object ClaudeCompanionPolicy {
             "claude.github.actions.jobs", "claude.github.actions.logs",
             "claude.github.share.list" -> grants.githubRead && grants.businessRead
             "claude.github.share.commit" -> grants.githubRead && grants.githubWrite && grants.businessRead
+            "claude.github.branches.create", "claude.github.issues.create",
+            "claude.github.issues.comment", "claude.github.pulls.create",
+            "claude.github.pulls.comment", "claude.github.actions.rerun",
+            "claude.github.actions.dispatch_build" -> grants.githubRead && grants.githubWrite
             "claude.github.candidate.create" -> {
                 val requiresWorkflowGrant = args.has("patch_base64") ||
                     args.optBoolean("allow_workflow_changes", false)
