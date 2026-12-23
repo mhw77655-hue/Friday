@@ -252,12 +252,13 @@ const CLAUDE_GITHUB_ARGUMENT_CONTRACTS = Object.freeze({
   }),
   "claude.github.candidate.create": Object.freeze({
     required: Object.freeze(["task_id", "title", "body"]),
-    optional: Object.freeze(["base_branch", "allow_workflow_changes", "changes",
+    optional: Object.freeze(["base_branch", "allow_workflow_changes", "changes", "edits",
       "base_ref", "target_branch", "patch_base64"]),
     limits: Object.freeze({
       task_id: 80, title: 160, body: 8000, base_branch: 120, base_ref: 120,
       target_branch: 64, patch_base64: 44 * 1024,
-      files: 12, file_content: 24 * 1024, total_bytes: 36 * 1024
+      files: 100, file_content: 1024 * 1024, total_bytes: 5 * 1024 * 1024,
+      edit_instruction_bytes: 24 * 1024
     })
   })
 });
@@ -716,28 +717,45 @@ function validateClaudeGitHubArguments(operation, args, argumentKeys) {
             patchBytes.toString("base64") !== args.patch_base64) {
           throw new Error("engineering_command_arguments_invalid");
         }
+      } else if (Object.hasOwn(args, "edits")) {
+        if (Object.hasOwn(args, "changes") || !Array.isArray(args.edits) ||
+            args.edits.length < 1 || args.edits.length > 100) {
+          throw new Error("engineering_command_arguments_invalid");
+        }
+        let instructionBytes = 0;
+        for (const edit of args.edits) {
+          if (!edit || typeof edit !== "object" || Array.isArray(edit) ||
+              !["replace", "append", "create", "rename", "delete"].includes(edit.operation) ||
+              !safeRepositoryPath(edit.path) ||
+              /(?:keystore|secret|\\.env(?:\\.|$)|\\.jks$|\\.p12$|\\.pem$|\\.key$)/i.test(edit.path)) {
+            throw new Error("engineering_command_arguments_invalid");
+          }
+          for (const key of ["find", "replacement", "content", "new_path"]) {
+            if (Object.hasOwn(edit, key) && typeof edit[key] !== "string") {
+              throw new Error("engineering_command_arguments_invalid");
+            }
+            if (typeof edit[key] === "string") instructionBytes += Buffer.byteLength(edit[key], "utf8");
+          }
+          if (edit.operation === "rename" && !safeRepositoryPath(edit.new_path)) {
+            throw new Error("engineering_command_arguments_invalid");
+          }
+        }
+        if (instructionBytes > 24 * 1024) throw new Error("engineering_command_arguments_too_large");
       } else {
         if (!args.changes || typeof args.changes !== "object" || Array.isArray(args.changes)) {
           throw new Error("engineering_command_arguments_invalid");
         }
         const entries = Object.entries(args.changes);
-        if (entries.length < 1 || entries.length > 12) throw new Error("engineering_command_arguments_invalid");
+        if (entries.length < 1 || entries.length > 100) throw new Error("engineering_command_arguments_invalid");
         let totalBytes = 0;
         for (const [path, source] of entries) {
-          const allowedPath = path.startsWith("mobile/app/src/main/java/") ||
-            path.startsWith("mobile/app/src/test/java/") ||
-            path.startsWith("mobile/app/src/androidTest/java/") ||
-            path.startsWith("mobile/app/src/main/assets/friday/") ||
-            path.startsWith("services/friday-live-control-v2/src/") ||
-            path.startsWith("services/friday-live-control-v2/test/") ||
-            path.startsWith("docs/") || path.startsWith(".ralph/") ||
-            (args.allow_workflow_changes === true && path.startsWith(".github/workflows/"));
-          if (!safeRepositoryPath(path) || !allowedPath || typeof source !== "string" ||
-              source.length > 24 * 1024 || /(?:keystore|secret|\\.jks$|\\.p12$|\\.pem$)/i.test(path)) {
+          if (!safeRepositoryPath(path) ||
+              /(?:keystore|secret|\\.env(?:\\.|$)|\\.jks$|\\.p12$|\\.pem$|\\.key$)/i.test(path) ||
+              typeof source !== "string" || Buffer.byteLength(source, "utf8") > 1024 * 1024) {
             throw new Error("engineering_command_arguments_invalid");
           }
           totalBytes += Buffer.byteLength(source, "utf8");
-          if (totalBytes > 36 * 1024) throw new Error("engineering_command_arguments_too_large");
+          if (totalBytes > 5 * 1024 * 1024) throw new Error("engineering_command_arguments_too_large");
         }
       }
       break;
