@@ -15,7 +15,7 @@ class ClaudeGitHubPatchPolicyTest {
 
     @Test
     fun traversalAndMalformedBaseRefsAreRejected() {
-        listOf("", "../main", "feature/../main", "feature//work", "/main", "main/", "feature\\\\work")
+        listOf("", "../main", "feature/../main", "feature//work", "/main", "main/", "feature\\work")
             .forEach { assertFalse("must reject $it", ClaudeGitHubPatchPolicy.isValidBaseRef(it)) }
     }
 }
