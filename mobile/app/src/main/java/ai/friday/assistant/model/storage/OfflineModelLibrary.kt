@@ -55,6 +55,16 @@ data class OfflineModelInstallState(
         )
 }
 
+/** Capability token created only after OfflineModelLibrary verifies the native artifact marker. */
+internal data class VerifiedNativeModelArtifact internal constructor(
+    val assetId: String,
+    val file: File,
+    val sha256: String,
+    val bytes: Long,
+    val sourceSha256: String,
+    val mappedWeightBytes: Long
+)
+
 /** Private model vault with local import and owner-confirmed, pinned downloads; never auto-downloads. */
 class OfflineModelLibrary(context: Context) {
     private val appContext = context.applicationContext
@@ -104,20 +114,40 @@ class OfflineModelLibrary(context: Context) {
             }.getOrDefault(false)
     }
 
+    /** Return an unforgeable-by-call-site capability token for a verified artifact. */
+    fun verifiedNativeArtifact(asset: OfflineModelAsset): VerifiedNativeModelArtifact? {
+        if (!isVerifiedNativeArtifact(asset)) return null
+        val digest = asset.nativeArtifactSha256 ?: return null
+        val bytes = asset.nativeArtifactBytes ?: return null
+        val sourceSha = asset.sha256 ?: return null
+        val source = installedFile(asset)
+        val profile = runCatching { GgufInspector.inspect(source).runtimeMemoryProfile }.getOrNull() ?: return null
+        if (profile.directWeightBytes <= 0L || profile.convertedWeightBytes != 0L) return null
+        return VerifiedNativeModelArtifact(
+            assetId = asset.id,
+            file = nativeArtifactFile(asset),
+            sha256 = digest.lowercase(),
+            bytes = bytes,
+            sourceSha256 = sourceSha.lowercase(),
+            mappedWeightBytes = profile.directWeightBytes
+        )
+    }
+
     /**
      * Convert the pinned GGUF to the exact native Q8_0 row layout used by the
      * packaged worker. No memory credit is granted until the complete output
      * digest and length match the independent Python oracle and an atomic
      * private marker binds it to the verified source GGUF.
      */
-    suspend fun ensureNativeArtifact(asset: OfflineModelAsset): File = withContext(Dispatchers.IO) {
+    suspend fun ensureNativeArtifact(asset: OfflineModelAsset): VerifiedNativeModelArtifact = withContext(Dispatchers.IO) {
         val coroutineContext = currentCoroutineContext()
         vaultMutex.withLock {
             coroutineContext.ensureActive()
             require(isVerifiedInstalledLocked(asset)) {
                 "The pinned GGUF source is not fully verified; native conversion is refused."
             }
-            if (isVerifiedNativeArtifact(asset)) return@withLock nativeArtifactFile(asset)
+            if (isVerifiedNativeArtifact(asset)) return@withLock verifiedNativeArtifact(asset)
+                ?: throw IllegalStateException("Verified native artifact could not produce its capability token.")
 
             val expectedDigest = asset.nativeArtifactSha256
                 ?.takeIf { it.matches(Regex("[0-9a-fA-F]{64}")) }
@@ -164,7 +194,8 @@ class OfflineModelLibrary(context: Context) {
                 check(isVerifiedNativeArtifact(asset)) {
                     "The native artifact verification marker did not validate after promotion."
                 }
-                target
+                verifiedNativeArtifact(asset)
+                    ?: throw IllegalStateException("Verified native artifact could not produce its capability token.")
             } catch (failure: Throwable) {
                 staging.delete()
                 File(modelDir, staging.name + ".converting").delete()
