@@ -142,8 +142,9 @@ internal object GgufToAsmbinConverter {
                     header.putInt(minOf(maxSequenceLength.toLong(), contextLength).toInt())
                     header.putFloat(epsilon)
                     header.putFloat(ropeBase)
-                    header.putInt(BOS_ID)
+                    // ASMBIN v2 header order follows the native format: EOS, then BOS.
                     header.putInt(EOS_ID)
+                    header.putInt(BOS_ID)
                     header.putInt(HASH_MASK)
                     header.putInt(1 or 2 or 4) // tied embeddings, QK norm, FP16 Q8 scales
                     header.putLong(tokenizerOffset)
