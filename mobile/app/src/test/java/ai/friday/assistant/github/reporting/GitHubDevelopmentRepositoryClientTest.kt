@@ -70,6 +70,25 @@ class GitHubDevelopmentRepositoryClientTest {
         }
     }
 
+    @Test fun `approved repository target derives its own API root and pull request owner`() {
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setResponseCode(200).setBody(
+            """{"full_name":"mhw77655-hue/sites","private":true,"default_branch":"main","permissions":{"push":true}}"""
+        ))
+        server.start()
+        try {
+            val apiRoot = server.url("/repos/mhw77655-hue/sites").toString().trimEnd('/')
+            val metadata = GitHubDevelopmentRepositoryClient(
+                token, OkHttpClient(), apiRoot, "mhw77655-hue/sites"
+            ).readRepositoryMetadata()
+            assertEquals("mhw77655-hue/sites", metadata.getString("full_name"))
+            assertTrue(metadata.getBoolean("private"))
+            assertEquals("/repos/mhw77655-hue/sites", server.takeRequest().path)
+        } finally {
+            server.shutdown()
+        }
+    }
+
     @Test fun `candidate is committed to an isolated branch and opened as a pull request`() {
         val server = MockWebServer()
         server.enqueue(MockResponse().setResponseCode(404).setBody("""{"message":"Not Found"}"""))
