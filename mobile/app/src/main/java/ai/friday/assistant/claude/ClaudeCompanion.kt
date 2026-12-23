@@ -184,9 +184,9 @@ internal object ClaudeCompanionPolicy {
             "claude.github.actions.jobs", "claude.github.actions.logs",
             "claude.github.share.list" -> grants.githubRead && grants.businessRead
             "claude.github.share.commit" -> grants.githubRead && grants.githubWrite && grants.businessRead
-            "claude.github.branches.create", "claude.github.issues.create",
+            "claude.github.branches.create", "claude.github.branches.delete", "claude.github.issues.create",
             "claude.github.issues.comment", "claude.github.pulls.create",
-            "claude.github.pulls.comment", "claude.github.actions.rerun",
+            "claude.github.pulls.comment", "claude.github.pulls.close", "claude.github.actions.rerun",
             "claude.github.actions.dispatch_build", "claude.github.candidate.copy_file",
             "claude.github.candidate.save_url" -> grants.githubRead && grants.githubWrite
             "claude.github.candidate.create" -> {
