@@ -11,6 +11,7 @@ import ai.friday.assistant.business.BusinessMessageDraft
 import ai.friday.assistant.business.BusinessPayment
 import ai.friday.assistant.business.BusinessSite
 import ai.friday.assistant.business.BusinessFollowUp
+import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -244,15 +245,30 @@ fun BusinessWorkspaceScreen() {
 
             "Inbox" -> {
                 Text("Business Inbox", style = BusinessHeading)
-                TextButton(onClick = { scope.launch { refresh() } }) { Text("Refresh inbox") }
-                Text("Only content you explicitly share to “Friday Business Inbox” or notification sources you allow appears here.", style = FridayType.Technical.copy(color = FridayColors.TextSecondary))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = { scope.launch { refresh() } }) { Text("Refresh inbox") }
+                    TextButton(onClick = {
+                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        val clip = clipboard.primaryClip
+                        val text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+                        if (text.isBlank()) {
+                            Toast.makeText(context, "Clipboard has no text to import.", Toast.LENGTH_SHORT).show()
+                        } else {
+                            runTask {
+                                withContext(Dispatchers.IO) { database.addInboxText(text, "clipboard") }
+                                Toast.makeText(context, "Clipboard text saved to Business Inbox.", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }) { Text("Import clipboard") }
+                }
+                Text("Share files or photos from Android, or copy text from another app and tap Import clipboard. Nothing reads the clipboard in the background.", style = FridayType.Technical.copy(color = FridayColors.TextSecondary))
                 if (inbox.isEmpty()) EmptyBusinessState("Nothing shared yet. Use Android Share → Friday Business Inbox.")
                 inbox.forEach { item ->
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("${item.kind} • ${item.status}", style = FridayType.Label)
+                            Text("ID ${item.id} • ${item.kind} • ${item.status}", style = FridayType.Label)
                             if (item.body.isNotBlank()) Text(item.body, style = FridayType.Body)
-                            if (item.mediaPath != null) Text("Private image attachment • ${item.mimeType}", style = FridayType.Technical)
+                            if (item.mediaPath != null) Text("Private file attachment • ${item.mimeType}", style = FridayType.Technical)
                             item.sourcePackage?.let { Text("Source app: $it", style = FridayType.Technical.copy(color = FridayColors.TextSecondary)) }
                             if (item.possiblePayment) {
                                 Text("Possible payment alert — not verified", style = FridayType.Label.copy(color = FridayColors.CoreIdle))
