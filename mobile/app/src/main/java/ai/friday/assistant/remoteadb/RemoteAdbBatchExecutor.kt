@@ -90,8 +90,17 @@ internal class RemoteAdbBatchExecutor(
     private val mutex = Mutex()
 
     suspend fun execute(steps: List<RemoteAdbStep>): RemoteAdbBatchResult = mutex.withLock {
-        validateBatch(steps)
         val receipts = mutableListOf<RemoteAdbStepReceipt>()
+        try {
+            validateBatch(steps)
+        } catch (failure: Throwable) {
+            val code = failure.message?.takeIf { it.matches(FAILURE_CODE_PATTERN) }
+                ?: "remote_adb_batch_invalid"
+            return@withLock RemoteAdbBatchResult(
+                "failed", 0, 0,
+                listOf(RemoteAdbStepReceipt(0, "batch_validation", "failed", failureCode = code))
+            )
+        }
         var current: RemoteAdbUiSnapshot? = null
 
         for ((index, step) in steps.withIndex()) {
@@ -263,7 +272,7 @@ internal class RemoteAdbBatchExecutor(
         const val MAX_STEPS = 12
         const val MAX_TEXT_CHARS = 20_000
         const val MAX_BATCH_TEXT_CHARS = 24_000
-        const val MAX_SCREENSHOT_BYTES = 256 * 1024
+        const val MAX_SCREENSHOT_BYTES = 32 * 1024
         const val STEP_TIMEOUT_MS = 10_000L
         val HASH_PATTERN = Regex("^[0-9a-f]{64}$")
         val FAILURE_CODE_PATTERN = Regex("^[a-z][a-z0-9_]{1,63}$")
