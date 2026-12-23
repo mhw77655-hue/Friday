@@ -139,6 +139,45 @@ class GitHubDevelopmentRepositoryClient(
             .put("execution_performed", false)
     }
 
+    data class SiteBranchCommit(
+        val branch: String,
+        val path: String,
+        val commitSha: String,
+        val commitUrl: String,
+        val bytes: Int
+    )
+
+    /** Publish one website document to an isolated branch; never mutate main. */
+    fun publishSiteContent(siteName: String, content: String): SiteBranchCommit {
+        require(siteName.matches(Regex("[a-z0-9]+(?:-[a-z0-9]+)*"))) {
+            "Site name must use lowercase letters, digits and hyphens."
+        }
+        val bytes = content.toByteArray(StandardCharsets.UTF_8)
+        require(bytes.isNotEmpty()) { "Website content is empty." }
+        require(bytes.size <= MAX_SITE_CONTENT_BYTES) { "Website content exceeds the 500 KiB limit." }
+        require(!SITE_SECRET_PATTERN.containsMatchIn(content)) {
+            "Website content was blocked because it appears to contain a key, token or password."
+        }
+        val branch = "friday/candidate/site-" + siteName
+        val path = "docs/sites/" + siteName + "/index.html"
+        val existing = getRefIfExists(branch)
+        val parent = existing ?: getRef("main")
+        val tree = createTree(
+            getCommitTree(parent),
+            JSONArray().put(
+                JSONObject().put("path", path).put("mode", "100644")
+                    .put("type", "blob").put("sha", createBlob(content))
+            )
+        )
+        val commit = createCommit("Update site preview: " + siteName, tree, parent)
+        if (existing == null) createRef(branch, commit) else updateRef(branch, commit)
+        return SiteBranchCommit(
+            branch, path, commit,
+            "https://github.com/" + REPOSITORY + "/commit/" + commit,
+            bytes.size
+        )
+    }
+
     /** Publish a bounded candidate. Never writes directly to main and never merges. */
     fun publishCandidate(
         taskId: String,
@@ -1574,6 +1613,28 @@ class GitHubDevelopmentRepositoryClient(
         return validSha(json.optJSONObject("object")?.optString("sha").orEmpty(), "branch")
     }
 
+    private fun getRefIfExists(branch: String): String? {
+        val response = request(apiRoot + "/git/ref/heads/" + encodePath(branch), "GET", null)
+        response.use {
+            if (it.code == 404) return null
+            if (!it.isSuccessful) throw IOException(apiError(it.code, "read site candidate branch"))
+            val json = runCatching { JSONObject(it.body?.string().orEmpty()) }
+                .getOrElse { throw IOException("GitHub returned an unreadable site branch reference.") }
+            return validSha(json.optJSONObject("object")?.optString("sha").orEmpty(), "site branch")
+        }
+    }
+
+    private fun updateRef(branch: String, sha: String) {
+        val response = request(
+            apiRoot + "/git/refs/heads/" + encodePath(branch),
+            "PATCH",
+            JSONObject().put("sha", sha).put("force", false).toString()
+        )
+        response.use {
+            if (!it.isSuccessful) throw IOException(apiError(it.code, "advance site candidate branch"))
+        }
+    }
+
     private fun getCommitTree(commitSha: String): String {
         val json = getJson(apiRoot + "/git/commits/" + commitSha)
         return validSha(json.optJSONObject("tree")?.optString("sha").orEmpty(), "base tree")
@@ -1783,6 +1844,10 @@ class GitHubDevelopmentRepositoryClient(
         const val REPOSITORY = "mhw77655-hue/Friday"
         private const val REPOSITORY_OWNER = "mhw77655-hue"
         private const val API_ROOT = "https://api.github.com/repos/" + REPOSITORY
+        private const val MAX_SITE_CONTENT_BYTES = 500 * 1024
+        private val SITE_SECRET_PATTERN = Regex(
+            "(?i)(github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|sk-(?:proj-)?[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{30,}|xox[baprs]-[A-Za-z0-9-]{20,}|bearer\\\\s+[A-Za-z0-9._-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|(?:password|passwd|pwd)\\\\s*[:=]\\\\s*[^\\\\s<>\"']{4,}|(?:api[_-]?key|access[_-]?token|client[_-]?secret)\\\\s*[:=]\\\\s*[^\\\\s<>\"']{12,})"
+        )
         private const val MAX_FILES = 12
         private const val MAX_TASK_SEARCH_PAGES = 3
         private const val MAX_AGENT_TASK_BODY_CHARS = 18_000
