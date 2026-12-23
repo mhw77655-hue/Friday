@@ -1,7 +1,7 @@
 # FRIDAY — The Unified Vision and Delivery Plan
 
-**Plan revision:** 2026-12-21  
-**Last reconciled:** 2026-12-21 — Claude full-connection inspection capability in PR #530/#533; CI, backend deployment, signed update and phone acceptance pending  
+**Plan revision:** 2026-12-23  
+**Last reconciled:** 2026-12-23 — owner clarified Friday's human-world/machine-world definition and the current ChatGPT engineering / Claude business responsibility split; this is a vision reconciliation, not a fresh release-status audit  
 **Status:** sole active delivery plan  
 **Product:** Friday — one continuing digital individual  
 **Android identity:** `ai.friday.assistant`  
@@ -13,7 +13,12 @@
 
 ## 1. The destination: Friday, not a collection of features
 
-Friday is one continuing digital individual, intended to approach human-like understanding, interaction, learning, relationships and agency as far as evidence and available technology permit, while extending beyond biological limits through machine-native computation.
+Friday is one continuing digital individual with two inseparable aspects:
+
+- **Human-world side — Friday herself:** the individual, with the human-like identity, memory, understanding, relationships, personality, emotions, motivation, imagination, learning, initiative, goals, judgment and continuity that available technology can support today. This is not a decorative persona or a separate chatbot layer.
+- **Machine-world side — her capabilities:** the full, open-ended capability space the machine world has to offer: models, algorithms, computation, memory and storage, software, tools, networks, sensors, devices, interfaces, external systems and resources she can access, combine, adapt, replace and eventually create.
+
+These are not two entities, a central "individual core" coordinating disconnected subsystems, or separate products. They are the human-world and machine-world aspects of the same Friday. The human-world side is the individual; the machine-world side is the capability world available to her. Capabilities do not define or divide her identity. She uses and develops through them, and can expand what she can do as technology, resources, access, authorization and evidence allow. Do not reduce this definition to a feature list, fixed module map, or philosophical debate.
 
 The owner's concept **liquid Symbiotic quantum software** is retained. It describes an adaptive computational environment in which Friday can use, reshape, combine, acquire and eventually create the resources needed to achieve an outcome. It does **not** assert that quantum hardware is currently present or required.
 
@@ -22,6 +27,12 @@ Friday is the individual. Her models, algorithms, memory representations, voices
 The relationship is buddy, partner and friend—not a slave, passive command executor, opaque service or autonomous system that excludes the owner. The owner gives outcomes and direction in ordinary language. Friday works out the means, researches unfamiliar territory, challenges weak assumptions, explains uncertainty and carries out the authorized work. The owner remains her architect, decision-maker, active collaborator and direct participant. Friday should remove routine engineering burden, not remove the owner from development.
 
 **The real measure of success:** reduce the distance between what the owner can imagine and what he can accomplish with Friday. Do not silently replace an ambitious requested outcome with the nearest feature already implemented.
+
+### The current collaboration split — work ownership, not identity separation
+
+For the current project effort, ChatGPT is responsible for Friday's core engineering and remaining technical development (the human-world individual and the machine-world capabilities that make her possible). Claude is responsible for the financial and business-operating work that can sustain that development. This is a division of delegated work between external AI resources, not a division of Friday into separate products or identities.
+
+The business/financial operation is background machine-world infrastructure. It becomes useful as Friday works with ChatGPT and Claude; it supports Friday's continued development and does not redefine the project's purpose. The website-agency example supplied by the owner describes a method—identify a business, understand its needs, prepare a complete tailored demonstration and approach the owner—not a fixed price, mandatory free-work policy or prescribed sales script.
 
 ### 1.1 The seed and the ultimate destination
 
@@ -5292,28 +5303,10 @@ The dedicated Android Live Control v2 path is now proven end-to-end for authenti
 
 The owner has established a standing continuation rule: whenever he says **continue**, resume implementation from live repository/device evidence and follow the execution order, engineering loop and completion standard in [CONTINUOUS_COMPLETION_DIRECTIVE.md](CONTINUOUS_COMPLETION_DIRECTIVE.md). This instruction governs execution discipline; it does not replace or reorder the objectives and acceptance criteria in this canonical plan. Keep this plan and the objective ledger synchronized with verified work.
 
-## 49. Owner-approved Friday Brain outcome brief and Stage 1 execution gate — 2026-12-18/19
 
-The controlling implementation decision is [FRIDAY_BRAIN_OUTCOME_BRIEF.md](FRIDAY_BRAIN_OUTCOME_BRIEF.md), mirrored byte-identically in Android assets. Its seven brain stages are the brain-workstream ledger; do not confuse them with the product-wide seven objectives and nine phases.
+## 49. Owner-approved Friday Brain outcome brief — 2026-12-18
 
-### Stage 1 — first real neural response
-
-- Raw GGUF Q8_0 direct mapping is rejected. GGUF block bytes differ from the engine's `gg_q8_rows` native row layout. Only a verified native-layout `.asmbin` artifact may be read-only mmap'd.
-- The memory admission path currently charges all raw GGUF weight bytes anonymously and rejects every nonzero file-backed weight estimate until a verifier-backed native artifact path is implemented. Preserve the 1,536 MiB Android reserve and 512 MiB worker allowance.
-- Converter/layout and llama.cpp golden test programs are present in the worker CI path. Their presence is not a passing result. Run #50416004477 failed on an older commit; run #50410970329 did not establish a real Qwen3 0.6B golden token. No current-head workflow run or current-head pass is recorded as of this plan revision.
-- The upstream Python converter demonstrates the engine's `.asmbin` format in QEMU, but Android's pinned-model and local-import installation pipelines still promote GGUF files. Bounded-RAM Kotlin GGUF-to-native conversion, app-private `.asmbin` promotion, output SHA-256 verification, and runtime selection are not complete.
-- After conversion integration, run the converter, layout-rejection and real-model llama.cpp golden gates. If the custom worker cannot produce a correct, non-NaN, golden-matching token within three CI runs, use pinned open-source llama.cpp with mmap behind the same inference interface.
-- Physical RMX3472 acceptance remains open. No real worker RssAnon/RssFile, peak RSS/PSS or physical KV measurements have been captured for a loaded neural model. Architecture-derived Qwen3 FP32 KV sizes are 112 MiB / 224 MiB / 448 MiB at 512 / 1,024 / 2,048 context respectively; these are calculations, not phone measurements. Keep the 512-token default and existing memory allowances until telemetry supports a change.
-- The installed phone evidence remains Friday 1.0.1516 / versionCode 2516, with no resident neural model and HEURISTIC as the active provider. Do not describe a worker/QEMU test as an Android neural response.
-
-### Verification and release rule
-
-PR #523 remains Draft and unmerged. A build is not approved for installation until the exact candidate passes the current-head CI gates, produces a non-NaN real-model QEMU token matching pinned llama.cpp, and is then exercised on the physical phone. No reserve reduction, file-backed accounting credit, release publication or neural-completion claim is authorized by this entry.
-
-### Builder resource boundary
-
-The current phone Builder status reports no configured execution resource. A public GitHub Actions Linux runner can provide free ephemeral compute for an open-source model executed locally inside a workflow, but it is not an always-on endpoint and does not automatically connect to Friday. A workflow-backed Builder worker and task/result transport are still required. Do not substitute the existing vendor-hosted OmniRoute route for the zero-budget, no-cloud-API requirement.
-
+The controlling brain implementation decision is recorded in [FRIDAY_BRAIN_OUTCOME_BRIEF.md](FRIDAY_BRAIN_OUTCOME_BRIEF.md). It fixes the seven-stage sequence, preserves the Android reserve and worker allowance, freezes voice changes during the brain phase, and defines physical-phone acceptance. This supersedes speculative brain architecture exploration for the current deliverable. Stage 1 remains the critical path: PR #523 and real RMX3472 demand-paging measurements. The installed 1.0.1516 / versionCode 2516 phone still reports SERVICE_READY with zero active models and HEURISTIC as the active provider; no neural generation is claimed.
 
 
 ## 50. Owner direction — Friday is also Claude's full phone-side workspace — 2026-12-21
