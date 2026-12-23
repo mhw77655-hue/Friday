@@ -2101,8 +2101,9 @@ internal object FridayEngineeringCommandBridge {
         "claude.github.pulls.list", "claude.github.pulls.read", "claude.github.actions.runs",
         "claude.github.actions.jobs", "claude.github.actions.logs",
         "claude.github.actions.rerun", "claude.github.actions.dispatch_build",
-        "claude.github.branches.create", "claude.github.issues.create", "claude.github.issues.comment",
-        "claude.github.pulls.create", "claude.github.pulls.comment",
+        "claude.github.branches.create", "claude.github.branches.delete",
+        "claude.github.issues.create", "claude.github.issues.comment",
+        "claude.github.pulls.create", "claude.github.pulls.comment", "claude.github.pulls.close",
         "claude.github.candidate.copy_file", "claude.github.candidate.save_url",
         "claude.github.share.list", "claude.github.share.commit",
         "claude.github.candidate.create"
