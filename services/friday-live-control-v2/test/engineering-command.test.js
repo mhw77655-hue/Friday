@@ -350,6 +350,42 @@ test("Claude GitHub reads reject traversal and candidate writes remain bounded t
     "claude-github-write-0002", revision, 1_800_000_000_000, "CLAUDE"
   );
   assert.equal(workflowCandidate.actor, "CLAUDE");
+  const rootCandidate = buildEngineeringCommand(
+    "claude.github.candidate.create",
+    {
+      task_id: "claude-task-root-01", title: "Update root README", body: "Review this.",
+      changes: { "README.md": "updated root documentation" }
+    },
+    "claude-github-write-root-01", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  assert.equal(rootCandidate.arguments.changes["README.md"], "updated root documentation");
+  assert.throws(() => buildEngineeringCommand(
+    "claude.github.candidate.create",
+    {
+      task_id: "claude-task-secret-01", title: "No secrets", body: "Review this.",
+      changes: { ".env.production": "PRIVATE_KEY=" }
+    },
+    "claude-github-write-secret-01", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
+  const shareList = buildEngineeringCommand(
+    "claude.github.share.list", { limit: 20, repository: "owner/sites" },
+    "claude-github-share-list-01", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  const shareCommit = buildEngineeringCommand(
+    "claude.github.share.commit",
+    { inbox_id: 7, path: "sites/demo/logo.png", task_id: "share-task-01",
+      title: "Add owner-shared logo", body: "Owner shared this file.", repository: "owner/sites" },
+    "claude-github-share-commit-01", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  assert.equal(shareList.arguments.limit, 20);
+  assert.equal(shareCommit.arguments.inbox_id, 7);
+  assert.equal(shareCommit.arguments.path, "sites/demo/logo.png");
+  assert.throws(() => buildEngineeringCommand(
+    "claude.github.share.commit",
+    { inbox_id: 7, path: "../logo.png", task_id: "share-task-01",
+      title: "Add logo", body: "Owner shared this file." },
+    "claude-github-share-commit-02", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
   assert.throws(() => buildEngineeringCommand(
     "claude.github.candidate.create",
     {
