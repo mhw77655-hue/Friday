@@ -865,10 +865,15 @@ export function buildEngineeringCommand(
       new Set([
         "enable_accessibility", "second_screen_start", "second_screen_status",
         "second_screen_screenshot", "second_screen_tap", "second_screen_swipe",
-        "second_screen_type", "second_screen_key", "second_screen_stop"
+        "second_screen_type", "second_screen_key", "second_screen_stop", "launch_app"
       ]).has(args.action)) {
     const action = args.action;
-    if (args.expected_package !== "ai.friday.assistant") {
+    if (action === "launch_app") {
+      if (typeof args.expected_package !== "string" ||
+          !/^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$/.test(args.expected_package)) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+    } else if (args.expected_package !== "ai.friday.assistant") {
       throw new Error("engineering_command_arguments_invalid");
     }
     const expectedKeys = {
@@ -880,7 +885,8 @@ export function buildEngineeringCommand(
       second_screen_swipe: ["action", "display_id", "duration_ms", "expected_package", "x1", "x2", "y1", "y2"],
       second_screen_type: ["action", "display_id", "expected_package", "text"],
       second_screen_key: ["action", "display_id", "expected_package", "key_code"],
-      second_screen_stop: ["action", "expected_package"]
+      second_screen_stop: ["action", "expected_package"],
+      launch_app: ["action", "expected_package"]
     }[action];
     if (argumentKeys.length !== expectedKeys.length ||
         argumentKeys.some((key, index) => key !== expectedKeys[index])) {
