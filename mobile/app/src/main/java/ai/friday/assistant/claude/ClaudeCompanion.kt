@@ -59,16 +59,25 @@ internal class ClaudeCompanionStore(context: Context) {
     }
     fun isGitHubRepositoryApproved(repository: String): Boolean =
         repository in approvedGitHubRepositories()
-    fun recordClaudeCreatedCandidate(branch: String, pullRequestNumber: Int) {
-        require(branch.startsWith("friday/candidate/") && pullRequestNumber > 0)
+    fun recordClaudeCreatedBranch(branch: String) {
+        require(branch.startsWith("claude/") || branch.startsWith("friday/candidate/"))
         val branches = preferences.getStringSet("github_claude_created_branches", emptySet())?.toMutableSet() ?: mutableSetOf()
-        val pulls = preferences.getStringSet("github_claude_created_pulls", emptySet())?.toMutableSet() ?: mutableSetOf()
         branches += branch
+        check(preferences.edit().putStringSet("github_claude_created_branches", branches).commit()) {
+            "github_candidate_provenance_persist_failed"
+        }
+    }
+    fun recordClaudeCreatedPullRequest(pullRequestNumber: Int) {
+        require(pullRequestNumber > 0)
+        val pulls = preferences.getStringSet("github_claude_created_pulls", emptySet())?.toMutableSet() ?: mutableSetOf()
         pulls += pullRequestNumber.toString()
-        check(preferences.edit()
-            .putStringSet("github_claude_created_branches", branches)
-            .putStringSet("github_claude_created_pulls", pulls)
-            .commit()) { "github_candidate_provenance_persist_failed" }
+        check(preferences.edit().putStringSet("github_claude_created_pulls", pulls).commit()) {
+            "github_candidate_provenance_persist_failed"
+        }
+    }
+    fun recordClaudeCreatedCandidate(branch: String, pullRequestNumber: Int) {
+        recordClaudeCreatedBranch(branch)
+        recordClaudeCreatedPullRequest(pullRequestNumber)
     }
     fun isClaudeCreatedBranch(branch: String): Boolean =
         branch in (preferences.getStringSet("github_claude_created_branches", emptySet()) ?: emptySet())
