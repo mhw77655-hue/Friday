@@ -70,6 +70,14 @@ Read-only inspection was performed through the enrolled phone; no model load, me
 
 **Acceptance consequence:** Friday is installed and reachable, but the current production response path is still heuristic, not neural. The installed Qwen3 0.6B cannot pass memory admission with the current loader/working-set accounting. The ASMBIN converter and production loader integration remain the highest technical path to resolving this without reducing reserves. Voice/native crashes and missing telemetry require separate diagnosis. Do not relax reserves or load larger models.
 
+## Phone-control acceptance checkpoint — 2026-12-23
+
+- Read-only `ui.snapshot` was attempted through the enrolled phone and returned `SHIZUKU_HELPER_UNAVAILABLE`; no UI tree or screenshot was obtained. Do not retry blindly or bypass the helper/grant.
+- The phone remains reachable for status/diagnostic commands, but graphical inspection and owner-approved UI automation are not verified. This blocks proving the Business Workspace preview/export/share flow through the actual UI.
+- Business Workspace code already has local leads, sites, inbox, message queue, payments, follow-ups, share-intake media storage and a Termux workshop tab. It does not yet persist website source files or provide an in-app static preview/export/deploy lifecycle. The Claude skill accurately documents this limitation.
+- Business message queue opens WhatsApp for owner review and explicitly does not treat opening as delivery. The schema has `confirmed_sent_at`, but the current UI has no owner confirmation action to set it; this is a concrete remaining send-queue gap.
+- The local business UI supports inbox-to-lead attachment and lead-stage updates, but the Claude MCP bridge does not yet expose those operations. Keep the UI and MCP capability boundaries distinct.
+
 ## Coverage summary
 
 ### Found and examined
