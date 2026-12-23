@@ -136,7 +136,7 @@ internal object ClaudeGitHubOperations {
                     if (args.has("patch_base64")) {
                         val allowed = setOf(
                             "task_id", "title", "body", "base_ref", "target_branch",
-                            "patch_base64"
+                            "patch_base64", "repository"
                         )
                         require(args.keys().asSequence().all { it in allowed }) {
                             "command_argument_keys_invalid"
