@@ -178,13 +178,13 @@ class NanoAwareAarch64AsmBackend(
             if (!modelLibrary.isVerifiedInstalled(asset)) continue
             // The native artifact is created and digest-verified before any
             // file-backed bytes can be credited to the memory admission profile.
-            val convertedFile = try {
+            val convertedArtifact = try {
                 modelLibrary.ensureNativeArtifact(asset)
             } catch (error: Exception) {
                 lastReason = error.message ?: "Pinned native ASMBIN conversion failed."
                 continue
             }
-            if (!modelLibrary.isVerifiedNativeArtifact(asset)) {
+            if (!modelLibrary.isVerifiedNativeArtifact(asset) || !convertedArtifact.file.isFile) {
                 lastReason = "Pinned native ASMBIN verification marker is missing."
                 continue
             }
@@ -203,7 +203,7 @@ class NanoAwareAarch64AsmBackend(
                 continue
             }
             val nativeProfile = try {
-                inspection.runtimeMemoryProfile.withVerifiedNativeAsmbin()
+                inspection.runtimeMemoryProfile.withVerifiedNativeAsmbin(convertedArtifact)
             } catch (error: Exception) {
                 lastReason = error.message ?: "Pinned native memory profile is not eligible for file-backed accounting."
                 continue
@@ -217,7 +217,7 @@ class NanoAwareAarch64AsmBackend(
                 lastReason = gate.reason
                 continue
             }
-            selectedFile = convertedFile
+            selectedFile = convertedArtifact.file
             selectedId = asset.id
             admission = gate
             selectedWorkingSet = workingSet
