@@ -76,8 +76,9 @@ class GitHubDevelopmentRepositoryClient(
         }
         validatePath(sourcePath)
         require(!isSensitiveRepositoryPath(sourcePath)) { "github_source_path_sensitive" }
+        val sourceApiRoot = if (sourceRepository.equals(repositoryFullName, ignoreCase = true)) apiRoot else null
         val source = GitHubDevelopmentRepositoryClient(
-            token, http, repositoryFullName = sourceRepository
+            token, http, sourceApiRoot, sourceRepository
         )
         val bytes = source.getFileBytes(sourcePath, sourceRef)
             ?: throw IOException("GitHub source file was not found: " + sourcePath)
