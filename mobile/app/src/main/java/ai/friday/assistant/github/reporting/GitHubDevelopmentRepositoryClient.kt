@@ -52,6 +52,15 @@ class GitHubDevelopmentRepositoryClient(
     )
 
     data class PullRequestResult(val url: String, val number: Int, val created: Boolean)
+    data class PullRequestMergeContext(
+        val number: Int,
+        val title: String,
+        val state: String,
+        val merged: Boolean,
+        val baseBranch: String,
+        val headSha: String,
+        val mergeable: Boolean?
+    )
 
     data class FileEdit(
         val operation: String,
@@ -250,6 +259,40 @@ class GitHubDevelopmentRepositoryClient(
         if (existing != null) return PullRequestResult(existing.first, existing.second, false)
         val created = createPullRequest(title, body, head, base)
         return PullRequestResult(created.first, created.second, true)
+    }
+
+    fun getPullRequestMergeContext(number: Int): PullRequestMergeContext {
+        require(number > 0)
+        val json = getJson(apiRoot + "/pulls/" + number)
+        val headSha = json.optJSONObject("head")?.optString("sha").orEmpty()
+        val baseBranch = json.optJSONObject("base")?.optString("ref").orEmpty()
+        require(headSha.matches(Regex("^[0-9a-f]{40}$")) && baseBranch.isNotBlank()) {
+            "github_pull_request_merge_context_invalid"
+        }
+        return PullRequestMergeContext(
+            number = number,
+            title = json.optString("title"),
+            state = json.optString("state"),
+            merged = json.optBoolean("merged"),
+            baseBranch = baseBranch,
+            headSha = headSha,
+            mergeable = if (json.isNull("mergeable")) null else json.optBoolean("mergeable")
+        )
+    }
+
+    fun mergePullRequest(number: Int, expectedHeadSha: String): Boolean {
+        require(number > 0 && expectedHeadSha.matches(Regex("^[0-9a-f]{40}$")))
+        val response = request(
+            apiRoot + "/pulls/" + number + "/merge",
+            "PUT",
+            JSONObject().put("sha", expectedHeadSha).put("merge_method", "squash").toString()
+        )
+        response.use { result ->
+            if (!result.isSuccessful) throw IOException(apiError(result.code, "merge approved pull request"))
+            val json = JSONObject(result.body?.string().orEmpty())
+            require(json.optBoolean("merged")) { "github_pull_request_merge_not_confirmed" }
+            return true
+        }
     }
 
     fun closePullRequest(number: Int) {
