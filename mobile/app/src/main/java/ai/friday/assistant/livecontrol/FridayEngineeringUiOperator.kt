@@ -1,6 +1,8 @@
 package ai.friday.assistant.livecontrol
 
+import android.app.ActivityOptions
 import android.content.Context
+import android.content.Intent
 import ai.friday.assistant.ScreenBridge
 import ai.friday.assistant.voice.FridayAccessibilityService
 import ai.friday.assistant.voice.FridayEngineeringUiPolicy
@@ -44,7 +46,7 @@ internal object FridayEngineeringUiOperator {
         require(result.optBoolean("available")) {
             result.optString("reason").ifBlank { "accessibility_window_unavailable_on_virtual_display" }
         }
-        require(result.optString("package") == context.packageName) { "ui_scope_mismatch" }
+        require(FridayEngineeringUiScopeStore(context).isApproved(result.optString("package"))) { "ui_scope_mismatch" }
         result.put("display_id", displayId)
             .put("source", "friday_virtual_display")
             .put("mirrors_main_display", false)
@@ -62,13 +64,14 @@ internal object FridayEngineeringUiOperator {
 
     suspend fun act(context: Context, args: JSONObject): JSONObject {
         val action = args.optString("action")
+        if (action == "launch_app") return launchApprovedApp(context, args)
         if (action in EXTENDED_ACTIONS) return extendedAct(context, args, action)
         requireOnlyKeys(args, setOf(
             "action", "target", "text", "expected_package", "expected_tree_sha256",
             "expected_label", "expected_resource_id", "expected_input_length", "timeout_ms"
         ))
         val packageName = args.optString("expected_package")
-        require(packageName == context.packageName) { "ui_scope_mismatch" }
+        require(FridayEngineeringUiScopeStore(context).isApproved(packageName)) { "ui_scope_mismatch" }
         require(action in ACTIONS) { "ui_action_not_allowlisted" }
         val before = snapshot(context, includeScreenshot = false)
         val displayId = before.optInt("display_id", -1)
@@ -181,6 +184,42 @@ internal object FridayEngineeringUiOperator {
             .put("after_controls", after.optJSONArray("controls") ?: JSONArray())
             .put("changed_control_count", changedControlCount(before, after))
             .put("focused_editable_text_length", after.optInt("focused_editable_text_length", -1))
+    }
+
+    private suspend fun launchApprovedApp(context: Context, args: JSONObject): JSONObject {
+        requireOnlyKeys(args, setOf("action", "expected_package"))
+        val packageName = args.optString("expected_package")
+        require(packageName != context.packageName &&
+            FridayEngineeringUiScopeStore(context).isApproved(packageName)) {
+            "ui_scope_mismatch"
+        }
+        require(ScreenBridge.isVerifiedBound) { "shizuku_helper_unavailable" }
+        val screen = FridayVirtualScreenRuntime.status()
+        require(screen.optBoolean("running")) { "virtual_screen_not_running" }
+        val displayId = screen.optInt("display_id", -1)
+        require(displayId > 0) { "virtual_screen_display_invalid" }
+        val launchIntent = context.packageManager.getLaunchIntentForPackage(packageName)
+            ?: throw IllegalArgumentException("ui_approved_app_has_no_launcher")
+        launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val options = ActivityOptions.makeBasic().setLaunchDisplayId(displayId)
+        context.startActivity(launchIntent, options.toBundle())
+        val deadline = System.currentTimeMillis() + MAX_TIMEOUT_MS
+        var after = snapshot(context, includeScreenshot = false)
+        while (after.optString("package") != packageName &&
+            System.currentTimeMillis() < deadline) {
+            delay(POLL_INTERVAL_MS)
+            after = snapshot(context, includeScreenshot = false)
+        }
+        val verified = after.optString("package") == packageName &&
+            after.optInt("display_id", -1) == displayId
+        return JSONObject()
+            .put("verified", verified)
+            .put("action", "launch_app")
+            .put("package", after.optString("package"))
+            .put("expected_package", packageName)
+            .put("display_id", displayId)
+            .put("source", "friday_virtual_display")
+            .put("postcondition", "approved_package_foreground_on_virtual_display")
     }
 
     private suspend fun extendedAct(context: Context, args: JSONObject, action: String): JSONObject {
