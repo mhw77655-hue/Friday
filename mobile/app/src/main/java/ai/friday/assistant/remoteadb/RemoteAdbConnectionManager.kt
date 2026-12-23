@@ -1,0 +1,214 @@
+package ai.friday.assistant.remoteadb
+
+import android.content.Context
+import com.flyfishxu.kadb.AdbPeerCertificateVerifier
+import com.flyfishxu.kadb.Kadb
+import com.flyfishxu.kadb.KadbOptions
+import com.flyfishxu.kadb.cert.AndroidKadbPrivateKeyStore
+import com.flyfishxu.kadb.cert.KadbCert
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.net.Inet6Address
+import java.net.InetAddress
+import java.util.Locale
+
+internal data class RemoteAdbConnectionStatus(
+    val connected: Boolean,
+    val deviceId: String = DEVICE_ID,
+    val screenWidth: Int? = null,
+    val screenHeight: Int? = null
+)
+
+/**
+ * Owns the one approved Galaxy Tab session. Pairing is a local owner action;
+ * Claude can only execute typed batches after the pairing screen has connected.
+ */
+internal class RemoteAdbConnectionManager(context: Context) {
+    private val appContext = context.applicationContext
+    private val pinPolicy = RemoteAdbTlsPinPolicy(AndroidRemoteAdbCertificatePinStore(appContext))
+    private val connectionMutex = Mutex()
+    private var transport: RemoteAdbKadbTransport? = null
+    private var batchExecutor: RemoteAdbBatchExecutor? = null
+
+    suspend fun pairAndConnect(
+        host: String,
+        pairingPort: Int,
+        connectPort: Int,
+        pairingCode: String,
+        ownerApproved: Boolean
+    ): RemoteAdbConnectionStatus = connectionMutex.withLock {
+        require(ownerApproved) { "remote_adb_pairing_owner_approval_required" }
+        validatePorts(pairingPort, connectPort)
+        require(PAIRING_CODE_PATTERN.matches(pairingCode)) { "remote_adb_pairing_code_invalid" }
+        val acceptedHosts = resolvePrivateHosts(host)
+        disconnectLocked()
+
+        configureHostIdentity()
+        val attempt = pinPolicy.beginPairing(DEVICE_ID, host, ownerApproved = true)
+        var pairingCommitted = false
+        try {
+            val pairingVerifier = AdbPeerCertificateVerifier { peerHost, peerPort, certificateDer ->
+                if (peerPort != pairingPort || normalizeHost(peerHost) !in acceptedHosts) {
+                    false
+                } else {
+                    runCatching {
+                        // The TLS peer host may be the resolved IP; the host has already
+                        // been checked against the private-LAN allowlist above.
+                        pinPolicy.observePairingPeer(attempt, host, certificateDer)
+                        true
+                    }.getOrDefault(false)
+                }
+            }
+            withContext(Dispatchers.IO) {
+                Kadb.pair(host, pairingPort, pairingCode, pairingVerifier)
+            }
+            pinPolicy.completePairing(attempt)
+            pairingCommitted = true
+
+            val connectionVerifier = AdbPeerCertificateVerifier { peerHost, peerPort, certificateDer ->
+                peerPort == connectPort &&
+                    normalizeHost(peerHost) in acceptedHosts &&
+                    pinPolicy.verifyPinnedPeer(DEVICE_ID, certificateDer)
+            }
+            val adb = Kadb.create(
+                host = host,
+                port = connectPort,
+                connectTimeout = CONNECT_TIMEOUT_MS,
+                socketTimeout = SOCKET_TIMEOUT_MS,
+                options = KadbOptions(peerCertificateVerifier = connectionVerifier)
+            )
+            try {
+                val dimensions = withContext(Dispatchers.IO) {
+                    val ready = adb.shell("echo friday_adb_ready")
+                    check(ready.exitCode == 0 && ready.output.trim() == READY_MARKER) {
+                        "remote_adb_transport_handshake_failed"
+                    }
+                    val sizeOutput = adb.shell("wm size")
+                    check(sizeOutput.exitCode == 0) { "remote_adb_screen_size_unavailable" }
+                    parseScreenSize(sizeOutput.allOutput)
+                }
+                val connected = RemoteAdbKadbTransport(adb, dimensions.first, dimensions.second)
+                transport = connected
+                batchExecutor = RemoteAdbBatchExecutor(connected)
+                RemoteAdbConnectionStatus(true, screenWidth = dimensions.first, screenHeight = dimensions.second)
+            } catch (failure: Throwable) {
+                withContext(Dispatchers.IO) { adb.close() }
+                throw failure
+            }
+        } catch (failure: Throwable) {
+            if (!pairingCommitted) runCatching { pinPolicy.abortPairing(attempt) }
+            throw failure
+        }
+    }
+
+    suspend fun executeBatch(steps: List<RemoteAdbStep>): RemoteAdbBatchResult = connectionMutex.withLock {
+        val executor = batchExecutor ?: throw IllegalStateException("remote_adb_device_not_connected")
+        executor.execute(steps)
+    }
+
+    suspend fun disconnect() = connectionMutex.withLock {
+        disconnectLocked()
+        Unit
+    }
+
+    fun status(): RemoteAdbConnectionStatus {
+        val current = transport ?: return RemoteAdbConnectionStatus(false)
+        return RemoteAdbConnectionStatus(
+            connected = true,
+            screenWidth = current.screenWidth,
+            screenHeight = current.screenHeight
+        )
+    }
+
+    fun revokeCertificatePin(ownerApproved: Boolean) {
+        pinPolicy.revokePin(DEVICE_ID, ownerApproved)
+    }
+
+    private suspend fun disconnectLocked() {
+        val old = transport
+        transport = null
+        batchExecutor = null
+        if (old != null) withContext(Dispatchers.IO) { old.close() }
+    }
+
+    private fun configureHostIdentity() {
+        RemoteAdbIdentityBootstrap.configure(appContext)
+        KadbCert.ensureReady()
+    }
+
+    private suspend fun resolvePrivateHosts(host: String): Set<String> = withContext(Dispatchers.IO) {
+        require(host.isNotBlank() && host.length <= 253 && host.none { it.isWhitespace() }) {
+            "remote_adb_host_invalid"
+        }
+        val addresses = InetAddress.getAllByName(host)
+        require(addresses.isNotEmpty() && addresses.all(::isPrivateLanAddress)) {
+            "remote_adb_host_must_be_private_lan"
+        }
+        (addresses.map { normalizeHost(it.hostAddress) } + normalizeHost(host)).toSet()
+    }
+
+    private fun isPrivateLanAddress(address: InetAddress): Boolean {
+        if (address.isAnyLocalAddress || address.isLoopbackAddress || address.isMulticastAddress) return false
+        if (address.isSiteLocalAddress || address.isLinkLocalAddress) return true
+        if (address is Inet6Address) {
+            val first = address.address.firstOrNull()?.toInt()?.and(0xff) ?: return false
+            return (first and 0xfe) == 0xfc // IPv6 unique-local fc00::/7
+        }
+        return false
+    }
+
+    private fun validatePorts(pairingPort: Int, connectPort: Int) {
+        require(pairingPort in 1024..65535 && connectPort in 1024..65535 &&
+            pairingPort != connectPort && pairingPort != LEGACY_ADB_PORT && connectPort != LEGACY_ADB_PORT) {
+            "remote_adb_wireless_debugging_ports_invalid"
+        }
+    }
+
+    private fun parseScreenSize(output: String): Pair<Int, Int> {
+        val match = SCREEN_SIZE_PATTERN.findAll(output).lastOrNull()
+            ?: throw IllegalStateException("remote_adb_screen_size_unavailable")
+        val width = match.groupValues[1].toIntOrNull()
+            ?: throw IllegalStateException("remote_adb_screen_size_invalid")
+        val height = match.groupValues[2].toIntOrNull()
+            ?: throw IllegalStateException("remote_adb_screen_size_invalid")
+        require(width in 1..8192 && height in 1..8192) { "remote_adb_screen_size_invalid" }
+        return width to height
+    }
+
+    private fun normalizeHost(host: String): String = host.trim().lowercase(Locale.ROOT)
+
+    private companion object {
+        const val DEVICE_ID = "galaxy-tab-a7"
+        const val READY_MARKER = "friday_adb_ready"
+        const val LEGACY_ADB_PORT = 5555
+        const val CONNECT_TIMEOUT_MS = 10_000
+        const val SOCKET_TIMEOUT_MS = 15_000
+        val PAIRING_CODE_PATTERN = Regex("^\\d{6}$")
+        val SCREEN_SIZE_PATTERN = Regex("(?:Physical|Override) size: (\\d+)x(\\d+)")
+    }
+}
+
+private object RemoteAdbIdentityBootstrap {
+    private val lock = Any()
+    @Volatile private var configured = false
+
+    fun configure(context: Context) = synchronized(lock) {
+        if (!configured) {
+            KadbCert.configure(AndroidKadbPrivateKeyStore(context.applicationContext))
+            configured = true
+        }
+    }
+}
+
+internal object RemoteAdbRuntime {
+    @Volatile private var manager: RemoteAdbConnectionManager? = null
+
+    fun get(context: Context): RemoteAdbConnectionManager {
+        manager?.let { return it }
+        return synchronized(this) {
+            manager ?: RemoteAdbConnectionManager(context.applicationContext).also { manager = it }
+        }
+    }
+}
