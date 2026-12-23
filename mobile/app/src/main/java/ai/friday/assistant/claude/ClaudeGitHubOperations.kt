@@ -180,13 +180,13 @@ internal object ClaudeGitHubOperations {
                         }
                         val changesJson = args.optJSONObject("changes")
                             ?: throw IllegalArgumentException("github_candidate_changes_required")
-                        require(changesJson.length() in 1..12) { "github_candidate_file_count_invalid" }
+                        require(changesJson.length() in 1..100) { "github_candidate_file_count_invalid" }
                         val changes = linkedMapOf<String, String>()
                         val keys = changesJson.keys()
                         while (keys.hasNext()) {
                             val filePath = keys.next()
                             val source = changesJson.optString(filePath)
-                            require(source.isNotEmpty() && source.length <= MAX_CANDIDATE_FILE_CHARS) {
+                            require(source.isNotEmpty() && source.toByteArray(Charsets.UTF_8).size <= MAX_CANDIDATE_FILE_BYTES) {
                                 "github_candidate_file_size_invalid"
                             }
                             changes[filePath] = source
@@ -218,5 +218,5 @@ internal object ClaudeGitHubOperations {
 
     private const val MAX_FILE_RESPONSE_CHARS = 48 * 1024
     private const val MAX_TEXT_RESPONSE_CHARS = 48 * 1024
-    private const val MAX_CANDIDATE_FILE_CHARS = 24 * 1024
+    private const val MAX_CANDIDATE_FILE_BYTES = 1024 * 1024
 }
