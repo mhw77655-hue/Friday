@@ -171,7 +171,9 @@ export const CLAUDE_GITHUB_OPERATIONS = new Set([
   "claude.github.read_commit", "claude.github.inventory",
   "claude.github.issues.list", "claude.github.issues.read",
   "claude.github.pulls.list", "claude.github.pulls.read", "claude.github.actions.runs",
-  "claude.github.actions.jobs", "claude.github.actions.logs", "claude.github.candidate.create"
+  "claude.github.share.list",
+  "claude.github.actions.jobs", "claude.github.actions.logs",
+  "claude.github.share.list", "claude.github.share.commit", "claude.github.candidate.create"
 ]);
 
 export const CLAUDE_MCP_OPERATIONS = new Set([
@@ -249,6 +251,16 @@ const CLAUDE_GITHUB_ARGUMENT_CONTRACTS = Object.freeze({
   }),
   "claude.github.actions.logs": Object.freeze({
     required: Object.freeze(["job_id"]), optional: Object.freeze(["repository", ]), limits: Object.freeze({ job_id: 9007199254740991 })
+  }),
+  "claude.github.share.list": Object.freeze({
+    required: Object.freeze([]), optional: Object.freeze(["repository", "limit"]),
+    limits: Object.freeze({ repository: 202, limit: Object.freeze([1, 100]) })
+  }),
+  "claude.github.share.commit": Object.freeze({
+    required: Object.freeze(["inbox_id", "path", "task_id", "title", "body"]),
+    optional: Object.freeze(["repository", "base_branch", "allow_workflow_changes"]),
+    limits: Object.freeze({ repository: 202, inbox_id: Number.MAX_SAFE_INTEGER,
+      path: 500, task_id: 80, title: 180, body: 8000, base_branch: 120 })
   }),
   "claude.github.candidate.create": Object.freeze({
     required: Object.freeze(["task_id", "title", "body"]),
@@ -689,6 +701,28 @@ function validateClaudeGitHubArguments(operation, args, argumentKeys) {
       break;
     case "claude.github.actions.logs":
       number("job_id", Number.MAX_SAFE_INTEGER);
+      break;
+    case "claude.github.share.list":
+      if (Object.hasOwn(args, "limit") &&
+          (!Number.isSafeInteger(args.limit) || args.limit < 1 || args.limit > 100)) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+      break;
+    case "claude.github.share.commit":
+      number("inbox_id", Number.MAX_SAFE_INTEGER);
+      text("path", 500, true);
+      text("task_id", 80, true);
+      text("title", 180, true);
+      text("body", 8000, true);
+      text("base_branch", 120);
+      if (!safeRepositoryPath(args.path) ||
+          !/^[A-Za-z0-9._-]{8,80}$/.test(args.task_id) ||
+          (Object.hasOwn(args, "base_branch") &&
+           (!/^[A-Za-z0-9._/-]{1,120}$/.test(args.base_branch) ||
+            args.base_branch.split("/").some(part => !part || part === "." || part === ".."))) ||
+          (Object.hasOwn(args, "allow_workflow_changes") && typeof args.allow_workflow_changes !== "boolean")) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
       break;
     case "claude.github.candidate.create": {
       text("task_id", 80, true);
