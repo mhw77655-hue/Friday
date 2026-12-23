@@ -150,10 +150,12 @@ class GitHubDevelopmentRepositoryClient(
             val client = http.newBuilder()
                 .followRedirects(false)
                 .followSslRedirects(false)
-                .dns { requestedHost ->
-                    if (requestedHost.equals(requestHost, ignoreCase = true)) pinnedAddresses
-                    else throw java.net.UnknownHostException("Unvalidated redirect host")
-                }
+                .dns(object : okhttp3.Dns {
+                    override fun lookup(hostname: String): List<java.net.InetAddress> {
+                        if (hostname.equals(requestHost, ignoreCase = true)) return pinnedAddresses
+                        throw java.net.UnknownHostException("Unvalidated redirect host")
+                    }
+                })
                 .build()
             val request = Request.Builder().url(current.toString()).get()
                 .header("User-Agent", "Friday-Android-Development").build()
@@ -684,7 +686,7 @@ class GitHubDevelopmentRepositoryClient(
         val url = created.optString("html_url")
         val author = created.optJSONObject("user")?.optString("login").orEmpty()
         if (number <= 0 || !url.startsWith("https://github.com/") ||
-            !author.equals(REPOSITORY_OWNER, ignoreCase = true)
+            !author.equals(repositoryOwner, ignoreCase = true)
         ) {
             throw IOException("GitHub accepted a Friday task but returned incomplete issue metadata.")
         }
@@ -2136,7 +2138,7 @@ class GitHubDevelopmentRepositoryClient(
 
     private fun findExistingPullRequest(head: String, base: String): Pair<String, Int>? {
         val query = apiRoot + "/pulls?state=open&base=" + encode(base) +
-            "&head=" + encode(REPOSITORY_OWNER + ":" + head)
+            "&head=" + encode(repositoryOwner + ":" + head)
         val json = getArray(query)
         for (index in 0 until json.length()) {
             val pr = json.optJSONObject(index) ?: continue

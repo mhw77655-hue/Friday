@@ -1267,4 +1267,24 @@ class GitHubDevelopmentRepositoryClientTest {
         }
     }
 
+
+    @Test fun `custom repository owner is used when creating a durable task issue`() {
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setResponseCode(200).setBody("[]"))
+        server.enqueue(MockResponse().setResponseCode(201).setBody(
+            """{"number":12,"html_url":"https://github.com/venodev/sites/issues/12","state":"open","title":"[Friday Task owner-scope-01] Research","user":{"login":"venodev"}}"""
+        ))
+        server.start()
+        try {
+            val apiRoot = server.url("/repos/venodev/sites").toString().trimEnd('/')
+            val client = GitHubDevelopmentRepositoryClient(token, OkHttpClient(), apiRoot, "venodev/sites")
+            val issue = client.createOrFindAgentTaskIssue("owner-scope-01", "Research", "Reviewed task envelope")
+            assertEquals(12, issue.number)
+            assertEquals("/repos/venodev/sites/issues?state=all&per_page=100&page=1", server.takeRequest().path)
+            assertEquals("/repos/venodev/sites/issues", server.takeRequest().path)
+        } finally {
+            server.shutdown()
+        }
+    }
+
 }

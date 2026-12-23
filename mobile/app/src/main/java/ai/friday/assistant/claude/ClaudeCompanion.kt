@@ -61,17 +61,17 @@ internal class ClaudeCompanionStore(context: Context) {
         repository in approvedGitHubRepositories()
     fun recordClaudeCreatedBranch(branch: String) {
         require(branch.startsWith("claude/") || branch.startsWith("friday/candidate/"))
-        val branches = preferences.getStringSet("github_claude_created_branches", emptySet())?.toMutableSet() ?: mutableSetOf()
+        val branches = prefs.getStringSet("github_claude_created_branches", emptySet())?.toMutableSet() ?: mutableSetOf()
         branches += branch
-        check(preferences.edit().putStringSet("github_claude_created_branches", branches).commit()) {
+        check(prefs.edit().putStringSet("github_claude_created_branches", branches).commit()) {
             "github_candidate_provenance_persist_failed"
         }
     }
     fun recordClaudeCreatedPullRequest(pullRequestNumber: Int) {
         require(pullRequestNumber > 0)
-        val pulls = preferences.getStringSet("github_claude_created_pulls", emptySet())?.toMutableSet() ?: mutableSetOf()
+        val pulls = prefs.getStringSet("github_claude_created_pulls", emptySet())?.toMutableSet() ?: mutableSetOf()
         pulls += pullRequestNumber.toString()
-        check(preferences.edit().putStringSet("github_claude_created_pulls", pulls).commit()) {
+        check(prefs.edit().putStringSet("github_claude_created_pulls", pulls).commit()) {
             "github_candidate_provenance_persist_failed"
         }
     }
@@ -82,22 +82,22 @@ internal class ClaudeCompanionStore(context: Context) {
         recordClaudeCreatedBranch(branch)
     }
     fun isClaudeCreatedBranch(branch: String): Boolean =
-        branch in (preferences.getStringSet("github_claude_created_branches", emptySet()) ?: emptySet())
+        branch in (prefs.getStringSet("github_claude_created_branches", emptySet()) ?: emptySet())
     fun isClaudeCreatedPullRequest(number: Int): Boolean =
         number > 0 && number.toString() in
-            (preferences.getStringSet("github_claude_created_pulls", emptySet()) ?: emptySet())
+            (prefs.getStringSet("github_claude_created_pulls", emptySet()) ?: emptySet())
     fun forgetClaudeCreatedBranch(branch: String) {
-        val branches = preferences.getStringSet("github_claude_created_branches", emptySet())?.toMutableSet() ?: mutableSetOf()
+        val branches = prefs.getStringSet("github_claude_created_branches", emptySet())?.toMutableSet() ?: mutableSetOf()
         branches.remove(branch)
-        check(preferences.edit().putStringSet("github_claude_created_branches", branches).commit())
+        check(prefs.edit().putStringSet("github_claude_created_branches", branches).commit())
     }
     fun forgetClaudeCreatedPullRequest(number: Int) {
-        val pulls = preferences.getStringSet("github_claude_created_pulls", emptySet())?.toMutableSet() ?: mutableSetOf()
+        val pulls = prefs.getStringSet("github_claude_created_pulls", emptySet())?.toMutableSet() ?: mutableSetOf()
         pulls.remove(number.toString())
-        check(preferences.edit().putStringSet("github_claude_created_pulls", pulls).commit())
+        check(prefs.edit().putStringSet("github_claude_created_pulls", pulls).commit())
     }
     fun pendingGitHubMerges(): List<PendingGitHubMerge> =
-        (preferences.getStringSet("github_pending_merges", emptySet()) ?: emptySet())
+        (prefs.getStringSet("github_pending_merges", emptySet()) ?: emptySet())
             .mapNotNull { raw -> runCatching { PendingGitHubMerge.fromJson(JSONObject(raw)) }.getOrNull() }
             .sortedBy { it.requestedAt }
     fun addPendingGitHubMerge(
@@ -110,7 +110,7 @@ internal class ClaudeCompanionStore(context: Context) {
         }.toMutableList()
         updated += PendingGitHubMerge(repository, number, title.take(180), baseBranch, headSha, System.currentTimeMillis())
         val serialized = updated.map { it.toJson().toString() }.toSet()
-        check(preferences.edit().putStringSet("github_pending_merges", serialized).commit()) {
+        check(prefs.edit().putStringSet("github_pending_merges", serialized).commit()) {
             "github_merge_approval_queue_persist_failed"
         }
     }
@@ -118,7 +118,7 @@ internal class ClaudeCompanionStore(context: Context) {
         val serialized = pendingGitHubMerges().filterNot {
             it.repository == repository && it.number == number
         }.map { it.toJson().toString() }.toSet()
-        check(preferences.edit().putStringSet("github_pending_merges", serialized).commit()) {
+        check(prefs.edit().putStringSet("github_pending_merges", serialized).commit()) {
             "github_merge_approval_queue_persist_failed"
         }
     }
