@@ -732,7 +732,8 @@ function validateClaudeGitHubArguments(operation, args, argumentKeys) {
           if (!edit || typeof edit !== "object" || Array.isArray(edit) ||
               !["replace", "append", "create", "rename", "delete"].includes(edit.operation) ||
               !safeRepositoryPath(edit.path) ||
-              /(?:keystore|secret|\\.env(?:\\.|$)|\\.jks$|\\.p12$|\\.pem$|\\.key$)/i.test(edit.path)) {
+              (edit.path.startsWith(".github/workflows/") && args.allow_workflow_changes !== true) ||
+              /(?:keystore|secret|credential|signing|\\.env(?:\\.|$)|\\.jks$|\\.p12$|\\.pem$|\\.key$|\\.p8$)/i.test(edit.path)) {
             throw new Error("engineering_command_arguments_invalid");
           }
           for (const key of ["find", "replacement", "content", "new_path"]) {
@@ -741,7 +742,10 @@ function validateClaudeGitHubArguments(operation, args, argumentKeys) {
             }
             if (typeof edit[key] === "string") instructionBytes += Buffer.byteLength(edit[key], "utf8");
           }
-          if (edit.operation === "rename" && !safeRepositoryPath(edit.new_path)) {
+          if (edit.operation === "rename" &&
+              (!safeRepositoryPath(edit.new_path) ||
+               (edit.new_path.startsWith(".github/workflows/") && args.allow_workflow_changes !== true) ||
+               /(?:keystore|secret|credential|signing|\\.env(?:\\.|$)|\\.jks$|\\.p12$|\\.pem$|\\.key$|\\.p8$)/i.test(edit.new_path))) {
             throw new Error("engineering_command_arguments_invalid");
           }
         }
