@@ -755,7 +755,8 @@ function validateClaudeGitHubArguments(operation, args, argumentKeys) {
         let totalBytes = 0;
         for (const [path, source] of entries) {
           if (!safeRepositoryPath(path) ||
-              /(?:keystore|secret|\\.env(?:\\.|$)|\\.jks$|\\.p12$|\\.pem$|\\.key$)/i.test(path) ||
+              (path.startsWith(".github/workflows/") && args.allow_workflow_changes !== true) ||
+              /(?:keystore|secret|credential|signing|\\.env(?:\\.|$)|\\.jks$|\\.p12$|\\.pem$|\\.key$|\\.p8$)/i.test(path) ||
               typeof source !== "string" || Buffer.byteLength(source, "utf8") > 1024 * 1024) {
             throw new Error("engineering_command_arguments_invalid");
           }
