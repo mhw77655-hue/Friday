@@ -15,6 +15,7 @@ import {
 } from "./engineering-command.js";
 import { validateCapabilityManifestEnvelope } from "./capability-manifest.js";
 import { collectDeviceIntelligence, legacyDevicePackageRequest } from "./device-intelligence-workflow.js";
+import { validateEfficiencyBatch, compactEfficiencyResult } from "./claude-efficiency.js";
 import {
   constantTimeEqual,
   isFresh,
@@ -699,6 +700,64 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
       }) }]
     }));
   }
+
+  if (isClaude) {
+    mcp.registerTool("friday_efficiency_batch", {
+      description: "Run up to eight independent READ-ONLY Friday operations in one Claude tool call. Use this to avoid repeated model round trips. Only operations in Friday's published read-only allowlist are accepted; each is still authorized and executed by Friday on-device. Large fields are replaced by byte counts and SHA-256 fingerprints. If full detail is needed, call the original operation with the same arguments. This tool does not store results in cloud state.",
+      inputSchema: {
+        steps: z.array(z.object({
+          operation: z.enum([...CLAUDE_MCP_READ_ONLY_OPERATIONS]),
+          arguments: z.record(z.string(), z.unknown()).optional(),
+          idempotency_key: z.string().min(8).max(128)
+        })).min(1).max(8)
+      },
+      _meta: { securitySchemes: [{ type: "oauth2", scopes: ["openid", "email", "offline_access"] }] }
+    }, async ({ steps }) => {
+      const deviceId = activeConnectedDeviceId();
+      if (!deviceId) return {
+        isError: true,
+        content: [{ type: "text", text: "Friday is offline. No batch command was sent." }]
+      };
+      let validated;
+      try {
+        validated = validateEfficiencyBatch(steps, CLAUDE_MCP_READ_ONLY_OPERATIONS);
+      } catch (error) {
+        return { isError: true, content: [{ type: "text", text: error instanceof Error ? error.message : "efficiency_batch_invalid" }] };
+      }
+      const receipts = [];
+      for (const step of validated) {
+        const started = Date.now();
+        try {
+          const result = await executeWorkflowEngineeringCommand(
+            deviceId, step.operation, step.arguments, "CLAUDE"
+          );
+          receipts.push({
+            operation: step.operation,
+            status: "completed",
+            elapsed_ms: Date.now() - started,
+            result: compactEfficiencyResult(result)
+          });
+          audit("claude_efficiency_batch_step_completed", deviceId);
+        } catch (error) {
+          receipts.push({
+            operation: step.operation,
+            status: "failed",
+            elapsed_ms: Date.now() - started,
+            error_code: (error instanceof Error ? error.message : "operation_failed").slice(0, 120)
+          });
+          audit("claude_efficiency_batch_step_failed", deviceId);
+        }
+      }
+      return { content: [{ type: "text", text: JSON.stringify({
+        schema: "friday-efficiency-batch-receipt-v1",
+        steps_requested: validated.length,
+        steps_completed: receipts.filter(item => item.status === "completed").length,
+        steps_failed: receipts.filter(item => item.status === "failed").length,
+        receipts
+      }) }] };
+    });
+  }
+
   return mcp;
 }
 
