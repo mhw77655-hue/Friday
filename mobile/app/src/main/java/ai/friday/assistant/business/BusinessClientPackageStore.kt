@@ -23,6 +23,8 @@ internal object BusinessClientPackageStore {
     const val MAX_PROJECT_BYTES = 2 * 1024 * 1024
     const val MAX_EXPORT_BYTES = 4 * 1024 * 1024
     const val MAX_TOTAL_STORAGE_BYTES = 20 * 1024 * 1024
+    const val MAX_ASSETS_PER_PROJECT = 256
+    const val MAX_STORED_VERSIONS_PER_PROJECT = 512
     private const val MAX_PROJECTS = 100
     private val allowedExtensions = setOf("html", "css", "md", "txt", "json")
     private val allowedMimeTypes = mapOf(
@@ -85,9 +87,13 @@ internal object BusinessClientPackageStore {
         }
         val old = existingIndex?.let { assets.getJSONObject(it) }
         val projectAssetsRoot = File(root(context), "$projectId/assets")
-        val historicalBytes = if (projectAssetsRoot.isDirectory) {
-            projectAssetsRoot.walkTopDown().filter { it.isFile }.sumOf { it.length() }
-        } else 0L
+        val historicalFiles = if (projectAssetsRoot.isDirectory) {
+            projectAssetsRoot.walkTopDown().filter { it.isFile }.toList()
+        } else emptyList()
+        require(historicalFiles.size < MAX_STORED_VERSIONS_PER_PROJECT) {
+            "business_project_version_count_limit_reached"
+        }
+        val historicalBytes = historicalFiles.sumOf { it.length() }
         require(historicalBytes + bytes.size <= MAX_PROJECT_BYTES) {
             "business_project_size_limit_reached"
         }
@@ -213,7 +219,7 @@ internal object BusinessClientPackageStore {
     }
 
     private fun validateHtml(content: String) {
-        val forbidden = Regex("(?is)<\\s*(script|iframe|object|embed|form|base|meta\\s+http-equiv)\\b|\\bon[a-z]+\\s*=|javascript\\s*:|https?://")
+        val forbidden = Regex("(?is)<\\s*(script|iframe|object|embed|form|base|meta\\s+http-equiv)\\b|\\bon[a-z]+\\s*=|javascript\\s*:|data\\s*:|file\\s*:|(?:https?:)?//")
         require(!forbidden.containsMatchIn(content)) { "business_html_active_content_rejected" }
     }
 
