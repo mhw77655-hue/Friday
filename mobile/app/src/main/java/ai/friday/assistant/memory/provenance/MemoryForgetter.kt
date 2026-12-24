@@ -6,9 +6,9 @@ import ai.friday.assistant.trace.TurnTraceStore
 
 /**
  * FORGET-PROPAGATION: a sink that can purge its durable content of a forgotten
- * memory. The only wired production implementation is [ai.friday.assistant.memory.ConsolidationDaemon]
- * (the pending consolidation queue), so the forget turn's byte scan also covers
- * the queue artifact family.
+ * memory. Production composition supplies the Android body-memory store and
+ * Friday's persistent individual experience substrate as purgeable carriers;
+ * other hosts may additionally supply pending consolidation queues.
  */
 interface ForgetPurgeable {
     /** Remove every locally-held item whose text carries [needle]. Returns count removed. */
