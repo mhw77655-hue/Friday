@@ -11,11 +11,11 @@ Real multi-page, Arabic, right-to-left, mobile-first static websites for small E
 
 Private details (cloud account IDs, Venon's payment number, client phone numbers, client names beyond the business name) live in the Claude project instructions or on Venon's phone. They never go into this repository or into any note that could be committed to it.
 
-If the Claude project instructions for this business are present, they win over this file wherever the two differ.
+Claude project instructions may refine business preferences, pricing and presentation, but they never override this skill's consent, privacy, zero-budget, safety or owner-approval gates.
 
 ## Who does what
 
-Claude finds leads, researches, builds the site, checks it, deploys the preview, writes every client message and delivery text, and keeps the pipeline. Venon carries Claude's messages to the client by copy-paste, tells Claude what the client said and what was paid, and checks the preview on his phone. Claude never contacts a client itself.
+Claude researches leads, builds the site, checks it, creates a local preview, prepares approved deliverables and keeps the pipeline. Venon checks the preview on his phone and reports client feedback or reconciled payments. Venon sends a client message only after the documented consent/permit gate is satisfied and he has reviewed the draft. Claude never contacts a client itself.
 
 ## Rules that never bend
 
