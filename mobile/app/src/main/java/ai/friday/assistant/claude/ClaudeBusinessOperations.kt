@@ -148,6 +148,48 @@ internal object ClaudeBusinessOperations {
                 JSONObject().put("created", true).put("content_draft_id", id)
                     .put("status", "NEEDS_OWNER_PUBLISH").put("published", false)
             }
+            "claude.business.projects.list" -> {
+                requireOnlyKeys(args, setOf("limit"))
+                BusinessClientPackageStore.listProjects(
+                    context, optionalInt(args, "limit", 10, 1, 20)
+                )
+            }
+            "claude.business.projects.create" -> {
+                requireOnlyKeys(args, setOf("lead_id", "title"))
+                val id = BusinessClientPackageStore.create(
+                    context, requiredLong(args, "lead_id"), requiredString(args, "title", 120)
+                )
+                JSONObject().put("created", true).put("project_id", id)
+                    .put("preview_available", false).put("published", false)
+            }
+            "claude.business.projects.assets.write" -> {
+                requireOnlyKeys(args, setOf("project_id", "path", "mime_type", "content"))
+                BusinessClientPackageStore.writeAsset(
+                    context,
+                    requiredString(args, "project_id", 36),
+                    requiredString(args, "path", 500),
+                    requiredString(args, "mime_type", 64),
+                    requiredString(args, "content", 32 * 1024)
+                )
+            }
+            "claude.business.projects.assets.read" -> {
+                requireOnlyKeys(args, setOf("project_id", "path"))
+                val result = BusinessClientPackageStore.readAsset(
+                    context,
+                    requiredString(args, "project_id", 36),
+                    requiredString(args, "path", 500)
+                )
+                require(result.getString("content").toByteArray(Charsets.UTF_8).size <= 24 * 1024) {
+                    "business_asset_exceeds_mcp_read_limit"
+                }
+                result
+            }
+            "claude.business.projects.export" -> {
+                requireOnlyKeys(args, setOf("project_id"))
+                BusinessClientPackageStore.exportToFile(
+                    context, requiredString(args, "project_id", 36)
+                )
+            }
             else -> throw IllegalArgumentException("claude_business_operation_not_supported")
             }
         } finally {
