@@ -62,6 +62,14 @@ Do not add speculative algorithms merely because they sound advanced:
 
 This candidate adds the b12971 native build/JNI foundation and a dedicated mmap admission contract. The admission uses the full GGUF file size as a conservative upper bound for mapped tensor pages, adds auxiliary memory and context scratch, and retains the 512 MiB native-runtime allowance plus the existing Android reserve. It deliberately does not treat the old worker's convertedWeightBytes (a Q8 copy estimate) as mmap residency or charge a second Q8 conversion arena. An incomplete working-set profile fails closed. This conservative gate may still deny a model load on a phone without sufficient measured headroom. The new JNI runtime is **not yet wired into the production backend**; the old backend remains active until streaming, embeddings, transactional lifecycle and integration tests are complete. A policy method or compiled library that the app does not construct must never be described as fixing model loading.
 
+## Production wiring audit
+
+The current production composition is in `InferenceService.onCreate`: it constructs `NanoAwareAarch64AsmBackend`, which constructs `Aarch64AsmModelBackend` around the selected AArch64 worker. The new `LlamaCppNative` class is not referenced by that production construction path. The b12971 shared library can therefore be present in the APK without serving a production inference request.
+
+The current JNI surface exposes load, complete-string generate and unload. It does not yet expose true token streaming/cancellation or POINT embeddings, and its generation call does not yet preserve the complete typed message/sampler contract of the existing backend. These are blockers to replacing the production backend.
+
+There is also a separate `InAppLlamaModelBackend` / `LocalInferenceEngine` path that calls `System.loadLibrary("friday_llama_jni")`. The repository tree and current CMake target list do not contain a packaged or built `friday_llama_jni` library. Do not select that path as a shortcut or call it working without proving the library is present and the path is constructed by the production composition.
+
 ## Acceptance gates still required
 
 - b12971 native build succeeds for arm64-v8a and x86_64 CI emulator.
