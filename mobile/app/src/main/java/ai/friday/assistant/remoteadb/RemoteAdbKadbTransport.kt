@@ -149,7 +149,12 @@ internal class RemoteAdbKadbTransport(
         height: Int
     ): RemoteAdbUiSnapshot {
         val parser = Xml.newPullParser()
-        parser.setInput(StringReader(xml))
+        try {
+            parser.setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false)
+            parser.setInput(StringReader(xml))
+        } catch (failure: Exception) {
+            throw SecurityException("remote_adb_ui_xml_doctype_or_parser_rejected", failure)
+        }
         val nodes = mutableListOf<RemoteAdbUiNode>()
         val visibleText = linkedSetOf<String>()
         var packageName = "unknown"
@@ -158,8 +163,17 @@ internal class RemoteAdbKadbTransport(
         var passwordFieldPresent = false
         var index = 0
 
-        while (parser.next() != XmlPullParser.END_DOCUMENT) {
-            if (parser.eventType != XmlPullParser.START_TAG || parser.name != "node") continue
+        while (true) {
+            val event = try {
+                parser.next()
+            } catch (failure: Exception) {
+                throw SecurityException("remote_adb_ui_xml_parse_rejected", failure)
+            }
+            if (event == XmlPullParser.END_DOCUMENT) break
+            if (event == XmlPullParser.DOCDECL) {
+                throw SecurityException("remote_adb_ui_doctype_rejected")
+            }
+            if (event != XmlPullParser.START_TAG || parser.name != "node") continue
             val password = parser.getAttributeValue(null, "password") == "true"
             if (password) passwordFieldPresent = true
             if (nodes.size >= MAX_UI_NODES) continue
