@@ -20,6 +20,7 @@ class ClaudeBusinessOperationsInstrumentedTest {
     @Before
     fun setUp() {
         context.deleteDatabase("friday-business-ledger.db")
+        context.filesDir.resolve("business-client-packages").deleteRecursively()
     }
 
     @After
@@ -112,6 +113,62 @@ class ClaudeBusinessOperationsInstrumentedTest {
             context, "claude.business.dashboard", JSONObject()
         )
         assertEquals(1, dashboard.getJSONObject("metrics").getInt("total_leads"))
+    }
+
+    @Test
+    fun clientProjectToolsUseIndependentBusinessReadAndWriteGrants() {
+        val database = BusinessLedgerDatabase(context)
+        val leadId = database.createLead("Website client")
+        database.close()
+
+        val created = ClaudeBusinessOperations.execute(
+            context, "claude.business.projects.create",
+            JSONObject().put("lead_id", leadId).put("title", "Client website")
+        )
+        val projectId = created.getString("project_id")
+        assertTrue(created.getBoolean("created"))
+        assertFalse(created.getBoolean("published"))
+
+        val written = ClaudeBusinessOperations.execute(
+            context, "claude.business.projects.assets.write",
+            JSONObject().put("project_id", projectId).put("path", "index.html")
+                .put("mime_type", "text/html")
+                .put("content", "<!doctype html><html><body><h1>Client</h1></body></html>")
+        )
+        assertTrue(written.getBoolean("written"))
+        assertFalse(written.getBoolean("executed"))
+
+        val read = ClaudeBusinessOperations.execute(
+            context, "claude.business.projects.assets.read",
+            JSONObject().put("project_id", projectId).put("path", "index.html")
+        )
+        assertTrue(read.getString("content").contains("Client"))
+
+        val listed = ClaudeBusinessOperations.execute(
+            context, "claude.business.projects.list", JSONObject().put("limit", 10)
+        )
+        assertEquals(1, listed.getInt("project_count_returned"))
+
+        val exported = ClaudeBusinessOperations.execute(
+            context, "claude.business.projects.export",
+            JSONObject().put("project_id", projectId)
+        )
+        assertTrue(exported.getBoolean("stored_locally"))
+        assertFalse(exported.getBoolean("published"))
+
+        val readOnly = ClaudeCompanionGrantSnapshot(enabled = true, businessRead = true)
+        assertTrue(ClaudeCompanionPolicy.allows(readOnly, "claude.business.projects.list"))
+        assertTrue(ClaudeCompanionPolicy.allows(readOnly, "claude.business.projects.assets.read"))
+        assertFalse(ClaudeCompanionPolicy.allows(readOnly, "claude.business.projects.create"))
+        assertFalse(ClaudeCompanionPolicy.allows(readOnly, "claude.business.projects.assets.write"))
+        assertFalse(ClaudeCompanionPolicy.allows(readOnly, "claude.business.projects.export"))
+
+        val writeOnly = ClaudeCompanionGrantSnapshot(enabled = true, businessWrite = true)
+        assertTrue(ClaudeCompanionPolicy.allows(writeOnly, "claude.business.projects.create"))
+        assertTrue(ClaudeCompanionPolicy.allows(writeOnly, "claude.business.projects.assets.write"))
+        assertTrue(ClaudeCompanionPolicy.allows(writeOnly, "claude.business.projects.export"))
+        assertFalse(ClaudeCompanionPolicy.allows(writeOnly, "claude.business.projects.list"))
+        assertFalse(ClaudeCompanionPolicy.allows(writeOnly, "claude.business.projects.assets.read"))
     }
 
     @Test
