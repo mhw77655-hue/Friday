@@ -422,10 +422,10 @@ class ObjectiveExecutionLedgerStore(context: Context) {
             }
             return value.trim()
         }
-        fun boundedArray(key: String, maximumItems: Int, maximumChars: Int): JSONArray {
+        fun boundedArray(key: String, minimumItems: Int, maximumItems: Int, maximumChars: Int): JSONArray {
             val source = response.optJSONArray(key)
                 ?: throw IllegalArgumentException("supervisor_response_field_invalid")
-            require(source.length() in 1..maximumItems) { "supervisor_response_field_invalid" }
+            require(source.length() in minimumItems..maximumItems) { "supervisor_response_field_invalid" }
             val target = JSONArray()
             for (index in 0 until source.length()) {
                 val value = source.opt(index)
@@ -438,10 +438,10 @@ class ObjectiveExecutionLedgerStore(context: Context) {
         }
         val diagnosis = boundedText("diagnosis", 1_200)
         val recommendedFix = boundedText("recommended_fix", 1_600)
-        val hypotheses = boundedArray("hypotheses", 5, 500)
-        val regressionTests = boundedArray("regression_tests", 8, 400)
+        val hypotheses = boundedArray("hypotheses", 0, 5, 500)
+        val regressionTests = boundedArray("regression_tests", 1, 8, 400)
         val riskNotes = boundedText("risk_notes", 1_000)
-        val evidenceRequests = boundedArray("evidence_requests", 5, 400)
+        val evidenceRequests = boundedArray("evidence_requests", 0, 5, 400)
         val confidenceValue = response.opt("confidence")
         require(confidenceValue is Number && confidenceValue.toDouble() % 1.0 == 0.0 &&
             confidenceValue.toInt() in 0..100) { "supervisor_response_field_invalid" }
