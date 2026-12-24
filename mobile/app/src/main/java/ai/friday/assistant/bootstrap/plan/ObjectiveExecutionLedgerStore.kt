@@ -368,7 +368,9 @@ class ObjectiveExecutionLedgerStore(context: Context) {
         val pending = (0 until tasks.length()).mapNotNull { index ->
             tasks.optJSONObject(index)?.let { task ->
                 val consultation = task.optJSONObject("supervisor_consultation") ?: return@let null
-                if (consultation.optString("state") != "REQUESTED" ||
+                if (task.optString("status") != "QUEUED" ||
+                    task.optString("task_type") != "BOUNDED_DEVELOPMENT_STEP" ||
+                    consultation.optString("state") != "REQUESTED" ||
                     consultation.optLong("expires_at_epoch_ms") <= nowEpochMs
                 ) return@let null
                 task to consultation
@@ -461,6 +463,12 @@ class ObjectiveExecutionLedgerStore(context: Context) {
         val task = (0 until tasks.length()).map { tasks.getJSONObject(it) }
             .firstOrNull { it.optString("task_id") == taskId }
             ?: error("Supervisor task no longer exists.")
+        require(task.optString("status") == "QUEUED" &&
+            task.optString("task_type") == "BOUNDED_DEVELOPMENT_STEP" &&
+            task.optString("risk") == "LOW" && task.optBoolean("reversible", false) &&
+            !task.optBoolean("requires_owner_approval", true)) {
+            "supervisor_task_not_eligible"
+        }
         val consultation = task.optJSONObject("supervisor_consultation")
             ?: throw IllegalStateException("Supervisor consultation is not attached to this task.")
         require(consultation.optString("request_id") == requestId &&
@@ -540,7 +548,9 @@ class ObjectiveExecutionLedgerStore(context: Context) {
 
     private fun isAwaitingSupervisor(task: JSONObject, nowEpochMs: Long): Boolean {
         val consultation = task.optJSONObject("supervisor_consultation") ?: return false
-        return consultation.optString("state") == "REQUESTED" &&
+        return task.optString("status") == "QUEUED" &&
+            task.optString("task_type") == "BOUNDED_DEVELOPMENT_STEP" &&
+            consultation.optString("state") == "REQUESTED" &&
             consultation.optLong("expires_at_epoch_ms") > nowEpochMs
     }
 
