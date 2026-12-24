@@ -281,7 +281,7 @@ test("Claude endpoint emits an actor-bound v5 command identity without changing 
   assert.notEqual(command.command_id, chatgptCommand.command_id);
   assert.equal(command.manifest_hash, CLAUDE_MCP_MANIFEST_HASH);
   assert.equal(command.identity_sha256, createHash("sha256").update(identityPayload).digest("hex"));
-  assert.equal(CLAUDE_MCP_MANIFEST_HASH, "96de78213a1a9e2c108a617973010917f85aa5c56ea80c199dec9cdadf8da88f");
+  assert.equal(CLAUDE_MCP_MANIFEST_HASH, "4c7bd8de653abb1f0cd41cb6c0cb8b154b69caed4330db926fc79da43c06cce0");
   assert.ok(CLAUDE_MCP_OPERATIONS.has("claude.friday.ui.act"));
   assert.ok(CLAUDE_MCP_OPERATIONS.has("claude.github.candidate.create"));
   assert.ok(CLAUDE_MCP_READ_ONLY_OPERATIONS.has("claude.github.read_file"));
@@ -293,6 +293,116 @@ test("Claude endpoint emits an actor-bound v5 command identity without changing 
     "claude.github.read_file", { path: "CLAUDE.md" }, "claude-github-read-0003", revision,
     1_800_000_000_000, "OTHER"
   ), /actor_invalid/);
+});
+
+test("Claude can request a merge but the phone must collect the owner approval", () => {
+  const request = buildEngineeringCommand(
+    "claude.github.pulls.merge.request", { number: 237, repository: "owner/sites" },
+    "claude-github-merge-request-01", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  assert.equal(request.arguments.number, 237);
+  assert.equal(request.arguments.repository, "owner/sites");
+});
+
+test("Claude cleanup tools accept only Claude-owned branch namespaces and PR numbers", () => {
+  const branchDelete = buildEngineeringCommand(
+    "claude.github.branches.delete", { branch: "friday/candidate/task-0001" },
+    "claude-github-branch-delete-01", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  const prClose = buildEngineeringCommand(
+    "claude.github.pulls.close", { number: 237 },
+    "claude-github-pr-close-01", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  assert.equal(branchDelete.arguments.branch, "friday/candidate/task-0001");
+  assert.equal(prClose.arguments.number, 237);
+  assert.throws(() => buildEngineeringCommand(
+    "claude.github.branches.delete", { branch: "main" },
+    "claude-github-branch-delete-main-01", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
+});
+
+test("Claude can copy approved repository files and save public HTTPS URLs by reference", () => {
+  const copy = buildEngineeringCommand(
+    "claude.github.candidate.copy_file",
+    { source_repository: "owner/source", source_ref: "main", source_path: "assets/logo.png",
+      path: "sites/demo/logo.png", task_id: "copy-task-01", title: "Copy logo",
+      body: "Copy from approved source.", repository: "owner/sites" },
+    "claude-github-copy-file-01", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  const save = buildEngineeringCommand(
+    "claude.github.candidate.save_url",
+    { url: "https://cdn.example.com/logo.png", path: "sites/demo/logo.png",
+      task_id: "url-task-01", title: "Save logo", body: "Fetch directly on phone." },
+    "claude-github-save-url-01", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  assert.equal(copy.arguments.source_repository, "owner/source");
+  assert.equal(copy.arguments.path, "sites/demo/logo.png");
+  assert.equal(save.arguments.url, "https://cdn.example.com/logo.png");
+  assert.throws(() => buildEngineeringCommand(
+    "claude.github.candidate.save_url",
+    { url: "https://cdn.example.com/logo.png?token=secret", path: "sites/demo/logo.png",
+      task_id: "url-task-02", title: "Save logo", body: "Unsafe signed URL." },
+    "claude-github-save-url-02", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "claude.github.candidate.copy_file",
+    { source_repository: "owner/source", source_ref: "main", source_path: ".env",
+      path: "sites/demo/.env", task_id: "copy-task-02", title: "Copy secret",
+      body: "Must reject secret paths." },
+    "claude-github-copy-file-02", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
+});
+
+test("Claude GitHub write operations allow safe branches issues PRs and candidate builds", () => {
+  const branch = buildEngineeringCommand(
+    "claude.github.branches.create", { branch: "claude/site-redesign", base_ref: "main" },
+    "claude-github-branch-create-01", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  const issue = buildEngineeringCommand(
+    "claude.github.issues.create", { title: "Website audit", body: "Find and fix missing metadata." },
+    "claude-github-issue-create-01", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  const issueComment = buildEngineeringCommand(
+    "claude.github.issues.comment", { number: 42, body: "Audit completed." },
+    "claude-github-issue-comment-01", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  const pr = buildEngineeringCommand(
+    "claude.github.pulls.create",
+    { title: "Site update", body: "Review this candidate.", head: "claude/site-redesign", base: "main" },
+    "claude-github-pr-create-01", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  const dispatch = buildEngineeringCommand(
+    "claude.github.actions.dispatch_build", { ref: "claude/site-redesign" },
+    "claude-github-build-dispatch-01", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  const rerun = buildEngineeringCommand(
+    "claude.github.actions.rerun", { run_id: 123456789 },
+    "claude-github-rerun-01", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  assert.equal(branch.arguments.branch, "claude/site-redesign");
+  assert.equal(issue.arguments.title, "Website audit");
+  assert.equal(issueComment.arguments.number, 42);
+  assert.equal(pr.arguments.head, "claude/site-redesign");
+  assert.equal(dispatch.arguments.ref, "claude/site-redesign");
+  assert.equal(rerun.arguments.run_id, 123456789);
+  assert.throws(() => buildEngineeringCommand(
+    "claude.github.branches.create", { branch: "main", base_ref: "main" },
+    "claude-github-branch-main-01", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
+});
+
+test("Claude can launch only syntactically valid package targets through the phone-side approval gate", () => {
+  const launch = buildEngineeringCommand(
+    "claude.friday.ui.act",
+    { action: "launch_app", expected_package: "com.android.chrome" },
+    "claude-ui-launch-chrome-01", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  assert.equal(launch.arguments.expected_package, "com.android.chrome");
+  assert.throws(() => buildEngineeringCommand(
+    "claude.friday.ui.act",
+    { action: "launch_app", expected_package: "../chrome" },
+    "claude-ui-launch-invalid-01", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
 });
 
 test("Claude Friday wrappers retain the existing typed operation argument validation", () => {
@@ -350,6 +460,42 @@ test("Claude GitHub reads reject traversal and candidate writes remain bounded t
     "claude-github-write-0002", revision, 1_800_000_000_000, "CLAUDE"
   );
   assert.equal(workflowCandidate.actor, "CLAUDE");
+  const rootCandidate = buildEngineeringCommand(
+    "claude.github.candidate.create",
+    {
+      task_id: "claude-task-root-01", title: "Update root README", body: "Review this.",
+      changes: { "README.md": "updated root documentation" }
+    },
+    "claude-github-write-root-01", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  assert.equal(rootCandidate.arguments.changes["README.md"], "updated root documentation");
+  assert.throws(() => buildEngineeringCommand(
+    "claude.github.candidate.create",
+    {
+      task_id: "claude-task-secret-01", title: "No secrets", body: "Review this.",
+      changes: { ".env.production": "PRIVATE_KEY=" }
+    },
+    "claude-github-write-secret-01", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
+  const shareList = buildEngineeringCommand(
+    "claude.github.share.list", { limit: 20, repository: "owner/sites" },
+    "claude-github-share-list-01", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  const shareCommit = buildEngineeringCommand(
+    "claude.github.share.commit",
+    { inbox_id: 7, path: "sites/demo/logo.png", task_id: "share-task-01",
+      title: "Add owner-shared logo", body: "Owner shared this file.", repository: "owner/sites" },
+    "claude-github-share-commit-01", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  assert.equal(shareList.arguments.limit, 20);
+  assert.equal(shareCommit.arguments.inbox_id, 7);
+  assert.equal(shareCommit.arguments.path, "sites/demo/logo.png");
+  assert.throws(() => buildEngineeringCommand(
+    "claude.github.share.commit",
+    { inbox_id: 7, path: "../logo.png", task_id: "share-task-01",
+      title: "Add logo", body: "Owner shared this file." },
+    "claude-github-share-commit-02", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
   assert.throws(() => buildEngineeringCommand(
     "claude.github.candidate.create",
     {
@@ -358,4 +504,39 @@ test("Claude GitHub reads reject traversal and candidate writes remain bounded t
     },
     "claude-github-write-0003", revision, 1_800_000_000_000, "CLAUDE"
   ), /too_large|arguments_invalid/);
+});
+
+test("Claude can operate the local business ledger only through bounded, typed operations", () => {
+  const snapshot = buildEngineeringCommand(
+    "claude.business.snapshot", {}, "claude-business-snapshot-01",
+    revision, 1_800_000_000_000, "CLAUDE"
+  );
+  const lead = buildEngineeringCommand(
+    "claude.business.lead.create",
+    { name: "Example workshop", phone: "+201001234567", notes: "Website prospect" },
+    "claude-business-lead-create-01", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  const draft = buildEngineeringCommand(
+    "claude.business.message.create_draft",
+    { channel: "WHATSAPP", recipient: "+201001234567", body: "A reviewed draft only." },
+    "claude-business-draft-create-01", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  assert.equal(snapshot.manifest_hash, CLAUDE_MCP_MANIFEST_HASH);
+  assert.equal(lead.arguments.name, "Example workshop");
+  assert.equal(draft.arguments.body, "A reviewed draft only.");
+  assert.ok(CLAUDE_MCP_READ_ONLY_OPERATIONS.has("claude.business.snapshot"));
+  assert.ok(!CLAUDE_MCP_READ_ONLY_OPERATIONS.has("claude.business.lead.create"));
+  assert.ok(!CLAUDE_MCP_OPERATIONS.has("claude.business.payment.confirm"));
+  assert.throws(() => buildEngineeringCommand(
+    "claude.business.lead.create", { name: "x", admin: true },
+    "claude-business-invalid-01", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "claude.business.followup.schedule", { lead_id: -1, due_at_epoch_ms: 1 },
+    "claude-business-invalid-02", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "claude.business.site.create", { lead_id: 1, title: "x", url: "javascript:alert(1)" },
+    "claude-business-invalid-03", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
 });

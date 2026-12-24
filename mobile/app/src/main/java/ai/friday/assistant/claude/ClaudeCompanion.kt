@@ -1,6 +1,8 @@
 package ai.friday.assistant.claude
 
 import android.content.Context
+import ai.friday.assistant.business.BusinessSiteArtifactStore
+import ai.friday.assistant.github.reporting.GitHubDevelopmentRepositoryClient
 import android.net.Uri
 import android.util.AtomicFile
 import androidx.documentfile.provider.DocumentFile
@@ -30,6 +32,10 @@ internal class ClaudeCompanionStore(context: Context) {
     fun setObsidianWriteEnabled(value: Boolean) { check(prefs.edit().putBoolean("obsidian_write", value).commit()) }
     fun isSkillImportEnabled() = prefs.getBoolean("skill_import", false)
     fun setSkillImportEnabled(value: Boolean) { check(prefs.edit().putBoolean("skill_import", value).commit()) }
+    fun isBusinessReadEnabled() = prefs.getBoolean("business_read", false)
+    fun setBusinessReadEnabled(value: Boolean) { check(prefs.edit().putBoolean("business_read", value).commit()) }
+    fun isBusinessWriteEnabled() = prefs.getBoolean("business_write", false)
+    fun setBusinessWriteEnabled(value: Boolean) { check(prefs.edit().putBoolean("business_write", value).commit()) }
 
     fun isGitHubReadEnabled() = prefs.getBoolean("github_read", false)
     fun setGitHubReadEnabled(value: Boolean) { check(prefs.edit().putBoolean("github_read", value).commit()) }
@@ -37,6 +43,85 @@ internal class ClaudeCompanionStore(context: Context) {
     fun setGitHubWriteEnabled(value: Boolean) { check(prefs.edit().putBoolean("github_write", value).commit()) }
     fun isGitHubWorkflowWriteEnabled() = prefs.getBoolean("github_workflow_write", false)
     fun setGitHubWorkflowWriteEnabled(value: Boolean) { check(prefs.edit().putBoolean("github_workflow_write", value).commit()) }
+    fun approvedGitHubRepositories(): Set<String> =
+        (prefs.getStringSet("github_approved_repositories", emptySet()) ?: emptySet()) + GitHubDevelopmentRepositoryClient.REPOSITORY
+    fun approveGitHubRepository(repository: String) {
+        require(repository.matches(Regex("[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}"))) {
+            "github_repository_name_invalid"
+        }
+        val approved = approvedGitHubRepositories().toMutableSet().apply { add(repository) }
+        check(prefs.edit().putStringSet("github_approved_repositories", approved).commit())
+    }
+    fun revokeGitHubRepository(repository: String) {
+        require(repository != GitHubDevelopmentRepositoryClient.REPOSITORY) { "github_primary_repository_cannot_be_revoked" }
+        val approved = approvedGitHubRepositories().toMutableSet().apply { remove(repository) }
+        check(prefs.edit().putStringSet("github_approved_repositories", approved).commit())
+    }
+    fun isGitHubRepositoryApproved(repository: String): Boolean =
+        repository in approvedGitHubRepositories()
+    fun recordClaudeCreatedBranch(branch: String) {
+        require(branch.startsWith("claude/") || branch.startsWith("friday/candidate/"))
+        val branches = prefs.getStringSet("github_claude_created_branches", emptySet())?.toMutableSet() ?: mutableSetOf()
+        branches += branch
+        check(prefs.edit().putStringSet("github_claude_created_branches", branches).commit()) {
+            "github_candidate_provenance_persist_failed"
+        }
+    }
+    fun recordClaudeCreatedPullRequest(pullRequestNumber: Int) {
+        require(pullRequestNumber > 0)
+        val pulls = prefs.getStringSet("github_claude_created_pulls", emptySet())?.toMutableSet() ?: mutableSetOf()
+        pulls += pullRequestNumber.toString()
+        check(prefs.edit().putStringSet("github_claude_created_pulls", pulls).commit()) {
+            "github_candidate_provenance_persist_failed"
+        }
+    }
+    fun recordClaudeCreatedCandidate(branch: String, pullRequestNumber: Int) {
+        require(pullRequestNumber > 0)
+        // The candidate branch is definitely created by this operation. The PR
+        // may have pre-existed, so do not claim PR ownership without creation evidence.
+        recordClaudeCreatedBranch(branch)
+    }
+    fun isClaudeCreatedBranch(branch: String): Boolean =
+        branch in (prefs.getStringSet("github_claude_created_branches", emptySet()) ?: emptySet())
+    fun isClaudeCreatedPullRequest(number: Int): Boolean =
+        number > 0 && number.toString() in
+            (prefs.getStringSet("github_claude_created_pulls", emptySet()) ?: emptySet())
+    fun forgetClaudeCreatedBranch(branch: String) {
+        val branches = prefs.getStringSet("github_claude_created_branches", emptySet())?.toMutableSet() ?: mutableSetOf()
+        branches.remove(branch)
+        check(prefs.edit().putStringSet("github_claude_created_branches", branches).commit())
+    }
+    fun forgetClaudeCreatedPullRequest(number: Int) {
+        val pulls = prefs.getStringSet("github_claude_created_pulls", emptySet())?.toMutableSet() ?: mutableSetOf()
+        pulls.remove(number.toString())
+        check(prefs.edit().putStringSet("github_claude_created_pulls", pulls).commit())
+    }
+    fun pendingGitHubMerges(): List<PendingGitHubMerge> =
+        (prefs.getStringSet("github_pending_merges", emptySet()) ?: emptySet())
+            .mapNotNull { raw -> runCatching { PendingGitHubMerge.fromJson(JSONObject(raw)) }.getOrNull() }
+            .sortedBy { it.requestedAt }
+    fun addPendingGitHubMerge(
+        repository: String, number: Int, title: String, baseBranch: String, headSha: String
+    ) {
+        require(isGitHubRepositoryApproved(repository) && number > 0 &&
+            headSha.matches(Regex("^[0-9a-f]{40}$")) && baseBranch.isNotBlank())
+        val updated = pendingGitHubMerges().filterNot {
+            it.repository == repository && it.number == number
+        }.toMutableList()
+        updated += PendingGitHubMerge(repository, number, title.take(180), baseBranch, headSha, System.currentTimeMillis())
+        val serialized = updated.map { it.toJson().toString() }.toSet()
+        check(prefs.edit().putStringSet("github_pending_merges", serialized).commit()) {
+            "github_merge_approval_queue_persist_failed"
+        }
+    }
+    fun removePendingGitHubMerge(repository: String, number: Int) {
+        val serialized = pendingGitHubMerges().filterNot {
+            it.repository == repository && it.number == number
+        }.map { it.toJson().toString() }.toSet()
+        check(prefs.edit().putStringSet("github_pending_merges", serialized).commit()) {
+            "github_merge_approval_queue_persist_failed"
+        }
+    }
     fun isFridayMemoryReadEnabled() = prefs.getBoolean("friday_memory_read", false)
     fun setFridayMemoryReadEnabled(value: Boolean) { check(prefs.edit().putBoolean("friday_memory_read", value).commit()) }
     fun isFridayMemoryWriteEnabled() = prefs.getBoolean("friday_memory_write", false)
@@ -57,6 +142,8 @@ internal class ClaudeCompanionStore(context: Context) {
                 obsidianRead = isObsidianReadEnabled(),
                 obsidianWrite = isObsidianWriteEnabled(),
                 skillImport = isSkillImportEnabled(),
+                businessRead = isBusinessReadEnabled(),
+                businessWrite = isBusinessWriteEnabled(),
                 githubRead = isGitHubReadEnabled(),
                 githubWrite = isGitHubWriteEnabled(),
                 githubWorkflowWrite = isGitHubWorkflowWriteEnabled(),
@@ -76,11 +163,37 @@ internal class ClaudeCompanionStore(context: Context) {
     fun clearVaultTreeUri() { check(prefs.edit().remove("vault_tree_uri").commit()) }
 }
 
+internal data class PendingGitHubMerge(
+    val repository: String,
+    val number: Int,
+    val title: String,
+    val baseBranch: String,
+    val headSha: String,
+    val requestedAt: Long
+) {
+    fun toJson() = JSONObject().put("repository", repository).put("number", number)
+        .put("title", title).put("base_branch", baseBranch).put("head_sha", headSha)
+        .put("requested_at", requestedAt)
+
+    companion object {
+        fun fromJson(value: JSONObject) = PendingGitHubMerge(
+            repository = value.getString("repository"),
+            number = value.getInt("number"),
+            title = value.optString("title"),
+            baseBranch = value.getString("base_branch"),
+            headSha = value.getString("head_sha"),
+            requestedAt = value.optLong("requested_at")
+        )
+    }
+}
+
 internal data class ClaudeCompanionGrantSnapshot(
     val enabled: Boolean = false,
     val obsidianRead: Boolean = false,
     val obsidianWrite: Boolean = false,
     val skillImport: Boolean = false,
+    val businessRead: Boolean = false,
+    val businessWrite: Boolean = false,
     val githubRead: Boolean = false,
     val githubWrite: Boolean = false,
     val githubWorkflowWrite: Boolean = false,
@@ -106,11 +219,27 @@ internal object ClaudeCompanionPolicy {
             "claude.skills.import", "claude.skills.bundle.import" -> grants.skillImport
             "claude.skills.bundle.list_files", "claude.skills.bundle.read_file",
             "claude.skills.bundle.export" -> true
+            "claude.business.snapshot",
+            "claude.business.site_file.list", "claude.business.site_file.read",
+            "claude.business.site.preview", "claude.business.site.export" -> grants.businessRead
+            "claude.business.lead.create", "claude.business.site.create",
+            "claude.business.message.create_draft", "claude.business.followup.schedule",
+            "claude.business.payment.record_pending", "claude.business.site_content.create_draft",
+            "claude.business.site_file.write", "claude.business.site_file.attach_inbox_media",
+            "claude.business.site_file.delete" -> grants.businessWrite
             "claude.github.status", "claude.github.tree", "claude.github.read_file",
             "claude.github.read_commit", "claude.github.inventory",
             "claude.github.issues.list", "claude.github.issues.read",
             "claude.github.pulls.list", "claude.github.pulls.read", "claude.github.actions.runs",
             "claude.github.actions.jobs", "claude.github.actions.logs" -> grants.githubRead
+            "claude.github.share.list" -> grants.githubRead && grants.businessRead
+            "claude.github.share.commit" -> grants.githubRead && grants.githubWrite && grants.businessRead
+            "claude.github.branches.create", "claude.github.branches.delete", "claude.github.issues.create",
+            "claude.github.issues.comment", "claude.github.pulls.create",
+            "claude.github.pulls.comment", "claude.github.pulls.close",
+            "claude.github.pulls.merge.request", "claude.github.actions.rerun",
+            "claude.github.actions.dispatch_build", "claude.github.candidate.copy_file",
+            "claude.github.candidate.save_url" -> grants.githubRead && grants.githubWrite
             "claude.github.candidate.create" -> {
                 val requiresWorkflowGrant = args.has("patch_base64") ||
                     args.optBoolean("allow_workflow_changes", false)
@@ -710,10 +839,277 @@ internal object ClaudeCompanionOperations {
                         optionalInt(args, "cursor", 0, 0, 64)
                     )
                 }
+                "claude.business.snapshot" -> {
+                    requireBusinessRead(context)
+                    requireOnlyKeys(args, emptySet())
+                    businessSnapshot(context)
+                }
+                "claude.business.lead.create" -> {
+                    requireBusinessWrite(context)
+                    requireOnlyKeys(args, setOf("name", "phone", "email", "notes"))
+                    val db = ai.friday.assistant.business.BusinessLedgerDatabase(context)
+                    try {
+                        val id = db.createLead(
+                            requiredString(args, "name", 160),
+                            optionalString(args, "phone", 64) ?: "",
+                            optionalString(args, "email", 254) ?: "",
+                            optionalString(args, "notes", 8_000) ?: ""
+                        )
+                        JSONObject().put("created", true).put("lead_id", id).put("stage", "LEAD")
+                    } finally { db.close() }
+                }
+                "claude.business.site.create" -> {
+                    requireBusinessWrite(context)
+                    requireOnlyKeys(args, setOf("lead_id", "title", "url", "platform"))
+                    val db = ai.friday.assistant.business.BusinessLedgerDatabase(context)
+                    try {
+                        val id = db.createSite(
+                            requiredLong(args, "lead_id"),
+                            requiredString(args, "title", 120),
+                            requiredString(args, "url", 2_048),
+                            optionalString(args, "platform", 20) ?: "CUSTOM"
+                        )
+                        JSONObject().put("created", true).put("site_id", id)
+                    } finally { db.close() }
+                }
+                "claude.business.message.create_draft" -> {
+                    requireBusinessWrite(context)
+                    requireOnlyKeys(args, setOf("lead_id", "channel", "recipient", "body"))
+                    val leadId = optionalLong(args, "lead_id")
+                    val db = ai.friday.assistant.business.BusinessLedgerDatabase(context)
+                    try {
+                        val id = db.createMessageDraft(
+                            leadId,
+                            requiredString(args, "channel", 24).uppercase(),
+                            requiredString(args, "recipient", 254),
+                            requiredString(args, "body", 16_384)
+                        )
+                        JSONObject().put("created", true).put("draft_id", id).put("status", "DRAFT")
+                    } finally { db.close() }
+                }
+                "claude.business.followup.schedule" -> {
+                    requireBusinessWrite(context)
+                    requireOnlyKeys(args, setOf("lead_id", "due_at_epoch_ms", "note"))
+                    val db = ai.friday.assistant.business.BusinessLedgerDatabase(context)
+                    try {
+                        val id = db.scheduleFollowUp(
+                            requiredLong(args, "lead_id"),
+                            requiredLong(args, "due_at_epoch_ms"),
+                            optionalString(args, "note", 1_000) ?: ""
+                        )
+                        ai.friday.assistant.business.BusinessFollowUpScheduler.schedule(context)
+                        JSONObject().put("created", true).put("followup_id", id).put("status", "OPEN")
+                    } finally { db.close() }
+                }
+                "claude.business.payment.record_pending" -> {
+                    requireBusinessWrite(context)
+                    requireOnlyKeys(args, setOf("lead_id", "amount_minor", "currency", "provider", "reference", "source_inbox_id", "notes"))
+                    val db = ai.friday.assistant.business.BusinessLedgerDatabase(context)
+                    try {
+                        val id = db.createPayment(
+                            optionalLong(args, "lead_id"),
+                            requiredLong(args, "amount_minor"),
+                            optionalString(args, "currency", 3)?.uppercase() ?: "EGP",
+                            optionalString(args, "provider", 100) ?: "",
+                            optionalString(args, "reference", 160) ?: "",
+                            optionalLong(args, "source_inbox_id"),
+                            optionalString(args, "notes", 2_000) ?: ""
+                        )
+                        JSONObject().put("created", true).put("payment_id", id).put("status", "PENDING")
+                    } finally { db.close() }
+                }
+                "claude.business.site_content.create_draft" -> {
+                    requireBusinessWrite(context)
+                    requireOnlyKeys(args, setOf("site_id", "inbox_item_id", "caption"))
+                    val db = ai.friday.assistant.business.BusinessLedgerDatabase(context)
+                    try {
+                        val id = db.createSiteContentDraft(
+                            requiredLong(args, "site_id"),
+                            requiredLong(args, "inbox_item_id"),
+                            optionalString(args, "caption", 2_000) ?: ""
+                        )
+                        JSONObject().put("created", true).put("draft_id", id).put("status", "NEEDS_OWNER_PUBLISH")
+                    } finally { db.close() }
+                }
+                "claude.business.site_file.write" -> {
+                    requireBusinessWrite(context)
+                    requireOnlyKeys(args, setOf("site_id", "path", "mime_type", "content"))
+                    val content = requiredString(args, "content", 16 * 1024)
+                    require(content.toByteArray(Charsets.UTF_8).size <= 24 * 1024) {
+                        "business_site_mcp_text_payload_too_large"
+                    }
+                    val store = BusinessSiteArtifactStore(context)
+                    try {
+                        val artifact = store.writeTextFile(
+                            requiredLong(args, "site_id"),
+                            requiredString(args, "path", 180),
+                            requiredString(args, "mime_type", 64),
+                            content
+                        )
+                        JSONObject().put("written", true).put("path", artifact.relativePath)
+                            .put("mime_type", artifact.mimeType).put("bytes", artifact.bytes)
+                            .put("sha256", artifact.sha256)
+                    } finally { store.close() }
+                }
+                "claude.business.site_file.list" -> {
+                    requireBusinessRead(context)
+                    requireOnlyKeys(args, setOf("site_id"))
+                    val store = BusinessSiteArtifactStore(context)
+                    try {
+                        val files = store.listFiles(requiredLong(args, "site_id"))
+                        JSONObject().put("site_id", requiredLong(args, "site_id"))
+                            .put("count", files.size)
+                            .put("files", JSONArray().apply {
+                                files.forEach { artifact ->
+                                    put(JSONObject().put("path", artifact.relativePath)
+                                        .put("mime_type", artifact.mimeType).put("bytes", artifact.bytes)
+                                        .put("sha256", artifact.sha256).put("updated_at_epoch_ms", artifact.updatedAt))
+                                }
+                            })
+                    } finally { store.close() }
+                }
+                "claude.business.site_file.read" -> {
+                    requireBusinessRead(context)
+                    requireOnlyKeys(args, setOf("site_id", "path"))
+                    val siteId = requiredLong(args, "site_id")
+                    val path = requiredString(args, "path", 180)
+                    val store = BusinessSiteArtifactStore(context)
+                    try {
+                        val content = store.readTextFile(siteId, path)
+                        require(content.toByteArray(Charsets.UTF_8).size <= 24 * 1024) {
+                            "business_site_mcp_text_response_too_large"
+                        }
+                        val artifact = store.listFiles(siteId).firstOrNull { it.relativePath == path }
+                            ?: throw IllegalArgumentException("business_site_artifact_not_found")
+                        JSONObject().put("site_id", siteId).put("path", path)
+                            .put("mime_type", artifact.mimeType).put("sha256", artifact.sha256)
+                            .put("content", content)
+                    } finally { store.close() }
+                }
+                "claude.business.site_file.attach_inbox_media" -> {
+                    requireBusinessWrite(context)
+                    requireOnlyKeys(args, setOf("site_id", "inbox_item_id", "path"))
+                    val store = BusinessSiteArtifactStore(context)
+                    try {
+                        val artifact = store.copyInboxMedia(
+                            requiredLong(args, "site_id"),
+                            requiredLong(args, "inbox_item_id"),
+                            requiredString(args, "path", 180)
+                        )
+                        JSONObject().put("attached", true).put("path", artifact.relativePath)
+                            .put("mime_type", artifact.mimeType).put("bytes", artifact.bytes)
+                            .put("sha256", artifact.sha256)
+                    } finally { store.close() }
+                }
+                "claude.business.site_file.delete" -> {
+                    requireBusinessWrite(context)
+                    requireOnlyKeys(args, setOf("site_id", "path"))
+                    val store = BusinessSiteArtifactStore(context)
+                    try {
+                        JSONObject().put("deleted", store.deleteFile(
+                            requiredLong(args, "site_id"),
+                            requiredString(args, "path", 180)
+                        ))
+                    } finally { store.close() }
+                }
+                "claude.business.site.preview" -> {
+                    requireBusinessRead(context)
+                    requireOnlyKeys(args, setOf("site_id"))
+                    val siteId = requiredLong(args, "site_id")
+                    val store = BusinessSiteArtifactStore(context)
+                    try {
+                        val files = store.listFiles(siteId)
+                        val index = files.firstOrNull { it.relativePath == "index.html" }
+                        JSONObject().put("site_id", siteId).put("preview_ready", store.hasPreview(siteId))
+                            .put("file_count", files.size).put("total_bytes", files.sumOf { it.bytes })
+                            .put("index_html_sha256", index?.sha256 ?: JSONObject.NULL)
+                            .put("preview_location", "Friday Business Workspace > Sites > Preview draft")
+                    } finally { store.close() }
+                }
+                "claude.business.site.export" -> {
+                    requireBusinessRead(context)
+                    requireOnlyKeys(args, setOf("site_id"))
+                    val store = BusinessSiteArtifactStore(context)
+                    try {
+                        val export = store.exportZip(requiredLong(args, "site_id"))
+                        JSONObject().put("export_ready", true).put("file_name", export.fileName)
+                            .put("bytes", export.bytes).put("sha256", export.sha256)
+                            .put("owner_action", "Use Friday Business Workspace > Sites > Export ZIP to save/share the package.")
+                    } finally { store.close() }
+                }
                 else -> throw IllegalArgumentException("claude_operation_not_supported")
             }
         }
 
+    private fun requireBusinessRead(context: Context) {
+        val store = ClaudeCompanionStore(context)
+        require(store.isEnabled()) { "claude_companion_disabled" }
+        require(store.isBusinessReadEnabled()) { "business_read_consent_required" }
+    }
+    private fun requireBusinessWrite(context: Context) {
+        val store = ClaudeCompanionStore(context)
+        require(store.isEnabled()) { "claude_companion_disabled" }
+        require(store.isBusinessWriteEnabled()) { "business_write_consent_required" }
+    }
+    private fun businessSnapshot(context: Context): JSONObject {
+        val db = ai.friday.assistant.business.BusinessLedgerDatabase(context)
+        try {
+            val leads = JSONArray().apply { db.listLeads().take(10).forEach { lead ->
+                put(JSONObject().put("id", lead.id).put("name", lead.name).put("phone", lead.phone)
+                    .put("email", lead.email).put("stage", lead.stage).put("notes", lead.notes.take(300))
+                    .put("next_follow_up_at", lead.nextFollowUpAt ?: JSONObject.NULL))
+            } }
+            val sites = JSONArray().apply { db.listSites().take(10).forEach { site ->
+                put(JSONObject().put("id", site.id).put("lead_id", site.leadId).put("title", site.title)
+                    .put("url", site.url.take(512)).put("platform", site.platform).put("status", site.status))
+            } }
+            val inbox = JSONArray().apply { db.listInbox(5).forEach { item ->
+                put(JSONObject().put("id", item.id).put("kind", item.kind).put("body", item.body.take(512))
+                    .put("mime_type", item.mimeType ?: JSONObject.NULL).put("source_package", item.sourcePackage ?: JSONObject.NULL)
+                    .put("sha256", item.sha256 ?: JSONObject.NULL).put("possible_payment", item.possiblePayment)
+                    .put("status", item.status).put("lead_id", item.leadId ?: JSONObject.NULL))
+            } }
+            val drafts = JSONArray().apply { db.listMessageDrafts(5).forEach { draft ->
+                put(JSONObject().put("id", draft.id).put("lead_id", draft.leadId ?: JSONObject.NULL)
+                    .put("channel", draft.channel).put("recipient", draft.recipient).put("body", draft.body.take(512))
+                    .put("status", draft.status))
+            } }
+            val payments = JSONArray().apply { db.listPayments(10).forEach { payment ->
+                put(JSONObject().put("id", payment.id).put("lead_id", payment.leadId ?: JSONObject.NULL)
+                    .put("amount_minor", payment.amountMinor).put("currency", payment.currency)
+                    .put("provider", payment.provider).put("reference", payment.reference)
+                    .put("status", payment.status).put("notes", payment.notes.take(300)))
+            } }
+            val followups = JSONArray().apply { db.listFollowUps(10).forEach { follow ->
+                put(JSONObject().put("id", follow.id).put("lead_id", follow.leadId).put("lead_name", follow.leadName)
+                    .put("due_at_epoch_ms", follow.dueAt).put("note", follow.note.take(300)).put("status", follow.status))
+            } }
+            val contentDrafts = JSONArray().apply { db.listSiteContentDrafts().take(10).forEach { draft ->
+                put(JSONObject().put("id", draft.id).put("site_id", draft.siteId).put("inbox_item_id", draft.inboxItemId)
+                    .put("caption", draft.caption.take(300)).put("status", draft.status))
+            } }
+            return JSONObject().put("schema", "friday-business-snapshot-v1")
+                .put("leads", leads).put("sites", sites).put("inbox", inbox)
+                .put("message_drafts", drafts).put("payments", payments)
+                .put("followups", followups).put("site_content_drafts", contentDrafts)
+                .put("external_sending", "owner_only").put("payment_confirmation", "owner_only")
+                .put("site_publishing", "owner_only")
+                .put("snapshot_limits", JSONObject().put("leads", 10).put("sites", 10).put("inbox", 5)
+                    .put("message_drafts", 5).put("payments", 10).put("followups", 10).put("site_content_drafts", 10)
+                    .put("site_url_chars", 512).put("notes_chars", 300).put("inbox_body_chars", 512).put("draft_body_chars", 512))
+        } finally { db.close() }
+    }
+    private fun requiredLong(args: JSONObject, key: String): Long {
+        val value = args.opt(key)
+        require(value is Number && value.toLong() > 0L && value.toDouble() == value.toLong().toDouble()) {
+            "command_argument_invalid"
+        }
+        return value.toLong()
+    }
+    private fun optionalLong(args: JSONObject, key: String): Long? {
+        if (!args.has(key) || args.isNull(key)) return null
+        return requiredLong(args, key)
+    }
     private fun requireEnabled(context: Context) {
         require(ClaudeCompanionStore(context).isEnabled()) { "claude_companion_disabled" }
     }

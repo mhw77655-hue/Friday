@@ -1,6 +1,9 @@
 package ai.friday.assistant.ui.screens
 
+import android.content.Context
 import ai.friday.assistant.business.BusinessFollowUpScheduler
+import ai.friday.assistant.business.BusinessSiteArtifactStore
+import ai.friday.assistant.business.BusinessSitePreviewActivity
 import ai.friday.assistant.business.BusinessLedgerDatabase
 import ai.friday.assistant.business.BusinessLead
 import ai.friday.assistant.business.BusinessNotificationCaptureStore
@@ -9,10 +12,13 @@ import ai.friday.assistant.business.BusinessMessageDraft
 import ai.friday.assistant.business.BusinessPayment
 import ai.friday.assistant.business.BusinessSite
 import ai.friday.assistant.business.BusinessFollowUp
+import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -51,6 +57,7 @@ import ai.friday.assistant.ui.theme.FridayType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.math.BigDecimal
 import java.util.Locale
 
@@ -63,7 +70,30 @@ fun BusinessWorkspaceScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val database = remember(context) { BusinessLedgerDatabase(context) }
+    val artifactStore = remember(context) { BusinessSiteArtifactStore(context) }
     val captureStore = remember(context) { BusinessNotificationCaptureStore(context) }
+    var pendingExportFile by remember { mutableStateOf<File?>(null) }
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        val file = pendingExportFile
+        if (uri != null && file != null) {
+            scope.launch(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openOutputStream(uri)?.use { output ->
+                        file.inputStream().use { input -> input.copyTo(output) }
+                    } ?: throw IllegalStateException("Could not open the selected export destination.")
+                }.onSuccess {
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(context, "Website ZIP exported.", Toast.LENGTH_SHORT).show()
+                    }
+                }.onFailure {
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(context, it.message ?: "Website export failed.", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        }
+        pendingExportFile = null
+    }
     var tab by remember { mutableStateOf("Leads") }
     var leads by remember { mutableStateOf(emptyList<BusinessLead>()) }
     var inbox by remember { mutableStateOf(emptyList<BusinessInboxItem>()) }
@@ -129,8 +159,11 @@ fun BusinessWorkspaceScreen() {
         BusinessFollowUpScheduler.schedule(context)
         refresh()
     }
-    DisposableEffect(database) {
-        onDispose { database.close() }
+    DisposableEffect(database, artifactStore) {
+        onDispose {
+            database.close()
+            artifactStore.close()
+        }
     }
 
     Column(
@@ -213,15 +246,30 @@ fun BusinessWorkspaceScreen() {
 
             "Inbox" -> {
                 Text("Business Inbox", style = BusinessHeading)
-                TextButton(onClick = { scope.launch { refresh() } }) { Text("Refresh inbox") }
-                Text("Only content you explicitly share to “Friday Business Inbox” or notification sources you allow appears here.", style = FridayType.Technical.copy(color = FridayColors.TextSecondary))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = { scope.launch { refresh() } }) { Text("Refresh inbox") }
+                    TextButton(onClick = {
+                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        val clip = clipboard.primaryClip
+                        val text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+                        if (text.isBlank()) {
+                            Toast.makeText(context, "Clipboard has no text to import.", Toast.LENGTH_SHORT).show()
+                        } else {
+                            runTask {
+                                withContext(Dispatchers.IO) { database.addInboxText(text, "clipboard") }
+                                Toast.makeText(context, "Clipboard text saved to Business Inbox.", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }) { Text("Import clipboard") }
+                }
+                Text("Share files or photos from Android, or copy text from another app and tap Import clipboard. Nothing reads the clipboard in the background.", style = FridayType.Technical.copy(color = FridayColors.TextSecondary))
                 if (inbox.isEmpty()) EmptyBusinessState("Nothing shared yet. Use Android Share → Friday Business Inbox.")
                 inbox.forEach { item ->
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("${item.kind} • ${item.status}", style = FridayType.Label)
+                            Text("ID ${item.id} • ${item.kind} • ${item.status}", style = FridayType.Label)
                             if (item.body.isNotBlank()) Text(item.body, style = FridayType.Body)
-                            if (item.mediaPath != null) Text("Private image attachment • ${item.mimeType}", style = FridayType.Technical)
+                            if (item.mediaPath != null) Text("Private file attachment • ${item.mimeType}", style = FridayType.Technical)
                             item.sourcePackage?.let { Text("Source app: $it", style = FridayType.Technical.copy(color = FridayColors.TextSecondary)) }
                             if (item.possiblePayment) {
                                 Text("Possible payment alert — not verified", style = FridayType.Label.copy(color = FridayColors.CoreIdle))
@@ -324,13 +372,29 @@ fun BusinessWorkspaceScreen() {
                             Text(site.title, style = BusinessHeading)
                             Text(site.url, style = FridayType.Technical)
                             Text("${site.platform} • ${site.status}", style = FridayType.Label)
-                            TextButton(onClick = {
-                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(site.url))) }
-                                    .onFailure { Toast.makeText(context, "Could not open website.", Toast.LENGTH_SHORT).show() }
-                            }) { Text("Open website") }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                TextButton(onClick = {
+                                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(site.url))) }
+                                        .onFailure { Toast.makeText(context, "Could not open website.", Toast.LENGTH_SHORT).show() }
+                                }) { Text("Open website") }
+                                TextButton(onClick = {
+                                    context.startActivity(
+                                        Intent(context, BusinessSitePreviewActivity::class.java)
+                                            .putExtra(BusinessSitePreviewActivity.EXTRA_SITE_ID, site.id)
+                                    )
+                                }) { Text("Preview draft") }
+                                TextButton(onClick = {
+                                    runTask {
+                                        val export = withContext(Dispatchers.IO) { artifactStore.exportZip(site.id) }
+                                        pendingExportFile = export.file
+                                        exportLauncher.launch(export.fileName)
+                                    }
+                                }) { Text("Export ZIP") }
+                            }
                         }
                     }
                 }
+                Text("Claude can save static HTML, CSS and approved image assets here. Local preview disables JavaScript and remote subresources; ZIP export is a source package, not a published website.", style = FridayType.Technical.copy(color = FridayColors.TextSecondary))
                 Text("Prepared site updates", style = BusinessHeading)
                 if (contentDrafts.isEmpty()) EmptyBusinessState("Share an image, link it to a customer, then prepare a draft from Inbox.")
                 contentDrafts.forEach { draft ->

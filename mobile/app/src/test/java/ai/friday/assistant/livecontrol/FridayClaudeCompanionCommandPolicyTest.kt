@@ -55,7 +55,7 @@ class FridayClaudeCompanionCommandPolicyTest {
     @Test
     fun v5ManifestOnlyAuthorizesClaudeScopedFridayAndGithubOperations() {
         val hash = FridayEngineeringCommandBridge.CLAUDE_COMPANION_MANIFEST_V5_HASH
-        assertEquals("96de78213a1a9e2c108a617973010917f85aa5c56ea80c199dec9cdadf8da88f", hash)
+        assertEquals("4c7bd8de653abb1f0cd41cb6c0cb8b154b69caed4330db926fc79da43c06cce0", hash)
         assertTrue(FridayEngineeringCommandBridge.isManifestHashAllowedForCommand(
             hash, "claude.github.read_file", JSONObject().put("path", "CLAUDE.md")
         ))

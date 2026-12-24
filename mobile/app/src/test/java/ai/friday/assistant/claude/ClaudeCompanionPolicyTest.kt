@@ -159,6 +159,21 @@ class ClaudeCompanionPolicyTest {
     }
 
     @Test
+    fun ClaudeSharedInboxRequiresBusinessReadAndGitHubWriteForCommit() {
+        val master = ClaudeCompanionGrantSnapshot(enabled = true)
+        assertFalse(ClaudeCompanionPolicy.allows(master, "claude.github.share.list"))
+        assertFalse(ClaudeCompanionPolicy.allows(master, "claude.github.share.commit"))
+        val businessAndGithubRead = master.copy(businessRead = true, githubRead = true)
+        assertTrue(ClaudeCompanionPolicy.allows(businessAndGithubRead, "claude.github.share.list"))
+        assertFalse(ClaudeCompanionPolicy.allows(businessAndGithubRead, "claude.github.share.commit"))
+        assertTrue(ClaudeCompanionPolicy.allows(
+            businessAndGithubRead.copy(githubWrite = true),
+            "claude.github.share.commit",
+            JSONObject().put("inbox_id", 1).put("path", "sites/example/logo.png")
+        ))
+    }
+
+    @Test
     fun ClaudeWorkflowEditsRequireBothRepositoryWriteAndWorkflowSpecificConsent() {
         val candidateArgs = JSONObject()
             .put("allow_workflow_changes", true)
@@ -214,6 +229,33 @@ class ClaudeCompanionPolicyTest {
         assertTrue(ClaudeCompanionPolicy.allows(write, "claude.obsidian.create", JSONObject().put("path", "note.md").put("content", "x")))
         assertTrue(ClaudeCompanionPolicy.allows(write, "claude.obsidian.update", JSONObject().put("path", "note.md").put("content", "x")))
         assertTrue(ClaudeCompanionPolicy.allows(write, "claude.skills.import", JSONObject().put("repository_url", "https://github.com/example/repo")))
+    }
+
+    @Test
+    fun businessWorkspaceReadAndWriteRequireSeparateOwnerGrants() {
+        val master = ClaudeCompanionGrantSnapshot(enabled = true)
+        assertFalse(ClaudeCompanionPolicy.allows(master, "claude.business.snapshot"))
+        assertTrue(ClaudeCompanionPolicy.allows(
+            master.copy(businessRead = true), "claude.business.snapshot"
+        ))
+        assertFalse(ClaudeCompanionPolicy.allows(
+            master.copy(businessRead = true), "claude.business.lead.create",
+            JSONObject().put("name", "Example")
+        ))
+        val write = master.copy(businessWrite = true)
+        assertTrue(ClaudeCompanionPolicy.allows(
+            write, "claude.business.lead.create", JSONObject().put("name", "Example")
+        ))
+        assertTrue(ClaudeCompanionPolicy.allows(
+            write, "claude.business.message.create_draft",
+            JSONObject().put("channel", "WHATSAPP").put("recipient", "+201001234567").put("body", "Draft")
+        ))
+        assertFalse(ClaudeCompanionPolicy.allows(
+            write, "claude.business.snapshot"
+        ))
+        assertFalse(ClaudeCompanionPolicy.allows(
+            write, "claude.business.payment.confirm", JSONObject().put("payment_id", 1)
+        ))
     }
 
 }

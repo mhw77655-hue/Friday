@@ -29,7 +29,7 @@ class BusinessShareIntakeActivity : ComponentActivity() {
                 onSuccess = { imported ->
                     Toast.makeText(
                         this@BusinessShareIntakeActivity,
-                        "Saved ${imported.imageCount} image(s) and ${imported.textCount} text item(s) to Friday Business Inbox.",
+                        "Saved ${imported.imageCount} file(s) and ${imported.textCount} text item(s) to Friday Business Inbox.",
                         Toast.LENGTH_LONG
                     ).show()
                 },

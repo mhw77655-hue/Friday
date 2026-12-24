@@ -5384,3 +5384,116 @@ This objective extends section 50: Friday remains the only Android app and autho
 Hold findings while completing Phases 1–4; do not substitute progress narration or a plan for the work. After Phase 4, send one consolidated report in this order: (1) top 10 ranked findings with evidence, impact and cost; (2) coverage ledger summary with found/examined/not examined counts and explicit gaps; (3) the first Phase 5 objective being executed. Then begin Phase 5 immediately without waiting for another prompt.
 
 **Status at this revision:** PR #530 is still in verification; the original Claude screen compilation repair has passed a full PR CI run. The combined inventory/service revision has a passing Live Control v2 service test run, while its Android debug APK and disposable phone-twin gates are still running. The updater-state, repository metadata and full commit-history additions are in stacked PR #533 and are not yet merged or CI-verified. No signed release has been produced or installed. The live phone remains version 1.0.1516 / versionCode 2516 / source revision 8d4d127ff443ea2ead08c17008d1226f9a953bfb. The business skill remains deferred.
+
+
+## 52. Owner priority correction — Claude business capability first, then stronger models, then deepen Friday's individual core — 2026-12-23
+
+This section records the owner's latest execution priority. It does not split Friday into separate products and does not change the definition in `OWNER_WORDS.md`, `VISION.md` and `FRIDAY_VISION_CONTRACT.md`.
+
+### Unchanged product definition
+
+Friday is one continuing digital individual. Her human-world core owns identity, continuity, cognition, memory, self-model, goals, decisions, relationships, learning and behaviour. The machine-world is the full set of software/hardware capabilities she can use. Business operations, GitHub, voice, device control, model runtimes and other systems are capabilities of the same individual, not separate products or disconnected subsystems. The core must coordinate them through real production execution paths.
+
+### Current owner execution order
+
+1. **Equip Claude to operate Friday's business capability.** Claude is a reasoning client using Friday's authenticated, permissioned MCP capabilities; it is not a separate Friday core or a separate Android app. Connect Claude to the local Business Workspace, persistent business records, prospect research workflow, website/marketing package production, owner-reviewed outreach, follow-ups and pending payment records. The business workflow must use the Friday individual core's identity, memory, goals and decision boundaries where relevant.
+2. **Make the business workflow produce real, measurable value within zero-budget constraints.** The intended method is to identify up to ten qualified businesses per day with missing or weak websites, research each individually, build a complete personalized website and marketing package before outreach, then prepare a tailored proposal. The package includes Arabic-first RTL website copy/design, verified local SEO, lead magnet, email follow-up sequence where a real email channel exists, and WhatsApp drafts where appropriate. Ten is a target, not permission to scrape or spam. No fixed price or payment demand is implied by the example transcript; terms are decided with the owner and customer.
+3. **Complete the business artifact lifecycle.** Friday must let Claude persist bounded website source/assets, preview safely on-device, export a customer deliverable and support an owner-reviewed publishing path. No static-site artifact store, preview/export or deployment integration is currently accepted; this remains open work. Never claim a website is deployed merely because files or a site URL were saved.
+4. **After the business workflow is genuinely usable and producing evidence, improve access to stronger models using the resulting resources.** Do not assume a particular free tier, price, model entitlement or external API. Verify the actual available option and its cost before use. Preserve the zero-budget rule unless the owner explicitly changes it.
+5. **Then continue deepening Friday's individual core and machine capabilities** with the stronger resources where available. This includes neural cognition/model activation, memory/continuity, voice, learning, adaptive resource selection, device capabilities and safe self-development. The business priority changes execution order, not the unity of the product or the importance of these objectives.
+
+### Business safety and acceptance
+
+- Business Workspace data remains local-first in Friday's app-private storage; Claude access requires separate explicit on-device read and write grants.
+- Claude may research, create leads, sites, content/message drafts, follow-ups and pending payment records. Payment receipt confirmation, external message sending and website publishing remain explicit owner actions.
+- Prospect facts, contact details, prices, claims, testimonials, rankings and SEO assertions must be verified. Never invent a business fact or imply a contact, payment or publication occurred without evidence.
+- Prospecting is individualized and quality-controlled. No bulk spam, mass unsolicited messaging or fabricated lead details.
+- A business workflow is accepted only after a fresh Claude session discovers the live tools, reads/writes the real Friday ledger under grants, produces a complete site/marketing artifact, demonstrates safe preview/export, and records owner-approved outreach/follow-up evidence. A merged PR, skill file or green CI alone is not business acceptance.
+
+**Priority status (2026-12-24):** the integrated Business Workspace, independent Claude business read/write grants, typed site-file MCP operations, SHA-256-verified local artifact store, isolated local WebView preview and owner-controlled ZIP Save-As export are implemented in draft PR #556. Exact-head Android instrumentation is still in progress after correcting a migration-test fixture that omitted the pre-existing version-1 `inbox_items` table. No phone verification, public deployment, paid client engagement or revenue is claimed. The owner priority remains business capability first, then verified stronger-model access, then continued individual-core completion.
+
+## 53. Parallel business workspace and client-delivery pipeline — 2026-12-24
+
+The owner explicitly directed that the money-making business work proceed **alongside Phase 1**, not after the general Friday engineering programme. This is an execution-scheduling requirement under the existing vision, not a second product or competing roadmap. The business operation remains background machine-world infrastructure that supports Friday's continued development.
+
+### Ownership and architecture
+
+- ChatGPT continues the core Friday engineering programme and Phase 1 cooperation/supervision work.
+- Claude operates the business workspace through Friday's existing Claude Companion / Live Control MCP path, using its existing independent business read/write grants. Do not create a second business agent, CRM database, task orchestrator, cloud AI endpoint or separate customer-data authority.
+- Customer records, conversations, contact details, payment references and business evidence remain in Friday's app-private local store. Do not commit personal customer data or secrets to GitHub or forward them to an external model unless the owner explicitly authorizes the specific disclosure.
+- The zero-budget constraint remains: local inference wherever practical, existing Claude mobile/MCP reasoning where already authorized, and GitHub Actions for deterministic build/test. No paid AI API, paid SDK, new hosted inference provider or required vendor account may be introduced.
+- Engineering worker and conversational UI remain separate. Business tasks should be resumable in the background, with progress/evidence recorded locally and explicit owner approvals for external side effects.
+
+### Parallel execution lanes
+
+1. **Phase 1 cooperation (shared dependency):** finish the existing ChatGPT/Claude ↔ Friday typed task, evidence, approval and supervision contract. Claude must be able to hand bounded work to Friday and receive verifiable results without acquiring arbitrary shell, filesystem or app-control authority.
+2. **Business foundation — issue #544 / PR #556:** continue the integrated local Business Workspace, lead/enquiry ledger, drafts, follow-ups, independent business read/write grants and Claude MCP bridge. PR #556 is the active integrated candidate and contains the earlier PR #553 business-MCP commits.
+3. **Client delivery — issue #551:** use the existing lead-linked BusinessSiteArtifactStore and site records. Claude can list/read/write/delete bounded static site files, attach approved inbox media, inspect preview readiness and request a ZIP export through typed MCP operations. The owner opens the local preview or uses the Business Workspace Save-As export flow. Do not create a second client-project database or a parallel artifact store.
+4. **Acquisition and legal gate:** research public business facts with source and date, qualify the prospect, record jurisdiction and contact-permission evidence, and prepare owner-reviewed proposals. Public listing or published contact information is not consent. For Egypt, outbound email, calls, SMS and social DMs remain hard-blocked until verified prior explicit consent and the required direct-marketing licence/permit are documented. No automated outreach.
+5. **Delivery and economics:** track owner time, direct costs, proposal value, actual wins/losses, contracted scope, completed deliverables, reconciled cash, refunds, rework and contribution per owner hour. A lead, draft, proposal, booking, payment alert or invoice is not collected revenue. Payment status changes only on explicit owner confirmation and reconciliation.
+6. **Real-world acceptance:** prove the complete flow from evidence-backed prospect qualification → lead/site creation → saved static assets → app restart and retrieval → safe local preview → ZIP export → owner-approved customer contact/agreement → completed delivery → reconciled payment → measured contribution. A preview is not a deployed site; a package export is not a delivered customer outcome; a payment notification is not verified funds.
+
+### Current implementation evidence at this revision
+
+- PR [#556](https://github.com/mhw77655-hue/Friday/pull/556) is the active integrated business/site-artifact candidate. It contains the business MCP bridge, independent read/write grants, site-file list/read/write/media-attach/delete, preview-readiness and ZIP-export operations, the existing BusinessSiteArtifactStore, isolated WebView preview and owner-controlled Save-As ZIP export. The artifact store enforces relative paths, MIME allowlists, file/site/global size bounds, SHA-256 metadata and atomic replacement. The preview disables JavaScript, file/content access and remote subresources; external top-level links require owner confirmation.
+- A new security audit found that BusinessSiteArtifactStore.openFile previously checked only file existence and byte length before the preview WebView served a file. PR #556 now also verifies SHA-256 on every preview file open. Its instrumentation regression test mutates an asset without changing its length and asserts that preview refuses the tampered file.
+- A separate confirmed Compose defect was fixed in PR #556: the Shizuku permission-request coroutine previously wrote shizukuRequestRunning from Dispatchers.IO. The completion state write now switches to Dispatchers.Main.immediate. This is a real UI-thread defect, but it is not yet proven to be the source of the separate Keep Friday alive toggle instrumentation failure. Further artifact hardening now verifies and serves preview bytes from the same open file descriptor, shares a process-wide lock across all store instances, fixes the inbox media root to match BusinessLedgerDatabase (business-media), and verifies the expected media digest during the copy itself. Instrumentation covers same-length tampering, atomic replacement while a verified stream remains open, and inbox media tampering after capture.
+- Service-only run #51605792249 passed. Full Android run #51605792257 found one instrumentation failure: the version-one migration fixture omitted the pre-existing `inbox_items` table, then exercised inbox media operations. The fixture is now corrected to include the real v1 inbox schema and assert preservation of a legacy row through migration. The new service-only run #51611934317 passed; full run #51611934425 is in progress. No full-green claim until it completes.
+- PR #553 is closed unmerged because its business-MCP commits are already contained in the richer PR #556 branch. Duplicate PRs #550 and #575 are closed unmerged: their parallel package store and Websites tab duplicated the existing site store, preview, export and MCP operations. No competing storage authority is to be maintained.
+- PR #576 remains a diagnostic-only candidate for the original Keep Friday alive thread failure. PR #556 also includes the confirmed Shizuku permission coroutine fix that returns to `Dispatchers.Main.immediate` before changing Compose state. In the prior #556 instrumentation run, the only reported failing test was the migration-fixture test; the original toggle failure did not appear in that failure report, but the corrected full run is still required before closing #576 or claiming resolution. `VOICE_SUBSTRATE_DEMO_CRASH` remains a deliberate fixture, not the established cause.
+- Current limitations: Claude text asset writes are bounded to 24 KiB per MCP payload; larger approved media can be attached from the local inbox. Artifact replacement is atomic but does not expose version history/rollback. Reproducible static-site QA, public hosting/deployment, real customer acceptance and revenue are not complete.
+
+### Execution order and concurrency rule
+
+- Continue Phase 1 cooperation and PR #556 exact-head CI in parallel.
+- After #556 CI passes, verify the artifact tamper test, Claude MCP permission boundaries and the local preview/export flow; then run the same checks on the actual phone.
+- Keep the website QA, version-history/rollback decision, hosting/deployment research and business unit-economics instrumentation as separate follow-on tasks. Do not add a second artifact store.
+- Continue the business acquisition, delivery and unit-economics instrumentation as the technical pipeline becomes usable; keep every external action owner-approved and lawful.
+- Tablet control, native inference and other core Friday objectives remain in their own dependency lanes. Business delivery must not wait for those unrelated lanes, and they must not be silently deprioritized.
+- Keep this section, issue #551, the Business Operator skill/playbooks and the shipped plan asset synchronized when the implementation or verified status changes.
+
+### Completion definition
+
+The business track is not complete when the app has a CRM, website generator, lead list or green CI. It is complete only after at least one real owner-approved client engagement traverses the full evidence-backed pipeline, the contracted work is delivered, payment is reconciled as received, and actual contribution after costs/rework is measured. Until then, report implementation and pipeline evidence honestly, not profitability or revenue claims.
+
+---
+
+## 54. Remote Galaxy Tab A7 control and compact Claude perception — 2026-12-24
+
+This is a separate machine-world capability lane and must proceed alongside the business and Phase 1 work. The tablet is Friday's remote hands; Claude is the reasoning client. Friday remains the owner of the authenticated transport, permissions, action policy, execution receipts and safety boundary.
+
+### Architecture and authority
+
+- The intended production chain is the existing Claude Live Control command → RemoteAdbClaudeOperations → RemoteAdbRuntime → RemoteAdbConnectionManager → RemoteAdbBatchExecutor → RemoteAdbKadbTransport.
+- The wireless ADB host uses PAKE pairing and a pinned peer certificate verified inside the TLS trust-manager handshake. There is no trust-all fallback or post-handshake-only trust check.
+- The host private key and tablet certificate pin are encrypted using Android Keystore. Pairing, disconnect and pin revocation remain explicit owner actions.
+- Claude's tablet access is behind a separate owner-controlled remote-tablet grant, default off. It does not inherit Friday UI control, device inventory, model control or general engineering grants.
+- Commands are typed, bounded and sequential, with tree-hash preconditions, postconditions, per-step receipts, timeouts and stop-on-first-failure. Arbitrary shell commands are not representable.
+- Current browser scope is Chrome on aistudio.google.com; this is not universal Android control. AI Studio prompt submission automation is not enabled.
+
+### Compact perception and token efficiency
+
+- Claude receives a compact actionable-control projection rather than the full accessibility hierarchy. It keeps original node indices, a bounded label/resource ID, class, geometry and actionable state; password nodes are excluded.
+- The 60-node JVM fixture contains six actionable controls. The compact JSON must be under 70% of the full hierarchy JSON byte size (at least 30% smaller on that fixture). This is a deterministic payload-size test, not a measured provider-token reduction.
+- The actual token count, end-to-end Claude latency and real Tab A7 screenshot/hierarchy quality remain unmeasured. Do not claim token savings beyond the tested serialized-byte reduction.
+
+### Failure evidence and repair
+
+- The prior PR #568 instrumentation run #51581266681 executed 146 tests and failed two encrypted-store tests with InvalidAlgorithmParameterException: Caller-provided IV not permitted.
+- Source confirmed the cause: both Android Keystore AES-GCM encryption paths enabled setRandomizedEncryptionRequired(true) but supplied a manually generated IV. Android Keystore correctly rejected that caller-provided encryption IV.
+- PR #563 now lets Android Keystore generate the encryption IV, verifies its 12-byte length, stores IV || ciphertext+tag, and continues to supply the stored IV only for decryption. Regression tests verify successful persistence/decryption and fresh ciphertext when identical plaintext is re-encrypted.
+- The previous PR #568 debug-APK job also failed its byte-for-byte canonical/packaged plan comparison. The missing Sentinel inventory upload was downstream because the failed parity step stopped the job before inventory generation. The packaged plan is now synchronized to the canonical file on the integrated tablet branch.
+- PR #563's repaired head passed both service run #51602811702 and full Android run #51602811675. Integrated PR #568 passed run #51603018479. PR #564's secure action-boundary run #51520331187 also passed. These are CI results only; none proves physical Tab A7 pairing, TLS pin rejection, screenshot/hierarchy fidelity or real gestures on the owner's tablet.
+
+### Current candidates and acceptance gaps
+
+- PR #563 contains the pinned Kadb transport, owner-only pairing, encrypted key/pin stores, typed batch executor and Claude adapter. It remains draft.
+- PR #564 contains the separate secure tablet action/perception boundary; its earlier full run #51520331187 passed CI, but physical-device acceptance remains absent.
+- PR #568 integrates the tablet runtime and compact perception over PR #563; its full CI run #51603018479 passed. It remains draft and physical Tab A7 acceptance is outstanding.
+- The prior runner reported /dev/kvm unavailable and ADB startup retries. These are runner-environment observations; they do not establish production transport failure, and they do not excuse the two deterministic Keystore test failures.
+- Not yet verified: physical Tab A7 PAKE pairing; a valid pinned reconnect; rejection of a changed certificate during TLS handshake; actual Claude MCP invocation; screenshot and hierarchy accuracy on the tablet; real tap/type/swipe/Back postconditions; disconnect/revocation; and a complete AI Studio workflow.
+- The actual phone's installed version and source revision must be checked independently before any release claim. A passing disposable emulator is not a physical Tab A7 test.
+
+### Completion gate
+
+The tablet objective is complete only when the owner pairs the actual Tab A7, the encrypted identity and certificate pin survive app restart, valid reconnect succeeds, a changed certificate fails during the TLS handshake, the separate Claude grant gates every operation, screenshot/hierarchy and typed gestures work with verified postconditions, and a real owner-approved workflow completes. The full test suite, APK assembly and service tests must pass on the same exact head before integration. No current candidate is a verified installable release.

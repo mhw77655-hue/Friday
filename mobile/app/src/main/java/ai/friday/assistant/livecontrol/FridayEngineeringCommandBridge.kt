@@ -357,7 +357,12 @@ internal object FridayEngineeringCommandBridge {
         "claude.skills.read",
         "claude.skills.bundle.list_files",
         "claude.skills.bundle.read_file",
-        "claude.skills.bundle.export"
+        "claude.skills.bundle.export",
+        "claude.business.snapshot",
+        "claude.business.site_file.list",
+        "claude.business.site_file.read",
+        "claude.business.site.preview",
+        "claude.business.site.export"
     )
 
     private suspend fun execute(context: Context, commandId: String, bytes: ByteArray): JSONObject {
@@ -468,7 +473,21 @@ internal object FridayEngineeringCommandBridge {
             "claude.skills.bundle.import",
             "claude.skills.bundle.list_files",
             "claude.skills.bundle.read_file",
-            "claude.skills.bundle.export" -> ClaudeCompanionOperations.execute(context, operation, args)
+            "claude.skills.bundle.export",
+            "claude.business.snapshot",
+            "claude.business.lead.create",
+            "claude.business.site.create",
+            "claude.business.message.create_draft",
+            "claude.business.followup.schedule",
+            "claude.business.payment.record_pending",
+            "claude.business.site_content.create_draft",
+            "claude.business.site_file.write",
+            "claude.business.site_file.list",
+            "claude.business.site_file.read",
+            "claude.business.site_file.attach_inbox_media",
+            "claude.business.site_file.delete",
+            "claude.business.site.preview",
+            "claude.business.site.export" -> ClaudeCompanionOperations.execute(context, operation, args)
             "runtime.refresh_inventory" -> {
                 // Backward-compatible package inventory transport for already
                 // connected MCP clients whose published operation enum has not
@@ -1950,8 +1969,9 @@ internal object FridayEngineeringCommandBridge {
     private const val CAPABILITY_MANIFEST_HASH = "8bb997a28b818558eba5a9dda2c47c04452a731a29092443914b28048ad27725"
     private const val LEGACY_CAPABILITY_MANIFEST_HASH = "c3932dd281c52cf1fd39d18dfb5f54fc486adada830c56f3a4d8ecbb310504f5"
     private const val ENGINEERING_MANIFEST_V3_HASH = "391a33664e45e65ba6112412c8df60a2ccd513ce72c51b03ab0d87b2aee9322d"
-    internal const val CLAUDE_COMPANION_MANIFEST_V4_HASH = "663441ad0c7635523dadcc41ec64404e8ee0c9fc3e73c3ea21f19e5c3ecef1c0"
-    internal const val CLAUDE_COMPANION_MANIFEST_V5_HASH = "96de78213a1a9e2c108a617973010917f85aa5c56ea80c199dec9cdadf8da88f"
+    internal const val CLAUDE_COMPANION_MANIFEST_V4_HASH = "938f2651a48bd70032783108f31581aac83b62e732a87a138766d47143906c57"
+    internal const val CLAUDE_COMPANION_MANIFEST_V4_LEGACY_HASH = "663441ad0c7635523dadcc41ec64404e8ee0c9fc3e73c3ea21f19e5c3ecef1c0"
+    internal const val CLAUDE_COMPANION_MANIFEST_V5_HASH = "4c7bd8de653abb1f0cd41cb6c0cb8b154b69caed4330db926fc79da43c06cce0"
     private const val MAX_COMMANDS_PER_CYCLE = 8
     private const val MAX_REQUEST_BYTES = 48 * 1024L
     private const val MAX_RESPONSE_BYTES = 64 * 1024
@@ -1989,6 +2009,18 @@ internal object FridayEngineeringCommandBridge {
             return operation in CLAUDE_MCP_MANIFEST_V5_OPERATIONS
         }
         if (value == CLAUDE_COMPANION_MANIFEST_V4_HASH) {
+            return operation in setOf(
+                "claude.obsidian.status", "claude.obsidian.list", "claude.obsidian.search",
+                "claude.obsidian.read", "claude.obsidian.create", "claude.obsidian.update",
+                "claude.skills.list", "claude.skills.read", "claude.skills.import",
+                "claude.skills.bundle.import", "claude.skills.bundle.list_files",
+                "claude.skills.bundle.read_file", "claude.skills.bundle.export",
+                "claude.business.snapshot", "claude.business.lead.create", "claude.business.site.create",
+                "claude.business.message.create_draft", "claude.business.followup.schedule",
+                "claude.business.payment.record_pending", "claude.business.site_content.create_draft"
+            )
+        }
+        if (value == CLAUDE_COMPANION_MANIFEST_V4_LEGACY_HASH) {
             return operation in setOf(
                 "claude.obsidian.status", "claude.obsidian.list", "claude.obsidian.search",
                 "claude.obsidian.read", "claude.obsidian.create", "claude.obsidian.update",
@@ -2045,6 +2077,12 @@ internal object FridayEngineeringCommandBridge {
         "claude.skills.list", "claude.skills.read", "claude.skills.import",
         "claude.skills.bundle.import", "claude.skills.bundle.list_files",
         "claude.skills.bundle.read_file", "claude.skills.bundle.export",
+        "claude.business.snapshot", "claude.business.lead.create", "claude.business.site.create",
+        "claude.business.message.create_draft", "claude.business.followup.schedule",
+        "claude.business.payment.record_pending", "claude.business.site_content.create_draft",
+        "claude.business.site_file.write", "claude.business.site_file.list",
+        "claude.business.site_file.read", "claude.business.site_file.attach_inbox_media",
+        "claude.business.site_file.delete", "claude.business.site.preview", "claude.business.site.export",
         "claude.friday.tasks.list", "claude.friday.models.status",
         "claude.friday.models.set_active_provider", "claude.friday.models.load_model",
         "claude.friday.models.unload_model", "claude.friday.models.refresh_health",
@@ -2061,6 +2099,14 @@ internal object FridayEngineeringCommandBridge {
         "claude.github.read_commit", "claude.github.inventory",
         "claude.github.issues.list", "claude.github.issues.read",
         "claude.github.pulls.list", "claude.github.pulls.read", "claude.github.actions.runs",
-        "claude.github.actions.jobs", "claude.github.actions.logs", "claude.github.candidate.create"
+        "claude.github.actions.jobs", "claude.github.actions.logs",
+        "claude.github.actions.rerun", "claude.github.actions.dispatch_build",
+        "claude.github.branches.create", "claude.github.branches.delete",
+        "claude.github.issues.create", "claude.github.issues.comment",
+        "claude.github.pulls.create", "claude.github.pulls.comment",
+        "claude.github.pulls.close", "claude.github.pulls.merge.request",
+        "claude.github.candidate.copy_file", "claude.github.candidate.save_url",
+        "claude.github.share.list", "claude.github.share.commit",
+        "claude.github.candidate.create"
     )
 }

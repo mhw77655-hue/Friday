@@ -42,10 +42,12 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.documentfile.provider.DocumentFile
 import ai.friday.assistant.claude.ClaudeCompanionStore
+import ai.friday.assistant.claude.PendingGitHubMerge
 import ai.friday.assistant.claude.ClaudeSkillLibrary
 import ai.friday.assistant.claude.ClaudeSkillBundleLibrary
 import ai.friday.assistant.github.reporting.GitHubCredentialStore
 import ai.friday.assistant.github.reporting.GitHubDevelopmentRepositoryClient
+import ai.friday.assistant.livecontrol.FridayEngineeringUiScopeStore
 import ai.friday.assistant.livecontrol.FridayLiveControlRuntime
 import ai.friday.assistant.ui.theme.FridayColors
 import ai.friday.assistant.ui.theme.FridayType
@@ -65,12 +67,19 @@ fun ClaudeCompanionScreen() {
     var readEnabled by remember { mutableStateOf(store.isObsidianReadEnabled()) }
     var writeEnabled by remember { mutableStateOf(store.isObsidianWriteEnabled()) }
     var importEnabled by remember { mutableStateOf(store.isSkillImportEnabled()) }
+    var businessReadEnabled by remember { mutableStateOf(store.isBusinessReadEnabled()) }
+    var businessWriteEnabled by remember { mutableStateOf(store.isBusinessWriteEnabled()) }
     var githubReadEnabled by remember { mutableStateOf(store.isGitHubReadEnabled()) }
     var githubWriteEnabled by remember { mutableStateOf(store.isGitHubWriteEnabled()) }
     var githubWorkflowWriteEnabled by remember { mutableStateOf(store.isGitHubWorkflowWriteEnabled()) }
+    var pendingGitHubMerges by remember { mutableStateOf(store.pendingGitHubMerges()) }
+    var mergeApprovalBusy by remember { mutableStateOf(false) }
     var memoryReadEnabled by remember { mutableStateOf(store.isFridayMemoryReadEnabled()) }
     var memoryWriteEnabled by remember { mutableStateOf(store.isFridayMemoryWriteEnabled()) }
     var fridayUiEnabled by remember { mutableStateOf(store.isFridayUiEnabled()) }
+    val uiScopeStore = remember(context) { FridayEngineeringUiScopeStore(context) }
+    var approvedUiPackages by remember { mutableStateOf(uiScopeStore.approvedPackages().sorted()) }
+    var uiPackageInput by remember { mutableStateOf("") }
     var deviceInspectionEnabled by remember { mutableStateOf(store.isFridayDeviceInspectionEnabled()) }
     var modelControlEnabled by remember { mutableStateOf(store.isFridayModelControlEnabled()) }
     var builderEnabled by remember { mutableStateOf(store.isFridayBuilderEnabled()) }
@@ -90,6 +99,8 @@ fun ClaudeCompanionScreen() {
         FridayLiveControlRuntime.isEnabled(context)
     val engineeringGrant = FridayLiveControlRuntime.isEngineeringControlEnabled(context)
     var githubCredentialConfigured by remember { mutableStateOf(GitHubCredentialStore(context).isConfigured()) }
+    var approvedRepositories by remember { mutableStateOf(store.approvedGitHubRepositories().sorted()) }
+    var repositoryToApprove by remember { mutableStateOf("") }
     var githubTokenInput by remember { mutableStateOf("") }
     var showGitHubTokenEntry by remember { mutableStateOf(!githubCredentialConfigured) }
     var githubCredentialBusy by remember { mutableStateOf(false) }
@@ -270,6 +281,18 @@ fun ClaudeCompanionScreen() {
                     color = FridayColors.TextSecondary
                 )
                 PermissionSwitch(
+                    title = "Allow Claude to read Business Workspace",
+                    detail = "Reads leads, contacts, sites, shared inbox evidence, drafts, follow-ups and payment records. Off by default.",
+                    checked = businessReadEnabled,
+                    onChange = { store.setBusinessReadEnabled(it); businessReadEnabled = it }
+                )
+                PermissionSwitch(
+                    title = "Allow Claude to create Business Workspace records",
+                    detail = "Can add leads, website references, message drafts, follow-ups, pending payment records and site-content drafts. Cannot send messages, confirm payments or publish sites.",
+                    checked = businessWriteEnabled,
+                    onChange = { store.setBusinessWriteEnabled(it); businessWriteEnabled = it }
+                )
+                PermissionSwitch(
                     title = "Allow Claude to read Friday memory",
                     detail = "Query and inspect bounded memory history. Off by default.",
                     checked = memoryReadEnabled,
@@ -283,7 +306,7 @@ fun ClaudeCompanionScreen() {
                 )
                 PermissionSwitch(
                     title = "Allow Claude to inspect and operate Friday's UI",
-                    detail = "Requires Android accessibility to be enabled separately. Actions remain scoped to Friday's package.",
+                    detail = "Requires Android accessibility and an approved app below. Claude operates only on the isolated virtual display; unapproved apps remain blocked.",
                     checked = fridayUiEnabled,
                     enabled = !(showGitHubTokenEntry && githubTokenInput.isNotBlank()),
                     onChange = {
@@ -295,6 +318,41 @@ fun ClaudeCompanionScreen() {
                         }
                     }
                 )
+                Text("Approved apps for isolated UI control", style = FridayType.Label, color = FridayColors.TextPrimary)
+                Text("Approve only apps you trust. Suggested packages: Chrome com.android.chrome; Files by Google com.google.android.apps.nbu.files. Approval does not grant access to passwords or bypass app security.", style = FridayType.Technical.copy(color = FridayColors.TextSecondary))
+                approvedUiPackages.filter { it != context.packageName }.forEach { packageName ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(packageName, style = FridayType.Technical, color = FridayColors.TextSecondary)
+                        TextButton(onClick = {
+                            uiScopeStore.revoke(packageName)
+                            approvedUiPackages = uiScopeStore.approvedPackages().sorted()
+                        }) { Text("Revoke") }
+                    }
+                }
+                OutlinedTextField(
+                    value = uiPackageInput,
+                    onValueChange = { uiPackageInput = it.trim() },
+                    label = { Text("Installed app package name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Button(
+                    onClick = {
+                        runCatching { uiScopeStore.approve(uiPackageInput.trim()) }
+                            .onSuccess {
+                                approvedUiPackages = uiScopeStore.approvedPackages().sorted()
+                                uiPackageInput = ""
+                                message = "App approved for isolated UI control."
+                            }
+                            .onFailure { message = it.message ?: "App approval failed." }
+                    },
+                    enabled = uiPackageInput.contains(".") && uiPackageInput.length <= 200,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Approve installed app") }
                 PermissionSwitch(
                     title = "Allow Claude to inspect device packages",
                     detail = "Read-only inventory; requires the existing supported device inspection path.",
@@ -325,10 +383,46 @@ fun ClaudeCompanionScreen() {
                     color = if (githubCredentialConfigured) FridayColors.CoreIdle else FridayColors.TextSecondary
                 )
                 Text(
-                    "Create a fine-grained GitHub token restricted to mhw77655-hue/Friday. Read-only: Metadata read, Contents read, Pull requests read, Issues read and Actions read. Candidate PRs need Contents read/write and Pull requests read/write. Patch workflow dispatch needs Actions read/write. Direct edits to .github/workflows also need Workflows read/write.",
+                    "Create a fine-grained GitHub token and select Friday plus every private sites repository you approve below. Read: Metadata, Contents, Pull requests, Issues and Actions. Candidate commits need Contents write and Pull requests write. Workflow dispatch needs Actions write; editing .github/workflows also needs Workflows write. Keep the token limited to only the repositories Friday should operate on.",
                     style = FridayType.Label,
                     color = FridayColors.TextSecondary
                 )
+                Text("Approved repositories", style = FridayType.Label, color = FridayColors.TextPrimary)
+                approvedRepositories.forEach { repository ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(repository, style = FridayType.Technical, color = FridayColors.TextSecondary)
+                        if (repository != GitHubDevelopmentRepositoryClient.REPOSITORY) {
+                            TextButton(onClick = {
+                                store.revokeGitHubRepository(repository)
+                                approvedRepositories = store.approvedGitHubRepositories().sorted()
+                            }) { Text("Revoke") }
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = repositoryToApprove,
+                    onValueChange = { repositoryToApprove = it.trim() },
+                    label = { Text("Repository owner/name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Button(
+                    onClick = {
+                        runCatching { store.approveGitHubRepository(repositoryToApprove.trim()) }
+                            .onSuccess {
+                                approvedRepositories = store.approvedGitHubRepositories().sorted()
+                                repositoryToApprove = ""
+                                githubVerificationMessage = "Repository approved locally. GitHub access is still checked when Claude uses it."
+                            }
+                            .onFailure { githubVerificationMessage = it.message ?: "Repository approval failed." }
+                    },
+                    enabled = repositoryToApprove.contains("/") && repositoryToApprove.length <= 202,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Approve repository for Claude") }
                 TextButton(
                     onClick = { uriHandler.openUri("https://github.com/settings/personal-access-tokens/new") },
                     modifier = Modifier.fillMaxWidth()
@@ -401,10 +495,81 @@ fun ClaudeCompanionScreen() {
                     onChange = { store.setGitHubWorkflowWriteEnabled(it); githubWorkflowWriteEnabled = it }
                 )
                 Text(
-                    "Repository scope is fixed to mhw77655-hue/Friday. Friday never returns the GitHub token to Claude. Candidate changes are limited by path, file count and size; credential/signing file paths are blocked, but ordinary source text is not comprehensively secret-scanned, so review diffs before merging. Merges, releases and signing remain owner-controlled.",
+                    "Friday's repository is always available. Additional owner/name repositories must be explicitly approved above and must also be accessible to the stored GitHub credential. Friday never returns the token to Claude. Candidate changes can target ordinary repository paths; secret and signing paths are blocked. Merges, releases, signing and destructive actions remain owner-controlled.",
                     style = FridayType.Label,
                     color = FridayColors.TextSecondary
                 )
+            }
+        }
+
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("GITHUB MERGE APPROVALS", style = FridayType.Technical, color = FridayColors.CoreIdle)
+                Text(
+                    "Claude can prepare merge requests, but it cannot merge. A merge happens only after you tap Approve & merge here; Friday re-checks the PR head SHA and target branch before sending the merge.",
+                    style = FridayType.Label,
+                    color = FridayColors.TextSecondary
+                )
+                if (pendingGitHubMerges.isEmpty()) {
+                    Text("No pending merge requests.", style = FridayType.Body, color = FridayColors.TextSecondary)
+                } else {
+                    pendingGitHubMerges.forEach { pending ->
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("PR #${pending.number} • ${pending.repository}", style = FridayType.Label)
+                            Text(pending.title, style = FridayType.Body)
+                            Text("Target: ${pending.baseBranch} • Expected head: ${pending.headSha.take(12)}…", style = FridayType.Technical, color = FridayColors.TextSecondary)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(
+                                    onClick = {
+                                        mergeApprovalBusy = true
+                                        scope.launch {
+                                            val result = runCatching {
+                                                withContext(Dispatchers.IO) {
+                                                    require(store.isGitHubRepositoryApproved(pending.repository)) {
+                                                        "Repository approval was revoked."
+                                                    }
+                                                    val token = GitHubCredentialStore(context).read()
+                                                        ?: throw IllegalStateException("GitHub credential is unavailable.")
+                                                    val client = GitHubDevelopmentRepositoryClient(
+                                                        token, repositoryFullName = pending.repository
+                                                    )
+                                                    val current = client.getPullRequestMergeContext(pending.number)
+                                                    if (current.headSha != pending.headSha ||
+                                                        current.baseBranch != pending.baseBranch ||
+                                                        current.state != "open" || current.merged) {
+                                                        store.removePendingGitHubMerge(pending.repository, pending.number)
+                                                        throw IllegalStateException("PR changed after the request. Ask Claude to request a fresh approval.")
+                                                    }
+                                                    require(current.mergeable != false) { "GitHub reports merge conflicts or a blocked merge." }
+                                                    client.mergePullRequest(pending.number, pending.headSha)
+                                                    store.removePendingGitHubMerge(pending.repository, pending.number)
+                                                }
+                                            }
+                                            pendingGitHubMerges = store.pendingGitHubMerges()
+                                            githubVerificationMessage = result.fold(
+                                                onSuccess = { "Merged PR #${pending.number} with your approval." },
+                                                onFailure = { it.message ?: "Merge failed; no success was assumed." }
+                                            )
+                                            mergeApprovalBusy = false
+                                        }
+                                    },
+                                    enabled = !mergeApprovalBusy && githubCredentialConfigured,
+                                ) { Text("Approve & merge") }
+                                TextButton(
+                                    onClick = {
+                                        store.removePendingGitHubMerge(pending.repository, pending.number)
+                                        pendingGitHubMerges = store.pendingGitHubMerges()
+                                        githubVerificationMessage = "Merge request rejected."
+                                    },
+                                    enabled = !mergeApprovalBusy
+                                ) { Text("Reject") }
+                            }
+                        }
+                    }
+                }
+                if (githubVerificationMessage.isNotBlank()) {
+                    Text(githubVerificationMessage, style = FridayType.Label, color = FridayColors.TextSecondary)
+                }
             }
         }
 
