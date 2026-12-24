@@ -169,7 +169,7 @@ internal object ClaudeBusinessOperations {
                     requiredString(args, "project_id", 36),
                     requiredString(args, "path", 500),
                     requiredString(args, "mime_type", 64),
-                    requiredString(args, "content", 32 * 1024)
+                    requiredRawString(args, "content", 32 * 1024)
                 )
             }
             "claude.business.projects.assets.read" -> {
@@ -203,6 +203,13 @@ internal object ClaudeBusinessOperations {
 
     private fun requiredString(args: JSONObject, key: String, maximum: Int): String =
         (args.opt(key) as? String)?.trim()?.also {
+            require(it.isNotEmpty() && it.toByteArray(Charsets.UTF_8).size <= maximum) {
+                "command_argument_invalid"
+            }
+        } ?: throw IllegalArgumentException("command_argument_invalid")
+
+    private fun requiredRawString(args: JSONObject, key: String, maximum: Int): String =
+        (args.opt(key) as? String)?.also {
             require(it.isNotEmpty() && it.toByteArray(Charsets.UTF_8).size <= maximum) {
                 "command_argument_invalid"
             }
