@@ -55,7 +55,14 @@ test("caps the aggregate multi-read response at eight kibibytes", () => {
     result: { payload: "x".repeat(1500) }
   }));
   const bounded = enforceEfficiencyBatchBudget(receipts);
-  assert.ok(Buffer.byteLength(JSON.stringify(bounded), "utf8") <= 8 * 1024);
+  const envelope = {
+    schema: "friday-efficiency-batch-receipt-v1",
+    steps_requested: bounded.length,
+    steps_completed: bounded.length,
+    steps_failed: 0,
+    receipts: bounded
+  };
+  assert.ok(Buffer.byteLength(JSON.stringify(envelope), "utf8") <= 8 * 1024);
   assert.ok(bounded.some(receipt => receipt.result.omitted === true));
   assert.equal(receipts[7].result.payload.length, 1500);
 });
