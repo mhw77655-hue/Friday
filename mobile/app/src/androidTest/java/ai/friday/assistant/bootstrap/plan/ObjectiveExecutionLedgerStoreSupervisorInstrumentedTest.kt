@@ -53,13 +53,14 @@ class ObjectiveExecutionLedgerStoreSupervisorInstrumentedTest {
             .put("url", "https://github.com/mhw77655-hue/Friday/pull/42")
             .put("branch", "friday/candidate/42"))
 
+    // recordCandidateSandboxResult accepts the sandbox result itself. The
+    // ledger method adds the outer trigger/CI/sandbox envelope before invoking
+    // CandidateRepairPlanner; passing that envelope here nested it twice and
+    // correctly prevented a repair from being created.
     private fun confirmedFailureEvidence() = JSONObject()
-        .put("trigger", "candidate_ci_and_confirmed_sandbox_defect")
-        .put("ci", JSONObject().put("state", "FAILURE").put("failed", 1))
-        .put("sandbox", JSONObject()
-            .put("status", "FAIL")
-            .put("reason", "One exact-candidate regression test failed.")
-            .put("summary", JSONObject()
+        .put("status", "FAIL")
+        .put("reason", "One exact-candidate regression test failed.")
+        .put("summary", JSONObject()
                 .put("expected_commit_sha", "a".repeat(40))
                 .put("checked_out_commit_sha", "a".repeat(40))
                 .put("test_profile", "android-debug")
@@ -70,7 +71,7 @@ class ObjectiveExecutionLedgerStoreSupervisorInstrumentedTest {
                 .put("test_failures", JSONArray().put(JSONObject()
                     .put("test", "CandidateRegressionTest")
                     .put("kind", "ASSERTION")
-                    .put("detail", "Expected state to persist.")))))
+                    .put("detail", "Expected state to persist."))))
 
     private fun response(diagnosis: String = "The candidate does not verify its postcondition.") = JSONObject()
         .put("diagnosis", diagnosis)
