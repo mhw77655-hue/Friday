@@ -49,7 +49,7 @@ These checks reduce accidental credential disclosure but do not prove that every
 - At most one screenshot per batch.
 - Screenshot output is compressed and bounded by the existing transport limit.
 - UI hierarchy output is bounded by the existing node and field limits.
-- Every mutation is followed by a fresh observation and postcondition check.
+- Every mutation is followed by a fresh observation and postcondition check. Screenshot and hierarchy payloads are not duplicated within one batch: if a screenshot is present, the batch omits hierarchy arrays, so Claude should request the screenshot and semantic hierarchy in separate calls when both are needed.
 
 ## Current implementation status
 
