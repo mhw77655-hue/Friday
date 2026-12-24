@@ -10,6 +10,8 @@ import java.io.InputStream
 import java.security.MessageDigest
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import org.json.JSONArray
+import org.json.JSONObject
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
@@ -211,6 +213,196 @@ class BusinessSiteArtifactStore(context: Context) {
         BusinessSiteExport(target, target.name, target.length(), sha256(target))
     }
 
+    /**
+     * Deterministic, local-only quality checks for a saved static website.
+     * This is a source/package audit, not a browser automation or SEO ranking claim.
+     */
+    fun auditStaticSite(siteId: Long): JSONObject = lock.withLock {
+        require(database.getSite(siteId) != null) { "business_site_not_found" }
+        val artifacts = database.listSiteArtifacts(siteId)
+        val byPath = artifacts.associateBy { it.relativePath }
+        val issues = JSONArray()
+        var errors = 0
+        var warnings = 0
+        var checkedFiles = 0
+
+        fun addIssue(severity: String, code: String, message: String) {
+            if (severity == "ERROR") errors++ else warnings++
+            if (issues.length() < 50) {
+                issues.put(JSONObject()
+                    .put("severity", severity)
+                    .put("code", code)
+                    .put("message", message))
+            }
+        }
+
+        val index = byPath["index.html"]
+        if (index == null) {
+            addIssue("ERROR", "index_html_missing", "The package needs an index.html homepage.")
+            return@withLock qualityReport(siteId, artifacts.size, checkedFiles, errors, warnings, issues, false)
+        }
+
+        val html = runCatching { readTextFile(siteId, "index.html") }.getOrElse {
+            addIssue("ERROR", "index_html_unverified", "The homepage is missing or failed its SHA-256 integrity check.")
+            return@withLock qualityReport(siteId, artifacts.size, checkedFiles, errors, warnings, issues, false)
+        }
+        checkedFiles++
+
+        val title = Regex("(?is)<title\\b[^>]*>(.*?)</title>")
+            .find(html)?.groupValues?.get(1)?.replace(Regex("<[^>]*>"), "")?.trim()
+        if (title.isNullOrBlank()) {
+            addIssue("ERROR", "title_missing", "Add a non-empty page title.")
+        }
+        val viewport = Regex("""(?is)<meta\b(?=[^>]*\bname\s*=\s*["']viewport["'])[^>]*>""")
+        if (!viewport.containsMatchIn(html)) {
+            addIssue("ERROR", "viewport_missing", "Add the mobile viewport meta tag.")
+        }
+        val description = Regex("""(?is)<meta\b(?=[^>]*\bname\s*=\s*["']description["'])[^>]*>""")
+        if (!description.containsMatchIn(html)) {
+            addIssue("WARNING", "description_missing", "Add a concise search-result description.")
+        }
+
+        val htmlAttributes = Regex("(?is)<html\\b([^>]*)>").find(html)?.groupValues?.get(1).orEmpty()
+        fun attribute(attributes: String, name: String): String? {
+            val match = Regex("""(?is)\b${Regex.escape(name)}\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))""")
+                .find(attributes) ?: return null
+            return match.groups[1]?.value ?: match.groups[2]?.value ?: match.groups[3]?.value
+        }
+        if (attribute(htmlAttributes, "lang").isNullOrBlank()) {
+            addIssue("WARNING", "html_lang_missing", "Declare the page language on the html element.")
+        }
+        if (attribute(htmlAttributes, "dir").isNullOrBlank()) {
+            addIssue("WARNING", "html_direction_missing", "Declare ltr or rtl direction; use rtl for Arabic-first pages.")
+        }
+
+        val h1Count = Regex("(?is)<h1\\b[^>]*>.*?</h1>").findAll(html).count()
+        if (h1Count == 0) addIssue("ERROR", "h1_missing", "Add one clear primary page heading.")
+        if (h1Count > 1) addIssue("WARNING", "multiple_h1", "Use one primary h1 heading where practical.")
+
+        fun checkLocalResource(fromPath: String, rawReference: String?) {
+            val raw = rawReference?.trim()?.trim('"', '\'') ?: return
+            if (raw.isEmpty() || raw.startsWith("#")) return
+            if (raw.startsWith("/") || raw.startsWith("//") ||
+                Regex("(?i)^[a-z][a-z0-9+.-]*:").containsMatchIn(raw)) {
+                addIssue("ERROR", "resource_not_local", "Resource reference must be a local package path: $fromPath")
+                return
+            }
+            val clean = raw.substringBefore('#').substringBefore('?')
+            if (clean.isEmpty()) return
+            val parts = mutableListOf<String>()
+            fromPath.substringBeforeLast('/', "").takeIf { it.isNotEmpty() }?.split('/')?.let(parts::addAll)
+            for (segment in clean.split('/')) {
+                when (segment) {
+                    "", "." -> Unit
+                    ".." -> {
+                        if (parts.isEmpty()) {
+                            addIssue("ERROR", "resource_path_escape", "Resource path escapes the site package: $fromPath")
+                            return
+                        }
+                        parts.removeAt(parts.lastIndex)
+                    }
+                    else -> parts.add(segment)
+                }
+            }
+            val resolved = parts.joinToString("/")
+            if (runCatching { BusinessSiteArtifactPathPolicy.validateRelativePath(resolved) }.isFailure) {
+                addIssue("ERROR", "resource_path_invalid", "Resource path is not a supported local file: $fromPath")
+            } else if (resolved !in byPath) {
+                addIssue("ERROR", "resource_missing", "A referenced local file is missing: $resolved")
+            }
+        }
+
+        fun checkLocalNavigation(rawReference: String?) {
+            val reference = rawReference?.trim() ?: return
+            if (reference.isEmpty() || reference.startsWith("#") || reference.startsWith("?") ||
+                reference.startsWith("//") ||
+                Regex("(?i)^(https?://|mailto:|tel:)").containsMatchIn(reference)) return
+            checkLocalResource("index.html", reference)
+        }
+
+        fun checkSrcSet(attributes: String) {
+            val srcSet = attribute(attributes, "srcset") ?: return
+            srcSet.split(',').forEach { candidate ->
+                val reference = candidate.trim().split(Regex("\\s+"), limit = 2).firstOrNull()
+                if (!reference.isNullOrBlank()) checkLocalResource("index.html", reference)
+            }
+        }
+
+        Regex("(?is)<a\\b([^>]*)>").findAll(html).forEach { match ->
+            checkLocalNavigation(attribute(match.groupValues[1], "href"))
+        }
+        Regex("(?is)<img\\b([^>]*)>").findAll(html).forEach { match ->
+            val attrs = match.groupValues[1]
+            if (attribute(attrs, "alt") == null) {
+                addIssue("WARNING", "image_alt_missing", "An image is missing alternative text.")
+            }
+            val src = attribute(attrs, "src")
+            if (src.isNullOrBlank()) addIssue("ERROR", "image_src_missing", "An image has no local source.")
+            else checkLocalResource("index.html", src)
+            checkSrcSet(attrs)
+        }
+        Regex("(?is)<source\\b([^>]*)>").findAll(html).forEach { match ->
+            val attrs = match.groupValues[1]
+            val src = attribute(attrs, "src")
+            if (src.isNullOrBlank() && attribute(attrs, "srcset").isNullOrBlank()) {
+                addIssue("ERROR", "source_src_missing", "A source element has no local source.")
+            } else if (!src.isNullOrBlank()) {
+                checkLocalResource("index.html", src)
+            }
+            checkSrcSet(attrs)
+        }
+        Regex("(?is)<video\\b([^>]*)>").findAll(html).forEach { match ->
+            val poster = attribute(match.groupValues[1], "poster")
+            if (!poster.isNullOrBlank()) checkLocalResource("index.html", poster)
+        }
+        Regex("(?is)<link\\b([^>]*)>").findAll(html).forEach { match ->
+            val attrs = match.groupValues[1]
+            if (attribute(attrs, "rel").orEmpty().split(Regex("\\s+")).any { it.equals("stylesheet", true) }) {
+                val href = attribute(attrs, "href")
+                if (href.isNullOrBlank()) addIssue("ERROR", "stylesheet_href_missing", "A stylesheet link has no local file.")
+                else checkLocalResource("index.html", href)
+            }
+        }
+
+        artifacts.filter { it.mimeType == "text/css" }.forEach { cssArtifact ->
+            val css = runCatching { readTextFile(siteId, cssArtifact.relativePath) }.getOrElse {
+                addIssue("ERROR", "stylesheet_unverified", "A stylesheet failed its SHA-256 integrity check: ${cssArtifact.relativePath}")
+                return@forEach
+            }
+            checkedFiles++
+            val urlPattern = Regex("""(?is)url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*?))\s*\)""")
+            urlPattern.findAll(css).forEach { match ->
+                val reference = match.groupValues.drop(1).firstOrNull { it.isNotEmpty() }?.trim()
+                checkLocalResource(cssArtifact.relativePath, reference)
+            }
+        }
+
+        qualityReport(
+            siteId, artifacts.size, checkedFiles, errors, warnings, issues,
+            previewReady = errors == 0
+        )
+    }
+
+    private fun qualityReport(
+        siteId: Long,
+        fileCount: Int,
+        checkedFiles: Int,
+        errors: Int,
+        warnings: Int,
+        issues: JSONArray,
+        previewReady: Boolean
+    ): JSONObject = JSONObject()
+        .put("site_id", siteId)
+        .put("status", if (errors == 0) "PASS" else "FAIL")
+        .put("quality_passed", previewReady)
+        .put("preview_ready", previewReady)
+        .put("published", false)
+        .put("file_count", fileCount)
+        .put("checked_text_files", checkedFiles)
+        .put("error_count", errors)
+        .put("warning_count", warnings)
+        .put("issues", issues)
+
     private fun writeBytes(
         siteId: Long,
         relativePath: String,
@@ -377,7 +569,7 @@ internal object BusinessSiteArtifactPathPolicy {
         val segments = path.split('/')
         require(segments.size in 1..6 && segments.all { segment ->
             segment.isNotBlank() && segment != "." && segment != ".." &&
-                segment.matches(Regex("^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"))
+                segment.matches(Regex("^[A-Za-z0-9][A-Za-z0-9._@-]{0,63}$"))
         }) { "business_site_path_invalid" }
         require(mimeTypeFor(path).isNotBlank()) { "business_site_extension_unsupported" }
     }

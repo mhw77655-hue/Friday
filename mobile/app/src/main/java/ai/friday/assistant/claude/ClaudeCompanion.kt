@@ -1023,6 +1023,7 @@ internal object ClaudeCompanionOperations {
                         JSONObject().put("site_id", siteId).put("preview_ready", store.hasPreview(siteId))
                             .put("file_count", files.size).put("total_bytes", files.sumOf { it.bytes })
                             .put("index_html_sha256", index?.sha256 ?: JSONObject.NULL)
+                            .put("quality_report", store.auditStaticSite(siteId))
                             .put("preview_location", "Friday Business Workspace > Sites > Preview draft")
                     } finally { store.close() }
                 }

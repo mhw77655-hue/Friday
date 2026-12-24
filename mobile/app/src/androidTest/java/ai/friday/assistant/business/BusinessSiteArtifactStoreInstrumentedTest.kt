@@ -16,6 +16,89 @@ import org.junit.Test
 
 class BusinessSiteArtifactStoreInstrumentedTest {
     @Test
+    fun staticSiteAuditPassesMobileReadyLocalPackage() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.deleteDatabase("friday-business-ledger.db")
+        File(context.filesDir, "business-sites").deleteRecursively()
+        val ledger = BusinessLedgerDatabase(context)
+        val leadId = ledger.createLead("QA fixture")
+        val siteId = ledger.createSite(leadId, "QA fixture", "https://qa.example.test")
+        val store = BusinessSiteArtifactStore(context)
+        try {
+            val html = """
+                <!doctype html>
+                <html lang="ar" dir="rtl">
+                <head>
+                  <meta name="viewport" content="width=device-width, initial-scale=1">
+                  <meta name="description" content="Verified local business site">
+                  <title>QA fixture</title>
+                  <link rel="stylesheet" href="styles/main.css">
+                </head>
+                <body><h1>مرحبا</h1></body>
+                </html>
+            """.trimIndent()
+            store.writeTextFile(siteId, "index.html", "text/html", html)
+            store.writeTextFile(siteId, "styles/main.css", "text/css", "body { background-image: url(../assets/logo.svg); }")
+            store.writeTextFile(siteId, "assets/logo.svg", "image/svg+xml", "<svg></svg>")
+
+            val report = store.auditStaticSite(siteId)
+            assertEquals("PASS", report.getString("status"))
+            assertTrue(report.getBoolean("quality_passed"))
+            assertTrue(report.getBoolean("preview_ready"))
+            assertFalse(report.getBoolean("published"))
+            assertEquals(2, report.getInt("checked_text_files"))
+            assertEquals(3, report.getInt("file_count"))
+            assertEquals(0, report.getInt("error_count"))
+            assertEquals(0, report.getInt("warning_count"))
+        } finally {
+            store.close()
+            ledger.close()
+            context.deleteDatabase("friday-business-ledger.db")
+            File(context.filesDir, "business-sites/$siteId").deleteRecursively()
+        }
+    }
+
+    @Test
+    fun staticSiteAuditFindsBrokenLocalResourcesAndMissingImageAlt() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.deleteDatabase("friday-business-ledger.db")
+        File(context.filesDir, "business-sites").deleteRecursively()
+        val ledger = BusinessLedgerDatabase(context)
+        val leadId = ledger.createLead("QA fixture")
+        val siteId = ledger.createSite(leadId, "Broken QA fixture", "https://qa.example.test")
+        val store = BusinessSiteArtifactStore(context)
+        try {
+            val html = """
+                <!doctype html>
+                <html lang="ar" dir="rtl">
+                <head>
+                  <meta name="viewport" content="width=device-width, initial-scale=1">
+                  <meta name="description" content="Broken local asset fixture">
+                  <title>Broken fixture</title>
+                </head>
+                <body><h1>مرحبا</h1><a href="services.html">الخدمات</a><img src="assets/missing.webp" srcset="assets/missing@2x.webp 2x"></body>
+                </html>
+            """.trimIndent()
+            store.writeTextFile(siteId, "index.html", "text/html", html)
+
+            val report = store.auditStaticSite(siteId)
+            assertEquals("FAIL", report.getString("status"))
+            assertFalse(report.getBoolean("preview_ready"))
+            val codes = (0 until report.getJSONArray("issues").length()).map {
+                report.getJSONArray("issues").getJSONObject(it).getString("code")
+            }
+            assertTrue("Missing local image must be reported", codes.contains("resource_missing"))
+            assertTrue("Broken local navigation and srcset resources must be reported", codes.count { it == "resource_missing" } >= 3)
+            assertTrue("Missing image alt text must be reported", codes.contains("image_alt_missing"))
+        } finally {
+            store.close()
+            ledger.close()
+            context.deleteDatabase("friday-business-ledger.db")
+            File(context.filesDir, "business-sites/$siteId").deleteRecursively()
+        }
+    }
+
+    @Test
     fun versionOneLedgerMigratesAndStaticSiteFilesRoundTripAndExport() {
         val base = ApplicationProvider.getApplicationContext<Context>()
         val testRoot = File(base.cacheDir, "business-site-artifact-test-" + System.nanoTime())
@@ -106,6 +189,11 @@ class BusinessSiteArtifactStoreInstrumentedTest {
             htmlFile.writeText("x".repeat(html.toByteArray(Charsets.UTF_8).size), Charsets.UTF_8)
             assertNull(store.openVerifiedStream(siteId, "index.html"))
             assertFalse(store.hasPreview(siteId))
+            val tamperedReport = store.auditStaticSite(siteId)
+            assertEquals("FAIL", tamperedReport.getString("status"))
+            assertTrue((0 until tamperedReport.getJSONArray("issues").length()).any {
+                tamperedReport.getJSONArray("issues").getJSONObject(it).getString("code") == "index_html_unverified"
+            })
             store.writeTextFile(siteId, "index.html", "text/html", html)
             assertTrue(store.hasPreview(siteId))
 

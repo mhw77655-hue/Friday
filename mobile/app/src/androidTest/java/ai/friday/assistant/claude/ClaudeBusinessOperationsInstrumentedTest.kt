@@ -3,6 +3,7 @@ package ai.friday.assistant.claude
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import java.io.File
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -19,6 +20,7 @@ class ClaudeBusinessOperationsInstrumentedTest {
     @Before
     fun setUp() {
         context.deleteDatabase("friday-business-ledger.db")
+        File(context.filesDir, "business-sites").deleteRecursively()
         context.getSharedPreferences("claude_companion_permissions", Context.MODE_PRIVATE)
             .edit().clear().commit()
     }
@@ -26,6 +28,7 @@ class ClaudeBusinessOperationsInstrumentedTest {
     @After
     fun tearDown() {
         context.deleteDatabase("friday-business-ledger.db")
+        File(context.filesDir, "business-sites").deleteRecursively()
         context.getSharedPreferences("claude_companion_permissions", Context.MODE_PRIVATE)
             .edit().clear().commit()
     }
@@ -89,6 +92,41 @@ class ClaudeBusinessOperationsInstrumentedTest {
         assertEquals("PENDING", snapshot.getJSONArray("payments").getJSONObject(0).getString("status"))
         assertEquals("owner_only", snapshot.getString("payment_confirmation"))
         assertEquals("owner_only", snapshot.getString("external_sending"))
+    }
+
+    @Test
+    fun ClaudePreviewOperationReturnsDeterministicStaticSiteQualityReport() = kotlinx.coroutines.runBlocking {
+        val grants = ClaudeCompanionStore(context)
+        grants.setEnabled(true)
+        grants.setBusinessReadEnabled(true)
+        grants.setBusinessWriteEnabled(true)
+
+        val lead = ClaudeCompanionOperations.execute(
+            context, "claude.business.lead.create",
+            JSONObject().put("name", "QA workshop")
+        )
+        val site = ClaudeCompanionOperations.execute(
+            context, "claude.business.site.create",
+            JSONObject().put("lead_id", lead.getLong("lead_id"))
+                .put("title", "QA workshop").put("url", "https://qa.example.test")
+        )
+        val siteId = site.getLong("site_id")
+        ClaudeCompanionOperations.execute(
+            context, "claude.business.site_file.write",
+            JSONObject().put("site_id", siteId).put("path", "index.html")
+                .put("mime_type", "text/html")
+                .put("content", """<!doctype html><html lang="ar" dir="rtl"><head><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="QA"><title>QA</title></head><body><h1>مرحبا</h1></body></html>""")
+        )
+
+        val preview = ClaudeCompanionOperations.execute(
+            context, "claude.business.site.preview", JSONObject().put("site_id", siteId)
+        )
+        assertTrue(preview.getBoolean("preview_ready"))
+        val report = preview.getJSONObject("quality_report")
+        assertEquals("PASS", report.getString("status"))
+        assertTrue(report.getBoolean("quality_passed"))
+        assertFalse(report.getBoolean("published"))
+        assertEquals(0, report.getInt("error_count"))
     }
 
     @Test
