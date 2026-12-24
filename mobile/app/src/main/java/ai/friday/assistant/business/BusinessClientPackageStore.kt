@@ -154,6 +154,32 @@ internal object BusinessClientPackageStore {
     }
 
     @Synchronized
+    fun listProjects(context: Context, limit: Int = 20): JSONObject {
+        require(limit in 1..20) { "business_project_limit_invalid" }
+        val projects = readIndex(context).getJSONArray("projects")
+        val ordered = (0 until projects.length()).map { projects.getJSONObject(it) }
+            .sortedByDescending { it.optLong("updated_at_epoch_ms") }
+        val result = JSONArray()
+        ordered.take(limit).forEach { project ->
+            val assets = project.getJSONArray("assets")
+            val totalBytes = (0 until assets.length()).sumOf { assets.getJSONObject(it).optInt("bytes", 0) }
+            result.put(JSONObject()
+                .put("project_id", project.getString("id"))
+                .put("lead_id", project.getLong("lead_id"))
+                .put("title", project.getString("title"))
+                .put("asset_count", assets.length())
+                .put("latest_asset_bytes", totalBytes)
+                .put("updated_at_epoch_ms", project.optLong("updated_at_epoch_ms"))
+                .put("preview_available", false)
+                .put("published", false))
+        }
+        return JSONObject()
+            .put("project_count_returned", result.length())
+            .put("projects", result)
+            .put("storage", "app_private")
+    }
+
+    @Synchronized
     fun list(context: Context, projectId: String): JSONObject {
         val project = findProject(readIndex(context), projectId)
         val assets = JSONArray()
@@ -209,6 +235,39 @@ internal object BusinessClientPackageStore {
         }
         require(output.size() <= MAX_EXPORT_BYTES) { "business_export_size_limit_reached" }
         return output.toByteArray()
+    }
+
+    @Synchronized
+    fun exportToFile(context: Context, projectId: String): JSONObject {
+        val archive = export(context, projectId)
+        val exportRoot = File(root(context), "exports").apply { check(mkdirs() || isDirectory) }
+        val existingExports = exportRoot.listFiles().orEmpty().count { it.isFile && it.extension == "zip" }
+        require(existingExports < 5) { "business_export_count_limit_reached" }
+        val totalStoredBytes = root(context).walkTopDown()
+            .filter { it.isFile && it.name != "index.json" }
+            .sumOf { it.length() }
+        require(totalStoredBytes + archive.size <= MAX_TOTAL_STORAGE_BYTES) {
+            "business_total_storage_limit_reached"
+        }
+        val exportId = UUID.randomUUID().toString()
+        val target = File(exportRoot, "$exportId.zip")
+        val atomic = AtomicFile(target)
+        val stream = atomic.startWrite()
+        try {
+            stream.write(archive)
+            atomic.finishWrite(stream)
+        } catch (failure: Throwable) {
+            atomic.failWrite(stream)
+            throw failure
+        }
+        return JSONObject()
+            .put("export_id", exportId)
+            .put("file_name", "friday-client-$exportId.zip")
+            .put("bytes", archive.size)
+            .put("sha256", sha256(archive))
+            .put("stored_locally", true)
+            .put("preview_available", false)
+            .put("published", false)
     }
 
     private fun validatePath(path: String): String {
