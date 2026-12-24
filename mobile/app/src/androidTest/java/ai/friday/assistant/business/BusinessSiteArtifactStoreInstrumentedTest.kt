@@ -100,10 +100,11 @@ class BusinessSiteArtifactStoreInstrumentedTest {
             ZipFile(export.file).use { zip ->
                 assertNotNull(zip.getEntry("index.html"))
                 assertNotNull(zip.getEntry("styles.css"))
+                assertNotNull(zip.getEntry("assets/sample.png"))
             }
 
             assertTrue(store.deleteFile(siteId, "styles.css"))
-            assertEquals(1, store.listFiles(siteId).size)
+            assertEquals(2, store.listFiles(siteId).size)
         } finally {
             store.close()
             ledger.close()
