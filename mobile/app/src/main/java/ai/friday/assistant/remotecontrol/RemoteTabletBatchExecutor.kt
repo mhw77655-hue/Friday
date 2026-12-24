@@ -1,5 +1,7 @@
 package ai.friday.assistant.remotecontrol
 
+import kotlinx.coroutines.withTimeoutOrNull
+
 /**
  * Sequential bounded batch coordinator. The transport adapter is injected and must itself
  * enforce authenticated TLS, fixed ADB service primitives and action-specific timeouts.
@@ -37,7 +39,8 @@ internal class RemoteTabletBatchExecutor(
         val executed: Boolean,
         val verified: Boolean,
         val summary: String,
-        val evidenceReference: String? = null
+        val evidenceReference: String? = null,
+        val outcomeUnknown: Boolean = false
     )
 
     data class BatchReceipt(
@@ -59,24 +62,33 @@ internal class RemoteTabletBatchExecutor(
         val receipts = mutableListOf<StepReceipt>()
 
         for ((index, step) in steps.withIndex()) {
-            if (clock.elapsedRealtime() > deadline) {
+            var executionReturned = false
+            if (clock.elapsedRealtime() >= deadline) {
                 return receipt(false, started, receipts, "remote_batch_deadline_exceeded")
             }
             try {
-                val execution = port.execute(step)
+                val execution = withTimeoutOrNull((deadline - clock.elapsedRealtime()).coerceAtLeast(0L)) {
+                    port.execute(step)
+                } ?: return timedOut(index, step, started, receipts, executionReturned = false)
+
+                executionReturned = true
                 if (!execution.commandAccepted) {
                     receipts += StepReceipt(index, step.kind, true, false, execution.summary.take(240))
                     return receipt(false, started, receipts, "remote_action_not_accepted")
                 }
 
                 val mutatesDevice = step.kind in MUTATING_KINDS
-                if (mutatesDevice) port.observeAfterMutation()
-                if (clock.elapsedRealtime() > deadline) {
-                    receipts += StepReceipt(index, step.kind, true, false, "deadline exceeded before verification")
-                    return receipt(false, started, receipts, "remote_batch_deadline_exceeded")
+                if (mutatesDevice) {
+                    val observed = withTimeoutOrNull((deadline - clock.elapsedRealtime()).coerceAtLeast(0L)) {
+                        port.observeAfterMutation()
+                        true
+                    } ?: return timedOut(index, step, started, receipts, executionReturned = true)
                 }
 
-                val verification = port.verify(step, execution)
+                val verification = withTimeoutOrNull((deadline - clock.elapsedRealtime()).coerceAtLeast(0L)) {
+                    port.verify(step, execution)
+                } ?: return timedOut(index, step, started, receipts, executionReturned = true)
+
                 val evidenceBacked = verification.satisfied && !verification.evidenceReference.isNullOrBlank()
                 receipts += StepReceipt(
                     index = index,
@@ -91,12 +103,30 @@ internal class RemoteTabletBatchExecutor(
                 }
             } catch (failure: kotlinx.coroutines.CancellationException) {
                 throw failure
-            } catch (_: Throwable) {
-                receipts += StepReceipt(index, step.kind, false, false, "transport or verification failure")
+            } catch (_: Exception) {
+                receipts += StepReceipt(index, step.kind, executionReturned, false, "transport or verification failure", outcomeUnknown = true)
                 return receipt(false, started, receipts, "remote_step_failed")
             }
         }
         return receipt(true, started, receipts, null)
+    }
+
+    private fun timedOut(
+        index: Int,
+        step: RemoteTabletActionPolicy.Step,
+        started: Long,
+        receipts: MutableList<StepReceipt>,
+        executionReturned: Boolean
+    ): BatchReceipt {
+        receipts += StepReceipt(
+            index = index,
+            kind = step.kind,
+            executed = executionReturned,
+            verified = false,
+            summary = "deadline exceeded; reconcile device state before retry",
+            outcomeUnknown = true
+        )
+        return receipt(false, started, receipts, "remote_batch_deadline_exceeded")
     }
 
     private fun receipt(
