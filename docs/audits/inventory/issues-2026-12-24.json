@@ -1,0 +1,599 @@
+{
+  "repository": "mhw77655-hue/Friday",
+  "snapshot_date": "2026-12-24",
+  "count": 59,
+  "open": 48,
+  "closed": 11,
+  "issues": [
+    {
+      "number": 551,
+      "title": "Build Claude's end-to-end website growth agency workspace and deliverable pipeline",
+      "state": "open",
+      "comments": 17,
+      "created_at": "2026-12-22T16:38:16Z",
+      "updated_at": "2026-12-24T15:38:45Z",
+      "closed_at": null,
+      "url": "https://github.com/mhw77655-hue/Friday/issues/551"
+    },
+    {
+      "number": 544,
+      "title": "Claude Companion: durable skill bundles and local-first business workspace",
+      "state": "open",
+      "comments": 10,
+      "created_at": "2026-12-22T02:26:57Z",
+      "updated_at": "2026-12-24T14:13:25Z",
+      "closed_at": null,
+      "url": "https://github.com/mhw77655-hue/Friday/issues/544"
+    },
+    {
+      "number": 505,
+      "title": "Friday automated maintenance: build or test failure",
+      "state": "open",
+      "comments": 2,
+      "created_at": "2026-12-15T21:00:02Z",
+      "updated_at": "2026-12-24T15:43:40Z",
+      "closed_at": null,
+      "url": "https://github.com/mhw77655-hue/Friday/issues/505"
+    },
+    {
+      "number": 501,
+      "title": "Enable memory-safe dense resident inference on constrained 7–8 GiB Android devices",
+      "state": "open",
+      "comments": 3,
+      "created_at": "2026-12-15T20:19:11Z",
+      "updated_at": "2026-12-19T02:13:06Z",
+      "closed_at": null,
+      "url": "https://github.com/mhw77655-hue/Friday/issues/501"
+    },
+    {
+      "number": 487,
+      "title": "Friday automated maintenance: build or test failure",
+      "state": "closed",
+      "comments": 3,
+      "created_at": "2026-12-15T04:16:49Z",
+      "updated_at": "2026-12-15T16:25:45Z",
+      "closed_at": "2026-12-15T16:25:45Z",
+      "url": "https://github.com/mhw77655-hue/Friday/issues/487"
+    },
+    {
+      "number": 484,
+      "title": "Friday automated maintenance: build or test failure",
+      "state": "closed",
+      "comments": 0,
+      "created_at": "2026-12-15T00:35:20Z",
+      "updated_at": "2026-12-15T02:43:21Z",
+      "closed_at": "2026-12-15T02:43:21Z",
+      "url": "https://github.com/mhw77655-hue/Friday/issues/484"
+    },
+    {
+      "number": 482,
+      "title": "[Friday Task friday-maint-2463-20261214] Friday one-button maintenance 1.0.1463",
+      "state": "open",
+      "comments": 7,
+      "created_at": "2026-12-14T21:46:31Z",
+      "updated_at": "2026-12-15T20:25:52Z",
+      "closed_at": null,
+      "url": "https://github.com/mhw77655-hue/Friday/issues/482"
+    },
+    {
+      "number": 474,
+      "title": "Friday automated maintenance: build or test failure",
+      "state": "closed",
+      "comments": 3,
+      "created_at": "2026-12-13T03:34:24Z",
+      "updated_at": "2026-12-15T00:16:19Z",
+      "closed_at": "2026-12-15T00:16:19Z",
+      "url": "https://github.com/mhw77655-hue/Friday/issues/474"
+    },
+    {
+      "number": 469,
+      "title": "Friday automated maintenance: build or test failure",
+      "state": "closed",
+      "comments": 1,
+      "created_at": "2026-12-12T09:49:54Z",
+      "updated_at": "2026-12-13T01:51:20Z",
+      "closed_at": "2026-12-13T01:51:20Z",
+      "url": "https://github.com/mhw77655-hue/Friday/issues/469"
+    },
+    {
+      "number": 465,
+      "title": "[Friday Task friday-maint-2410-20261212] Friday one-button maintenance 1.0.1410",
+      "state": "open",
+      "comments": 0,
+      "created_at": "2026-12-12T03:29:25Z",
+      "updated_at": "2026-12-12T03:29:25Z",
+      "closed_at": null,
+      "url": "https://github.com/mhw77655-hue/Friday/issues/465"
+    },
+    {
+      "number": 462,
+      "title": "Friday automated maintenance: build or test failure",
+      "state": "closed",
+      "comments": 1,
+      "created_at": "2026-12-11T19:54:40Z",
+      "updated_at": "2026-12-12T07:44:27Z",
+      "closed_at": "2026-12-12T07:44:27Z",
+      "url": "https://github.com/mhw77655-hue/Friday/issues/462"
+    },
+    {
+      "number": 457,
+      "title": "Friday automated maintenance: build or test failure",
+      "state": "closed",
+      "comments": 1,
+      "created_at": "2026-12-10T23:41:49Z",
+      "updated_at": "2026-12-11T19:45:50Z",
+      "closed_at": "2026-12-11T19:45:50Z",
+      "url": "https://github.com/mhw77655-hue/Friday/issues/457"
+    },
+    {
+      "number": 451,
+      "title": "Friday automated maintenance: build or test failure",
+      "state": "closed",
+      "comments": 0,
+      "created_at": "2026-12-10T19:43:42Z",
+      "updated_at": "2026-12-10T23:30:21Z",
+      "closed_at": "2026-12-10T23:30:21Z",
+      "url": "https://github.com/mhw77655-hue/Friday/issues/451"
+    },
+    {
+      "number": 444,
+      "title": "Register zero-price OVH Olala as Builder inference resource",
+      "state": "closed",
+      "comments": 8,
+      "created_at": "2026-12-10T17:12:15Z",
+      "updated_at": "2026-12-13T01:51:15Z",
+      "closed_at": "2026-12-13T01:51:15Z",
+      "url": "https://github.com/mhw77655-hue/Friday/issues/444"
+    },
+    {
+      "number": 421,
+      "title": "CRITICAL: provision and activate a real resident neural model on the owner's phone",
+      "state": "open",
+      "comments": 27,
+      "created_at": "2026-12-09T22:38:08Z",
+      "updated_at": "2026-12-15T23:38:11Z",
+      "closed_at": null,
+      "url": "https://github.com/mhw77655-hue/Friday/issues/421"
+    },
+    {
+      "number": 403,
+      "title": "Repair the entire Friday Android app alongside the active end-of-year delivery programme",
+      "state": "open",
+      "comments": 90,
+      "created_at": "2026-12-09T05:25:56Z",
+      "updated_at": "2026-12-10T23:35:01Z",
+      "closed_at": null,
+      "url": "https://github.com/mhw77655-hue/Friday/issues/403"
+    },
+    {
+      "number": 396,
+      "title": "Build Friday-owned persistent engineering workspace and host-neutral resource field",
+      "state": "open",
+      "comments": 2,
+      "created_at": "2026-12-08T23:27:18Z",
+      "updated_at": "2026-12-14T14:42:05Z",
+      "closed_at": null,
+      "url": "https://github.com/mhw77655-hue/Friday/issues/396"
+    },
+    {
+      "number": 393,
+      "title": "Reconcile imported-model inventory across live inspection and models.status",
+      "state": "open",
+      "comments": 5,
+      "created_at": "2026-12-08T22:11:09Z",
+      "updated_at": "2026-12-15T04:00:55Z",
+      "closed_at": null,
+      "url": "https://github.com/mhw77655-hue/Friday/issues/393"
+    },
+    {
+      "number": 391,
+      "title": "Replace fixed Builder routes with a liquid, provider-neutral resource field",
+      "state": "open",
+      "comments": 7,
+      "created_at": "2026-12-08T21:29:52Z",
+      "updated_at": "2026-12-09T21:23:08Z",
+      "closed_at": null,
+      "url": "https://github.com/mhw77655-hue/Friday/issues/391"
+    },
+    {
+      "number": 385,
+      "title": "Establish a whole-app truth contract: no capability, runtime or progress claims without evidence",
+      "state": "open",
+      "comments": 6,
+      "created_at": "2026-12-08T15:14:22Z",
+      "updated_at": "2026-12-15T00:16:39Z",
+      "closed_at": null,
+      "url": "https://github.com/mhw77655-hue/Friday/issues/385"
+    },
+    {
+      "number": 379,
+      "title": "Build Device Health Sentinel: longitudinal resource attribution and security triage",
+      "state": "open",
+      "comments": 0,
+      "created_at": "2026-12-08T12:51:47Z",
+      "updated_at": "2026-12-08T12:51:47Z",
+      "closed_at": null,
+      "url": "https://github.com/mhw77655-hue/Friday/issues/379"
+    },
+    {
+      "number": 378,
+      "title": "Build continuous Android Device Health, Battery Attribution, and Threat Triage",
+      "state": "open",
+      "comments": 1,
+      "created_at": "2026-12-08T12:51:23Z",
+      "updated_at": "2026-12-08T12:58:11Z",
+      "closed_at": null,
+      "url": "https://github.com/mhw77655-hue/Friday/issues/378"
+    },
+    {
+      "number": 326,
+      "title": "Evolve the inference backend contract for streaming, cancellation and runtime capabilities",
+      "state": "open",
+      "comments": 8,
+      "created_at": "2026-12-04T20:53:45Z",
+      "updated_at": "2026-12-05T03:21:13Z",
+      "closed_at": null,
+      "url": "https://github.com/mhw77655-hue/Friday/issues/326"
+    },
+    {
+      "number": 325,
+      "title": "Add a verified multi-file model bundle vault for adaptive inference backends",
+      "state": "open",
+      "comments": 4,
+      "created_at": "2026-12-04T20:51:39Z",
+      "updated_at": "2026-12-05T02:00:14Z",
+      "closed_at": null,
+      "url": "https://github.com/mhw77655-hue/Friday/issues/325"
+    },
+    {
+      "number": 324,
+      "title": "Integrate Friday's demand-paged expert fabric with a real sparse-model execution worker",
+      "state": "open",
+      "comments": 14,
+      "created_at": "2026-12-04T16:51:19Z",
+      "updated_at": "2026-12-05T02:14:31Z",
+      "closed_at": null,
+      "url": "https://github.com/mhw77655-hue/Friday/issues/324"
+    },
+    {
+      "number": 271,
+      "title": "Verify and regression-test the WorkManager foreground-service crash",
+      "state": "open",
+      "comments": 5,
+      "created_at": "2026-12-01T21:18:10Z",
+      "updated_at": "2026-12-05T00:50:40Z",
+      "closed_at": null,
+      "url": "https://github.com/mhw77655-hue/Friday/issues/271"
+    },
+    {
+      "number": 270,
+      "title": "Prove the complete voice-first turn on-device, including Egyptian Arabic",
+      "state": "open",
+      "comments": 9,
+      "created_at": "2026-12-01T21:11:58Z",
+      "updated_at": "2026-12-17T06:39:51Z",
+      "closed_at": null,
+      "url": "https://github.com/mhw77655-hue/Friday/issues/270"
+    },
+    {
+      "number": 269,
+      "title": "Unify local and cloud intelligence in Friday's hybrid model fabric",
+      "state": "open",
+      "comments": 2,
+      "created_at": "2026-12-01T21:11:34Z",
+      "updated_at": "2026-12-01T21:48:26Z",
+      "closed_at": null,
+      "url": "https://github.com/mhw77655-hue/Friday/issues/269"
+    },
+    {
+      "number": 268,
+      "title": "Make engineering command relay durable across Friday process death",
+      "state": "open",
+      "comments": 2,
+      "created_at": "2026-12-01T21:11:25Z",
+      "updated_at": "2026-12-01T21:20:03Z",
+      "closed_at": null,
+      "url": "https://github.com/mhw77655-hue/Friday/issues/268"
+    },
+    {
+      "number": 266,
+      "title": "Start canonical objectives programme — seed acceptance, voice-first, Builder execution",
+      "state": "open",
+      "comments": 18,
+      "created_at": "2026-12-01T20:45:25Z",
+      "updated_at": "2026-12-11T20:50:07Z",
+      "closed_at": null,
+      "url": "https://github.com/mhw77655-hue/Friday/issues/266"
+    },
+    {
+      "number": 234,
+      "title": "Make updater distinguish ambiguous Shizuku commit from a failed installed release",
+      "state": "open",
+      "comments": 0,
+      "created_at": "2026-11-29T13:15:28Z",
+      "updated_at": "2026-11-29T13:15:28Z",
+      "closed_at": null,
+      "url": "https://github.com/mhw77655-hue/Friday/issues/234"
+    },
+    {
+      "number": 233,
+      "title": "Expose Friday's local task inbox through the direct ChatGPT tunnel",
+      "state": "open",
+      "comments": 0,
+      "created_at": "2026-11-29T13:10:32Z",
+      "updated_at": "2026-11-29T15:21:22Z",
+      "closed_at": null,
+      "url": "https://github.com/mhw77655-hue/Friday/issues/233"
+    },
+    {
+      "number": 217,
+      "title": "Build Friday's intelligent Canta-class Android app management and debloating",
+      "state": "open",
+      "comments": 7,
+      "created_at": "2026-11-28T21:59:45Z",
+      "updated_at": "2026-12-05T02:00:48Z",
+      "closed_at": null,
+      "url": "https://github.com/mhw77655-hue/Friday/issues/217"
+    },
+    {
+      "number": 208,
+      "title": "Build the full verified Shizuku capability fabric for Friday",
+      "state": "open",
+      "comments": 10,
+      "created_at": "2026-11-28T20:25:11Z",
+      "updated_at": "2026-11-28T23:15:50Z",
+      "closed_at": null,
+      "url": "https://github.com/mhw77655-hue/Friday/issues/208"
+    },
+    {
+      "number": 204,
+      "title": "Build owner-triggered self-diagnosis and evidence handoff (no live surveillance)",
+      "state": "open",
+      "comments": 5,
+      "created_at": "2026-11-28T19:06:06Z",
+      "updated_at": "2026-11-28T19:55:25Z",
+      "closed_at": null,
+      "url": "https://github.com/mhw77655-hue/Friday/issues/204"
+    },
+    {
+      "number": 203,
+      "title": "Build Friday's individual continuity and developmental loop in parallel with REA assimilation",
+      "state": "open",
+      "comments": 13,
+      "created_at": "2026-11-28T06:24:07Z",
+      "updated_at": "2026-12-05T03:21:15Z",
+      "closed_at": null,
+      "url": "https://github.com/mhw77655-hue/Friday/issues/203"
+    },
+    {
+      "number": 200,
+      "title": "Resolved duplicate CI incident: workflow lint rejected job-level hashFiles",
+      "state": "closed",
+      "comments": 0,
+      "created_at": "2026-11-28T03:14:37Z",
+      "updated_at": "2026-11-28T03:32:52Z",
+      "closed_at": "2026-11-28T03:32:52Z",
+      "url": "https://github.com/mhw77655-hue/Friday/issues/200"
+    },
+    {
+      "number": 192,
+      "title": "Research a Continuity-First Task Fabric for Friday ↔ ChatGPT ↔ Claude collaboration",
+      "state": "open",
+      "comments": 0,
+      "created_at": "2026-11-27T20:07:46Z",
+      "updated_at": "2026-11-27T20:07:46Z",
+      "closed_at": null,
+      "url": "https://github.com/mhw77655-hue/Friday/issues/192"
+    },
+    {
+      "number": 191,
+      "title": "Integrate Anthropic Claude as Friday's task-scoped cloud worker",
+      "state": "open",
+      "comments": 1,
+      "created_at": "2026-11-27T19:59:15Z",
+      "updated_at": "2026-11-28T18:33:57Z",
+      "closed_at": null,
+      "url": "https://github.com/mhw77655-hue/Friday/issues/191"
+    },
+    {
+      "number": 190,
+      "title": "Build Friday's update-without-reinstall evolution runtime",
+      "state": "open",
+      "comments": 0,
+      "created_at": "2026-11-27T19:56:12Z",
+      "updated_at": "2026-11-27T19:56:12Z",
+      "closed_at": null,
+      "url": "https://github.com/mhw77655-hue/Friday/issues/190"
+    },
+    {
+      "number": 189,
+      "title": "Build Friday's local-memory / task-scoped Cloud AI bridge",
+      "state": "open",
+      "comments": 3,
+      "created_at": "2026-11-27T19:56:10Z",
+      "updated_at": "2026-11-28T18:35:03Z",
+      "closed_at": null,
+      "url": "https://github.com/mhw77655-hue/Friday/issues/189"
+    },
+    {
+      "number": 188,
+      "title": "Build the read-only live-device bridge: Friday phone ↔ ChatGPT Cloud inspection",
+      "state": "open",
+      "comments": 33,
+      "created_at": "2026-11-27T19:41:57Z",
+      "updated_at": "2026-12-14T14:42:49Z",
+      "closed_at": null,
+      "url": "https://github.com/mhw77655-hue/Friday/issues/188"
+    },
+    {
+      "number": 187,
+      "title": "Complete glass + AMOLED visual system across all Friday screens",
+      "state": "open",
+      "comments": 1,
+      "created_at": "2026-11-27T19:35:59Z",
+      "updated_at": "2026-11-29T10:59:26Z",
+      "closed_at": null,
+      "url": "https://github.com/mhw77655-hue/Friday/issues/187"
+    },
+    {
+      "number": 186,
+      "title": "Integrate ChatGPT intelligence and capabilities into Friday's operation",
+      "state": "open",
+      "comments": 23,
+      "created_at": "2026-11-27T19:31:07Z",
+      "updated_at": "2026-12-15T20:47:59Z",
+      "closed_at": null,
+      "url": "https://github.com/mhw77655-hue/Friday/issues/186"
+    },
+    {
+      "number": 184,
+      "title": "Repair installed Friday 1.0.1054: typed/voice conversation and continuity",
+      "state": "open",
+      "comments": 24,
+      "created_at": "2026-11-27T17:25:45Z",
+      "updated_at": "2026-12-05T23:19:45Z",
+      "closed_at": null,
+      "url": "https://github.com/mhw77655-hue/Friday/issues/184"
+    },
+    {
+      "number": 175,
+      "title": "Implement isolated GitHub Actions sandbox and activate Friday's self-repair loop",
+      "state": "open",
+      "comments": 17,
+      "created_at": "2026-11-26T07:27:20Z",
+      "updated_at": "2026-12-24T12:51:30Z",
+      "closed_at": null,
+      "url": "https://github.com/mhw77655-hue/Friday/issues/175"
+    },
+    {
+      "number": 172,
+      "title": "Integrate upstream REA MCP and complete the first Shizuku/Termux capability investigation",
+      "state": "open",
+      "comments": 7,
+      "created_at": "2026-11-26T06:50:32Z",
+      "updated_at": "2026-11-26T23:09:48Z",
+      "closed_at": null,
+      "url": "https://github.com/mhw77655-hue/Friday/issues/172"
+    },
+    {
+      "number": 169,
+      "title": "Friday Intrinsic Immune System: autonomous diagnosis, cloud repair, recovery and cumulative evolution",
+      "state": "open",
+      "comments": 7,
+      "created_at": "2026-11-26T05:37:30Z",
+      "updated_at": "2026-11-29T13:20:18Z",
+      "closed_at": null,
+      "url": "https://github.com/mhw77655-hue/Friday/issues/169"
+    },
+    {
+      "number": 168,
+      "title": "Sentinel Phase 2: machine-readable capability inventory and continuity verification",
+      "state": "open",
+      "comments": 4,
+      "created_at": "2026-11-26T05:03:54Z",
+      "updated_at": "2026-11-26T06:17:36Z",
+      "closed_at": null,
+      "url": "https://github.com/mhw77655-hue/Friday/issues/168"
+    },
+    {
+      "number": 78,
+      "title": "Equip Friday's Android body with the full practical capability surface and guided permissions",
+      "state": "open",
+      "comments": 0,
+      "created_at": "2026-11-18T11:01:01Z",
+      "updated_at": "2026-11-18T11:33:34Z",
+      "closed_at": null,
+      "url": "https://github.com/mhw77655-hue/Friday/issues/78"
+    },
+    {
+      "number": 77,
+      "title": "Make runtime capability acquisition the default path for Friday's growth",
+      "state": "open",
+      "comments": 1,
+      "created_at": "2026-11-18T10:46:07Z",
+      "updated_at": "2026-11-18T12:15:03Z",
+      "closed_at": null,
+      "url": "https://github.com/mhw77655-hue/Friday/issues/77"
+    },
+    {
+      "number": 76,
+      "title": "Remove private owner conversation archives from the public repository without losing vision provenance",
+      "state": "open",
+      "comments": 1,
+      "created_at": "2026-11-18T10:46:00Z",
+      "updated_at": "2026-11-28T03:05:02Z",
+      "closed_at": null,
+      "url": "https://github.com/mhw77655-hue/Friday/issues/76"
+    },
+    {
+      "number": 75,
+      "title": "Establish permanent app signing identity before first production update",
+      "state": "open",
+      "comments": 2,
+      "created_at": "2026-11-18T10:45:58Z",
+      "updated_at": "2026-11-26T00:38:00Z",
+      "closed_at": null,
+      "url": "https://github.com/mhw77655-hue/Friday/issues/75"
+    },
+    {
+      "number": 74,
+      "title": "Replace fixed development scorecards with evidence of real individual change",
+      "state": "open",
+      "comments": 1,
+      "created_at": "2026-11-18T10:45:44Z",
+      "updated_at": "2026-11-28T06:56:53Z",
+      "closed_at": null,
+      "url": "https://github.com/mhw77655-hue/Friday/issues/74"
+    },
+    {
+      "number": 73,
+      "title": "Build vision-inspired autonomy and a private virtual phone twin for self-testing",
+      "state": "open",
+      "comments": 8,
+      "created_at": "2026-11-18T10:34:00Z",
+      "updated_at": "2026-11-20T18:23:26Z",
+      "closed_at": null,
+      "url": "https://github.com/mhw77655-hue/Friday/issues/73"
+    },
+    {
+      "number": 72,
+      "title": "Complete autonomous self-healing: verified promotion, signed delivery and phone rollback",
+      "state": "open",
+      "comments": 10,
+      "created_at": "2026-11-18T10:26:24Z",
+      "updated_at": "2026-11-26T04:44:50Z",
+      "closed_at": null,
+      "url": "https://github.com/mhw77655-hue/Friday/issues/72"
+    },
+    {
+      "number": 24,
+      "title": "Friday automated maintenance: build or test failure",
+      "state": "closed",
+      "comments": 772,
+      "created_at": "2026-11-16T21:47:03Z",
+      "updated_at": "2026-12-10T18:54:40Z",
+      "closed_at": "2026-12-10T18:54:40Z",
+      "url": "https://github.com/mhw77655-hue/Friday/issues/24"
+    },
+    {
+      "number": 2,
+      "title": "Cloud builder stopped: no lane answered, even after waiting",
+      "state": "open",
+      "comments": 1,
+      "created_at": "2026-11-04T02:49:55Z",
+      "updated_at": "2026-11-28T03:34:27Z",
+      "closed_at": null,
+      "url": "https://github.com/mhw77655-hue/Friday/issues/2"
+    },
+    {
+      "number": 1,
+      "title": "Cloud builder stopped: no lane answered, even after waiting",
+      "state": "closed",
+      "comments": 1,
+      "created_at": "2026-11-01T20:06:08Z",
+      "updated_at": "2026-11-28T03:06:14Z",
+      "closed_at": "2026-11-28T03:06:10Z",
+      "url": "https://github.com/mhw77655-hue/Friday/issues/1"
+    }
+  ]
+}
