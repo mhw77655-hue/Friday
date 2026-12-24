@@ -176,6 +176,11 @@ kotlin {
     }
 }
 
+// Scope the legacy Kotlin jdk7 alignment to Android instrumentation only.
+configurations.named("debugAndroidTestRuntimeClasspath") {
+    resolutionStrategy.force("org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.21")
+}
+
 dependencies {
     // Camera-based presence perception is optional at runtime but must compile.
     implementation("androidx.camera:camera-camera2:1.4.2")
