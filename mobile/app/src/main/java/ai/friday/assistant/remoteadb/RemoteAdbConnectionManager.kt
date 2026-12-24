@@ -14,6 +14,8 @@ import java.net.Inet6Address
 import java.net.InetAddress
 import java.util.Locale
 
+private const val DEVICE_ID = "galaxy-tab-a7"
+
 internal data class RemoteAdbConnectionStatus(
     val connected: Boolean,
     val deviceId: String = DEVICE_ID,
