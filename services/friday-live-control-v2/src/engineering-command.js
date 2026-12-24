@@ -158,11 +158,11 @@ export const CLAUDE_BUSINESS_ARGUMENT_CONTRACTS = Object.freeze({
   }),
   "claude.business.projects.assets.write": Object.freeze({
     required: Object.freeze(["project_id", "path", "mime_type", "content"]), optional: Object.freeze([]),
-    limits: Object.freeze({ project_id: 36, path: 500, mime_type: 64, content: 32 * 1024 })
+    limits: Object.freeze({ project_id: 36, path: 160, mime_type: 64, content: 32 * 1024 })
   }),
   "claude.business.projects.assets.read": Object.freeze({
     required: Object.freeze(["project_id", "path"]), optional: Object.freeze([]),
-    limits: Object.freeze({ project_id: 36, path: 500 })
+    limits: Object.freeze({ project_id: 36, path: 160 })
   }),
   "claude.business.projects.export": Object.freeze({
     required: Object.freeze(["project_id"]), optional: Object.freeze([]),
@@ -543,7 +543,7 @@ function validateClaudeBusinessArguments(operation, args, argumentKeys) {
       positiveInteger("lead_id"); text("title", 120, true);
       break;
     case "claude.business.projects.assets.write":
-      text("project_id", 36, true); text("path", 500, true);
+      text("project_id", 36, true); text("path", 160, true);
       text("mime_type", 64, true); text("content", 32 * 1024, true);
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(args.project_id) ||
           !safeRepositoryPath(args.path)) {
