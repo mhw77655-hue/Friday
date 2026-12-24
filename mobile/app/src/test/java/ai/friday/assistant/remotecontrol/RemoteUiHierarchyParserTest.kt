@@ -101,7 +101,7 @@ class RemoteUiHierarchyParserTest {
         val observation = RemoteUiHierarchyParser.parse(xml(), "o".repeat(64), 100L, 800, 1280)
         val rendered = RemoteUiCompactView.render(observation, 128)
         assertTrue("rendered ${rendered.length} chars for 128-char budget", rendered.length <= 128)
-        assertTrue(rendered.endsWith("TRUNCATED\\n"))
+        assertTrue(rendered.endsWith("TRUNCATED\n"))
     }
 
 
