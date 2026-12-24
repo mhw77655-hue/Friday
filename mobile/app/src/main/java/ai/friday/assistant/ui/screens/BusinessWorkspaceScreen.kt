@@ -60,7 +60,7 @@ import java.util.Locale
 
 private val BusinessHeading = FridayType.Display.copy(fontSize = 20.sp, lineHeight = 26.sp)
 
-private const val DEFAULT_CLIENT_HTML = "<!doctype html>\\n<html lang=\\"en\\">\\n<head><meta charset=\\"utf-8\\"><title>Client website</title></head>\\n<body><main><h1>Welcome</h1><p>Your website draft starts here.</p></main></body>\\n</html>"
+private const val DEFAULT_CLIENT_HTML = "<!doctype html>\n<html lang=\"en\">\n<head><meta charset=\"utf-8\"><title>Client website</title></head>\n<body><main><h1>Welcome</h1><p>Your website draft starts here.</p></main></body>\n</html>"
 
 private val BUSINESS_TABS = listOf("Leads", "Inbox", "Queue", "Payments", "Sites", "Websites", "Follow-ups", "Capture", "Workshop")
 
