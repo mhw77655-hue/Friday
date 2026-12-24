@@ -9,10 +9,12 @@ import ai.friday.assistant.business.BusinessMessageDraft
 import ai.friday.assistant.business.BusinessPayment
 import ai.friday.assistant.business.BusinessSite
 import ai.friday.assistant.business.BusinessFollowUp
+import ai.friday.assistant.business.BusinessClientPackageStore
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import android.widget.Toast
+import androidx.core.content.FileProvider
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -52,11 +54,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.math.BigDecimal
+import java.io.File
+import org.json.JSONObject
 import java.util.Locale
 
 private val BusinessHeading = FridayType.Display.copy(fontSize = 20.sp, lineHeight = 26.sp)
 
-private val BUSINESS_TABS = listOf("Leads", "Inbox", "Queue", "Payments", "Sites", "Follow-ups", "Capture", "Workshop")
+private const val DEFAULT_CLIENT_HTML = "<!doctype html>\\n<html lang=\\"en\\">\\n<head><meta charset=\\"utf-8\\"><title>Client website</title></head>\\n<body><main><h1>Welcome</h1><p>Your website draft starts here.</p></main></body>\\n</html>"
+
+private val BUSINESS_TABS = listOf("Leads", "Inbox", "Queue", "Payments", "Sites", "Websites", "Follow-ups", "Capture", "Workshop")
 
 @Composable
 fun BusinessWorkspaceScreen() {
@@ -72,6 +78,7 @@ fun BusinessWorkspaceScreen() {
     var sites by remember { mutableStateOf(emptyList<BusinessSite>()) }
     var followUps by remember { mutableStateOf(emptyList<BusinessFollowUp>()) }
     var contentDrafts by remember { mutableStateOf(emptyList<ai.friday.assistant.business.BusinessSiteContentDraft>()) }
+    var clientProjects by remember { mutableStateOf(emptyList<JSONObject>()) }
     var observedPackages by remember { mutableStateOf(captureStore.observedPackages()) }
     var allowedPackages by remember { mutableStateOf(captureStore.allowedPackages()) }
     var captureEnabled by remember { mutableStateOf(captureStore.isEnabled()) }
@@ -92,6 +99,10 @@ fun BusinessWorkspaceScreen() {
     var siteTitle by remember { mutableStateOf("") }
     var siteUrl by remember { mutableStateOf("") }
     var sitePlatform by remember { mutableStateOf("CUSTOM") }
+    var editingProjectId by remember { mutableStateOf<String?>(null) }
+    var projectAssetPath by remember { mutableStateOf("index.html") }
+    var projectAssetMime by remember { mutableStateOf("text/html") }
+    var projectAssetContent by remember { mutableStateOf(DEFAULT_CLIENT_HTML) }
 
     suspend fun refresh() {
         val snapshot = withContext(Dispatchers.IO) {
@@ -102,7 +113,11 @@ fun BusinessWorkspaceScreen() {
                 payments = database.listPayments(),
                 sites = database.listSites(),
                 followUps = database.listFollowUps(),
-                contentDrafts = database.listSiteContentDrafts()
+                contentDrafts = database.listSiteContentDrafts(),
+                clientProjects = run {
+                    val projects = BusinessClientPackageStore.listProjects(context, 20).getJSONArray("projects")
+                    (0 until projects.length()).map { projects.getJSONObject(it) }
+                }
             )
         }
         leads = snapshot.leads
@@ -112,6 +127,7 @@ fun BusinessWorkspaceScreen() {
         sites = snapshot.sites
         followUps = snapshot.followUps
         contentDrafts = snapshot.contentDrafts
+        clientProjects = snapshot.clientProjects
         observedPackages = captureStore.observedPackages()
         allowedPackages = captureStore.allowedPackages()
         captureEnabled = captureStore.isEnabled()
@@ -339,6 +355,82 @@ fun BusinessWorkspaceScreen() {
                 }
             }
 
+            "Websites" -> {
+                Text("Client website packages", style = BusinessHeading)
+                Text(
+                    "Create static client-site packages from existing leads. HTML/CSS/text assets are stored privately on this phone; scripts and remote resources are rejected. This workspace does not preview or publish websites.",
+                    style = FridayType.Technical.copy(color = FridayColors.TextSecondary)
+                )
+                Text("Create a website project", style = BusinessHeading)
+                if (leads.isEmpty()) {
+                    EmptyBusinessState("Add a client lead first.")
+                } else {
+                    leads.forEach { lead ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(lead.name, style = FridayType.Body)
+                                Text("Lead #${lead.id}", style = FridayType.Technical)
+                            }
+                            TextButton(onClick = {
+                                runTask {
+                                    withContext(Dispatchers.IO) {
+                                        BusinessClientPackageStore.create(context, lead.id, "${lead.name} website")
+                                    }
+                                }
+                            }) { Text("Create project") }
+                        }
+                    }
+                }
+                HorizontalDivider()
+                Text("Saved projects", style = BusinessHeading)
+                if (clientProjects.isEmpty()) EmptyBusinessState("No client website packages yet.")
+                clientProjects.forEach { project ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(project.optString("title"), style = BusinessHeading)
+                            Text(
+                                "Lead #${project.optLong("lead_id")} • ${project.optInt("asset_count")} assets • ${project.optInt("current_asset_bytes")} bytes",
+                                style = FridayType.Technical
+                            )
+                            Text("Preview: unavailable • Published: no", style = FridayType.Label)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TextButton(onClick = {
+                                    editingProjectId = project.optString("project_id")
+                                    projectAssetPath = "index.html"
+                                    projectAssetMime = "text/html"
+                                    projectAssetContent = DEFAULT_CLIENT_HTML
+                                }) { Text("Edit homepage") }
+                                TextButton(onClick = {
+                                    val projectId = project.optString("project_id")
+                                    runTask {
+                                        val exported = withContext(Dispatchers.IO) {
+                                            BusinessClientPackageStore.exportToFile(context, projectId)
+                                        }
+                                        val file = File(
+                                            context.filesDir,
+                                            "business-client-packages/exports/${exported.getString("export_id")}.zip"
+                                        )
+                                        require(file.isFile) { "business_export_file_missing" }
+                                        val uri = FileProvider.getUriForFile(
+                                            context, "${context.packageName}.fileprovider", file
+                                        )
+                                        val send = Intent(Intent.ACTION_SEND).apply {
+                                            type = "application/zip"
+                                            putExtra(Intent.EXTRA_STREAM, uri)
+                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                        }
+                                        context.startActivity(Intent.createChooser(send, "Share client website package"))
+                                    }
+                                }) { Text("Export / share ZIP") }
+                            }
+                        }
+                    }
+                }
+            }
+
             "Follow-ups" -> {
                 Text("Follow-up reminders", style = BusinessHeading)
                 Text("Friday checks these locally every 12 hours with WorkManager. Timing is approximate and depends on Android battery policy.", style = FridayType.Technical.copy(color = FridayColors.TextSecondary))
@@ -489,6 +581,41 @@ fun BusinessWorkspaceScreen() {
         )
     }
 
+    if (editingProjectId != null) {
+        AlertDialog(
+            onDismissRequest = { editingProjectId = null },
+            title = { Text("Edit static website asset") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(projectAssetPath, { projectAssetPath = it }, label = { Text("Relative path") }, singleLine = true)
+                    OutlinedTextField(projectAssetMime, { projectAssetMime = it }, label = { Text("MIME type") }, singleLine = true)
+                    OutlinedTextField(
+                        projectAssetContent, { projectAssetContent = it },
+                        label = { Text("HTML / CSS / text content") },
+                        minLines = 8, modifier = Modifier.fillMaxWidth()
+                    )
+                    Text("No scripts, event handlers, remote URLs or CSS imports. The content is stored, not executed.", style = FridayType.Technical)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val projectId = editingProjectId ?: return@TextButton
+                    runTask {
+                        withContext(Dispatchers.IO) {
+                            BusinessClientPackageStore.writeAsset(
+                                context, projectId, projectAssetPath, projectAssetMime, projectAssetContent
+                            )
+                        }
+                        editingProjectId = null
+                    }
+                }, enabled = projectAssetPath.isNotBlank() && projectAssetMime.isNotBlank() && projectAssetContent.isNotEmpty()) {
+                    Text("Save asset")
+                }
+            },
+            dismissButton = { TextButton(onClick = { editingProjectId = null }) { Text("Cancel") } }
+        )
+    }
+
     if (siteLeadId != null) {
         AlertDialog(
             onDismissRequest = { siteLeadId = null },
@@ -522,7 +649,8 @@ private data class Snapshot(
     val payments: List<BusinessPayment>,
     val sites: List<BusinessSite>,
     val followUps: List<BusinessFollowUp>,
-    val contentDrafts: List<ai.friday.assistant.business.BusinessSiteContentDraft>
+    val contentDrafts: List<ai.friday.assistant.business.BusinessSiteContentDraft>,
+    val clientProjects: List<JSONObject>
 )
 
 @Composable
