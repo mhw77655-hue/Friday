@@ -38,6 +38,15 @@ test("compacts large fields to byte counts and SHA-256 without leaking the conte
   assert.ok(!JSON.stringify(result).includes(secretText));
 });
 
+test("applies the depth cap to nested arrays as well as objects", () => {
+  let nested = "deep-value";
+  for (let i = 0; i < 12; i++) nested = [nested];
+  const result = compactEfficiencyResult({ nested });
+  const omitted = result.nested[0][0][0][0][0];
+  assert.equal(omitted.omitted, true);
+  assert.match(omitted.sha256, /^[a-f0-9]{64}$/);
+});
+
 test("caps wide arrays and deeply nested values", () => {
   const result = compactEfficiencyResult({ rows: Array.from({ length: 30 }, (_, i) => i), deep: { a: { b: { c: { d: { e: { f: "hidden" } } } } } } });
   assert.equal(result.rows.length, 13);
