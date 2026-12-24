@@ -251,6 +251,15 @@ dependencies {
     androidTestImplementation("junit:junit:4.13.2")
     androidTestImplementation(platform("androidx.compose:compose-bom:2024.09.00"))
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+
+    // Keep instrumentation-only Kotlin metadata aligned with the app runtime.
+    // debugRuntimeClasspath is intentionally version-consistent with app
+    // dependencies; MockWebServer 4.12 brings jdk7 1.8.21 while AndroidX
+    // Test's stdlib metadata pins 1.8.0. Without this scoped alignment the
+    // androidTest runtime cannot be resolved, even though app compilation works.
+    configurations.matching { it.name == "debugAndroidTestRuntimeClasspath" }.configureEach {
+        resolutionStrategy.force("org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.0")
+    }
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
 
