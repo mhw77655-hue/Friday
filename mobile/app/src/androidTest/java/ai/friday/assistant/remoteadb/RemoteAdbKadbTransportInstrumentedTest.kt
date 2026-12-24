@@ -2,6 +2,7 @@ package ai.friday.assistant.remoteadb
 
 import com.flyfishxu.kadb.Kadb
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -57,6 +58,26 @@ class RemoteAdbKadbTransportInstrumentedTest {
         val snapshot = transport.parseUiTree(xml, width = 500, height = 900)
         assertTrue(snapshot.nodes.size == 80)
         assertTrue(snapshot.passwordFieldPresent)
+    }
+
+    @Test
+    fun doctypeAndExternalEntityHierarchyIsRejectedBeforeNodeProjection() {
+        val transport = RemoteAdbKadbTransport(
+            adb = Kadb("127.0.0.1", 1234),
+            screenWidth = 500,
+            screenHeight = 900
+        )
+        val xml = """
+            <!DOCTYPE hierarchy [<!ENTITY secret SYSTEM "file:///etc/passwd">]>
+            <hierarchy>
+              <node index="0" text="&secret;" class="android.widget.TextView"
+                    package="com.android.chrome" bounds="[0,0][100,50]" enabled="true" />
+            </hierarchy>
+        """.trimIndent()
+
+        assertThrows(SecurityException::class.java) {
+            transport.parseUiTree(xml, width = 500, height = 900)
+        }
     }
 
 }

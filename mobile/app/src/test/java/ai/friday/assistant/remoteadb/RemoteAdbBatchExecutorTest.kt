@@ -185,6 +185,71 @@ class RemoteAdbBatchExecutorTest {
             )).receipts.single().failureCode)
     }
 
+    @Test fun hierarchyIndexTapResolvesOnlyTheFreshActionableNodeCenter() = runBlocking {
+        val target = RemoteAdbUiNode(
+            index = 7, className = "android.widget.Button", text = "Continue",
+            left = 10, top = 20, right = 110, bottom = 220, clickable = true
+        )
+        val transport = FakeTransport().apply {
+            current = snapshot("a", emptySet(), nodes = listOf(target))
+            nextAfterTap = snapshot("b", setOf("Continue"))
+        }
+        val result = RemoteAdbBatchExecutor(transport).execute(listOf(
+            RemoteAdbStep.TapNode(7, hash("a"), "Continue")
+        ))
+        assertEquals("completed", result.status)
+        assertEquals("tap:60,120", transport.events.first { it.startsWith("tap:") })
+    }
+
+    @Test fun hierarchyIndexTapRejectsMissingDisabledAndPasswordNodes() = runBlocking {
+        val missing = FakeTransport().apply { current = snapshot("a", emptySet()) }
+        val missingResult = RemoteAdbBatchExecutor(missing).execute(listOf(
+            RemoteAdbStep.TapNode(99, hash("a"), "Continue")
+        ))
+        assertEquals("remote_adb_tap_node_not_found_or_ambiguous",
+            missingResult.receipts.single().failureCode)
+        assertEquals(0, missing.events.count { it.startsWith("tap:") })
+
+        val disabled = RemoteAdbUiNode(
+            index = 8, className = "android.widget.Button",
+            left = 0, top = 0, right = 100, bottom = 100,
+            clickable = true, enabled = false
+        )
+        val disabledTransport = FakeTransport().apply {
+            current = snapshot("a", emptySet(), nodes = listOf(disabled))
+        }
+        val disabledResult = RemoteAdbBatchExecutor(disabledTransport).execute(listOf(
+            RemoteAdbStep.TapNode(8, hash("a"), "Continue")
+        ))
+        assertEquals("remote_adb_tap_target_not_actionable",
+            disabledResult.receipts.single().failureCode)
+        assertEquals(0, disabledTransport.events.count { it.startsWith("tap:") })
+
+        val password = RemoteAdbUiNode(
+            index = 9, className = "android.widget.EditText",
+            left = 0, top = 0, right = 100, bottom = 100,
+            clickable = true, editable = true, password = true
+        )
+        val passwordTransport = FakeTransport().apply {
+            current = snapshot("a", emptySet(), nodes = listOf(password))
+        }
+        val passwordResult = RemoteAdbBatchExecutor(passwordTransport).execute(listOf(
+            RemoteAdbStep.TapNode(9, hash("a"), "Continue")
+        ))
+        assertEquals("remote_adb_password_tap_blocked",
+            passwordResult.receipts.single().failureCode)
+        assertEquals(0, passwordTransport.events.count { it.startsWith("tap:") })
+    }
+
+    @Test fun hierarchyIndexTapRequiresFreshTreeHash() = runBlocking {
+        val transport = FakeTransport()
+        val result = RemoteAdbBatchExecutor(transport).execute(listOf(
+            RemoteAdbStep.TapNode(0, hash("b"), "Continue")
+        ))
+        assertEquals("remote_adb_tree_precondition_stale", result.receipts.single().failureCode)
+        assertEquals(0, transport.events.count { it.startsWith("tap:") })
+    }
+
     private companion object {
         fun hash(value: String): String = value.padEnd(64, '0')
         fun snapshot(

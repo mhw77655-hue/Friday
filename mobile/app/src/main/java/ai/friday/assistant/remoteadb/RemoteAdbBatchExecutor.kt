@@ -23,6 +23,11 @@ internal sealed interface RemoteAdbStep {
         val expectedTreeSha256: String,
         val expectedVisibleTextAfter: String
     ) : RemoteAdbStep
+    data class TapNode(
+        val index: Int,
+        val expectedTreeSha256: String,
+        val expectedVisibleTextAfter: String
+    ) : RemoteAdbStep
     data class Type(
         val text: String,
         val expectedTreeSha256: String,
@@ -187,6 +192,16 @@ internal class RemoteAdbBatchExecutor(
                             RemoteAdbStepReceipt(index, "tap", "completed",
                                 after.packageName, after.treeSha256)
                         }
+                        is RemoteAdbStep.TapNode -> {
+                            val before = requireFreshSnapshot(step.expectedTreeSha256)
+                            requireAiStudioContext(before)
+                            val point = resolveSafeTapNode(before, step.index)
+                            transport.tap(point.first, point.second)
+                            val after = waitForPostcondition(before, step.expectedVisibleTextAfter)
+                            current = after
+                            RemoteAdbStepReceipt(index, "tap_node", "completed",
+                                after.packageName, after.treeSha256)
+                        }
                         is RemoteAdbStep.Type -> {
                             val before = requireFreshSnapshot(step.expectedTreeSha256)
                             requireAiStudioContext(before)
@@ -297,6 +312,28 @@ internal class RemoteAdbBatchExecutor(
         }
     }
 
+    private fun resolveSafeTapNode(snapshot: RemoteAdbUiSnapshot, index: Int): Pair<Int, Int> {
+        val matches = snapshot.nodes.filter { it.index == index }
+        require(matches.size == 1) { "remote_adb_tap_node_not_found_or_ambiguous" }
+        val target = matches.single()
+        require(target.enabled && (target.clickable || target.editable)) {
+            "remote_adb_tap_target_not_actionable"
+        }
+        require(!target.password) { "remote_adb_password_tap_blocked" }
+        require(!ADDRESS_BAR_PATTERN.containsMatchIn(target.resourceId.orEmpty())) {
+            "remote_adb_address_bar_control_blocked"
+        }
+        val label = listOfNotNull(target.text, target.contentDescription, target.resourceId).joinToString(" ")
+        require(!OWNER_TAP_REQUIRED_PATTERN.containsMatchIn(label)) {
+            "remote_adb_owner_approval_required"
+        }
+        require(target.left < target.right && target.top < target.bottom &&
+            target.right <= snapshot.screenWidth && target.bottom <= snapshot.screenHeight) {
+            "remote_adb_tap_node_bounds_invalid"
+        }
+        return ((target.left + target.right) / 2) to ((target.top + target.bottom) / 2)
+    }
+
     private fun requireSafeTapTarget(snapshot: RemoteAdbUiSnapshot, x: Int, y: Int) {
         val target = snapshot.nodes
             .filter { x >= it.left && x <= it.right && y >= it.top && y <= it.bottom }
@@ -371,6 +408,11 @@ internal class RemoteAdbBatchExecutor(
                     step.x >= 0 && step.y >= 0 && HASH_PATTERN.matches(step.expectedTreeSha256) &&
                         step.expectedVisibleTextAfter.isNotBlank()
                 ) { "remote_adb_tap_arguments_invalid" }
+                is RemoteAdbStep.TapNode -> require(
+                    step.index >= 0 && HASH_PATTERN.matches(step.expectedTreeSha256) &&
+                        step.expectedVisibleTextAfter.isNotBlank() &&
+                        step.expectedVisibleTextAfter.length <= 96
+                ) { "remote_adb_tap_node_arguments_invalid" }
                 is RemoteAdbStep.Type -> {
                     require(step.text.isNotEmpty() && step.text.length <= MAX_TEXT_CHARS &&
                         step.text.none { it == '\u0000' || it.isISOControl() && it != '\n' && it != '\t' }) {
@@ -403,6 +445,7 @@ internal class RemoteAdbBatchExecutor(
         RemoteAdbStep.Screenshot -> "screenshot"
         is RemoteAdbStep.OpenUrl -> "open_url"
         is RemoteAdbStep.Tap -> "tap"
+        is RemoteAdbStep.TapNode -> "tap_node"
         is RemoteAdbStep.Type -> "type"
         is RemoteAdbStep.Swipe -> "swipe"
         is RemoteAdbStep.Back -> "back"
