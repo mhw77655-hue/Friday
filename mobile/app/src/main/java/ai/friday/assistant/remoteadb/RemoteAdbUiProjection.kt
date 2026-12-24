@@ -34,8 +34,12 @@ internal object RemoteAdbUiProjection {
         val actionable = snapshot.nodes.asSequence()
             .filter { !it.password && (it.clickable || it.editable || it.scrollable) }
             .map { node ->
-                val label = (node.contentDescription ?: node.text ?: node.resourceId)
-                    ?.trim()?.takeIf(String::isNotEmpty)?.take(MAX_LABEL_CHARS)
+                // Accessibility services often serialize an absent contentDescription as
+                // an empty string. Skip blank candidates so visible text/resource IDs survive.
+                val label = sequenceOf(node.contentDescription, node.text, node.resourceId)
+                    .mapNotNull { it?.trim()?.takeIf(String::isNotEmpty) }
+                    .firstOrNull()
+                    ?.take(MAX_LABEL_CHARS)
                 Control(
                     index = node.index,
                     label = label,
