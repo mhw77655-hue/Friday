@@ -94,6 +94,8 @@ class ObjectiveExecutionLedgerStoreSupervisorInstrumentedTest {
         assertFalse(request.getBoolean("private_phone_data_included"))
         assertFalse(request.getBoolean("conversation_history_included"))
         val consultation = request.getJSONObject("request")
+        assertTrue(consultation.getString("failure_summary").contains("ACTIONABLE_DEFECT"))
+        assertFalse(consultation.getString("failure_summary").contains("One exact-candidate regression test failed."))
         assertTrue(store.recordSupervisorResponse(
             request.getString("task_id"), consultation.getString("request_id"), "a".repeat(40),
             "chatgpt-response-0001", "CHATGPT", response()
