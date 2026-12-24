@@ -763,6 +763,14 @@ fun SettingsScreen(
         ) {
             FridayLiveControlSettingsSection(context)
         }
+        SettingsGroup(
+            "Remote tablet control",
+            "Galaxy Tab A7 · owner pairing · TLS-pinned ADB · typed Claude actions",
+            remoteAdbExpanded,
+            { remoteAdbExpanded = !remoteAdbExpanded }
+        ) {
+            RemoteTabletSettingsSection(context)
+        }
         SettingsGroup("OpenAI external reasoning", when {
             chatGptConnected -> "Resource enabled · " + chatGptAccountLabel
             chatGptSignedIn -> "Signed in · external reasoning not enabled · " + chatGptAccountLabel

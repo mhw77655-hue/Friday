@@ -88,6 +88,9 @@ internal class RemoteAdbTlsPinPolicy(
         Unit
     }
 
+    fun hasPin(deviceId: String): Boolean =
+        store.getFingerprint(validateDeviceId(deviceId))?.let(PIN_PATTERN::matches) == true
+
     /** Normal ADB transports are never allowed to trust an unpinned peer. */
     fun verifyPinnedPeer(deviceId: String, certificateDer: ByteArray): Boolean {
         val id = validateDeviceId(deviceId)
