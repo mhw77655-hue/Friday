@@ -133,6 +133,7 @@ internal class RemoteAdbBatchExecutor(
         }
 
         var current: RemoteAdbUiSnapshot? = null
+        var screenshotIncluded = false
         for ((index, step) in steps.withIndex()) {
             try {
                 val receipt = withTimeout(STEP_TIMEOUT_MS) {
@@ -226,9 +227,18 @@ internal class RemoteAdbBatchExecutor(
                         }
                     }
                 }
-                if (receipt.uiTree != null) {
+                if (receipt.screenshotBase64 != null) {
+                    screenshotIncluded = true
                     for (receiptIndex in receipts.indices) {
                         receipts[receiptIndex] = receipts[receiptIndex].copy(uiTree = null)
+                    }
+                } else if (receipt.uiTree != null) {
+                    if (screenshotIncluded) {
+                        receipt = receipt.copy(uiTree = null)
+                    } else {
+                        for (receiptIndex in receipts.indices) {
+                            receipts[receiptIndex] = receipts[receiptIndex].copy(uiTree = null)
+                        }
                     }
                 }
                 receipts += receipt
