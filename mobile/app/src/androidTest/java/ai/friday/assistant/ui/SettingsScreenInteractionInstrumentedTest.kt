@@ -10,6 +10,9 @@ import androidx.test.core.app.ApplicationProvider
 import android.content.Context
 import android.Manifest
 import android.content.pm.PackageManager
+import android.os.Looper
+import android.util.Log
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -28,6 +31,7 @@ import androidx.compose.ui.test.printToLog
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -42,6 +46,42 @@ import org.junit.runner.RunWith
 class SettingsScreenInteractionInstrumentedTest {
     @get:Rule
     val compose = createComposeRule()
+
+    private var disposeComposeThreadAudit: (() -> Unit)? = null
+
+    @After
+    fun disposeComposeThreadAudit() {
+        disposeComposeThreadAudit?.invoke()
+        disposeComposeThreadAudit = null
+    }
+
+    private fun captureOffMainComposeStateWriters() {
+        val mainThread = Looper.getMainLooper().thread
+        val writes = Snapshot.registerGlobalWriteObserver {
+            val thread = Thread.currentThread()
+            if (thread !== mainThread) {
+                Log.e(
+                    "FridayComposeThreadAudit",
+                    "Compose snapshot state written off main by ${thread.name}",
+                    Throwable("off_main_compose_snapshot_write")
+                )
+            }
+        }
+        val applies = Snapshot.registerApplyObserver { _, _ ->
+            val thread = Thread.currentThread()
+            if (thread !== mainThread) {
+                Log.e(
+                    "FridayComposeThreadAudit",
+                    "Compose snapshot applied off main by ${thread.name}",
+                    Throwable("off_main_compose_snapshot_apply")
+                )
+            }
+        }
+        disposeComposeThreadAudit = {
+            writes.dispose()
+            applies.dispose()
+        }
+    }
 
     @Test
     fun primarySettingsActionsExposeClickSemantics() {
@@ -221,6 +261,7 @@ class SettingsScreenInteractionInstrumentedTest {
 
     @Test
     fun keepFridayAliveTogglePersistsTheOwnerSetting() {
+        captureOffMainComposeStateWriters()
         val context = ApplicationProvider.getApplicationContext<Context>()
         // This test exercises the authorized owner-toggle path, not Android notification denial.
         androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
