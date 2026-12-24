@@ -5423,7 +5423,7 @@ The PR #563 candidate now includes:
 - Typed tablet transport for UI hierarchy, compressed screenshots, approved URL navigation, tap, type, swipe and Back.
 - Claude Live Control access through the existing actor-bound `claude.friday.ui.act` envelope using `remote_tablet_status` and `remote_tablet_batch` actions.
 - A separate Claude remote-tablet grant, default off; pairing and pin revocation remain owner-only.
-- Password-field classification/redaction, typed-input and tap blocking, and screenshot refusal when a password field appears in the observed hierarchy.
+- Password-field classification/redaction, typed-input and tap blocking, and screenshot refusal when a password field appears in the observed hierarchy, including password nodes beyond the 80-node exported hierarchy cap.
 - Unit, service and Android instrumentation regression coverage.
 
 The candidate is restricted to Chrome on `aistudio.google.com`. It is not universal Android control and does not automate AI Studio prompt submission. The UI hierarchy is not a complete guarantee that every sensitive visual surface can be detected.
