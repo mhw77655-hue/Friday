@@ -398,10 +398,18 @@ fun BusinessWorkspaceScreen() {
                             Text("Preview: unavailable • Published: no", style = FridayType.Label)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 TextButton(onClick = {
-                                    editingProjectId = project.optString("project_id")
-                                    projectAssetPath = "index.html"
-                                    projectAssetMime = "text/html"
-                                    projectAssetContent = DEFAULT_CLIENT_HTML
+                                    val projectId = project.optString("project_id")
+                                    runTask {
+                                        val existing = withContext(Dispatchers.IO) {
+                                            runCatching {
+                                                BusinessClientPackageStore.readAsset(context, projectId, "index.html")
+                                            }.getOrNull()
+                                        }
+                                        editingProjectId = projectId
+                                        projectAssetPath = "index.html"
+                                        projectAssetMime = "text/html"
+                                        projectAssetContent = existing?.optString("content") ?: DEFAULT_CLIENT_HTML
+                                    }
                                 }) { Text("Edit homepage") }
                                 TextButton(onClick = {
                                     val projectId = project.optString("project_id")
