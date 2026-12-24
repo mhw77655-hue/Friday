@@ -112,3 +112,15 @@ The follow-on branch adds a transport-independent sequential batch coordinator w
 It also adds bounded XML hierarchy parsing, password redaction, compact actionable-control rendering and observation deltas. These are independently testable components, not a claim that the tablet transport is functional.
 
 **The Kadb TLS trust-all blocker remains unresolved and release-blocking.** No new code in the follow-on branch opens a live ADB connection or changes the TLS trust decision. Pairing still must distinguish Friday's host identity from the tablet's peer certificate. Physical Galaxy Tab A7 testing remains not performed.
+
+
+## Follow-up source audit — adb-kt upstream master (2026-12-24)
+
+Audited upstream tree commit `394dea235b4bfb2ebbfba5a821bbe4f6cd59e460`, not only its README:
+
+- `TlsPacketTransport.connect` performs the A_STLS upgrade and TLS 1.3 handshake, but its `notifyServerCertificate` callback is empty and explicitly accepts the self-signed server certificate. This is not certificate pinning.
+- The transport class KDoc claims it pins the pairing-learned certificate, but the executable callback does not implement that claim. Treat code as authoritative over comments.
+- `AdbClient` exposes `shell(cmd)` and `open(service)` as broad escape hatches. Friday must not pass model-controlled strings to these APIs. If the library is ever adopted, place a fixed typed-service adapter above it and reject raw shell/service inputs.
+- Pairing and transport APIs can be studied as protocol references, but no production adoption is approved until a real in-handshake peer identity verifier exists and is covered by positive and negative integration tests.
+
+This confirms the earlier rejection. No new ADB dependency has been added.
