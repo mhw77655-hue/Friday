@@ -132,6 +132,37 @@ class BusinessClientPackageStoreInstrumentedTest {
     }
 
     @Test
+    fun packageRejectsProtocolRelativeAndDataHtmlResources() {
+        val db = BusinessLedgerDatabase(context)
+        val leadId = db.createLead("Client fixture")
+        db.close()
+        val projectId = BusinessClientPackageStore.create(context, leadId, "No remote resources")
+        val unsafe = listOf(
+            "<html><body><img src='//tracker.invalid/pixel'></body></html>",
+            "<html><body><a href='data:text/html,unsafe'>open</a></body></html>"
+        )
+        unsafe.forEachIndexed { index, html ->
+            assertTrue(runCatching {
+                BusinessClientPackageStore.writeAsset(context, projectId, "unsafe-$index.html", "text/html", html)
+            }.isFailure)
+        }
+    }
+
+    @Test
+    fun packageBoundsAssetMetadataAndVersionFileCounts() {
+        val db = BusinessLedgerDatabase(context)
+        val leadId = db.createLead("Client fixture")
+        db.close()
+        val projectId = BusinessClientPackageStore.create(context, leadId, "Bounded metadata")
+        repeat(BusinessClientPackageStore.MAX_ASSETS_PER_PROJECT) { index ->
+            BusinessClientPackageStore.writeAsset(context, projectId, "asset-$index.txt", "text/plain", "x")
+        }
+        assertTrue(runCatching {
+            BusinessClientPackageStore.writeAsset(context, projectId, "overflow.txt", "text/plain", "x")
+        }.isFailure)
+    }
+
+    @Test
     fun packageRejectsUnknownLeadAndEnforcesAssetSizeLimit() {
         assertTrue(runCatching {
             BusinessClientPackageStore.create(context, 999_999, "Orphan")
