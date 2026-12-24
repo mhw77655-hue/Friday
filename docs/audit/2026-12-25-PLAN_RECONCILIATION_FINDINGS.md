@@ -248,3 +248,28 @@ Notable design facts requiring deeper risk/behavior review:
 - [ ] All 10,733 artifact contents and retention/lineage (not feasible to claim inspected from metadata).
 - [ ] Full workflow run/job log, skipped/flaky/duration/artifact audit.
 - [ ] Branch classification and commit graph reconciliation.
+
+
+## 10. Production-source spot check: objective ledger and Builder resource dependency
+
+This is a bounded production-source spot check, not yet a full source/test audit.
+
+### Objective ledger implementation
+- `mobile/app/src/main/java/ai/friday/assistant/bootstrap/plan/ObjectiveExecutionLedgerStore.kt` exists on main (870 lines; SHA `1d41de11500d72442b849328d96335ebd4162a9a`).
+- It persists the imported canonical plan at app-private `filesDir/friday-development/plan/canonical-delivery-plan.md`, the durable execution ledger at `execution-ledger.json`, and plan-integrity metadata at `objective-ledger.json`.
+- Reconciliation checks the canonical plan SHA against integrity metadata; it preserves old phases/objectives/task history and marks changed content `REASSESSMENT_REQUIRED` rather than resetting accepted work. A damaged ledger is preserved and causes an error rather than being silently replaced.
+- This is a real runtime ledger implementation, but it is **not a checked-in GitHub objective ledger**. Its current contents and phone-side persistence were not inspected. The superseded JSON PRD in `.ralph/archive/prd_stage3_2026-11-20_superseded.json` is not the current execution ledger.
+- The corresponding JVM test file has four tests covering queued-vs-decomposed state, cloud/local executor labeling and duplicate assessment registration. This does not establish full ledger durability, worker recovery or real phone behavior by itself.
+
+### Builder resource dependency
+- `ObjectiveExecutionWorker.kt` (513 lines; SHA `8d142431354b105105906f702022181ef84c4990`) reconciles the plan, recovers interrupted tasks, creates assessment packets, prioritizes Objective F child work and only dispatches parent decomposition when a configured `builderCloudModelRouter` has resource IDs.
+- The worker comments and branches explicitly state that Builder planning is cloud-only and the local conversational/model stack is not a fallback.
+- `ObjectiveBuilderCandidateExecutor.kt` (471 lines; SHA `8f55372f55eaee0ab4200db9bb3ec81ce46b6f92`) is cloud-first, transmits source context only after verifying the repository is public, and blocks private/unknown repositories or absent cloud resources.
+- `FridayEngine.kt` assigns `assembly.builderCloudModelRouter` into the Builder router. This proves a source-level connection to the assembly, not an eligible resource or successful task run.
+- This creates a material policy tension with the zero-budget/offline-only direction and PR #526, which would disable hosted Builder inference. PR #526 is open and unmerged, so its policy is not the current main behavior. Resolve this explicitly in the upgraded plan: either an owner-authorized, genuinely available subscription resource is allowed (not a paid API key/vendor SDK), or Builder remains blocked until a permitted local/host-neutral execution resource exists. Never quietly assume a provider or paid subscription is available.
+- This is a top-ranked autonomy blocker: the background task ledger can persist work, but the current source path cannot synthesize/review candidates without an eligible cloud resource. Local inference is deliberately not used as a Builder fallback.
+
+### Other architecture proposals reconciled
+- `docs/FRIDAY_SYMBIOTIC_INTELLIGENCE.md` (177 lines) defines a system-wide Symbiotic Reconfiguration Loop, identity kernel, host capability manifests, Fabricator lifecycle, adaptive resource fabric, experience provenance and least-privilege autonomy. It explicitly says it is subordinate to the canonical plan. Its desktop compositor stage is future host embodiment, not a reason to build a desktop OS now.
+- `docs/FRIDAY_IN_APP_ENGINEERING_AGENT.md` (99 lines) is a design contract only. It proposes an in-app Codex app-server/OAuth agent session, but states no Codex runtime or arbitrary source-rebuild capability is currently shipped. It also preserves the Android phone as a bounded device station, with broad builds on isolated development workers and separate approval gates.
+- These proposals should be mapped into the master programme rather than promoted to independent roadmaps. Their implementation order must not override the 2026-12-18 Brain Outcome Brief or the current owner-approved phone-first/local-continuity constraints.
