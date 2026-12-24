@@ -187,6 +187,11 @@ class BusinessSiteArtifactStoreInstrumentedTest {
             htmlFile.writeText("x".repeat(html.toByteArray(Charsets.UTF_8).size), Charsets.UTF_8)
             assertNull(store.openVerifiedStream(siteId, "index.html"))
             assertFalse(store.hasPreview(siteId))
+            val tamperedReport = store.auditStaticSite(siteId)
+            assertEquals("FAIL", tamperedReport.getString("status"))
+            assertTrue((0 until tamperedReport.getJSONArray("issues").length()).any {
+                tamperedReport.getJSONArray("issues").getJSONObject(it).getString("code") == "index_html_unverified"
+            })
             store.writeTextFile(siteId, "index.html", "text/html", html)
             assertTrue(store.hasPreview(siteId))
 
