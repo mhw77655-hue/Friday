@@ -67,12 +67,31 @@ class ClaudeBusinessOperationsInstrumentedTest {
         )
         assertTrue(site.getBoolean("created"))
 
+        assertTrue(runCatching {
+            ClaudeCompanionOperations.execute(
+                context, "claude.business.message.create_draft",
+                JSONObject().put("lead_id", leadId).put("channel", "WHATSAPP")
+                    .put("recipient", "+201001234567").put("body", "Blocked until owner records consent.")
+            )
+        }.isFailure)
+        val ledger = BusinessLedgerDatabase(context)
+        assertTrue(
+            ledger.recordContactAuthorization(
+                leadId,
+                setOf("WHATSAPP"),
+                "test://prior-consent/claude-fixture",
+                System.currentTimeMillis() - 60_000,
+                "test://direct-marketing-permit/claude-fixture",
+                ownerConfirmed = true
+            )
+        )
         val draft = ClaudeCompanionOperations.execute(
             context, "claude.business.message.create_draft",
             JSONObject().put("lead_id", leadId).put("channel", "WHATSAPP")
                 .put("recipient", "+201001234567").put("body", "Owner-reviewed draft only.")
         )
         assertEquals("DRAFT", draft.getString("status"))
+        ledger.close()
 
         val payment = ClaudeCompanionOperations.execute(
             context, "claude.business.payment.record_pending",
@@ -86,6 +105,12 @@ class ClaudeBusinessOperationsInstrumentedTest {
         assertEquals(1, snapshot.getJSONArray("leads").length())
         assertEquals(1, snapshot.getJSONArray("sites").length())
         assertEquals(1, snapshot.getJSONArray("message_drafts").length())
+        assertEquals(
+            "WHATSAPP",
+            snapshot.getJSONArray("leads").getJSONObject(0)
+                .getJSONArray("contact_authorized_channels").getString(0)
+        )
+        assertTrue(snapshot.getJSONArray("message_drafts").getJSONObject(0).getBoolean("contact_allowed"))
         assertEquals("PENDING", snapshot.getJSONArray("payments").getJSONObject(0).getString("status"))
         assertEquals("owner_only", snapshot.getString("payment_confirmation"))
         assertEquals("owner_only", snapshot.getString("external_sending"))
