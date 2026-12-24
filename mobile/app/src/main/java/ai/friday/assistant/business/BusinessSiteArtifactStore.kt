@@ -569,7 +569,7 @@ internal object BusinessSiteArtifactPathPolicy {
         val segments = path.split('/')
         require(segments.size in 1..6 && segments.all { segment ->
             segment.isNotBlank() && segment != "." && segment != ".." &&
-                segment.matches(Regex("^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"))
+                segment.matches(Regex("^[A-Za-z0-9][A-Za-z0-9._@-]{0,63}$"))
         }) { "business_site_path_invalid" }
         require(mimeTypeFor(path).isNotBlank()) { "business_site_extension_unsupported" }
     }
