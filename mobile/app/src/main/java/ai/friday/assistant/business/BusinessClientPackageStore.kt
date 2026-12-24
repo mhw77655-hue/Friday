@@ -84,7 +84,6 @@ internal object BusinessClientPackageStore {
             assets.getJSONObject(it).getString("path") == cleanPath
         }
         val old = existingIndex?.let { assets.getJSONObject(it) }
-        val previousBytes = old?.optInt("bytes", 0) ?: 0
         val projectAssetsRoot = File(root(context), "$projectId/assets")
         val historicalBytes = if (projectAssetsRoot.isDirectory) {
             projectAssetsRoot.walkTopDown().filter { it.isFile }.sumOf { it.length() }
@@ -232,14 +231,17 @@ internal object BusinessClientPackageStore {
     private fun indexFile(context: Context) = AtomicFile(File(root(context), "index.json"))
 
     private fun readIndex(context: Context): JSONObject {
-        val file = File(root(context), "index.json")
-        if (!file.exists()) return JSONObject().put("schema_version", 1).put("projects", JSONArray())
-        return runCatching {
+        val parsed = try {
             indexFile(context).openRead().bufferedReader(Charsets.UTF_8).use { JSONObject(it.readText()) }
-        }.getOrElse { throw IllegalStateException("business_project_index_corrupt", it) }
-            .also { require(it.optInt("schema_version") == 1 && it.optJSONArray("projects") != null) {
-                "business_project_index_invalid"
-            } }
+        } catch (_: java.io.FileNotFoundException) {
+            JSONObject().put("schema_version", 1).put("projects", JSONArray())
+        } catch (failure: Throwable) {
+            throw IllegalStateException("business_project_index_corrupt", failure)
+        }
+        require(parsed.optInt("schema_version") == 1 && parsed.optJSONArray("projects") != null) {
+            "business_project_index_invalid"
+        }
+        return parsed
     }
 
     private fun writeIndex(context: Context, value: JSONObject) {
