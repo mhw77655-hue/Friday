@@ -400,15 +400,19 @@ fun BusinessWorkspaceScreen() {
                                 TextButton(onClick = {
                                     val projectId = project.optString("project_id")
                                     runTask {
-                                        val existing = withContext(Dispatchers.IO) {
-                                            runCatching {
+                                        val existingContent = withContext(Dispatchers.IO) {
+                                            try {
                                                 BusinessClientPackageStore.readAsset(context, projectId, "index.html")
-                                            }.getOrNull()
+                                                    .getString("content")
+                                            } catch (failure: Throwable) {
+                                                if (failure.message == "business_asset_not_found") DEFAULT_CLIENT_HTML
+                                                else throw failure
+                                            }
                                         }
                                         editingProjectId = projectId
                                         projectAssetPath = "index.html"
                                         projectAssetMime = "text/html"
-                                        projectAssetContent = existing?.optString("content") ?: DEFAULT_CLIENT_HTML
+                                        projectAssetContent = existingContent
                                     }
                                 }) { Text("Edit homepage") }
                                 TextButton(onClick = {
