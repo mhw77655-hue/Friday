@@ -12,7 +12,7 @@ import {
   CLAUDE_MCP_MANIFEST_HASH, CLAUDE_MCP_OPERATIONS, CLAUDE_MCP_READ_ONLY_OPERATIONS,
   CLAUDE_MCP_ARGUMENT_CONTRACTS, ENGINEERING_OPERATIONS, ENGINEERING_READ_ONLY_OPERATIONS,
   ENGINEERING_ARGUMENT_CONTRACTS_V4, SUPERVISOR_OPERATIONS, SUPERVISOR_READ_ONLY_OPERATIONS,
-  SUPERVISOR_MANIFEST_HASH,
+  SUPERVISOR_MANIFEST_HASH, SUPERVISOR_ARGUMENT_CONTRACTS,
   buildEngineeringCommand, validateEngineeringCommandResult
 } from "./engineering-command.js";
 import { validateCapabilityManifestEnvelope } from "./capability-manifest.js";
@@ -523,7 +523,8 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
         legacy_manifest_hash: LEGACY_ENGINEERING_MANIFEST_HASH,
         ...(isClaude ? {} : {
           supervisor_manifest_version: 1,
-          supervisor_manifest_hash: SUPERVISOR_MANIFEST_HASH
+          supervisor_manifest_hash: SUPERVISOR_MANIFEST_HASH,
+          supervisor_argument_contracts: SUPERVISOR_ARGUMENT_CONTRACTS
         }),
         argument_contracts: isClaude ? CLAUDE_MCP_ARGUMENT_CONTRACTS : ENGINEERING_ARGUMENT_CONTRACTS_V4,
         source_revision: connection?.capabilityManifestSourceRevision ?? null,
