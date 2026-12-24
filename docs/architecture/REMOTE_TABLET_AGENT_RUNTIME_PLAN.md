@@ -175,3 +175,13 @@ Optimization order: actionable filtering -> compact serialization -> query/pagin
 - Root cause confirmed by source inspection: the guard referenced `MAX_BATCH_DURATION_MS`, while the companion object declares `MAX_BATCH_DEADLINE_MS`. This was an identifier typo, not a TLS or Android runtime failure.
 - Fixed in commit `eaea28c1a1463ceccb92876dfd9af957dfc28406` by using the declared constant. A fresh workflow run is required; the failed run remains failed and is not re-labelled.
 - The earlier PR body statement that validation was pending is superseded by this recorded failure and repair. Physical-device validation remains not performed.
+
+
+## 2026-12-24 follow-on hardening: compact output hard cap
+
+- The first complete CI run for commit `5f62bbd` passed all six JVM shards, whole-repository source audit, embedded runtime preparation, debug APK assembly, disposable Android instrumentation and test APK packaging: [run 51547073085](https://github.com/mhw77655-hue/Friday/actions/runs/51547073085).
+- A further code review found that the compact renderer bounded normal rows but appended the full `TRUNCATED\\n` marker even when fewer characters remained. This violated the advertised hard output budget for long observation IDs.
+- Added regression test first in commit `52b25ab`; corrected the renderer in `1488f74` to append only the portion of the marker that fits the remaining budget.
+- The regression's fresh CI must pass against the final code commit `1488f74` before this fix is considered verified.
+- The current upstream `rhythmcache/adb-kt` source was fetched at commit `394dea235b4bfb2ebbfba5a821bbe4f6cd59e460`. Despite its transport KDoc claiming pinning, `TlsPacketTransport.connect` currently leaves `notifyServerCertificate` empty and explicitly accepts the self-signed server certificate. Do not integrate this source unchanged. It also exposes broad shell and raw service APIs; Friday would need a narrow allowlisted adapter even after the TLS trust decision is fixed.
+- AOSP's Wireless Debugging architecture confirms the plaintext A_STLS upgrade followed by TLS and distinguishes the pairing service from the TLS connect service. Keep protocol framing faithful to AOSP; never substitute legacy plaintext TCP/5555.
