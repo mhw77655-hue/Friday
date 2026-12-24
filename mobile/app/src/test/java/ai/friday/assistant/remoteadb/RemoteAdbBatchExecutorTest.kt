@@ -87,7 +87,8 @@ class RemoteAdbBatchExecutorTest {
     @Test fun staleTreePreconditionPreventsTheTap() = runBlocking {
         val transport = FakeTransport()
         val result = RemoteAdbBatchExecutor(transport).execute(listOf(
-            RemoteAdbStep.Tap(1, 2, hash("stale"), expectedVisibleTextAfter = "Prompt")
+            // A different valid SHA-256-shaped tree hash, not a non-hex label.
+            RemoteAdbStep.Tap(1, 2, hash("b"), expectedVisibleTextAfter = "Prompt")
         ))
 
         assertEquals("failed", result.status)
