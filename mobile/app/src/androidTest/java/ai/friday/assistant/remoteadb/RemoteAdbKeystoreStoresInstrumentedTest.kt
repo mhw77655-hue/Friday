@@ -31,15 +31,11 @@ class RemoteAdbKeystoreStoresInstrumentedTest {
             assertFalse(encrypted.contains(fingerprint))
             val firstPayload = Base64.decode(encrypted, Base64.NO_WRAP)
             assertEquals(12, firstPayload.copyOfRange(0, 12).size)
-            val secondDeviceId = "$deviceId-second"
-            try {
-                assertTrue(store.putFingerprintIfAbsent(secondDeviceId, fingerprint))
-                val secondPayload = preferences.getString("encrypted_pins", null).orEmpty()
-                assertNotEquals(encrypted, secondPayload)
-                assertEquals(fingerprint, AndroidRemoteAdbCertificatePinStore(context).getFingerprint(secondDeviceId))
-            } finally {
-                store.removeFingerprint(secondDeviceId)
-            }
+            assertTrue(store.removeFingerprint(deviceId))
+            assertTrue(store.putFingerprintIfAbsent(deviceId, fingerprint))
+            val reencrypted = preferences.getString("encrypted_pins", null).orEmpty()
+            assertNotEquals(encrypted, reencrypted)
+            assertEquals(fingerprint, AndroidRemoteAdbCertificatePinStore(context).getFingerprint(deviceId))
         } finally {
             store.removeFingerprint(deviceId)
         }
