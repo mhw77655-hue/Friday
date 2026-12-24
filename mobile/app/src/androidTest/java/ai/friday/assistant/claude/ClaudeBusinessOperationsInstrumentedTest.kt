@@ -27,6 +27,7 @@ class ClaudeBusinessOperationsInstrumentedTest {
     @After
     fun tearDown() {
         context.deleteDatabase("friday-business-ledger.db")
+        context.filesDir.resolve("business-client-packages").deleteRecursively()
     }
 
     @Test
