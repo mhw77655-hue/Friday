@@ -155,10 +155,13 @@ internal class RemoteAdbKadbTransport(
         var packageName = "unknown"
         var browserHost: String? = null
         var focusedEditableTextLength: Int? = null
+        var passwordFieldPresent = false
         var index = 0
 
         while (parser.next() != XmlPullParser.END_DOCUMENT) {
             if (parser.eventType != XmlPullParser.START_TAG || parser.name != "node") continue
+            val password = parser.getAttributeValue(null, "password") == "true"
+            if (password) passwordFieldPresent = true
             if (nodes.size >= MAX_UI_NODES) continue
 
             val className = parser.getAttributeValue(null, "class").orEmpty().take(MAX_NODE_FIELD_CHARS)
@@ -169,7 +172,6 @@ internal class RemoteAdbKadbTransport(
             if (browserHost == null && resourceId?.let(ADDRESS_BAR_PATTERN::containsMatchIn) == true) {
                 browserHost = parseBrowserHost(rawText)
             }
-            val password = parser.getAttributeValue(null, "password") == "true"
             val editable = className.contains("EditText", ignoreCase = true) || password
             val focused = parser.getAttributeValue(null, "focused") == "true"
             val bounds = parseBounds(parser.getAttributeValue(null, "bounds")) ?: continue
@@ -216,7 +218,8 @@ internal class RemoteAdbKadbTransport(
             nodes = nodes,
             screenWidth = width,
             screenHeight = height,
-            browserHost = browserHost
+            browserHost = browserHost,
+            passwordFieldPresent = passwordFieldPresent
         )
     }
 
