@@ -87,3 +87,10 @@ Do not advertise this as working tablet control until all of the following pass:
 9. Password fields cannot be typed into, tapped or exported in screenshots.
 10. Every mutation is independently verified against its postcondition.
 11. The task can be completed without claiming success from command dispatch alone.
+
+
+## Production integration update — 2026-12-24
+
+The perception/runtime branch is now stacked on the pinned Kadb transport branch. The integration merge commit includes both owner-only pairing/TLS pinning and the tablet perception/action policy. The existing production Live Control path remains `RemoteAdbClaudeOperations` → `RemoteAdbRuntime` → `RemoteAdbConnectionManager` → `RemoteAdbBatchExecutor` → `RemoteAdbKadbTransport`; the newer transport-independent `RemoteTabletBatchExecutor` remains a policy/test abstraction and is not the production executor. The real transport executor retains fresh SHA-256 hierarchy preconditions, postcondition checks, password protections, stop-on-first-failure and bounded action vocabulary.
+
+The Claude response now projects the locally retained bounded hierarchy to actionable/scrollable controls only (`ui_tree_mode=actionable_compact`) instead of serializing every node and every nullable field. Password nodes are excluded. The output reports source-node and omitted-control counts so truncation is explicit. A JVM test compares full-hierarchy JSON against compact output on a 60-node fixture; this is a fixture-level payload test, not a measured provider-token benchmark. Physical Tab A7 latency and token savings remain unmeasured.
