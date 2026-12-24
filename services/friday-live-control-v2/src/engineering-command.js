@@ -156,6 +156,8 @@ export const CLAUDE_FRIDAY_OPERATION_MAP = Object.freeze({
   "claude.friday.memory.add_fact": "memory.add_fact",
   "claude.friday.ui.snapshot": "ui.snapshot",
   "claude.friday.ui.act": "ui.act",
+  "claude.friday.remote_tablet.status": "remote_tablet.status",
+  "claude.friday.remote_tablet.batch": "remote_tablet.batch",
   "claude.friday.device.packages.scan": "device.packages.scan",
   "claude.friday.device.packages.page": "device.packages.page",
   "claude.friday.system.graph": "system.graph",
@@ -192,8 +194,9 @@ export const CLAUDE_MCP_READ_ONLY_OPERATIONS = new Set([
   "claude.friday.diagnostics.status", "claude.friday.diagnostics.failures",
   "claude.friday.diagnostics.process_exits",
   "claude.friday.events.observe", "claude.friday.memory.query", "claude.friday.memory.history",
-  "claude.friday.ui.snapshot", "claude.friday.device.packages.scan",
-  "claude.friday.device.packages.page", "claude.friday.system.graph",
+  "claude.friday.ui.snapshot", "claude.friday.remote_tablet.status",
+  "claude.friday.device.packages.scan", "claude.friday.device.packages.page",
+  "claude.friday.system.graph",
   "claude.friday.objectives.status", "claude.friday.builder.status",
   "claude.github.status", "claude.github.tree", "claude.github.read_file",
   "claude.github.read_commit", "claude.github.inventory",
@@ -205,9 +208,12 @@ export const CLAUDE_MCP_READ_ONLY_OPERATIONS = new Set([
 const CLAUDE_FRIDAY_ARGUMENT_CONTRACTS = Object.freeze(Object.fromEntries(
   Object.entries(CLAUDE_FRIDAY_OPERATION_MAP).map(([operation, mapped]) => [
     operation,
-    ENGINEERING_ARGUMENT_CONTRACTS[mapped] || Object.freeze({
-      required: Object.freeze([]), optional: Object.freeze([])
-    })
+    operation === "claude.friday.remote_tablet.batch"
+      ? Object.freeze({ required: Object.freeze(["steps"]), optional: Object.freeze([]),
+          limits: Object.freeze({ steps: Object.freeze([1, 12]), text_chars: 24_000 }) })
+      : ENGINEERING_ARGUMENT_CONTRACTS[mapped] || Object.freeze({
+          required: Object.freeze([]), optional: Object.freeze([])
+        })
   ])
 ));
 const CLAUDE_GITHUB_ARGUMENT_CONTRACTS = Object.freeze({
@@ -396,7 +402,7 @@ const claudeMcpManifestPayload = JSON.stringify({
   parent_manifest_hash: CLAUDE_COMPANION_MANIFEST_HASH,
   operations: [...CLAUDE_MCP_OPERATIONS].sort(),
   read_only: [...CLAUDE_MCP_READ_ONLY_OPERATIONS].sort(),
-  argument_contract_version: "claude_mcp_arguments_v3"
+  argument_contract_version: "claude_mcp_arguments_v4"
 });
 export const CLAUDE_MCP_MANIFEST_HASH = createHash("sha256")
   .update(claudeMcpManifestPayload)
@@ -986,6 +992,83 @@ export function canonicalEngineeringJson(value) {
   throw new Error("engineering_argument_type_invalid");
 }
 
+function validateRemoteTabletBatch(args, argumentKeys) {
+  if (argumentKeys.length !== 1 || argumentKeys[0] !== "steps" ||
+      !Array.isArray(args.steps) || args.steps.length < 1 || args.steps.length > 12) {
+    throw new Error("engineering_command_arguments_invalid");
+  }
+  const hash = value => typeof value === "string" && /^[0-9a-f]{64}$/.test(value);
+  const text = (value, max = 96) => typeof value === "string" &&
+    value.trim().length > 0 && value.length <= max &&
+    ![...value].some(character => character.codePointAt(0) < 0x20);
+  const integer = (value, min = 0, max = 8191) =>
+    Number.isSafeInteger(value) && value >= min && value <= max;
+  let textBytes = 0;
+  let screenshots = 0;
+  for (const step of args.steps) {
+    if (!step || typeof step !== "object" || Array.isArray(step) ||
+        typeof step.kind !== "string") throw new Error("engineering_command_arguments_invalid");
+    const keys = Object.keys(step).sort();
+    const exact = expected => JSON.stringify(keys) === JSON.stringify([...expected].sort());
+    switch (step.kind) {
+      case "snapshot":
+        if (!exact(["kind"])) throw new Error("engineering_command_arguments_invalid");
+        break;
+      case "screenshot":
+        screenshots++;
+        if (!exact(["kind"])) throw new Error("engineering_command_arguments_invalid");
+        break;
+      case "open_url": {
+        if (!exact(["kind", "url", "expected_visible_text_after"]) ||
+            !text(step.expected_visible_text_after)) throw new Error("engineering_command_arguments_invalid");
+        let url;
+        try { url = new URL(step.url); } catch { throw new Error("engineering_command_arguments_invalid"); }
+        if (url.protocol !== "https:" || url.hostname !== "aistudio.google.com" ||
+            url.username || url.password || (url.port && url.port !== "443")) {
+          throw new Error("engineering_command_arguments_invalid");
+        }
+        break;
+      }
+      case "tap":
+        if (!exact(["kind", "x", "y", "expected_tree_sha256", "expected_visible_text_after"]) ||
+            !integer(step.x) || !integer(step.y) || !hash(step.expected_tree_sha256) ||
+            !text(step.expected_visible_text_after)) throw new Error("engineering_command_arguments_invalid");
+        break;
+      case "type":
+        if (!exact(["kind", "text", "expected_tree_sha256", "expected_focused_input_length_after"]) ||
+            typeof step.text !== "string" || step.text.length < 1 || step.text.length > 20_000 ||
+            [...step.text].some(character => character.codePointAt(0) === 0 ||
+              (character.codePointAt(0) < 0x20 && character !== "\n" && character !== "\t")) ||
+            !hash(step.expected_tree_sha256) ||
+            !integer(step.expected_focused_input_length_after, 0, 20_000)) {
+          throw new Error("engineering_command_arguments_invalid");
+        }
+        textBytes += Buffer.byteLength(step.text, "utf8");
+        break;
+      case "swipe":
+        if (!exact(["kind", "start_x", "start_y", "end_x", "end_y", "duration_ms",
+          "expected_tree_sha256", "expected_visible_text_after"]) ||
+            !integer(step.start_x) || !integer(step.start_y) || !integer(step.end_x) ||
+            !integer(step.end_y) || !integer(step.duration_ms, 80, 5000) ||
+            !hash(step.expected_tree_sha256) || !text(step.expected_visible_text_after)) {
+          throw new Error("engineering_command_arguments_invalid");
+        }
+        break;
+      case "back":
+        if (!exact(["kind", "expected_tree_sha256", "expected_visible_text_after"]) ||
+            !hash(step.expected_tree_sha256) || !text(step.expected_visible_text_after)) {
+          throw new Error("engineering_command_arguments_invalid");
+        }
+        break;
+      default:
+        throw new Error("engineering_command_arguments_invalid");
+    }
+  }
+  if (screenshots > 1 || textBytes > 24_000) {
+    throw new Error("engineering_command_arguments_invalid");
+  }
+}
+
 export function buildEngineeringCommand(
   operation, argumentsValue, idempotencyKey, sourceRevision, now = Date.now(), actor = null
 ) {
@@ -1002,6 +1085,12 @@ export function buildEngineeringCommand(
     ? argumentsValue : {};
   const argumentKeys = Object.keys(args).sort();
   const validationOperation = CLAUDE_FRIDAY_OPERATION_MAP[operation] || operation;
+  if (operation === "claude.friday.remote_tablet.status") {
+    if (argumentKeys.length !== 0) throw new Error("engineering_command_arguments_invalid");
+  }
+  if (operation === "claude.friday.remote_tablet.batch") {
+    validateRemoteTabletBatch(args, argumentKeys);
+  }
   if (CLAUDE_COMPANION_OPERATIONS.has(operation)) {
     validateClaudeCompanionArguments(operation, args, argumentKeys);
   } else if (CLAUDE_GITHUB_OPERATIONS.has(operation)) {
