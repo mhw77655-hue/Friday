@@ -236,6 +236,18 @@ fun BusinessWorkspaceScreen() {
                             Text(listOf(lead.phone, lead.email).filter { it.isNotBlank() }.joinToString(" • ").ifBlank { "No contact details" }, style = FridayType.Technical)
                             Text("Stage: ${lead.stage}", style = FridayType.Technical.copy(color = FridayColors.TextSecondary))
                             if (lead.notes.isNotBlank()) Text(lead.notes, style = FridayType.Body)
+                            val authorization = contactAuthorizations[lead.id]
+                            val whatsAppAuthorized = authorization?.let {
+                                it.ownerConfirmed && "WHATSAPP" in it.channels &&
+                                    it.consentAtEpochMs in 1..System.currentTimeMillis() &&
+                                    it.permitEvidenceReference.isNotBlank() &&
+                                    it.permitConfirmedAtEpochMs in 1..System.currentTimeMillis()
+                            } == true
+                            Text(
+                                if (whatsAppAuthorized) "WhatsApp contact: owner-recorded consent and permit evidence"
+                                else "Outbound contact blocked until prior consent and applicable permit evidence are recorded.",
+                                style = FridayType.Technical.copy(color = FridayColors.TextSecondary)
+                            )
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 TextButton(onClick = {
                                     runTask {
@@ -244,14 +256,30 @@ fun BusinessWorkspaceScreen() {
                                         }
                                     }
                                 }) { Text("Remind tomorrow") }
-                                TextButton(onClick = {
-                                    if (lead.phone.isBlank()) {
-                                        Toast.makeText(context, "Add a phone number first.", Toast.LENGTH_SHORT).show()
-                                    } else {
-                                        draftLead = lead
-                                        draftBody = ""
+                                TextButton(
+                                    enabled = whatsAppAuthorized,
+                                    onClick = {
+                                        if (lead.phone.isBlank()) {
+                                            Toast.makeText(context, "Add a phone number first.", Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            draftLead = lead
+                                            draftBody = ""
+                                        }
                                     }
-                                }) { Text("Draft WhatsApp") }
+                                ) { Text("Draft WhatsApp") }
+                                TextButton(onClick = {
+                                    consentLead = lead
+                                    consentEvidenceReference = ""
+                                    permitEvidenceReference = ""
+                                    consentDateTime = ""
+                                    consentChannels = setOf("WHATSAPP")
+                                    consentOwnerConfirmed = false
+                                }) { Text("Record consent evidence") }
+                                if (authorization != null) {
+                                    TextButton(onClick = {
+                                        runTask { withContext(Dispatchers.IO) { database.revokeContactAuthorization(lead.id) } }
+                                    }) { Text("Revoke") }
+                                }
                                 TextButton(onClick = { siteLeadId = lead.id; siteTitle = ""; siteUrl = "" }) { Text("Add site") }
                             }
                         }
@@ -329,7 +357,7 @@ fun BusinessWorkspaceScreen() {
 
             "Queue" -> {
                 Text("Owner-approved send queue", style = BusinessHeading)
-                Text("Friday prepares the message. You review it in WhatsApp and press Send yourself. Opening WhatsApp is not proof of delivery.", style = FridayType.Technical.copy(color = FridayColors.TextSecondary))
+                Text("Every outbound message is blocked until prior explicit consent and applicable permit/licence evidence are owner-recorded for that channel. After that, review in WhatsApp and press Send yourself. Opening WhatsApp is not proof of delivery.", style = FridayType.Technical.copy(color = FridayColors.TextSecondary))
                 if (drafts.isEmpty()) EmptyBusinessState("No messages drafted yet. Create one from a lead.")
                 drafts.forEach { draft ->
                     Card(Modifier.fillMaxWidth()) {
@@ -337,21 +365,33 @@ fun BusinessWorkspaceScreen() {
                             Text("${draft.channel} • ${draft.status}", style = FridayType.Label)
                             Text("To: ${draft.recipient}", style = FridayType.Technical)
                             Text(draft.body, style = FridayType.Body)
-                            if (draft.status == "DRAFT") {
+                            if (draft.status == "DRAFT" && draft.contactAllowed) {
                                 Button(onClick = {
                                     val digits = draft.recipient.filter { it.isDigit() }
                                     if (digits.length < 8) {
                                         Toast.makeText(context, "Use a full international phone number.", Toast.LENGTH_LONG).show()
                                     } else {
                                         val link = Uri.parse("https://wa.me/$digits?text=${Uri.encode(draft.body)}")
-                                        runCatching {
-                                            context.startActivity(Intent(Intent.ACTION_VIEW, link))
-                                            runTask { withContext(Dispatchers.IO) { database.markMessageOpened(draft.id) } }
-                                        }.onFailure {
-                                            Toast.makeText(context, "WhatsApp link could not be opened.", Toast.LENGTH_LONG).show()
+                                        runTask {
+                                            val marked = withContext(Dispatchers.IO) { database.markMessageOpened(draft.id) }
+                                            if (!marked) {
+                                                withContext(Dispatchers.Main) {
+                                                    Toast.makeText(context, "Outbound contact authorization is missing or was revoked.", Toast.LENGTH_LONG).show()
+                                                }
+                                            } else {
+                                                withContext(Dispatchers.Main) {
+                                                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, link)) }
+                                                        .onFailure {
+                                                            scope.launch(Dispatchers.IO) { database.revertMessageOpened(draft.id) }
+                                                            Toast.makeText(context, "WhatsApp link could not be opened.", Toast.LENGTH_LONG).show()
+                                                        }
+                                                }
+                                            }
                                         }
                                     }
                                 }, modifier = Modifier.fillMaxWidth()) { Text("Open WhatsApp to review and send") }
+                            } else if (draft.status == "DRAFT") {
+                                Text("Blocked: record prior consent and applicable permit/licence evidence for this channel.", style = FridayType.Technical.copy(color = FridayColors.TextSecondary))
                             }
                         }
                     }
