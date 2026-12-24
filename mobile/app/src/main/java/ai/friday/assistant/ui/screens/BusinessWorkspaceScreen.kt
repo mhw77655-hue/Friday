@@ -61,7 +61,6 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.math.BigDecimal
 import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 
 private val BusinessHeading = FridayType.Display.copy(fontSize = 20.sp, lineHeight = 26.sp)
@@ -310,7 +309,7 @@ fun BusinessWorkspaceScreen() {
                 inbox.forEach { item ->
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("ID ${item.id} • ${item.kind} • ${item.status}", style = FridayType.Label)
+                            Text("ID ${item.id} • ${item.kind} • ${item.status}", style = FridayType.Technical)
                             if (item.body.isNotBlank()) Text(item.body, style = FridayType.Body)
                             if (item.mediaPath != null) Text("Private file attachment • ${item.mimeType}", style = FridayType.Technical)
                             item.sourcePackage?.let { Text("Source app: $it", style = FridayType.Technical.copy(color = FridayColors.TextSecondary)) }
@@ -379,12 +378,14 @@ fun BusinessWorkspaceScreen() {
                                                     Toast.makeText(context, "Outbound contact authorization is missing or was revoked.", Toast.LENGTH_LONG).show()
                                                 }
                                             } else {
-                                                withContext(Dispatchers.Main) {
-                                                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, link)) }
-                                                        .onFailure {
-                                                            scope.launch(Dispatchers.IO) { database.revertMessageOpened(draft.id) }
-                                                            Toast.makeText(context, "WhatsApp link could not be opened.", Toast.LENGTH_LONG).show()
-                                                        }
+                                                val launchError = withContext(Dispatchers.Main) {
+                                                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, link)) }.exceptionOrNull()
+                                                }
+                                                if (launchError != null) {
+                                                    withContext(Dispatchers.IO) { database.revertMessageOpened(draft.id) }
+                                                    withContext(Dispatchers.Main) {
+                                                        Toast.makeText(context, "WhatsApp link could not be opened.", Toast.LENGTH_LONG).show()
+                                                    }
                                                 }
                                             }
                                         }
