@@ -10,8 +10,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.net.Inet6Address
-import java.net.InetAddress
 import java.util.Locale
 
 private const val DEVICE_ID = "galaxy-tab-a7"
@@ -142,24 +140,7 @@ internal class RemoteAdbConnectionManager(context: Context) {
     }
 
     private suspend fun resolvePrivateHosts(host: String): Set<String> = withContext(Dispatchers.IO) {
-        require(host.isNotBlank() && host.length <= 253 && host.none { it.isWhitespace() }) {
-            "remote_adb_host_invalid"
-        }
-        val addresses = InetAddress.getAllByName(host)
-        require(addresses.isNotEmpty() && addresses.all(::isPrivateLanAddress)) {
-            "remote_adb_host_must_be_private_lan"
-        }
-        (addresses.map { normalizeHost(it.hostAddress) } + normalizeHost(host)).toSet()
-    }
-
-    private fun isPrivateLanAddress(address: InetAddress): Boolean {
-        if (address.isAnyLocalAddress || address.isLoopbackAddress || address.isMulticastAddress) return false
-        if (address.isSiteLocalAddress || address.isLinkLocalAddress) return true
-        if (address is Inet6Address) {
-            val first = address.address.firstOrNull()?.toInt()?.and(0xff) ?: return false
-            return (first and 0xfe) == 0xfc // IPv6 unique-local fc00::/7
-        }
-        return false
+        RemoteAdbHostPolicy.resolvePrivateHosts(host)
     }
 
     private fun validatePorts(pairingPort: Int, connectPort: Int) {
