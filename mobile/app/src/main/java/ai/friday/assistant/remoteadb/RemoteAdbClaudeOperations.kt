@@ -43,21 +43,31 @@ internal object RemoteAdbClaudeOperations {
                 .put("screenshot_width", receipt.screenshotWidth ?: JSONObject.NULL)
                 .put("screenshot_height", receipt.screenshotHeight ?: JSONObject.NULL)
             receipt.uiTree?.let { nodes ->
-                val tree = JSONArray()
-                nodes.forEach { node ->
-                    tree.put(JSONObject()
-                        .put("index", node.index)
-                        .put("class_name", node.className)
-                        .put("resource_id", node.resourceId ?: JSONObject.NULL)
-                        .put("text", node.text ?: JSONObject.NULL)
-                        .put("content_description", node.contentDescription ?: JSONObject.NULL)
-                        .put("left", node.left).put("top", node.top)
-                        .put("right", node.right).put("bottom", node.bottom)
-                        .put("clickable", node.clickable).put("editable", node.editable)
-                        .put("enabled", node.enabled).put("scrollable", node.scrollable)
-                        .put("focused", node.focused).put("password", node.password))
+                val source = RemoteAdbUiSnapshot(
+                    packageName = receipt.packageName ?: "unknown",
+                    treeSha256 = receipt.treeSha256.orEmpty(),
+                    visibleText = emptySet(),
+                    nodes = nodes
+                )
+                val projection = RemoteAdbUiProjection.project(source)
+                val controls = JSONArray()
+                projection.controls.forEach { control ->
+                    controls.put(JSONObject()
+                        .put("index", control.index)
+                        .put("label", control.label ?: JSONObject.NULL)
+                        .put("resource_id", control.resourceId ?: JSONObject.NULL)
+                        .put("class", control.className)
+                        .put("bounds", JSONArray(control.bounds))
+                        .put("clickable", control.clickable)
+                        .put("editable", control.editable)
+                        .put("scrollable", control.scrollable)
+                        .put("enabled", control.enabled)
+                        .put("focused", control.focused))
                 }
-                value.put("ui_tree", tree)
+                value.put("ui_tree_mode", projection.mode)
+                    .put("ui_node_count", projection.sourceNodeCount)
+                    .put("ui_omitted_control_count", projection.omittedControlCount)
+                    .put("ui_controls", controls)
             }
             receipts.put(value)
         }
