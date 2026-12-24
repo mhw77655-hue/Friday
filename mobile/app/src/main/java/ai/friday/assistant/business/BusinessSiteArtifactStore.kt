@@ -282,7 +282,8 @@ class BusinessSiteArtifactStore(context: Context) {
         // never serve bytes that no longer match the DB's authenticated digest.
         return file.takeIf {
             it.isFile && it.length() == artifact.bytes &&
-                sha256(it).equals(artifact.sha256, ignoreCase = true)
+                runCatching { sha256(it) }.getOrNull()
+                    ?.equals(artifact.sha256, ignoreCase = true) == true
         }
     }
 
