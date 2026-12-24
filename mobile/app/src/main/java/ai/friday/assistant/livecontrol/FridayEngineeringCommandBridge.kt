@@ -6,6 +6,7 @@ import ai.friday.assistant.BuildConfig
 import ai.friday.assistant.claude.ClaudeCompanionOperations
 import ai.friday.assistant.claude.ClaudeCompanionStore
 import ai.friday.assistant.claude.ClaudeGitHubOperations
+import ai.friday.assistant.remoteadb.RemoteAdbClaudeOperations
 import ai.friday.assistant.diagnostics.ProcessExitDiagnostics
 import ai.friday.assistant.bootstrap.plan.ObjectiveExecutionLedgerStore
 import ai.friday.assistant.bootstrap.plan.ObjectiveExecutionWorker
@@ -445,7 +446,17 @@ internal object FridayEngineeringCommandBridge {
                 )
             }
             "ui.snapshot" -> FridayEngineeringUiOperator.snapshot(context)
-            "ui.act" -> FridayEngineeringUiOperator.act(context, args)
+            "ui.act" -> {
+                when (args.optString("action")) {
+                    "remote_tablet_status" -> RemoteAdbClaudeOperations.execute(
+                        context, "remote_tablet.status", JSONObject(args.toString()).apply { remove("action") }
+                    )
+                    "remote_tablet_batch" -> RemoteAdbClaudeOperations.execute(
+                        context, "remote_tablet.batch", JSONObject(args.toString()).apply { remove("action") }
+                    )
+                    else -> FridayEngineeringUiOperator.act(context, args)
+                }
+            }
             "device.packages.scan" -> {
                 requireOnlyKeys(args, emptySet())
                 FridayDevicePackageInventory.scan(context)
