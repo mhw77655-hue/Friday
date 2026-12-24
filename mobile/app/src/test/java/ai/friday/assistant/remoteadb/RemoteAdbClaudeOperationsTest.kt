@@ -98,6 +98,32 @@ class RemoteAdbClaudeOperationsTest {
     }
 
     @Test
+    fun compactProjectionFallsBackFromBlankAccessibilityLabelsToTextAndResourceId() {
+        val snapshot = RemoteAdbUiSnapshot(
+            packageName = "com.android.chrome",
+            treeSha256 = "d".repeat(64),
+            visibleText = emptySet(),
+            nodes = listOf(
+                RemoteAdbUiNode(
+                    index = 1, className = "android.widget.Button",
+                    resourceId = "com.android.chrome:id/continue",
+                    text = "Continue", contentDescription = "",
+                    left = 0, top = 0, right = 100, bottom = 40, clickable = true
+                ),
+                RemoteAdbUiNode(
+                    index = 2, className = "android.widget.EditText",
+                    resourceId = "com.android.chrome:id/url_bar",
+                    text = "", contentDescription = "",
+                    left = 0, top = 50, right = 200, bottom = 90, editable = true
+                )
+            )
+        )
+        val controls = RemoteAdbUiProjection.project(snapshot).controls
+        assertEquals("Continue", controls[0].label)
+        assertEquals("com.android.chrome:id/url_bar", controls[1].label)
+    }
+
+    @Test
     fun compactProjectionBoundsTheControlListAndReportsOmissions() {
         val nodes = (0..(RemoteAdbUiProjection.MAX_CONTROLS + 5)).map { index ->
             RemoteAdbUiNode(
