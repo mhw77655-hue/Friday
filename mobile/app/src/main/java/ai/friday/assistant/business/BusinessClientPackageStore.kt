@@ -194,7 +194,7 @@ internal object BusinessClientPackageStore {
     private fun validatePath(path: String): String {
         val clean = path.trim()
         require(clean.isNotEmpty() && clean.length <= 160 && !clean.startsWith("/") &&
-            '\\\\' !in clean && clean.split('/').all {
+            '\\' !in clean && clean.split('/').all {
                 it.isNotBlank() && it != "." && it != ".." &&
                     it.none { ch -> ch.isISOControl() || ch == ':' }
             }) { "business_asset_path_invalid" }
