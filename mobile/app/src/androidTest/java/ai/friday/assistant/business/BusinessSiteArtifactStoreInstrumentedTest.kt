@@ -32,19 +32,21 @@ class BusinessSiteArtifactStoreInstrumentedTest {
                   <meta name="viewport" content="width=device-width, initial-scale=1">
                   <meta name="description" content="Verified local business site">
                   <title>QA fixture</title>
-                  <link rel="stylesheet" href="styles.css">
+                  <link rel="stylesheet" href="styles/main.css">
                 </head>
                 <body><h1>مرحبا</h1></body>
                 </html>
             """.trimIndent()
             store.writeTextFile(siteId, "index.html", "text/html", html)
-            store.writeTextFile(siteId, "styles.css", "text/css", "body { margin: 0; }")
+            store.writeTextFile(siteId, "styles/main.css", "text/css", "body { background-image: url(../assets/logo.svg); }")
+            store.writeTextFile(siteId, "assets/logo.svg", "image/svg+xml", "<svg></svg>")
 
             val report = store.auditStaticSite(siteId)
             assertEquals("PASS", report.getString("status"))
             assertTrue(report.getBoolean("quality_passed"))
             assertFalse(report.getBoolean("published"))
             assertEquals(2, report.getInt("checked_text_files"))
+            assertEquals(3, report.getInt("file_count"))
             assertEquals(0, report.getInt("error_count"))
             assertEquals(0, report.getInt("warning_count"))
         } finally {
