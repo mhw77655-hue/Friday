@@ -144,3 +144,76 @@ class TaskOutcomeAssessorTest {
             "evidence" to evidence
         )
 }
+
+
+class TaskRetryPolicyTest {
+    @Test
+    fun `unknown non idempotent outcome requires reconciliation not retry`() {
+        assertEquals(
+            TaskRetryPolicy.Decision.RECONCILE,
+            TaskRetryPolicy.decide(
+                TaskRetryPolicy.Effect.NON_IDEMPOTENT,
+                TaskRetryPolicy.OutcomeKnowledge.UNKNOWN,
+                TaskRetryPolicy.FailureClass.TRANSIENT,
+                attemptsAlreadyMade = 1,
+                maxAttempts = 3
+            )
+        )
+    }
+
+    @Test
+    fun `known applied action verifies postcondition instead of replaying`() {
+        assertEquals(
+            TaskRetryPolicy.Decision.VERIFY_POSTCONDITION,
+            TaskRetryPolicy.decide(
+                TaskRetryPolicy.Effect.NON_IDEMPOTENT,
+                TaskRetryPolicy.OutcomeKnowledge.DEFINITELY_APPLIED,
+                TaskRetryPolicy.FailureClass.TRANSIENT,
+                attemptsAlreadyMade = 1,
+                maxAttempts = 3
+            )
+        )
+    }
+
+    @Test
+    fun `transient idempotent operation retries within budget`() {
+        assertEquals(
+            TaskRetryPolicy.Decision.RETRY,
+            TaskRetryPolicy.decide(
+                TaskRetryPolicy.Effect.IDEMPOTENT,
+                TaskRetryPolicy.OutcomeKnowledge.UNKNOWN,
+                TaskRetryPolicy.FailureClass.TRANSIENT,
+                attemptsAlreadyMade = 1,
+                maxAttempts = 3
+            )
+        )
+    }
+
+    @Test
+    fun `permanent failure stops even when retry budget remains`() {
+        assertEquals(
+            TaskRetryPolicy.Decision.STOP,
+            TaskRetryPolicy.decide(
+                TaskRetryPolicy.Effect.OBSERVATION,
+                TaskRetryPolicy.OutcomeKnowledge.DEFINITELY_NOT_APPLIED,
+                TaskRetryPolicy.FailureClass.PERMANENT,
+                attemptsAlreadyMade = 1,
+                maxAttempts = 3
+            )
+        )
+    }
+
+    @Test
+    fun `attempt limit stops further retries`() {
+        assertEquals(
+            TaskRetryPolicy.Decision.STOP,
+            TaskRetryPolicy.decide(
+                TaskRetryPolicy.Effect.OBSERVATION,
+                TaskRetryPolicy.OutcomeKnowledge.DEFINITELY_NOT_APPLIED,
+                TaskRetryPolicy.FailureClass.TRANSIENT,
+                attemptsAlreadyMade = 3,
+                maxAttempts = 3
+            )
+        )
+    }
+}
