@@ -286,14 +286,18 @@ class BusinessSiteArtifactStore(context: Context) {
                 return
             }
             val clean = raw.substringBefore('#').substringBefore('?')
+            if (clean.isEmpty()) return
             val parts = mutableListOf<String>()
             fromPath.substringBeforeLast('/', "").takeIf { it.isNotEmpty() }?.split('/')?.let(parts::addAll)
             for (segment in clean.split('/')) {
                 when (segment) {
                     "", "." -> Unit
                     ".." -> {
-                        addIssue("ERROR", "resource_path_escape", "Resource path escapes its package directory: $fromPath")
-                        return
+                        if (parts.isEmpty()) {
+                            addIssue("ERROR", "resource_path_escape", "Resource path escapes the site package: $fromPath")
+                            return
+                        }
+                        parts.removeAt(parts.lastIndex)
                     }
                     else -> parts.add(segment)
                 }
