@@ -163,7 +163,19 @@ class BusinessClientPackageStoreInstrumentedTest {
         assertTrue(bytes.size >= 4)
         assertEquals('P'.code.toByte(), bytes[0])
         assertEquals('K'.code.toByte(), bytes[1])
-        assertTrue(exported.getString("sha256").matches(Regex("^[0-9a-f]{64}$")))
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(bytes).joinToString("") { "%02x".format(it) }
+        assertEquals(digest, exported.getString("sha256"))
+        val entries = mutableMapOf<String, String>()
+        ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                entries[entry.name] = zip.readBytes().toString(Charsets.UTF_8)
+                zip.closeEntry()
+            }
+        }
+        assertTrue(entries.containsKey("friday-client-project.json"))
+        assertTrue(entries.getValue("site/index.html").contains("Welcome"))
     }
 
     @Test
