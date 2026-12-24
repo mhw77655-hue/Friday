@@ -444,7 +444,7 @@ class NanoSymbioticPolicyTest {
             memoryThresholdMb = 256
         )
         val workingSet = ModelWorkingSetEstimate(
-            modelFileBytes = 1_300L * 1024L * 1024L,
+            modelFileBytes = 900L * 1024L * 1024L,
             directWeightBytes = 512L * 1024L * 1024L,
             convertedWeightBytes = 256L * 1024L * 1024L,
             auxiliaryBytes = 64L * 1024L * 1024L,
@@ -506,7 +506,7 @@ class NanoSymbioticPolicyTest {
             requestedContextTokens = 2048
         )
         assertFalse(lowMemory.allowed)
-        assertTrue(lowMemory.reason.contains("LOW_MEMORY"))
+        assertTrue(lowMemory.reason.contains("severe system-wide memory pressure"))
 
         val severePressure = policy.admitMmapModel(
             HostResourceState(
