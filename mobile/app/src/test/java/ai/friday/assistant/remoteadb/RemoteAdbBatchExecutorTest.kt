@@ -24,6 +24,11 @@ class RemoteAdbBatchExecutorTest {
             return byteArrayOf(1, 2, 3)
         }
 
+        override suspend fun openUrl(url: String) {
+            events += "open:$url"
+            current = snapshot("opened", setOf("Google AI Studio"))
+        }
+
         override suspend fun tap(x: Int, y: Int) {
             events += "tap:$x,$y"
             if (!failTap) nextAfterTap?.let { current = it }
@@ -173,9 +178,9 @@ class RemoteAdbBatchExecutorTest {
         val tooMany = List(13) { RemoteAdbStep.Snapshot }
         assertEquals("remote_adb_batch_size_invalid",
             RemoteAdbBatchExecutor(transport).execute(tooMany).receipts.single().failureCode)
-        assertEquals("remote_adb_postcondition_required",
+        assertEquals("remote_adb_tap_arguments_invalid",
             RemoteAdbBatchExecutor(transport).execute(listOf(
-                RemoteAdbStep.Tap(1, 1, hash("a"))
+                RemoteAdbStep.Tap(1, 1, hash("a"), expectedVisibleTextAfter = "")
             )).receipts.single().failureCode)
     }
 
@@ -186,6 +191,24 @@ class RemoteAdbBatchExecutorTest {
             text: Set<String>,
             focusedLength: Int? = null,
             nodes: List<RemoteAdbUiNode> = emptyList()
-        ) = RemoteAdbUiSnapshot("com.android.chrome", hash(value), text, focusedLength, nodes)
+        ) = RemoteAdbUiSnapshot(
+            packageName = "com.android.chrome",
+            treeSha256 = hash(value),
+            visibleText = text,
+            focusedEditableTextLength = focusedLength,
+            nodes = if (nodes.isNotEmpty()) nodes else listOf(
+                RemoteAdbUiNode(
+                    index = 0, className = "android.widget.Button",
+                    left = 0, top = 0, right = 100, bottom = 100, clickable = true
+                ),
+                RemoteAdbUiNode(
+                    index = 1, className = "android.widget.EditText",
+                    resourceId = "com.android.chrome:id/prompt",
+                    left = 0, top = 0, right = 100, bottom = 100,
+                    editable = true, focused = true
+                )
+            ),
+            browserHost = "aistudio.google.com"
+        )
     }
 }
