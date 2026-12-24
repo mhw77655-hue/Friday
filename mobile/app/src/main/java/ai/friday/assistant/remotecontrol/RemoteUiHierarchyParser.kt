@@ -142,11 +142,15 @@ internal object RemoteUiCompactView {
 /** Returns only changed semantic rows; callers must still refresh after every mutation. */
 internal class RemoteUiDeltaCache {
     private var previous: Map<String, String> = emptyMap()
+    private var previousDisplaySize: Pair<Int, Int>? = null
 
     data class Delta(val observationId: String, val changed: List<String>, val removed: List<String>, val unchanged: Boolean)
 
     @Synchronized
     fun update(observation: RemoteTabletPerceptionPolicy.Observation): Delta {
+        val displaySize = observation.displayWidth to observation.displayHeight
+        val dimensionsChanged = previousDisplaySize != displaySize
+        if (dimensionsChanged) previous = emptyMap()
         val occurrences = mutableMapOf<String, Int>()
         val current = buildMap {
             RemoteUiCompactView.actionableRows(observation).forEach { row ->
@@ -161,13 +165,20 @@ internal class RemoteUiDeltaCache {
         val changed = current.filter { (key, value) -> previous[key] != value }
             .map { (key, value) -> "$key=$value" }
         val removed = previous.keys - current.keys
-        val delta = Delta(observation.id, changed, removed.toList(), changed.isEmpty() && removed.isEmpty())
+        val delta = Delta(
+            observation.id,
+            changed,
+            removed.toList(),
+            unchanged = !dimensionsChanged && changed.isEmpty() && removed.isEmpty()
+        )
         previous = current
+        previousDisplaySize = displaySize
         return delta
     }
 
     @Synchronized
     fun invalidate() {
         previous = emptyMap()
+        previousDisplaySize = null
     }
 }
