@@ -32,9 +32,15 @@ export const CLAUDE_COMPANION_READ_ONLY_OPERATIONS = new Set([
 export const CLAUDE_BUSINESS_OPERATIONS = new Set([
   "claude.business.dashboard", "claude.business.leads.create", "claude.business.leads.update",
   "claude.business.inbox.add_text", "claude.business.messages.draft",
-  "claude.business.followups.schedule", "claude.business.sites.content_draft"
+  "claude.business.followups.schedule", "claude.business.sites.content_draft",
+  "claude.business.projects.list", "claude.business.projects.create",
+  "claude.business.projects.assets.write", "claude.business.projects.assets.read",
+  "claude.business.projects.export"
 ]);
-export const CLAUDE_BUSINESS_READ_ONLY_OPERATIONS = new Set(["claude.business.dashboard"]);
+export const CLAUDE_BUSINESS_READ_ONLY_OPERATIONS = new Set([
+  "claude.business.dashboard", "claude.business.projects.list",
+  "claude.business.projects.assets.read"
+]);
 export const ENGINEERING_OPERATIONS = new Set([
   ...ENGINEERING_V3_OPERATIONS, ...CLAUDE_COMPANION_OPERATIONS
 ]);
@@ -141,6 +147,26 @@ export const CLAUDE_BUSINESS_ARGUMENT_CONTRACTS = Object.freeze({
   "claude.business.sites.content_draft": Object.freeze({
     required: Object.freeze(["site_id", "inbox_item_id"]), optional: Object.freeze(["caption"]),
     limits: Object.freeze({ site_id: Number.MAX_SAFE_INTEGER, inbox_item_id: Number.MAX_SAFE_INTEGER, caption: 2000 })
+  }),
+  "claude.business.projects.list": Object.freeze({
+    required: Object.freeze([]), optional: Object.freeze(["limit"]),
+    limits: Object.freeze({ limit: Object.freeze([1, 20]) })
+  }),
+  "claude.business.projects.create": Object.freeze({
+    required: Object.freeze(["lead_id", "title"]), optional: Object.freeze([]),
+    limits: Object.freeze({ lead_id: Number.MAX_SAFE_INTEGER, title: 120 })
+  }),
+  "claude.business.projects.assets.write": Object.freeze({
+    required: Object.freeze(["project_id", "path", "mime_type", "content"]), optional: Object.freeze([]),
+    limits: Object.freeze({ project_id: 36, path: 500, mime_type: 64, content: 32 * 1024 })
+  }),
+  "claude.business.projects.assets.read": Object.freeze({
+    required: Object.freeze(["project_id", "path"]), optional: Object.freeze([]),
+    limits: Object.freeze({ project_id: 36, path: 500 })
+  }),
+  "claude.business.projects.export": Object.freeze({
+    required: Object.freeze(["project_id"]), optional: Object.freeze([]),
+    limits: Object.freeze({ project_id: 36 })
   })
 });
 
@@ -506,6 +532,25 @@ function validateClaudeBusinessArguments(operation, args, argumentKeys) {
       break;
     case "claude.business.sites.content_draft":
       positiveInteger("site_id"); positiveInteger("inbox_item_id"); text("caption", 2000);
+      break;
+    case "claude.business.projects.list":
+      if (Object.hasOwn(args, "limit") &&
+          (!Number.isSafeInteger(args.limit) || args.limit < 1 || args.limit > 20)) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+      break;
+    case "claude.business.projects.create":
+      positiveInteger("lead_id"); text("title", 120, true);
+      break;
+    case "claude.business.projects.assets.write":
+      text("project_id", 36, true); text("path", 500, true);
+      text("mime_type", 64, true); text("content", 32 * 1024, true);
+      break;
+    case "claude.business.projects.assets.read":
+      text("project_id", 36, true); text("path", 500, true);
+      break;
+    case "claude.business.projects.export":
+      text("project_id", 36, true);
       break;
     default:
       throw new Error("engineering_operation_not_allowlisted");
