@@ -12,6 +12,7 @@ import ai.friday.assistant.business.BusinessMessageDraft
 import ai.friday.assistant.business.BusinessPayment
 import ai.friday.assistant.business.BusinessSite
 import ai.friday.assistant.business.BusinessFollowUp
+import ai.friday.assistant.business.BusinessContactAuthorization
 import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
@@ -59,6 +60,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.math.BigDecimal
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 
 private val BusinessHeading = FridayType.Display.copy(fontSize = 20.sp, lineHeight = 26.sp)
@@ -96,6 +99,7 @@ fun BusinessWorkspaceScreen() {
     }
     var tab by remember { mutableStateOf("Leads") }
     var leads by remember { mutableStateOf(emptyList<BusinessLead>()) }
+    var contactAuthorizations by remember { mutableStateOf(emptyMap<Long, BusinessContactAuthorization>()) }
     var inbox by remember { mutableStateOf(emptyList<BusinessInboxItem>()) }
     var drafts by remember { mutableStateOf(emptyList<BusinessMessageDraft>()) }
     var payments by remember { mutableStateOf(emptyList<BusinessPayment>()) }
@@ -113,6 +117,12 @@ fun BusinessWorkspaceScreen() {
 
     var draftLead by remember { mutableStateOf<BusinessLead?>(null) }
     var draftBody by remember { mutableStateOf("") }
+    var consentLead by remember { mutableStateOf<BusinessLead?>(null) }
+    var consentEvidenceReference by remember { mutableStateOf("") }
+    var permitEvidenceReference by remember { mutableStateOf("") }
+    var consentDateTime by remember { mutableStateOf("") }
+    var consentChannels by remember { mutableStateOf(setOf("WHATSAPP")) }
+    var consentOwnerConfirmed by remember { mutableStateOf(false) }
     var paymentLeadId by remember { mutableStateOf<Long?>(null) }
     var paymentInboxId by remember { mutableStateOf<Long?>(null) }
     var paymentAmount by remember { mutableStateOf("") }
@@ -125,8 +135,12 @@ fun BusinessWorkspaceScreen() {
 
     suspend fun refresh() {
         val snapshot = withContext(Dispatchers.IO) {
+            val currentLeads = database.listLeads()
             Snapshot(
-                leads = database.listLeads(),
+                leads = currentLeads,
+                contactAuthorizations = currentLeads.mapNotNull { lead ->
+                    database.getContactAuthorization(lead.id)?.let { lead.id to it }
+                }.toMap(),
                 inbox = database.listInbox(),
                 drafts = database.listMessageDrafts(),
                 payments = database.listPayments(),
@@ -136,6 +150,7 @@ fun BusinessWorkspaceScreen() {
             )
         }
         leads = snapshot.leads
+        contactAuthorizations = snapshot.contactAuthorizations
         inbox = snapshot.inbox
         drafts = snapshot.drafts
         payments = snapshot.payments
