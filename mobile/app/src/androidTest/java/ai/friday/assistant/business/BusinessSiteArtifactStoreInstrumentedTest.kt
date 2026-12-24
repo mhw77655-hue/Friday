@@ -75,7 +75,7 @@ class BusinessSiteArtifactStoreInstrumentedTest {
                   <meta name="description" content="Broken local asset fixture">
                   <title>Broken fixture</title>
                 </head>
-                <body><h1>مرحبا</h1><img src="assets/missing.webp"></body>
+                <body><h1>مرحبا</h1><a href="services.html">الخدمات</a><img src="assets/missing.webp" srcset="assets/missing@2x.webp 2x"></body>
                 </html>
             """.trimIndent()
             store.writeTextFile(siteId, "index.html", "text/html", html)
@@ -86,7 +86,8 @@ class BusinessSiteArtifactStoreInstrumentedTest {
             val codes = (0 until report.getJSONArray("issues").length()).map {
                 report.getJSONArray("issues").getJSONObject(it).getString("code")
             }
-            assertTrue("Missing local asset must be reported", codes.contains("resource_missing"))
+            assertTrue("Missing local image must be reported", codes.contains("resource_missing"))
+            assertTrue("Broken local navigation and srcset resources must be reported", codes.count { it == "resource_missing" } >= 3)
             assertTrue("Missing image alt text must be reported", codes.contains("image_alt_missing"))
         } finally {
             store.close()
