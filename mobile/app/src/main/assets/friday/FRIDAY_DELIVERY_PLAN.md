@@ -1,7 +1,7 @@
 # FRIDAY — The Unified Vision and Delivery Plan
 
-**Plan revision:** 2026-12-23  
-**Last reconciled:** 2026-12-23 — owner clarified Friday's human-world/machine-world definition and the current ChatGPT engineering / Claude business responsibility split; this is a vision reconciliation, not a fresh release-status audit  
+**Plan revision:** 2026-12-24  
+**Last reconciled:** 2026-12-24 — owner explicitly directed that the revenue/business delivery track execute concurrently with Phase 1; this records scheduling and acceptance gates, not a claim of business completion.  
 **Status:** sole active delivery plan  
 **Product:** Friday — one continuing digital individual  
 **Android identity:** `ai.friday.assistant`  
@@ -5384,3 +5384,46 @@ This objective extends section 50: Friday remains the only Android app and autho
 Hold findings while completing Phases 1–4; do not substitute progress narration or a plan for the work. After Phase 4, send one consolidated report in this order: (1) top 10 ranked findings with evidence, impact and cost; (2) coverage ledger summary with found/examined/not examined counts and explicit gaps; (3) the first Phase 5 objective being executed. Then begin Phase 5 immediately without waiting for another prompt.
 
 **Status at this revision:** PR #530 is still in verification; the original Claude screen compilation repair has passed a full PR CI run. The combined inventory/service revision has a passing Live Control v2 service test run, while its Android debug APK and disposable phone-twin gates are still running. The updater-state, repository metadata and full commit-history additions are in stacked PR #533 and are not yet merged or CI-verified. No signed release has been produced or installed. The live phone remains version 1.0.1516 / versionCode 2516 / source revision 8d4d127ff443ea2ead08c17008d1226f9a953bfb. The business skill remains deferred.
+
+
+---
+
+## 52. Parallel business workspace and client-delivery pipeline — 2026-12-24
+
+The owner explicitly directed that the money-making business work proceed **alongside Phase 1**, not after the general Friday engineering programme. This is an execution-scheduling requirement under the existing vision, not a second product or competing roadmap. The business operation remains background machine-world infrastructure that supports Friday's continued development.
+
+### Ownership and architecture
+
+- ChatGPT continues the core Friday engineering programme and Phase 1 cooperation/supervision work.
+- Claude operates the business workspace through Friday's existing Claude Companion / Live Control MCP path, using its existing independent business read/write grants. Do not create a second business agent, CRM database, task orchestrator, cloud AI endpoint or separate customer-data authority.
+- Customer records, conversations, contact details, payment references and business evidence remain in Friday's app-private local store. Do not commit personal customer data or secrets to GitHub or forward them to an external model unless the owner explicitly authorizes the specific disclosure.
+- The zero-budget constraint remains: local inference wherever practical, existing Claude mobile/MCP reasoning where already authorized, and GitHub Actions for deterministic build/test. No paid AI API, paid SDK, new hosted inference provider or required vendor account may be introduced.
+- Engineering worker and conversational UI remain separate. Business tasks should be resumable in the background, with progress/evidence recorded locally and explicit owner approvals for external side effects.
+
+### Parallel execution lanes
+
+1. **Phase 1 cooperation (shared dependency):** finish the existing ChatGPT/Claude ↔ Friday typed task, evidence, approval and supervision contract. Claude must be able to hand bounded work to Friday and receive verifiable results without acquiring arbitrary shell, filesystem or app-control authority.
+2. **Business foundation — issue #544 / PR #550:** stabilize the existing local Business Workspace, lead/enquiry ledger, drafts, follow-ups, permission grants and durable skill bundles. Preserve the independent read/write grants and local-first privacy model. The open draft PR is not accepted while its Android instrumentation gate fails.
+3. **Client delivery — issue #551:** build versioned client website projects linked to local leads; expose typed Claude MCP project/asset operations with independent read/write grants; add a safe local preview; implement reproducible static-site QA; export a usable client package and supporting deliverables. This lane proceeds concurrently with Phase 1 as soon as the shared local workspace contract is stable.
+4. **Acquisition and legal gate:** research public business facts with source and date, qualify the prospect, record jurisdiction and contact-permission evidence, and prepare owner-reviewed proposals. Public listing or published contact information is not consent. For Egypt, outbound email, calls, SMS and social DMs remain hard-blocked until verified prior explicit consent and the required direct-marketing licence/permit are documented. No automated outreach.
+5. **Delivery and economics:** track owner time, direct costs, proposal value, actual wins/losses, contracted scope, completed deliverables, reconciled cash, refunds, rework and contribution per owner hour. A lead, draft, proposal, booking, payment alert or invoice is not collected revenue. Payment status changes only on explicit owner confirmation and reconciliation.
+6. **Real-world acceptance:** prove the complete flow from evidence-backed prospect qualification → client project → saved/versioned website package → restart → retrieval → safe preview/QA → export → owner-approved customer contact/agreement → completed delivery → reconciled payment → measured contribution. A preview is not a deployed site; a package export is not a delivered customer outcome; a payment notification is not verified funds.
+
+### Current implementation evidence at this revision
+
+- Issue [#544](https://github.com/mhw77655-hue/Friday/issues/544) remains the durable skill/workspace foundation objective. PR [#550](https://github.com/mhw77655-hue/Friday/pull/550) is still draft and not accepted. Its last inspected Android run passed APK assembly and JVM shards but failed `SettingsScreenInteractionInstrumentedTest.keepFridayAliveTogglePersistsTheOwnerSetting` with a Compose `CalledFromWrongThreadException` from `DefaultDispatcher-worker-2`. The captured trace has no application frame identifying the state writer, so the root cause remains unresolved. The later `VOICE_SUBSTRATE_DEMO_CRASH` is a deliberate crash fixture and is not the Settings failure.
+- Issue [#551](https://github.com/mhw77655-hue/Friday/issues/551) is the end-to-end website-growth agency objective. Draft PR [#572](https://github.com/mhw77655-hue/Friday/pull/572) contains the first storage foundation: app-private lead-linked projects, versioned and digest-verified assets, atomic persistence, bounded storage/export, restrictive content/path validation and instrumentation tests. Its exact-head CI is pending at this revision. It is not yet wired to Claude MCP or the Business Workspace UI and does not provide preview, client handoff or publishing.
+- Superseded package-store drafts #570 and #571 are closed unmerged. PR #572 is the active candidate. Do not merge it merely because the source exists; require exact-head CI and the remaining integration/acceptance gates.
+- No customer acquisition, outbound marketing, public publishing, contract acceptance, payment collection or revenue is claimed complete.
+
+### Execution order and concurrency rule
+
+- Run Phase 1 cooperation and PR #550 diagnosis/stabilization immediately in parallel.
+- Continue PR #572 verification. Once the local project/storage contract is stable, wire Claude MCP operations and independent grants, then add the UI and preview/QA/export workflow without waiting for the tablet/native-model lanes.
+- Continue the business acquisition, delivery and unit-economics instrumentation as the technical pipeline becomes usable; keep every external action owner-approved and lawful.
+- Tablet control, native inference and other core Friday objectives remain in their own dependency lanes. Business delivery must not wait for those unrelated lanes, and they must not be silently deprioritized.
+- Keep this section, issue #551, the Business Operator skill/playbooks and the shipped plan asset synchronized when the implementation or verified status changes.
+
+### Completion definition
+
+The business track is not complete when the app has a CRM, website generator, lead list or green CI. It is complete only after at least one real owner-approved client engagement traverses the full evidence-backed pipeline, the contracted work is delivered, payment is reconciled as received, and actual contribution after costs/rework is measured. Until then, report implementation and pipeline evidence honestly, not profitability or revenue claims.
