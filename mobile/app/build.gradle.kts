@@ -187,8 +187,10 @@ kotlin {
 // kotlin-stdlib-jdk8:1.8.21 requires jdk7:1.8.21 instead. Keep the override
 // scoped to the debug instrumentation runtime; do not alter production or JVM
 // unit-test dependency resolution.
-configurations.named("debugAndroidTestRuntimeClasspath") {
-    resolutionStrategy.force("org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.21")
+configurations.configureEach {
+    if (name == "debugAndroidTestRuntimeClasspath") {
+        resolutionStrategy.force("org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.21")
+    }
 }
 
 dependencies {
