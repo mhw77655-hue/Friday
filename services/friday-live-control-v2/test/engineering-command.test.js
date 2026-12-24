@@ -10,12 +10,57 @@ import {
   CLAUDE_MCP_MANIFEST_HASH,
   CLAUDE_MCP_READ_ONLY_OPERATIONS,
   CLAUDE_MCP_ARGUMENT_CONTRACTS,
+  SUPERVISOR_MANIFEST_HASH, SUPERVISOR_OPERATIONS, SUPERVISOR_READ_ONLY_OPERATIONS,
   buildEngineeringCommand,
   canonicalEngineeringJson,
   validateEngineeringCommandResult
 } from "../src/engineering-command.js";
 
 const revision = "166b3ecfb4609005446e7476cee5062d3adf7dac";
+
+test("supervisor consultation uses an isolated manifest and strict advisory response schema", () => {
+  const next = buildEngineeringCommand(
+    "objectives.supervisor.next", {}, "supervisor-next-request-01",
+    revision, 1_800_000_000_000
+  );
+  assert.equal(next.manifest_hash, SUPERVISOR_MANIFEST_HASH);
+  assert.equal(SUPERVISOR_MANIFEST_HASH, "bafa836095ee680e718521fef3341f42a58824e3e079ab45bc456035aa96814a");
+  assert.ok(SUPERVISOR_OPERATIONS.has("objectives.supervisor.respond"));
+  assert.ok(SUPERVISOR_READ_ONLY_OPERATIONS.has("objectives.supervisor.next"));
+  assert.ok(!SUPERVISOR_READ_ONLY_OPERATIONS.has("objectives.supervisor.respond"));
+
+  const args = {
+    task_id: "repair-task-123456",
+    request_id: "sup-" + "a".repeat(32),
+    candidate_sha: "b".repeat(40),
+    response_id: "chatgpt-response-0001",
+    diagnosis: "The candidate does not verify the persisted postcondition.",
+    recommended_fix: "Add a bounded assertion after the transaction commits.",
+    hypotheses: ["The callback is dispatched before persistence completes."],
+    regression_tests: ["Reopen the ledger and assert the persisted state."],
+    risk_notes: "Do not change the existing owner-approval boundary.",
+    evidence_requests: ["Inspect the exact failed assertion and candidate diff."],
+    confidence: 87
+  };
+  const response = buildEngineeringCommand(
+    "objectives.supervisor.respond", args, "supervisor-response-0001",
+    revision, 1_800_000_000_000
+  );
+  assert.equal(response.manifest_hash, SUPERVISOR_MANIFEST_HASH);
+  assert.equal(response.arguments.request_id, args.request_id);
+  assert.throws(() => buildEngineeringCommand(
+    "objectives.supervisor.respond", { ...args, confidence: 101 },
+    "supervisor-response-invalid-01", revision, 1_800_000_000_000
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "objectives.supervisor.respond", { ...args, unexpected: true },
+    "supervisor-response-invalid-02", revision, 1_800_000_000_000
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "objectives.supervisor.respond", { ...args, request_id: "wrong" },
+    "supervisor-response-invalid-03", revision, 1_800_000_000_000
+  ), /arguments_invalid/);
+});
 
 test("builds the exact Android-compatible command identity and stable command id", () => {
   const command = buildEngineeringCommand(
