@@ -274,7 +274,9 @@ class RemoteAdbBatchExecutorTest {
                     editable = true, focused = true
                 )
             ),
-            browserHost = "aistudio.google.com"
+            browserHost = "aistudio.google.com",
+            screenWidth = 500,
+            screenHeight = 900
         )
     }
 }
