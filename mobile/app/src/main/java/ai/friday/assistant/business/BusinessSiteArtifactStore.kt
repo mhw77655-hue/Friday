@@ -278,7 +278,7 @@ class BusinessSiteArtifactStore(context: Context) {
         if (h1Count > 1) addIssue("WARNING", "multiple_h1", "Use one primary h1 heading where practical.")
 
         fun checkLocalResource(fromPath: String, rawReference: String?) {
-            val raw = rawReference?.trim()?.trim('"', '\\'') ?: return
+            val raw = rawReference?.trim()?.trim('"', '\'') ?: return
             if (raw.isEmpty() || raw.startsWith("#")) return
             if (raw.startsWith("/") || raw.startsWith("//") ||
                 Regex("(?i)^[a-z][a-z0-9+.-]*:").containsMatchIn(raw)) {
