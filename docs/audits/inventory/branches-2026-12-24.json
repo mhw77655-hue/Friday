@@ -1,0 +1,2932 @@
+{
+  "repository": "mhw77655-hue/Friday",
+  "snapshot_date": "2026-12-24",
+  "count": 585,
+  "branches": [
+    {
+      "name": "audit/approval-gate-shell-risk-precedence",
+      "sha": "0221db719cc0e5bdd24634ffa4bc94ff3e6a1451",
+      "protected": false
+    },
+    {
+      "name": "audit/bind-execution-to-approval-permits",
+      "sha": "b18624994a9c8acf1a7b791183b1fe5eb7e98388",
+      "protected": false
+    },
+    {
+      "name": "audit/bring-friday-to-life",
+      "sha": "cc2f80f0a7b8dc4256c57ebecb36c101afe0e094",
+      "protected": false
+    },
+    {
+      "name": "audit/ci-honest-red-compile",
+      "sha": "d19b74e141b19ae8642381fbe4fad5e4273e06cd",
+      "protected": false
+    },
+    {
+      "name": "audit/ci-honest-red-test",
+      "sha": "01c9cceb2ca682b901fc6cd3afcba48c28eb152a",
+      "protected": false
+    },
+    {
+      "name": "audit/claude-business-operator-20261223",
+      "sha": "f7b5fed94ca323b2a1958e7ac97a258acfe1d6fa",
+      "protected": false
+    },
+    {
+      "name": "audit/claude-mcp-integration-20261221",
+      "sha": "4e03207d6a3d4ee107b423ba8ac5111f89e659a5",
+      "protected": false
+    },
+    {
+      "name": "audit/cloud-pool-rotate-after-total-failure",
+      "sha": "930218efda442d6b8c2210cf7297c9bc4952a7bc",
+      "protected": false
+    },
+    {
+      "name": "audit/continuity-threshold",
+      "sha": "36ae9b657c82afda4d8fcc028777767a66c9fa99",
+      "protected": false
+    },
+    {
+      "name": "audit/device-reporter-export",
+      "sha": "1c0f7b933c60394c4edc5dda30c0931e989cde9a",
+      "protected": false
+    },
+    {
+      "name": "audit/environment-policy-activation-integrity",
+      "sha": "8fc3638e6828974267ff7098589921fcd928bd88",
+      "protected": false
+    },
+    {
+      "name": "audit/fix-android-lint-correctness-errors",
+      "sha": "986e5bcc886f38dde8097a0b9578dda356ff1741",
+      "protected": false
+    },
+    {
+      "name": "audit/fix-cloud-provider-false-fallback",
+      "sha": "3f499d116a9061f98db822469595ab45a9b4c69c",
+      "protected": false
+    },
+    {
+      "name": "audit/foundation-audit-jules-13117307978636447482",
+      "sha": "6553994f390fcab0f4d9eecb21e85b59496fcca8",
+      "protected": false
+    },
+    {
+      "name": "audit/friday-coverage-20261223-v2",
+      "sha": "bc185c8ce7b0ad0d885064d1d69707a1408b5661",
+      "protected": false
+    },
+    {
+      "name": "audit/friday-coverage-20261223",
+      "sha": "d70e31568c25154306cc28b226fa348e74abbd32",
+      "protected": false
+    },
+    {
+      "name": "audit/friday-coverage-20261224-continuation",
+      "sha": "e82e437c7867b479433be587840aa7b950c5c8cd",
+      "protected": false
+    },
+    {
+      "name": "audit/friday-developmental-seed",
+      "sha": "8fbe08763b1d15c6b1c4674f658cfc21ad96ecc8",
+      "protected": false
+    },
+    {
+      "name": "audit/friday-device-report-repair",
+      "sha": "d24f7ff2409cb9ca4cee5f0be9340218e10e9399",
+      "protected": false
+    },
+    {
+      "name": "audit/friday-embodiment-reporter",
+      "sha": "7fe72d22356da8e3626918877953c239cb88e043",
+      "protected": false
+    },
+    {
+      "name": "audit/friday-evidence-validation",
+      "sha": "31287e31d3b408027b896d883247eaaf54cbc301",
+      "protected": false
+    },
+    {
+      "name": "audit/friday-evidence-validation-2",
+      "sha": "31287e31d3b408027b896d883247eaaf54cbc301",
+      "protected": false
+    },
+    {
+      "name": "audit/friday-fidelity-audit",
+      "sha": "fbcb28ec135775a6da10d8a4ec366fe85392dde2",
+      "protected": false
+    },
+    {
+      "name": "audit/friday-full-coverage-20261221",
+      "sha": "2378ca22922ec820fc3154e2690115e53ec2b72d",
+      "protected": false
+    },
+    {
+      "name": "audit/friday-independent-life-core",
+      "sha": "a07186b3e4afbdd2c07074bb3fc2fec217e9abb3",
+      "protected": false
+    },
+    {
+      "name": "audit/friday-independent-life-core-clean",
+      "sha": "fdcdb44a32db0b98bdac030ff38a884a19a4b07b",
+      "protected": false
+    },
+    {
+      "name": "audit/friday-offline-runtime",
+      "sha": "ee3b08a627e1899d4d834a04ee9d6f2956e7445b",
+      "protected": false
+    },
+    {
+      "name": "audit/friday-reconstruction",
+      "sha": "51a985a95decbc3d912c2cee2e534bf68e25259a",
+      "protected": false
+    },
+    {
+      "name": "audit/friday-self-evolution-device-bridge",
+      "sha": "954081f98f5cfeda82eb7a88a8b62f7bc5d7230c",
+      "protected": false
+    },
+    {
+      "name": "audit/friday-source-rebuild",
+      "sha": "f7a49a6a30b94cf797ed5ea5d25c919b15dd5ccd",
+      "protected": false
+    },
+    {
+      "name": "audit/friday-trusted-publisher-dispatch-20261118",
+      "sha": "74183216b264a2991a629fd0f7eac916f0bd9dbc",
+      "protected": false
+    },
+    {
+      "name": "audit/friday-unification",
+      "sha": "06c72522e085fdd5bf8e4a71e107e41b93edea94",
+      "protected": false
+    },
+    {
+      "name": "audit/friday-video-jepa",
+      "sha": "e7d2f5024f0bfb57f411d0f5d0f8ef6e228bf05d",
+      "protected": false
+    },
+    {
+      "name": "audit/full-app-android-lint-gate",
+      "sha": "e719cd5405f06c448702f94eb52697a18efb5d49",
+      "protected": false
+    },
+    {
+      "name": "audit/ls-ollama-down-red",
+      "sha": "d5d6768185c960b6c7860b34cafedfe76286e616",
+      "protected": false
+    },
+    {
+      "name": "audit/ls-wake-order-jules1-15815667853899805852",
+      "sha": "6be254ddf61b3d128096984d177a34ca98dceacd",
+      "protected": false
+    },
+    {
+      "name": "audit/ls-wake-order-red",
+      "sha": "ca34ae7b4a1367a1adbc82994189765a0661d5b0",
+      "protected": false
+    },
+    {
+      "name": "audit/nano-liquid-symbiote-and-english-models",
+      "sha": "1a1ea483461352236223e7a4008d8604deee662d",
+      "protected": false
+    },
+    {
+      "name": "audit/one-3-to-6",
+      "sha": "f937b182678ab40e3e8267a3df39d3149f9157f4",
+      "protected": false
+    },
+    {
+      "name": "audit/preserve-failed-update-health-evidence",
+      "sha": "e177f5ff874fbe9b7101c105236bbcc837254b6c",
+      "protected": false
+    },
+    {
+      "name": "audit/proposal-publisher-actions-write-20261118",
+      "sha": "3d8744e40025f78ab398174fd54268494b694fa8",
+      "protected": false
+    },
+    {
+      "name": "audit/proposal-publisher-permissions-20261118",
+      "sha": "e06f0a9a52ef2dd8869fddf68a052151299539b7",
+      "protected": false
+    },
+    {
+      "name": "audit/restore-build-workflow-and-emulator-20261118",
+      "sha": "56480df70c53420c38b453ecbef6efd5d1e2a4c7",
+      "protected": false
+    },
+    {
+      "name": "audit/route-only-healthy-organisms",
+      "sha": "af47f76f7147f6d62903798375d094c737f231da",
+      "protected": false
+    },
+    {
+      "name": "audit/screen-capture-false-success",
+      "sha": "814f1b0d0646de7dda2e73fc1c2223e3877a5c42",
+      "protected": false
+    },
+    {
+      "name": "audit/settings-credential-feedback",
+      "sha": "9a298b0b12995560ad750e41288f404492dbfc8a",
+      "protected": false
+    },
+    {
+      "name": "audit/task-write-path-confinement",
+      "sha": "b05bb90f1eeb1473cb2a5cd0ac9448cf0508224e",
+      "protected": false
+    },
+    {
+      "name": "audit/task-write-path-confinement-v2",
+      "sha": "5e5cf2ec191b834ea2bbf19f40e83d11ac1c1c9a",
+      "protected": false
+    },
+    {
+      "name": "audit/thursday-release-candidate",
+      "sha": "694270ba7541fd9e5ab6782ad787514d6b70a0e9",
+      "protected": false
+    },
+    {
+      "name": "audit/tts-readiness-jules-764305631079345897",
+      "sha": "b40f7d768ed14ca5b6105296cde0b15bcbfbb8fe",
+      "protected": false
+    },
+    {
+      "name": "audit/video-experience-jepa-reflex",
+      "sha": "3b82ca99a7ae3379f1502331cfd88c5aaef046c1",
+      "protected": false
+    },
+    {
+      "name": "audit/virtual-phone-system-readiness-20261118",
+      "sha": "f929dd6e812546d3b5ae5db796c9c20b9fa21906",
+      "protected": false
+    },
+    {
+      "name": "audit/vision-alignment-first-deliverable",
+      "sha": "6f00a43cfa286d8e9c452344ba31fd9b1b50f373",
+      "protected": false
+    },
+    {
+      "name": "audit/whole-project-100x-20261218-full",
+      "sha": "994fbe9f23ad1524c99f84c7e18aa1de3ad13c82",
+      "protected": false
+    },
+    {
+      "name": "audit/whole-project-100x-20261218-v2",
+      "sha": "35e6cd8a079a2996505c9b3f8fe5bf12d2541542",
+      "protected": false
+    },
+    {
+      "name": "audit/whole-project-100x-20261218-v3",
+      "sha": "5002b54e85b232cc3bcd08199dac0a2fe02afa99",
+      "protected": false
+    },
+    {
+      "name": "audit/whole-project-100x-20261218-v4",
+      "sha": "1dc64d9e8b7dba8b1349ee54dfec69718006fbe7",
+      "protected": false
+    },
+    {
+      "name": "audit/whole-project-100x-20261218",
+      "sha": "104a03b8385d62223b666358d3668decae9e169d",
+      "protected": false
+    },
+    {
+      "name": "audit/whole-project-100x-20261219-complete",
+      "sha": "a05dc88e8e5c64bf9af8eb5d43c82f779fb05482",
+      "protected": false
+    },
+    {
+      "name": "audit/whole-project-100x-20261219",
+      "sha": "96779b5b3b073a76f3afe83beaf279dda6b0f9ce",
+      "protected": false
+    },
+    {
+      "name": "audit/whole-project-root-cause-plan-20261118",
+      "sha": "5455268e68680de32dc7b4d6f17bfccbd2cd9401",
+      "protected": false
+    },
+    {
+      "name": "audit/wire-model-recovery-controller",
+      "sha": "c751ae0a797bddf62f4df7917999153a1af5717c",
+      "protected": false
+    },
+    {
+      "name": "audit/2026-12-22-autonomous-completion",
+      "sha": "6c53f37bf47dac82558c665e3b50be3a075ca89c",
+      "protected": false
+    },
+    {
+      "name": "audit/2026-12-22-storage-brain-continuation",
+      "sha": "67dcd50acb57b4392fd98a28268ddf3c155f8d40",
+      "protected": false
+    },
+    {
+      "name": "build/autonomous-development-on-connect",
+      "sha": "dbdf703bd4bb6e69e7a49deb53bff923f56a2642",
+      "protected": false
+    },
+    {
+      "name": "build/bring-friday-to-life",
+      "sha": "67ecaf18d9548482251dbbf5ea69ade00f6cf54d",
+      "protected": false
+    },
+    {
+      "name": "build/friday-offline-runtime",
+      "sha": "c8b6f187e92f7a34f9d15b38779cebe1b28ac942",
+      "protected": false
+    },
+    {
+      "name": "build/friday-offline-runtime-clean",
+      "sha": "844fe803540032b72ea100c879f1d8f6a60c786a",
+      "protected": false
+    },
+    {
+      "name": "build/make-source-audit-opt-in",
+      "sha": "601d178883a7d82f8390f278c0847b3ebd52660f",
+      "protected": false
+    },
+    {
+      "name": "build/model-free-outcome-learning",
+      "sha": "0970f406114e087f3e4d92628656fd9feb6f9d99",
+      "protected": false
+    },
+    {
+      "name": "build/nano-liquid-symbiote-and-english-models",
+      "sha": "8c41b1718328d589ba51a1cc0f3cb85fb6020313",
+      "protected": false
+    },
+    {
+      "name": "build/phone-only-acceptance-default",
+      "sha": "bf1b8e7a3742a77991a383810ed5ca5e2f482fe9",
+      "protected": false
+    },
+    {
+      "name": "build/require-real-self-repair-verification",
+      "sha": "aea5d9e1738aff3fb3a96eaddcf2291a4f30415f",
+      "protected": false
+    },
+    {
+      "name": "builder/remote-status-and-kick",
+      "sha": "2bde3d372cf794705bbbe4b74a48d2eb0940a287",
+      "protected": false
+    },
+    {
+      "name": "builder/remote-status-and-kick-v2",
+      "sha": "2bde3d372cf794705bbbe4b74a48d2eb0940a287",
+      "protected": false
+    },
+    {
+      "name": "builder/wake-objective-executor-on-consent",
+      "sha": "45a72b768a743b212e4bc89a722cb54f1afb1c01",
+      "protected": false
+    },
+    {
+      "name": "ci/path-filter-arabic-textbook-ocr-20261224",
+      "sha": "aeeaaaaedeaeea1b4032a09143292004f81b5a6f",
+      "protected": false
+    },
+    {
+      "name": "clarify-friday-owned-autonomous-development",
+      "sha": "d4d4a23edfc908dbec0c71d1584e3ec9568b670e",
+      "protected": false
+    },
+    {
+      "name": "claude-business-operator-20261221",
+      "sha": "6339d07f35781cc85e9e52f83565cfa6ab66af43",
+      "protected": false
+    },
+    {
+      "name": "cloud/device-intelligence-accelerator",
+      "sha": "0633db5ea92494b374f975b77dc299154e70d3d4",
+      "protected": false
+    },
+    {
+      "name": "cloud/device-intelligence-telemetry",
+      "sha": "4ddd8a761ed63581413ddd8c41bf024dd1336402",
+      "protected": false
+    },
+    {
+      "name": "cloud/device-intelligence-workflow-fix",
+      "sha": "937a3727643c9418580f77421fbfdcbdf812f70f",
+      "protected": false
+    },
+    {
+      "name": "codex/read-only-engineering-observability",
+      "sha": "a721a6cafc2e5f9b73ac7b76c7515570961fea52",
+      "protected": false
+    },
+    {
+      "name": "codex/recovery-state-publication-order",
+      "sha": "67f9e4165fad6e43905640f3d54912048b9ef41b",
+      "protected": false
+    },
+    {
+      "name": "codex/runtime-service-inventory",
+      "sha": "4052c4b19b0e515e543da97d0717368cb0e4fe9e",
+      "protected": false
+    },
+    {
+      "name": "delivery/builder-runtime-readiness-integration",
+      "sha": "16855ccc93ff1ba38442d53c99e418bf1d32e5e3",
+      "protected": false
+    },
+    {
+      "name": "design/friday-living-interface",
+      "sha": "dcb9f64f43acd7b7685b945869e2f95f337d037e",
+      "protected": false
+    },
+    {
+      "name": "diag/cognitive-turn-memory-sampling",
+      "sha": "09d6a832080d13ff282fe99034b9c6532ce125ac",
+      "protected": false
+    },
+    {
+      "name": "diagnostic/compose-off-main-state-writes-20261224",
+      "sha": "3f7ca44757ddc8d8d2d3b7e041761ec50e361958",
+      "protected": false
+    },
+    {
+      "name": "diagnostics/expose-live-voice-readiness",
+      "sha": "7a108e48998aac466217099597f97639cf399100",
+      "protected": false
+    },
+    {
+      "name": "diagnostics/expose-live-voice-readiness-mainline",
+      "sha": "634eae88e35696fae8b06658c6a527da8896cb63",
+      "protected": false
+    },
+    {
+      "name": "docs/business-operator-legal-delivery-gates-20261224",
+      "sha": "fde018420b8d1359fc688583d17eaceca120c52c",
+      "protected": false
+    },
+    {
+      "name": "docs/december-cognition-roadmap",
+      "sha": "56f2d10a91d4ce163e3ef2035cd1e61bbb74e935",
+      "protected": false
+    },
+    {
+      "name": "docs/finalize-settings-diagnostic-and-release-gate-2026-12-09",
+      "sha": "5e1ec6b1c7d6b497678b018573ac0966be3bc553",
+      "protected": false
+    },
+    {
+      "name": "docs/fix-github-publisher-permission-blocker",
+      "sha": "5640fabe08fa340788e998d4868787c29a8910bc",
+      "protected": false
+    },
+    {
+      "name": "docs/friday-human-machine-world-definition-20261223",
+      "sha": "9c6254db37373a4145f2f0ce7eb848f79f4e0c20",
+      "protected": false
+    },
+    {
+      "name": "docs/inspection-runtime-audit-gate-20261221",
+      "sha": "97c816b820c661097459f271f781a0a710a4dc67",
+      "protected": false
+    },
+    {
+      "name": "docs/merge-year-end-outcome-and-major-update-learning",
+      "sha": "8cab48db4aaba214d090dcba4007ad8d91eb1510",
+      "protected": false
+    },
+    {
+      "name": "docs/parallel-business-track-20261224",
+      "sha": "41bddc7c2795752e419fe6120961989e62a6c0ed",
+      "protected": false
+    },
+    {
+      "name": "docs/plan-post-merge-correction-20261211",
+      "sha": "ebdfb48354aafcc0d546c99d8b5d87ebc6791588",
+      "protected": false
+    },
+    {
+      "name": "docs/rea-tool-identity-and-integration",
+      "sha": "f96622e9de9ddf43f1644a41dc27067a2fc3fe92",
+      "protected": false
+    },
+    {
+      "name": "docs/record-nae-merge-and-reflection-gate",
+      "sha": "76a47b0dd6de339192833b0fe270e442d355f243",
+      "protected": false
+    },
+    {
+      "name": "docs/record-post-merge-ci-49202450410",
+      "sha": "e948ca774c559fb784ab0a25060a9dc21da8eb14",
+      "protected": false
+    },
+    {
+      "name": "docs/sessions-acceptance-and-release-gate-2026-12-09",
+      "sha": "478c47bc3db7b097775c1f9ff6a0311ba1672c5a",
+      "protected": false
+    },
+    {
+      "name": "docs/sync-packaged-delivery-plan",
+      "sha": "c59b353124cb7d9aee85c839f38f38f4324a3114",
+      "protected": false
+    },
+    {
+      "name": "docs/verified-1463-candidate-and-open-acceptance",
+      "sha": "8afe1e34707c5b10a0dc96da49ebcde7dbae4244",
+      "protected": false
+    },
+    {
+      "name": "docs/2026-12-09-handset-evidence-reconciliation",
+      "sha": "9ab7c2267523e6dfe2fc6e8fb9a88c2bd3c6a946",
+      "protected": false
+    },
+    {
+      "name": "end-year-human-individual-2027-aligned",
+      "sha": "96aa9252b63a5f0837b4f5e969ca80381511f440",
+      "protected": false
+    },
+    {
+      "name": "engineering/2026-12-01-evidence-handoff",
+      "sha": "f7fea2c3585a34fac90fbc1c95efbef6e4155924",
+      "protected": false
+    },
+    {
+      "name": "evolution/wire-continuity-law-into-persona",
+      "sha": "4a5caa38f081c9ecfe1b289957112a361bd0f606",
+      "protected": false
+    },
+    {
+      "name": "execution/master-file-architecture-2026-12-02",
+      "sha": "f14c7b5e4950d5b3bbf5eb2b02c6fca818622bc5",
+      "protected": false
+    },
+    {
+      "name": "feat/active-diagnostic-experiment-selection",
+      "sha": "4e87f6b3349ed5ad00d226f9f897186485495e26",
+      "protected": false
+    },
+    {
+      "name": "feat/adaptive-fabric-benchmark-harness",
+      "sha": "12ef5897ade6f0d9fd35f7f7d1b75c76def843fa",
+      "protected": false
+    },
+    {
+      "name": "feat/agent-task-channel-terminology",
+      "sha": "4d4037a89337433b7fb72af20dbe2dd9219544f0",
+      "protected": false
+    },
+    {
+      "name": "feat/ai-council-connectors-memory-20261118",
+      "sha": "b160b03a0f7a8a42f56798e28d3a70a0f1d84c3b",
+      "protected": false
+    },
+    {
+      "name": "feat/android-ai-provider-fabric-20261118",
+      "sha": "a84cfa81c5d4456143faf3f79d461569262f6799",
+      "protected": false
+    },
+    {
+      "name": "feat/android-capability-provider-registration-20261118",
+      "sha": "25615feb3e3e128d5dac7149800457f605889975",
+      "protected": false
+    },
+    {
+      "name": "feat/android-capability-provider-registration-clean-20261118",
+      "sha": "285a806af0a3761080f0a4ac6c8e4295321b9a31",
+      "protected": false
+    },
+    {
+      "name": "feat/android-capability-provider-registration-v2-20261118",
+      "sha": "0e8e0b591829fed647ea7f3a7c79db4507deef57",
+      "protected": false
+    },
+    {
+      "name": "feat/antigem-report-builder-ingestion",
+      "sha": "d05dad4de77a7ea6fbb3301d354b4d871b623cdd",
+      "protected": false
+    },
+    {
+      "name": "feat/automatic-crash-to-github-repair-20261118",
+      "sha": "f00716c5d43ce37a7a40fa54a1c67057c28cc734",
+      "protected": false
+    },
+    {
+      "name": "feat/automatic-signed-candidate-after-main-ci",
+      "sha": "395e7b6fcb162c54460da11192684c728995bfea",
+      "protected": false
+    },
+    {
+      "name": "feat/autonomous-chatgpt-task-recovery",
+      "sha": "8ef7da97f722939a089bb7058b459fce2bd40d81",
+      "protected": false
+    },
+    {
+      "name": "feat/background-device-intelligence",
+      "sha": "32dc063bcbe44953c8816ba26bcc0f9000bc229c",
+      "protected": false
+    },
+    {
+      "name": "feat/builder-autonomous-repair-loop-20261118",
+      "sha": "04a96ddddd502ca0f8cdd5a9ead52ff823a03f1a",
+      "protected": false
+    },
+    {
+      "name": "feat/builder-free-ovh-olala",
+      "sha": "a7e754dacc9b1dad48ba17bd0ec167691208e2b6",
+      "protected": false
+    },
+    {
+      "name": "feat/builder-local-model-fallback-20261118",
+      "sha": "e952b49c4c9ba4b7a65743e3e1eeff266e2dba92",
+      "protected": false
+    },
+    {
+      "name": "feat/builder-profile-aware-instrumented-sandbox",
+      "sha": "91ff16f09537df4be68bf3f515f22ddf6c13bd83",
+      "protected": false
+    },
+    {
+      "name": "feat/business-client-mcp-operations-20261224",
+      "sha": "1779c0f2256095144e31f40dd42126c10800c397",
+      "protected": false
+    },
+    {
+      "name": "feat/business-client-package-store-20261224",
+      "sha": "1babf2638087ea494f9e561950921d64c33208e4",
+      "protected": false
+    },
+    {
+      "name": "feat/business-client-package-store-final-ci-20261224",
+      "sha": "5e11348b964598b9de59a468ec19d4ff8205978d",
+      "protected": false
+    },
+    {
+      "name": "feat/business-client-package-store-main-20261224",
+      "sha": "8155f6a648527f5c051bc7f6a6cbc3000cfd8d1b",
+      "protected": false
+    },
+    {
+      "name": "feat/business-client-package-store-verified-20261224",
+      "sha": "5e11348b964598b9de59a468ec19d4ff8205978d",
+      "protected": false
+    },
+    {
+      "name": "feat/business-outbound-consent-gate-20261224",
+      "sha": "27aa20ad0a627945bed2b5a946370a8245a4942e",
+      "protected": false
+    },
+    {
+      "name": "feat/business-site-artifacts-20261223",
+      "sha": "7419263d549c934cae7049079c436a6d3a854263",
+      "protected": false
+    },
+    {
+      "name": "feat/business-site-static-qa-20261224",
+      "sha": "40dfd3e1c17c09c705d4f3e97ab3b950e21eaa9d",
+      "protected": false
+    },
+    {
+      "name": "feat/business-workspace-local-ledger-20261222",
+      "sha": "9a7e9708906e9b21f071e3c881b3d1d3fa525098",
+      "protected": false
+    },
+    {
+      "name": "feat/candidate-sandbox-instrumented-contract",
+      "sha": "e7d9914b3ea3c7be7207b000185f25d91fb8837c",
+      "protected": false
+    },
+    {
+      "name": "feat/canta-exact-approval-binding-20261129",
+      "sha": "b51784286b41cdb4eb41ef69fda2768fa204bbe7",
+      "protected": false
+    },
+    {
+      "name": "feat/capability-execution-evidence-20261118",
+      "sha": "54a398c6493b97b063087e19cb41848fe271c0b4",
+      "protected": false
+    },
+    {
+      "name": "feat/capability-execution-evidence-clean-20261118",
+      "sha": "55c6b96432d8515230add5bd499621834512f2a8",
+      "protected": false
+    },
+    {
+      "name": "feat/capability-learning-foundation-20261118",
+      "sha": "4a803d59a81afedab5f26d57581f5d48555c3705",
+      "protected": false
+    },
+    {
+      "name": "feat/chatgpt-main-turn-provider",
+      "sha": "793badf77355e96727da0ce8570dbe32b7aad464",
+      "protected": false
+    },
+    {
+      "name": "feat/claude-business-workspace-mcp-20261223",
+      "sha": "eb9bb8a845de08ca1b3ec8b8592539178ec446d7",
+      "protected": false
+    },
+    {
+      "name": "feat/claude-business-workspace-tools-20261222",
+      "sha": "7ab1a09fe32665b17447c32f95cc91d7c28aee5d",
+      "protected": false
+    },
+    {
+      "name": "feat/claude-complete-workflow-inventory-20261221",
+      "sha": "5623a55a2f925d3117fbd536d59ab0e771a40f37",
+      "protected": false
+    },
+    {
+      "name": "feat/claude-efficiency-engine-20261223",
+      "sha": "c3312063a508f58539b6d08722ffa28553648642",
+      "protected": false
+    },
+    {
+      "name": "feat/claude-github-patch-workflow",
+      "sha": "c4fc65e2e62fa355b097e4500c03802955f41234",
+      "protected": false
+    },
+    {
+      "name": "feat/claude-github-patch-workflow-integrated-20261222",
+      "sha": "7ba65db4ddf670c0072f8a53e11a2690296c380c",
+      "protected": false
+    },
+    {
+      "name": "feat/claude-skill-bundles-20261222",
+      "sha": "431df18de8f7d82ce940eeb9f22caf19168265e3",
+      "protected": false
+    },
+    {
+      "name": "feat/closed-loop-rea-builder-repair",
+      "sha": "5d73d4a31e9a280fa0ad7fc73a27dd005dca972f",
+      "protected": false
+    },
+    {
+      "name": "feat/device-reporter-export",
+      "sha": "1aec50652d9936d2cde0b2d192ab21d51ba4cdff",
+      "protected": false
+    },
+    {
+      "name": "feat/direct-friday-inspection-tunnel-20261129",
+      "sha": "d793a5aed7059fd046e6e6c35675bc64436de8b6",
+      "protected": false
+    },
+    {
+      "name": "feat/direct-tunnel-mainline-20261129",
+      "sha": "b52bc58b7e358d21aae942030c3de0f1ffeafa98",
+      "protected": false
+    },
+    {
+      "name": "feat/direct-tunnel-task-inbox-20261129",
+      "sha": "26537865b099152fcec59f2240ac5ccc1aec2bcb",
+      "protected": false
+    },
+    {
+      "name": "feat/edge0-android-host-compatibility-gate",
+      "sha": "dddf3cb2ebff547ef07019b8df8fe9e12b957caa",
+      "protected": false
+    },
+    {
+      "name": "feat/edge0-model-asset-catalog-adapter",
+      "sha": "285a6bb916881a5a52a71a0e8522b3728b7ecbba",
+      "protected": false
+    },
+    {
+      "name": "feat/event-driven-development-inbox-20261118",
+      "sha": "a627fcc7fee6ecb2161b46eeffc1396299503a70",
+      "protected": false
+    },
+    {
+      "name": "feat/exact-target-one-shot-approval-current-main",
+      "sha": "411db6c92be0b740ee51666748560376a7d272da",
+      "protected": false
+    },
+    {
+      "name": "feat/friday-agent-relay-app-integration",
+      "sha": "4818ac99f92cb87a2c578e02681105a47db8e054",
+      "protected": false
+    },
+    {
+      "name": "feat/friday-bounded-task-ingress-20261129",
+      "sha": "17af146014205e8230e0372e935f52bcf67adfb9",
+      "protected": false
+    },
+    {
+      "name": "feat/friday-capability-discovery-mcp-20261129",
+      "sha": "471fd5562a3e8178ee52a4d18217159176ae0880",
+      "protected": false
+    },
+    {
+      "name": "feat/friday-chatgpt-observability",
+      "sha": "d4e1412e1d519d71f4370b1e0f8883b6e150f1ae",
+      "protected": false
+    },
+    {
+      "name": "feat/friday-cloud-conversation-provider",
+      "sha": "50d11a09f68c043d926a918df13f4d2c20f89569",
+      "protected": false
+    },
+    {
+      "name": "feat/friday-cloud-conversation-verified",
+      "sha": "cb4015468c817f3d9ed33757b905f08a2fe2b32b",
+      "protected": false
+    },
+    {
+      "name": "feat/friday-engineering-command-plane",
+      "sha": "91b7490c0ca6e7233d358c5f8950c9d967b99457",
+      "protected": false
+    },
+    {
+      "name": "feat/friday-engineering-command-plane-final",
+      "sha": "94ad6dba261eb4b9151327ad4b891164717f88c2",
+      "protected": false
+    },
+    {
+      "name": "feat/friday-engineering-control-plane-v1",
+      "sha": "c710f9ea7705bc491d4d16561145bd08ec533e63",
+      "protected": false
+    },
+    {
+      "name": "feat/friday-evidence-guided-capability-selection",
+      "sha": "42cf7c9febfa0481e763755fc88b273c2c4f70a9",
+      "protected": false
+    },
+    {
+      "name": "feat/friday-github-task-relay",
+      "sha": "130c2ba482982529521d0c331915d341a03b5109",
+      "protected": false
+    },
+    {
+      "name": "feat/friday-legacy-command-transport",
+      "sha": "9fc18bcb7d7d5bb470cbe8123488e90d1f994055",
+      "protected": false
+    },
+    {
+      "name": "feat/friday-legacy-command-transport-final",
+      "sha": "9fc18bcb7d7d5bb470cbe8123488e90d1f994055",
+      "protected": false
+    },
+    {
+      "name": "feat/friday-live-control-bridge-v2",
+      "sha": "e75bf981e216d1de1edc7d2cf791f47f5e59079e",
+      "protected": false
+    },
+    {
+      "name": "feat/friday-live-control-direct-mcp",
+      "sha": "1806b3bd4238a5bfc9f9952aeae9db39b1b05f01",
+      "protected": false
+    },
+    {
+      "name": "feat/friday-lived-state-development-bridge",
+      "sha": "31287e31d3b408027b896d883247eaaf54cbc301",
+      "protected": false
+    },
+    {
+      "name": "feat/friday-living-memory-experience",
+      "sha": "bee8435e7b2aacdc41ca3f5177de631efe019fa6",
+      "protected": false
+    },
+    {
+      "name": "feat/friday-native-omniroute-management",
+      "sha": "2d502b3bd4fb5bcf182f359a5db5dd828f352f56",
+      "protected": false
+    },
+    {
+      "name": "feat/friday-sentinel-continuous-reliability-audit",
+      "sha": "1bca6a7b080294b6a6012a5771c0c3177b18d87c",
+      "protected": false
+    },
+    {
+      "name": "feat/galaxy-tab-remote-adb-20261223",
+      "sha": "77ffa8f27b648b2e17dc4848bd1cc1f73a919b53",
+      "protected": false
+    },
+    {
+      "name": "feat/github-task-relay-integrated",
+      "sha": "a317912e1867e67e6c9d84854d89058b333bbcde",
+      "protected": false
+    },
+    {
+      "name": "feat/glass-settings-chatgpt-connection",
+      "sha": "61e0a8c4cd23c62443326ad248a4e9e027843252",
+      "protected": false
+    },
+    {
+      "name": "feat/hybrid-amoled-presence",
+      "sha": "d8c351bf2356227c7601b06b3c32a451d9d858ad",
+      "protected": false
+    },
+    {
+      "name": "feat/individual-continuity-20261118",
+      "sha": "0893b3d684c77713b5e3f51a72d990c638997a73",
+      "protected": false
+    },
+    {
+      "name": "feat/inference-runtime-diagnostics",
+      "sha": "95edcc953db040e9e328e20c16a9aba430e3e5ca",
+      "protected": false
+    },
+    {
+      "name": "feat/live-control-android-replacement",
+      "sha": "8f28b756c2d1c320a9c5f8e4da63632ce687bca3",
+      "protected": false
+    },
+    {
+      "name": "feat/live-control-end-to-end-cleanup",
+      "sha": "ff83da9e9d65cb7489f295dcfe1af0c9ed700ab9",
+      "protected": false
+    },
+    {
+      "name": "feat/live-inspection-inference-runtime",
+      "sha": "c377d1be325fad1bd705578c8cdbe4c834698ee6",
+      "protected": false
+    },
+    {
+      "name": "feat/local-only-runtime-mainline-20261223",
+      "sha": "75f9b8426b5651e7e34097ae02ec9153ff22384e",
+      "protected": false
+    },
+    {
+      "name": "feat/main-thread-liveness-watchdog",
+      "sha": "dafadf16b1508ebabfd69f22655d51fe935952bc",
+      "protected": false
+    },
+    {
+      "name": "feat/model-free-phone-skill-resolution",
+      "sha": "b2e69fb0165935b7f359a3f45aaf0ab0b5fb1f76",
+      "protected": false
+    },
+    {
+      "name": "feat/model-free-self-study-goals",
+      "sha": "18c6146cd14813675f739cbb77596aa9452a18f0",
+      "protected": false
+    },
+    {
+      "name": "feat/model-memory-preflight",
+      "sha": "6fa712a4b01ba24bf76201d6a0cb41d82564d277",
+      "protected": false
+    },
+    {
+      "name": "feat/native-point-embeddings",
+      "sha": "3630622f1f8b707dd1a8286933eb80df08f9e660",
+      "protected": false
+    },
+    {
+      "name": "feat/native-point-embeddings-current-main",
+      "sha": "9d1ae70c80a2c0d4ede30f029e3ed39f1e0551bd",
+      "protected": false
+    },
+    {
+      "name": "feat/native-point-embeddings-current-main-2",
+      "sha": "4adfb12622c653b8ece3be71f28da793e83b7955",
+      "protected": false
+    },
+    {
+      "name": "feat/native-point-embeddings-mainline",
+      "sha": "bcd17631adf9c3843d24a456f304505176bd66a0",
+      "protected": false
+    },
+    {
+      "name": "feat/noca-evidence-driven-task-runtime",
+      "sha": "d69bab20e05b005a7624f3ef4384add3aca3e586",
+      "protected": false
+    },
+    {
+      "name": "feat/omniroute-embedded-runtime",
+      "sha": "61404111223a2e24803d4c359e2bee693bbf8327",
+      "protected": false
+    },
+    {
+      "name": "feat/omniroute-node-mobile-runtime",
+      "sha": "559e5578771e2f74e9ea7291e9882cf02695698c",
+      "protected": false
+    },
+    {
+      "name": "feat/oracle-mcp-contract-20261201",
+      "sha": "2baf48538e262ec001739d2e8f9066232fe57c47",
+      "protected": false
+    },
+    {
+      "name": "feat/ovh-free-builder-reviewed",
+      "sha": "1c43cdb37c6537ab8c20aaa03dfa242feb22e089",
+      "protected": false
+    },
+    {
+      "name": "feat/ovh-free-builder-single",
+      "sha": "4f662a0975192c0b5ce9fed2d328854cd130c5b1",
+      "protected": false
+    },
+    {
+      "name": "feat/permanent-release-signing-20261118",
+      "sha": "ec5d34258b40a50f14d3338c243430fbf03cb4fb",
+      "protected": false
+    },
+    {
+      "name": "feat/phone-owned-self-build",
+      "sha": "fd39dd2bc7ee111781f96766cc2e91d710e0f33c",
+      "protected": false
+    },
+    {
+      "name": "feat/phone-resident-builder-runtime-20261118",
+      "sha": "44f38b1999ac3b2cf906f07dea9ad05c098c864a",
+      "protected": false
+    },
+    {
+      "name": "feat/preflight-gguf-tensor-compatibility",
+      "sha": "e99ba5796a9c532af215d445bcd50010d4e83c43",
+      "protected": false
+    },
+    {
+      "name": "feat/private-chatgpt-task-worker",
+      "sha": "708cda9cec4f1b2da6d5f07b4ceffc519d08f3c1",
+      "protected": false
+    },
+    {
+      "name": "feat/production-path-causal-learning-proof",
+      "sha": "cc1c110e48d269943abe46c27da17dd54d4430eb",
+      "protected": false
+    },
+    {
+      "name": "feat/promote-verified-capability-learning",
+      "sha": "2b3cb5b1194e56445ee5131fded23c880a9883b7",
+      "protected": false
+    },
+    {
+      "name": "feat/provider-neutral-builder-cloud-resources",
+      "sha": "46fa51f638e3e1c4d7747b823a9381d4284b1a1f",
+      "protected": false
+    },
+    {
+      "name": "feat/rea-evidence-repair-feedback",
+      "sha": "5083b22d9d1b36770bbd1da7b8846fb79a5a7700",
+      "protected": false
+    },
+    {
+      "name": "feat/rea-mcp-android-investigation",
+      "sha": "86efc597725afd7016db4549630b075f03804924",
+      "protected": false
+    },
+    {
+      "name": "feat/release-signing-pipeline-20261118",
+      "sha": "18b2b17965936a97e639a7bbd23879826f4133c6",
+      "protected": false
+    },
+    {
+      "name": "feat/relevance-ranked-character-evidence",
+      "sha": "afac55f2e8ea3029c90da8a0e67f69ea583af833",
+      "protected": false
+    },
+    {
+      "name": "feat/remote-tablet-adb-20261223",
+      "sha": "a0a276e60853dbb1b066d70714da0f4c0ea58957",
+      "protected": false
+    },
+    {
+      "name": "feat/reusable-instrumented-sandbox-contract",
+      "sha": "b0bca46912cd264bdb8dcafe72f2d012867ad872",
+      "protected": false
+    },
+    {
+      "name": "feat/route-model-free-goals-to-repo",
+      "sha": "46a46235fd172c07b7161d6fc930c276fd7017d4",
+      "protected": false
+    },
+    {
+      "name": "feat/runtime-forensic-tracer",
+      "sha": "8554a15966ab81dad3b395ffcabf4e64f0dcb709",
+      "protected": false
+    },
+    {
+      "name": "feat/self-study-durable-development-handoff",
+      "sha": "51dbdc16d4a9962a151891a960fc96b6fdadcf3f",
+      "protected": false
+    },
+    {
+      "name": "feat/sentinel-inventory-mainline-20261129",
+      "sha": "ae8753a8adb2c8a24aca6a7b24641dfdc12fd7dc",
+      "protected": false
+    },
+    {
+      "name": "feat/shizuku-accessibility-and-display-capture",
+      "sha": "a7b51d9e7c67d2e1ba439ddcd26401e3e2d24fa1",
+      "protected": false
+    },
+    {
+      "name": "feat/shizuku-appops-audit",
+      "sha": "bb99e32a3b73129d3436a2d96512df86431e8650",
+      "protected": false
+    },
+    {
+      "name": "feat/shizuku-capability-fabric-package-inventory",
+      "sha": "1e12ff24762b7b9fcc9e117c61f260c40df67bcf",
+      "protected": false
+    },
+    {
+      "name": "feat/shizuku-client-rebind-recovery",
+      "sha": "caeebf8c47d6e53a846b4e51c35183ee6eec8fe7",
+      "protected": false
+    },
+    {
+      "name": "feat/shizuku-daemon-continuity-probe",
+      "sha": "56586dc87ede7d7e8ae9271d7e596420c1b0ba18",
+      "protected": false
+    },
+    {
+      "name": "feat/shizuku-memory-pressure-governor",
+      "sha": "563fc0d58a8d795a70eb24f06f466766ab5409cb",
+      "protected": false
+    },
+    {
+      "name": "feat/shizuku-package-inventory-capability",
+      "sha": "5c2fa0106381dc83e0ca09bb7a5c024abd69b108",
+      "protected": false
+    },
+    {
+      "name": "feat/shizuku-package-manager-binder",
+      "sha": "2a4f3dd3dc01764a4dfd06212bb8f6af18d8a4c9",
+      "protected": false
+    },
+    {
+      "name": "feat/shizuku-system-service-probe",
+      "sha": "84a2938a84e7774bb78bfbd0c011a8719a9e57fd",
+      "protected": false
+    },
+    {
+      "name": "feat/site-branch-share-intake",
+      "sha": "271834f2bbec7bd587ca62b11741d7d33da602a2",
+      "protected": false
+    },
+    {
+      "name": "feat/source-grounded-character-reflection-gate",
+      "sha": "72e8288c08b520f957c3938bb03e36b541300307",
+      "protected": false
+    },
+    {
+      "name": "feat/structured-operation-planning-20261118",
+      "sha": "e2479e716bca955572bd697bd7e001803f26e4c4",
+      "protected": false
+    },
+    {
+      "name": "feat/system-load-adaptation",
+      "sha": "c6ed979621be2dcf86ab30a27969ef53de3ffaaa",
+      "protected": false
+    },
+    {
+      "name": "feat/tablet-agent-runtime-accuracy-token-efficiency",
+      "sha": "630ec0c09795fbc20cd66f9a279c5f1f4a600f0a",
+      "protected": false
+    },
+    {
+      "name": "feat/termux-shizuku-runtime-assimilation",
+      "sha": "875d71c3d58c56003b3d7a15174e5af974b60ad0",
+      "protected": false
+    },
+    {
+      "name": "feat/trace-durable-turn-postconditions",
+      "sha": "9b312a64cf6cf1938b4c282a85c92ee210c56167",
+      "protected": false
+    },
+    {
+      "name": "feat/upa-durable-evidence-trace",
+      "sha": "c6d168a4c69b9f0e0a50abe9021b4b90792abba5",
+      "protected": false
+    },
+    {
+      "name": "feat/update-state-inspection-20261221",
+      "sha": "45eff3cb7a94c72714703a9d970654a656ba56ef",
+      "protected": false
+    },
+    {
+      "name": "feat/venom-adaptive-host-recovery",
+      "sha": "7c6628b3a1b636027792ee7d11aa4366f1821f27",
+      "protected": false
+    },
+    {
+      "name": "feat/verified-bundle-model-activation",
+      "sha": "3d4c9610219c8206daeb7ce619e9c2980e2dbbd0",
+      "protected": false
+    },
+    {
+      "name": "feat/verified-model-bundle-manifest",
+      "sha": "3b39349f407bbd6e053836a749169bb79643a473",
+      "protected": false
+    },
+    {
+      "name": "feat/verified-model-bundle-vault",
+      "sha": "10ae733dc614c5afd6f19751f8c1d487a1241f15",
+      "protected": false
+    },
+    {
+      "name": "feat/versioned-inference-capabilities",
+      "sha": "c6c6a7ba65d90bec79eff0ef197ddd3494046b45",
+      "protected": false
+    },
+    {
+      "name": "feat/virtual-phone-twin-emulator-20261118",
+      "sha": "d144e841f843897aea9fb4a634c419c04e9d8ee8",
+      "protected": false
+    },
+    {
+      "name": "feat/voice-live-partial-transcription",
+      "sha": "f4f88d15bec900bbae17f6f1a97fe38d874ed9e5",
+      "protected": false
+    },
+    {
+      "name": "feat/voice-turn-lifecycle-evidence",
+      "sha": "131250de32d112a2abf71fc8bec3d4d9c3e2e85e",
+      "protected": false
+    },
+    {
+      "name": "feat/voice-turn-lifecycle-mainline",
+      "sha": "18092c920e177280f3f5d871d083e8b3f375ff60",
+      "protected": false
+    },
+    {
+      "name": "feat/voice-turn-lifecycle-production-wiring",
+      "sha": "e6760e24bcc943874eb2ec63b136ec4df69fb24a",
+      "protected": false
+    },
+    {
+      "name": "feat/vscreen-power-and-idle-lifecycle",
+      "sha": "ef9f5835ef35c4627630fde86bad80e92cd6cd51",
+      "protected": false
+    },
+    {
+      "name": "feature/claude-full-inspection-20261221",
+      "sha": "9af53a36810faa56fdd2079315295f45c2480188",
+      "protected": false
+    },
+    {
+      "name": "feature/friday-video-jepa",
+      "sha": "912c4e1edd3fca05e644f6dd4fd1322d09616f92",
+      "protected": false
+    },
+    {
+      "name": "feature/nano-liquid-symbiosis",
+      "sha": "f812fc4c7d96ae149268a63a7c3b5a65b54d75fe",
+      "protected": false
+    },
+    {
+      "name": "feature/simple-system-voice-default",
+      "sha": "c31ed952159b00733faf4c2a20384a933e295e87",
+      "protected": false
+    },
+    {
+      "name": "feature/video-experience-jepa-reflex",
+      "sha": "818be6884e3a49ba6e06b740e7b2dbfe054861b0",
+      "protected": false
+    },
+    {
+      "name": "fix/alerts-dismiss-action",
+      "sha": "19d88152d3ce7508953bbaba2a52f58d32eb1410",
+      "protected": false
+    },
+    {
+      "name": "fix/allow-builder-commands-in-go-bridge",
+      "sha": "d256c74e9d6e06ee6edb7c6a357affa15eb0bfb8",
+      "protected": false
+    },
+    {
+      "name": "fix/android-atd-emulator-budget-20261118",
+      "sha": "6f5f24380351d728c939a455e2f90e7c9faad528",
+      "protected": false
+    },
+    {
+      "name": "fix/android-atd-emulator-budget-rebased-20261118",
+      "sha": "0f8ee281530cbd0fa958cc2315e1d794453a5700",
+      "protected": false
+    },
+    {
+      "name": "fix/android-stale-engineering-inbox-recovery",
+      "sha": "a11776b267d908c24f8da40f863c78f91d04282f",
+      "protected": false
+    },
+    {
+      "name": "fix/androidtest-mockwebserver-https",
+      "sha": "4744f7098689f7448c477b29e67293a17534baa6",
+      "protected": false
+    },
+    {
+      "name": "fix/antigem-builder-root-cause",
+      "sha": "21537bc18f506e70c2fbb21b7a9d7ade6540aefb",
+      "protected": false
+    },
+    {
+      "name": "fix/antigem-forensic-remnants",
+      "sha": "54573e3665bf929ae80848546f5d5b2839c40870",
+      "protected": false
+    },
+    {
+      "name": "fix/antigem-residual-source-defects",
+      "sha": "8239d031fadae03c14cd883fa9f3acb0fc5bf3ca",
+      "protected": false
+    },
+    {
+      "name": "fix/approval-queue-atomic-expiry-20261129",
+      "sha": "c4b07395b2fd53cfbabee491f07bd1efe9041bd3",
+      "protected": false
+    },
+    {
+      "name": "fix/atomic-nae-evidence-persistence",
+      "sha": "c43a22b16ddc83fc068e75e1c18f4330d833383b",
+      "protected": false
+    },
+    {
+      "name": "fix/atomic-storage-replacement-20261118",
+      "sha": "dd88d7be186db993730f3584e309ad968b37241f",
+      "protected": false
+    },
+    {
+      "name": "fix/audit-closed-types-as-observations",
+      "sha": "776e5d4708a97fbd06f12aae18bf027ee027fb3c",
+      "protected": false
+    },
+    {
+      "name": "fix/body-coordinator-serialized-lifecycle",
+      "sha": "a3a0829a13f05be6837dcdfc1cdbe24a80c59867",
+      "protected": false
+    },
+    {
+      "name": "fix/body-memory-keyed-trimming-20261118",
+      "sha": "46de87f1660769628c39094ddf9be86d484d20a4",
+      "protected": false
+    },
+    {
+      "name": "fix/bound-voice-metrics-retention",
+      "sha": "963f5ebd19724ecda76ee4a2b3a765664aaae78b",
+      "protected": false
+    },
+    {
+      "name": "fix/build-only-sandbox-contract-path-20261211",
+      "sha": "976e4839f751a0f9c753286239d02a705185def7",
+      "protected": false
+    },
+    {
+      "name": "fix/builder-cloud-worker-observability-20261210",
+      "sha": "8198f37262b33b538339d1b7716a346cfdc709c9",
+      "protected": false
+    },
+    {
+      "name": "fix/builder-defect-vs-infrastructure-classification",
+      "sha": "2cf08430acc27e2c6560c1df19cc546820e3fe4b",
+      "protected": false
+    },
+    {
+      "name": "fix/builder-event-driven-resource-wake",
+      "sha": "2f8f8b3fbcf94d3a66707df4b5ca84cb9a615ed9",
+      "protected": false
+    },
+    {
+      "name": "fix/builder-fine-grained-token-ci-status-20261210",
+      "sha": "5d1b0a8c4a1037a8075ae3058f3032e75262b7a2",
+      "protected": false
+    },
+    {
+      "name": "fix/builder-followup-work-observability-20261211",
+      "sha": "0881df0db6e833671fea3194337d2abee280b086",
+      "protected": false
+    },
+    {
+      "name": "fix/builder-free-model-fallback-20261118",
+      "sha": "f01ba33673003ca659633b5f219f901e45526b3d",
+      "protected": false
+    },
+    {
+      "name": "fix/builder-github-only-remove-kilo-20261210",
+      "sha": "efe8bf9a0315911da00e998821ac6691c49473d9",
+      "protected": false
+    },
+    {
+      "name": "fix/builder-requeue-next-parent-after-race",
+      "sha": "678fb15bc7c0570f9022a67b7697d3ac0a8e08c5",
+      "protected": false
+    },
+    {
+      "name": "fix/builder-resource-wait-retries",
+      "sha": "b7d996cb05b5cf61d9c9f5a68d31afd9e7a522e4",
+      "protected": false
+    },
+    {
+      "name": "fix/builder-sandbox-build-only-20261211",
+      "sha": "b32845b4f0a4cd9501fc61940e914077cab5e40c",
+      "protected": false
+    },
+    {
+      "name": "fix/builder-work-output-diagnostics-20261211",
+      "sha": "02400a2081b1b6e43cf84bd1a5221411bb68d439",
+      "protected": false
+    },
+    {
+      "name": "fix/candidate-sandbox-prepare-omniroute",
+      "sha": "235a427aeef670b23d870d391c9b507be896666d",
+      "protected": false
+    },
+    {
+      "name": "fix/candidate-sandbox-prepare-omniroute-mainline",
+      "sha": "1ca3c13edb6dd0f4b2495c458b69f27a63edfe5c",
+      "protected": false
+    },
+    {
+      "name": "fix/chatgpt-mcp-auth-metadata",
+      "sha": "c3cfded3d8db45beb36efb2d125a57b5ff878929",
+      "protected": false
+    },
+    {
+      "name": "fix/check-open-proposals-before-first-cycle",
+      "sha": "f1a966078dea66049dd1245808d256c05daf9c91",
+      "protected": false
+    },
+    {
+      "name": "fix/ci-ref-scoped-concurrency-contract-tests",
+      "sha": "2725691122feef6ddd553bd781cba11444928fd6",
+      "protected": false
+    },
+    {
+      "name": "fix/claude-companion-screen-build-20261221",
+      "sha": "f0c88a147fac19a558c35f5c85f5272db455b490",
+      "protected": false
+    },
+    {
+      "name": "fix/claude-inspection-followup-20261221",
+      "sha": "0080265a0a235e1f485bb8bbdda9f01804556515",
+      "protected": false
+    },
+    {
+      "name": "fix/claude-mcp-auth-diagnostics",
+      "sha": "a5cd72a7df8dafa9097755f24bda7ba78187c435",
+      "protected": false
+    },
+    {
+      "name": "fix/claude-oauth-diagnostic-json-log",
+      "sha": "8ba02f105d78b008085253f5190c2863bac34fd8",
+      "protected": false
+    },
+    {
+      "name": "fix/claude-oauth-resource-audience",
+      "sha": "0fc39615b434e0b213d09a4d56a6dbedde71c654",
+      "protected": false
+    },
+    {
+      "name": "fix/cloud-owned-source-generation",
+      "sha": "525a041129c8d63bc7a376c9702b07cec31f5875",
+      "protected": false
+    },
+    {
+      "name": "fix/code-trace-only-reproduced-test-failures",
+      "sha": "90e4aa645f0d1edfac9d69e86ab1971b9ff9154c",
+      "protected": false
+    },
+    {
+      "name": "fix/code-trace-stack-frame-deduplication",
+      "sha": "1e633135750b8ba346a4880beb71732cdd341cfe",
+      "protected": false
+    },
+    {
+      "name": "fix/code-trace-stack-frame-deduplication-current-main",
+      "sha": "c6e430fd1342ffa2c5e7a4d86fe0f972cdd79bf0",
+      "protected": false
+    },
+    {
+      "name": "fix/cognition-memory-retrieval-resilience",
+      "sha": "9d2a41328d69d2bdb86cd1b2e0b8f59465b5f5ca",
+      "protected": false
+    },
+    {
+      "name": "fix/cognitive-event-test-snapshot-race",
+      "sha": "f57ba7cb42f6c0c91c8f32deca5cdff777fb15e9",
+      "protected": false
+    },
+    {
+      "name": "fix/cognitive-operation-contract-20261118",
+      "sha": "ea79e4cac6d9f0f5a26b169a0a4fe0ab181fc851",
+      "protected": false
+    },
+    {
+      "name": "fix/compose-interaction-reliability-20261129",
+      "sha": "29373f4b3a05409c91f11e2eec5f4253c7378c7b",
+      "protected": false
+    },
+    {
+      "name": "fix/connect-failure-bus-to-recovery",
+      "sha": "666e40826b0d7a533a72f415b4bb42b5dacbb15e",
+      "protected": false
+    },
+    {
+      "name": "fix/conversation-provider-status-label",
+      "sha": "83a6d37b3553c42c9812c09d3f38e71456ef6d3c",
+      "protected": false
+    },
+    {
+      "name": "fix/cpu-telemetry-validity",
+      "sha": "72fa329f93b8fb8d1e94c14299b4f6bbd51111fd",
+      "protected": false
+    },
+    {
+      "name": "fix/deferred-memory-reassessment",
+      "sha": "6ba5fb1aa51f65883550aac4e92c94aaa508ee5c",
+      "protected": false
+    },
+    {
+      "name": "fix/device-control-evidence-fail-closed",
+      "sha": "d79bb7f05f22940f16073b7de0a82162b492a319",
+      "protected": false
+    },
+    {
+      "name": "fix/device-package-inventory-integrity",
+      "sha": "9580d77ac1c916caff1aec3a7bc71ee87cc643de",
+      "protected": false
+    },
+    {
+      "name": "fix/device-ui-controls-amoled-contrast",
+      "sha": "0d5ecb2dbcbfb6c1f1b77716430cbe8e7ac13d02",
+      "protected": false
+    },
+    {
+      "name": "fix/diagnostic-failure-cause-evidence",
+      "sha": "8bf95c0aabc56aa115042034035dbb8b59318386",
+      "protected": false
+    },
+    {
+      "name": "fix/direct-tunnel-diagnostics",
+      "sha": "b4d6df2404835d76a3c5b4942ae68bdac0b624ab",
+      "protected": false
+    },
+    {
+      "name": "fix/direct-tunnel-inspection-v2-mainline",
+      "sha": "0fda91228f32b33f4594f177e43acaeba377b2d1",
+      "protected": false
+    },
+    {
+      "name": "fix/direct-tunnel-inspection-v2",
+      "sha": "fd6d7e88cd44181079143375bfa2db7b7e556d02",
+      "protected": false
+    },
+    {
+      "name": "fix/durable-turn-journal-ack",
+      "sha": "180b57b4c663c71bab5728e5586c4e94df189588",
+      "protected": false
+    },
+    {
+      "name": "fix/engineering-command-digest-canonicalization",
+      "sha": "c306d2b75748bf86268731d17868ca32371d2241",
+      "protected": false
+    },
+    {
+      "name": "fix/engineering-manifest-v3-compat",
+      "sha": "617ddfea9174ff0a76945f53e6e0174dbeb0bb08",
+      "protected": false
+    },
+    {
+      "name": "fix/engineering-queue-quarantine-and-telemetry",
+      "sha": "bfe44d880a98aaffeca5b4fa982661fe24606168",
+      "protected": false
+    },
+    {
+      "name": "fix/environment-custom-profile-activation",
+      "sha": "e53e938f8b14a725d3a4ef58912a037c78f55ecb",
+      "protected": false
+    },
+    {
+      "name": "fix/environment-policy-activation-mainline",
+      "sha": "098b5bc951099a4cb97742bc2c68e660fdfb074d",
+      "protected": false
+    },
+    {
+      "name": "fix/environment-policy-and-screen-evidence",
+      "sha": "f080d1a976fb73904c4ebe55a9ba3e55fb1b7242",
+      "protected": false
+    },
+    {
+      "name": "fix/experience-record-id-entropy",
+      "sha": "07d3de948a58e96f8bf826a12526fe1f1d180d71",
+      "protected": false
+    },
+    {
+      "name": "fix/extend-voice-turn-capture-window",
+      "sha": "63b021d65cde9358cfe88d2933d267c4a303efc1",
+      "protected": false
+    },
+    {
+      "name": "fix/fail-closed-environment-activation",
+      "sha": "c7e7ee20d11bdc1f190f1136f01deef9e4b85658",
+      "protected": false
+    },
+    {
+      "name": "fix/forensic-f005-shell-output-reader",
+      "sha": "6eb37a1d913c0c4ae6b1765f33ec9ab4095c47b2",
+      "protected": false
+    },
+    {
+      "name": "fix/forensic-f005-shell-reader-io-cancellation",
+      "sha": "05a3d434490aa08791550f99093587b41ea47233",
+      "protected": false
+    },
+    {
+      "name": "fix/friday-embodiment-reporter",
+      "sha": "3f0603c6099b5316db69d8d6adefe935ccc93b98",
+      "protected": false
+    },
+    {
+      "name": "fix/friday-live-control-cross-spawn-7.1.2",
+      "sha": "287578573c4cda0cd2ad3b6cbd5a50a53815f7cc",
+      "protected": false
+    },
+    {
+      "name": "fix/friday-mcp-oauth-offline-access",
+      "sha": "a1ffc8c444122c1cabcaf134447b0f8e357ef8ff",
+      "protected": false
+    },
+    {
+      "name": "fix/friday-tunnel-setup-friction",
+      "sha": "780f4dcb917a28c3c8701ddd0adb3fd3dd2d64b7",
+      "protected": false
+    },
+    {
+      "name": "fix/gguf-chat-template-preflight",
+      "sha": "c385bbe552def847469b41a52c067fcb51c6868e",
+      "protected": false
+    },
+    {
+      "name": "fix/github-credential-instrumentation-diagnostics-20261222",
+      "sha": "7cf91ce7597e9b81a5a3589b4791334aa493b888",
+      "protected": false
+    },
+    {
+      "name": "fix/github-only-model-provisioning",
+      "sha": "4a342078cb90a9fbf8490d27fc348e82f7a86cb5",
+      "protected": false
+    },
+    {
+      "name": "fix/github-token-scope-diagnostics",
+      "sha": "8fba1185f1d9250e3bea216859fef7cc4ad4821f",
+      "protected": false
+    },
+    {
+      "name": "fix/goal-continuity-validation-20261118",
+      "sha": "c2145e0290e77263ef81153091e063be4a4a05b1",
+      "protected": false
+    },
+    {
+      "name": "fix/goal-continuity-validation-clean-20261118",
+      "sha": "3452fdc53a8a791e8f49a379ac3327ebd85b523c",
+      "protected": false
+    },
+    {
+      "name": "fix/guard-unadmitted-neural-turns",
+      "sha": "92af100273d6d4b19ce9d142b52332457e876d9c",
+      "protected": false
+    },
+    {
+      "name": "fix/harden-selfrepair-input-boundaries",
+      "sha": "2ed68cbb58bba4d35cb7a21123a34ae1caf5ed57",
+      "protected": false
+    },
+    {
+      "name": "fix/health-reconciliation-after-device-ui",
+      "sha": "9809ca26ea9c294241f307f5ea8671737a3f25d6",
+      "protected": false
+    },
+    {
+      "name": "fix/home-engine-vs-model-readiness",
+      "sha": "c2d33e2e41fc7be9c054a5357129ef85fde709e9",
+      "protected": false
+    },
+    {
+      "name": "fix/host-resource-telemetry-accuracy",
+      "sha": "0a78526d5bedcebb48b4f5878289a1a6b5d40ea8",
+      "protected": false
+    },
+    {
+      "name": "fix/identity-store-transactionality-20261118",
+      "sha": "3cf46524914c62705911e2235d598a802d851a13",
+      "protected": false
+    },
+    {
+      "name": "fix/imported-model-integrity-before-load",
+      "sha": "60896901d39ff0d49ecbca57c0ae62939a3af3f2",
+      "protected": false
+    },
+    {
+      "name": "fix/imported-model-inventory-reconciliation",
+      "sha": "e9286e66e852b1d087ddedd47765e484ac82a5ad",
+      "protected": false
+    },
+    {
+      "name": "fix/imported-model-load-diagnostics",
+      "sha": "be0a50c26671632b1c726b8a81dea4b06b7b567c",
+      "protected": false
+    },
+    {
+      "name": "fix/independent-selfrepair-evidence",
+      "sha": "3987cc081f55daea7e4c55bcc9c29c3a5d2320df",
+      "protected": false
+    },
+    {
+      "name": "fix/individual-core-definition-alignment-20261223",
+      "sha": "3d9baf88f2d013efb7da4c03cc2cf582da4ca4e8",
+      "protected": false
+    },
+    {
+      "name": "fix/individual-identity-first-run-race-20261118",
+      "sha": "af93cc110da5c8a1e57a477e906f4a83dec73cfe",
+      "protected": false
+    },
+    {
+      "name": "fix/inference-messenger-message-recycling",
+      "sha": "b6e388c796d207cb896c2c21ae0cd9e3cb7080e7",
+      "protected": false
+    },
+    {
+      "name": "fix/inference-resolved-model-identity-20261211",
+      "sha": "c3c0a7d9943034913f6390cf26c5919b887b64e8",
+      "protected": false
+    },
+    {
+      "name": "fix/inference-runtime-diagnostics",
+      "sha": "8e0cea4274c38d22b13992a27308d0e8332e54f1",
+      "protected": false
+    },
+    {
+      "name": "fix/inspection-runtime-coverage-20261221",
+      "sha": "af0ea22fe51799420906e2057850e204c6b5765d",
+      "protected": false
+    },
+    {
+      "name": "fix/inspection-v2-model-import-contract",
+      "sha": "0a8218ae8da0a06749f4180105ebaafcaf161ec5",
+      "protected": false
+    },
+    {
+      "name": "fix/jitpack-spake2-resolution-20261223",
+      "sha": "72c4c2f47af32719c4012ef435eb239cdfa2a689",
+      "protected": false
+    },
+    {
+      "name": "fix/jvm-memory-graph-forget-parity-20261129",
+      "sha": "da5714193ae729a32b44db9fdaeb181c01abb9e2",
+      "protected": false
+    },
+    {
+      "name": "fix/keep-friday-alive-toggle-acceptance",
+      "sha": "35f45fdca2527227d80b674f4accdb4662ddddcd",
+      "protected": false
+    },
+    {
+      "name": "fix/keep-owner-enabled-inspection-live-in-background",
+      "sha": "b20601ea9620e5f4589ad37bac5c9edaa8ff8fa6",
+      "protected": false
+    },
+    {
+      "name": "fix/legacy-tool-package-scan-bridge",
+      "sha": "44b0dfc59eb2dabb39c6fce13b903596612a9bd2",
+      "protected": false
+    },
+    {
+      "name": "fix/listen-trace-mic-ownership-accessibility",
+      "sha": "da97f2c074ff4b8db5ec17accc4e72e4aa8dfe6b",
+      "protected": false
+    },
+    {
+      "name": "fix/listen-trace-prove-mic-audio",
+      "sha": "d77a164d683ff535f95f7cbc78c55cfe280b3121",
+      "protected": false
+    },
+    {
+      "name": "fix/live-control-background-persistence",
+      "sha": "a864d393b897986031def965e5087609772885ec",
+      "protected": false
+    },
+    {
+      "name": "fix/live-control-bounded-diagnostics-20261206",
+      "sha": "6378231ca7d8b05a801d8917a9baa8e62a65d0f8",
+      "protected": false
+    },
+    {
+      "name": "fix/live-control-ledger-storage-root",
+      "sha": "3cd85dd6104dc6d2a5fa1a7da570dfa0a30374d1",
+      "protected": false
+    },
+    {
+      "name": "fix/live-control-settings-dp-import",
+      "sha": "6d10723fb155982e8563381b485475a0a3e95e17",
+      "protected": false
+    },
+    {
+      "name": "fix/live-inspection-renewable-consent-lease",
+      "sha": "7cde3dec30c5fc44ba28f6c5454effc34446cdea",
+      "protected": false
+    },
+    {
+      "name": "fix/live-inspection-snapshot-contract",
+      "sha": "9671139a9c849ec6901b734f3a04469b4551ef24",
+      "protected": false
+    },
+    {
+      "name": "fix/live-inspection-v5-backward-compatible-point-count",
+      "sha": "7641aa58ef7edde11fed3b76d1019ada56cf2898",
+      "protected": false
+    },
+    {
+      "name": "fix/live-inspection-v5-inference-capabilities",
+      "sha": "cc2ad2d63e3c340300db5127d90f2fb42d0f29fe",
+      "protected": false
+    },
+    {
+      "name": "fix/live-inspection-v5-point-embedding-contract",
+      "sha": "eb81b0e2fd0dc24299649a1deb529fb12d05925b",
+      "protected": false
+    },
+    {
+      "name": "fix/live-inspection-v5-voice-contract",
+      "sha": "5cdacd88a0cdeff0d602577caaa652553aad122f",
+      "protected": false
+    },
+    {
+      "name": "fix/local-builder-planning-without-github",
+      "sha": "5636f7bb8b1fb2b3b3b79a60e18efe3efd1721b5",
+      "protected": false
+    },
+    {
+      "name": "fix/local-inference-diagnostics",
+      "sha": "b242d38fa2b42e335b47d767d9cdc0ce7ee404bc",
+      "protected": false
+    },
+    {
+      "name": "fix/memory-consolidation-off-ui-thread",
+      "sha": "d82687ae40d4f7167c25c6a788e6a446102ea3f4",
+      "protected": false
+    },
+    {
+      "name": "fix/memory-dialogue-storage-isolation-20261118",
+      "sha": "ebe9fdec053630d97fc0df6a9267031f4f0c53c1",
+      "protected": false
+    },
+    {
+      "name": "fix/memory-dialogue-storage-isolation-clean-20261118",
+      "sha": "6a9909c3b42a0141e9f2bb2b81ca40d23ea24b04",
+      "protected": false
+    },
+    {
+      "name": "fix/model-free-intent-routing",
+      "sha": "f2cad1141ce223594d8dad5b3098bfe474143a62",
+      "protected": false
+    },
+    {
+      "name": "fix/model-free-self-study-evidence-thresholds",
+      "sha": "e6232d90dbf20aea83c6b0facdf13965ae624253",
+      "protected": false
+    },
+    {
+      "name": "fix/model-import-reentrant-vault-lock",
+      "sha": "96cb1683e0742df2bcf12e646ca3f1f964203733",
+      "protected": false
+    },
+    {
+      "name": "fix/model-manager-preset-status",
+      "sha": "0cc2a82e361327019c918baf6684b84f1412da43",
+      "protected": false
+    },
+    {
+      "name": "fix/model-manager-provider-guidance",
+      "sha": "e9c36eea19b8d5dcfb243eb2e9b2078047cf93f8",
+      "protected": false
+    },
+    {
+      "name": "fix/model-manager-whole-page-scrolling",
+      "sha": "78de2612d5d988f091bc2d6cfe17c576960195c6",
+      "protected": false
+    },
+    {
+      "name": "fix/model-storage-dedup-and-accounting",
+      "sha": "46214fccbd5c8263f518c01cd312b4b782828714",
+      "protected": false
+    },
+    {
+      "name": "fix/model-storage-dedup-verified",
+      "sha": "d094122ae7664f3617b71aa67b55f777ba4d1abc",
+      "protected": false
+    },
+    {
+      "name": "fix/model-unavailable-reason-20261210",
+      "sha": "4bff6927a3cac5cbf13702e16b57b5506cdf7113",
+      "protected": false
+    },
+    {
+      "name": "fix/nae-model-admission-reserve-accounting",
+      "sha": "3e8caadefe180ccc8aebe624c2dde01957db4769",
+      "protected": false
+    },
+    {
+      "name": "fix/native-llama-mmap-b12971-20261223",
+      "sha": "ee037ea6dd92133561909e099fb181a2102e5ac2",
+      "protected": false
+    },
+    {
+      "name": "fix/native-update-retain-failed-artifact",
+      "sha": "1476adf7e6f9b189bac944a613acbb509eba9eaa",
+      "protected": false
+    },
+    {
+      "name": "fix/never-cancel-active-builds",
+      "sha": "4887bb20cda3c90de20d71f8e0b672098d843b76",
+      "protected": false
+    },
+    {
+      "name": "fix/never-present-cpu-fallback-as-measured",
+      "sha": "77c2e200c8af09539fab35a77c21ff5a6b4b1cc0",
+      "protected": false
+    },
+    {
+      "name": "fix/null-json-and-sourcepatch-parent-safety",
+      "sha": "9345bca4b162d6ee5af444b6f37026ff055a5f90",
+      "protected": false
+    },
+    {
+      "name": "fix/offline-model-turn-routing",
+      "sha": "de9adc4afcfa1526f17f98e854ce5a990389c938",
+      "protected": false
+    },
+    {
+      "name": "fix/omniroute-builder-cloud-path",
+      "sha": "fac6c38b50532463a045c70e7d14e5a723d80892",
+      "protected": false
+    },
+    {
+      "name": "fix/opencode-workspace-temp-20261118",
+      "sha": "6fdeda1634cbd2966b11d00ce92a57e78a437111",
+      "protected": false
+    },
+    {
+      "name": "fix/ovh-402-not-quota",
+      "sha": "99740d9c3f0cdd5b15833350253ff05ae0c350a9",
+      "protected": false
+    },
+    {
+      "name": "fix/ovh-free-provider-marker-delegation",
+      "sha": "7a65481ce2969b9dc74f43c8596a0c98154595fe",
+      "protected": false
+    },
+    {
+      "name": "fix/ovh-free-provider-marker-single",
+      "sha": "0296a10bb681260b66529121ce1738985ac03bb1",
+      "protected": false
+    },
+    {
+      "name": "fix/owner-consented-model-provisioning",
+      "sha": "19fb042ba4421bbc23bd34793744cc260b9ed718",
+      "protected": false
+    },
+    {
+      "name": "fix/package-inventory-schema-compat",
+      "sha": "f2c595e7b78e4349445c61aa95eb3d9597a78888",
+      "protected": false
+    },
+    {
+      "name": "fix/paginate-device-command-channel",
+      "sha": "d97de2c09e4cf53c8e5f58fd84814dab30b0fd0c",
+      "protected": false
+    },
+    {
+      "name": "fix/persist-curated-communication-preferences",
+      "sha": "04cdcab4c38366a6152bee3c9c4ac6c75322c722",
+      "protected": false
+    },
+    {
+      "name": "fix/presence-and-resident-inference",
+      "sha": "034c14a4336b6a2cf3471859361011e4bf0471e7",
+      "protected": false
+    },
+    {
+      "name": "fix/preserve-nano-resource-measurement-provenance",
+      "sha": "f14fa05efce08da5171187815775d0868da63567",
+      "protected": false
+    },
+    {
+      "name": "fix/preserve-working-set-on-streamed-turns",
+      "sha": "a33867d76b3758e12a5928e5ef407d7ecec0ae86",
+      "protected": false
+    },
+    {
+      "name": "fix/private-vault-backup-default-20261218",
+      "sha": "f64ae5b76f44f8a840e27d763e72d82f7e32e7d4",
+      "protected": false
+    },
+    {
+      "name": "fix/proc-stat-read",
+      "sha": "a8fb051aeaef6edae047a14fea5d5597a61bcfd6",
+      "protected": false
+    },
+    {
+      "name": "fix/production-forget-propagation-20261218",
+      "sha": "7d1dc9cb3201c1a056cb9b0de59f17eea9785a4e",
+      "protected": false
+    },
+    {
+      "name": "fix/publish-live-control-persistence-update",
+      "sha": "925e70ddd6c2d73cfc37353768130563e8e791ef",
+      "protected": false
+    },
+    {
+      "name": "fix/real-gguf-import-acceptance",
+      "sha": "48e01f95365a8a2fc4bcbcbf8c858a629af81554",
+      "protected": false
+    },
+    {
+      "name": "fix/release-apk-size-budget",
+      "sha": "dd908eeb4aa5a34cdb301ed7cbddebd233668b89",
+      "protected": false
+    },
+    {
+      "name": "fix/release-apk-size-budget-current-main",
+      "sha": "02d3ed1d075d0e4d9f44a7778447642db385c790",
+      "protected": false
+    },
+    {
+      "name": "fix/remove-broken-video-experience-direction",
+      "sha": "978d04e539494db373105ba8951c11d5dcd04af0",
+      "protected": false
+    },
+    {
+      "name": "fix/remove-unreachable-mlkit-vision-20261219",
+      "sha": "57cb676a264552520d161cf598d7d3185b5b7d35",
+      "protected": false
+    },
+    {
+      "name": "fix/resident-catalog-tier-activation",
+      "sha": "3dbfb3dc0af0068c1ba2c282b3c06dc1f5126415",
+      "protected": false
+    },
+    {
+      "name": "fix/resident-model-self-test-20261211",
+      "sha": "c2fcc396e8d8ba6a0fec75cefa10b27c1b700ace",
+      "protected": false
+    },
+    {
+      "name": "fix/resident-reclaim-raw-memory-pressure-2026-12-10",
+      "sha": "c9a7adef129507c99280efd1aa1f3276df2eea1c",
+      "protected": false
+    },
+    {
+      "name": "fix/resumable-updater-downloads",
+      "sha": "b32cca1ec9dae43f5d505af5dd3a96833a697746",
+      "protected": false
+    },
+    {
+      "name": "fix/retire-private-archive-instructions-20261118",
+      "sha": "8850197a826cd1ac7d5347a8d50e8133127ca5e9",
+      "protected": false
+    },
+    {
+      "name": "fix/seed-journal-bounds-and-transactionality-20261118",
+      "sha": "e8dbaedeea9f3c2ebfba98611459acb595ff650f",
+      "protected": false
+    },
+    {
+      "name": "fix/seed-journal-durability-clean-20261118",
+      "sha": "e2ff87dd3c60845fdca5418a14ca81a862e850a9",
+      "protected": false
+    },
+    {
+      "name": "fix/seed-learning-durable-commit-20261118",
+      "sha": "20cc02792ae9de8e517d91f7e9f0401e23f51ad1",
+      "protected": false
+    },
+    {
+      "name": "fix/self-repair-aggregate-verification-evidence",
+      "sha": "0a20c393606b44534f09be97c6732dfa779d48fc",
+      "protected": false
+    },
+    {
+      "name": "fix/self-repair-requires-independent-evidence",
+      "sha": "fae598354df2d47a4d6fa4775b1abcf1e2760504",
+      "protected": false
+    },
+    {
+      "name": "fix/semantic-embedding-gap-diagnostics",
+      "sha": "11843c5075cfa59aad2684b9f73672202e54da0e",
+      "protected": false
+    },
+    {
+      "name": "fix/sentinel-nightly-and-settings-fixture",
+      "sha": "4ac2405982e31f237a7cdfb35315e444242c1a8c",
+      "protected": false
+    },
+    {
+      "name": "fix/serialize-ack-tts-preloads",
+      "sha": "aceca1165ee2627bd4596b9232520c1f65ea2114",
+      "protected": false
+    },
+    {
+      "name": "fix/serialize-body-events-and-inputs",
+      "sha": "adc33195c97a8fd8a6c0428df575a3827cba4b8d",
+      "protected": false
+    },
+    {
+      "name": "fix/session-manager-initialize-before-mutation",
+      "sha": "9cdc6c9b7cb0911d6772cc6d7d39f94ed1dc05cb",
+      "protected": false
+    },
+    {
+      "name": "fix/session-settings-regression-integration",
+      "sha": "11b529cebed34f5c73a753855b1963f0738dfee5",
+      "protected": false
+    },
+    {
+      "name": "fix/sessions-detail-navigation",
+      "sha": "6e6c0306ced6cf0e9f261aa1853a545d7a4da42c",
+      "protected": false
+    },
+    {
+      "name": "fix/settings-io-boundaries",
+      "sha": "d9f503a10654636a1b1a1ac18dd8597191e5bfc8",
+      "protected": false
+    },
+    {
+      "name": "fix/settings-manual-update-preserve-recovery",
+      "sha": "d559bc9c245efdd63e719c221cc277f636a2fee7",
+      "protected": false
+    },
+    {
+      "name": "fix/settings-runtime-toggle-instrumentation",
+      "sha": "e4ec65419be6ac04ec6781ff3979c530b3ac4eb4",
+      "protected": false
+    },
+    {
+      "name": "fix/shizuku-bind-off-main-thread",
+      "sha": "fdf356454120f3ef96548e86a3a04eaf5e7eb96b",
+      "protected": false
+    },
+    {
+      "name": "fix/shizuku-binding-state-visibility",
+      "sha": "c99ad85859e5efac9240fc25d48e190f97121812",
+      "protected": false
+    },
+    {
+      "name": "fix/shizuku-cpu-fallback-20261211",
+      "sha": "46e997369ba20283d782adf414eb65e9d7798386",
+      "protected": false
+    },
+    {
+      "name": "fix/shizuku-reap-orphaned-friday-user-services",
+      "sha": "fa378c60d7229460a8284851b5ce09accf06e9d5",
+      "protected": false
+    },
+    {
+      "name": "fix/shizuku-screenscape-verification",
+      "sha": "b86a25a192b1d3d57d934d897a148bcfb561f683",
+      "protected": false
+    },
+    {
+      "name": "fix/shizuku-stale-user-service-rebind",
+      "sha": "408145a18e256c4555094dc4743f1d1c3ec2036f",
+      "protected": false
+    },
+    {
+      "name": "fix/shizuku-stale-user-service-rebind-main",
+      "sha": "947541017dfe53dc1ca298edfe6b97cac70ce394",
+      "protected": false
+    },
+    {
+      "name": "fix/social-deviation-zscore-bounds",
+      "sha": "e79a41a45c78d049edc0ce6b0d44fa7bbec0090a",
+      "protected": false
+    },
+    {
+      "name": "fix/system-tts-init-and-rate-safety",
+      "sha": "c92a03f6ea641b37147fb6f5d77df0e3355d95b0",
+      "protected": false
+    },
+    {
+      "name": "fix/task-inbox-detail-navigation",
+      "sha": "ef11bfa4d0276f8ba05562ab9c9b4183ce72fe25",
+      "protected": false
+    },
+    {
+      "name": "fix/task-ingress-idempotency-20261129",
+      "sha": "74b4c78dc0acc3192eda89257b0715c00e726836",
+      "protected": false
+    },
+    {
+      "name": "fix/trusted-publisher-validation",
+      "sha": "6edc49dd01c73104bacd9752874b6cb59cc64f35",
+      "protected": false
+    },
+    {
+      "name": "fix/truthful-model-engineering-status",
+      "sha": "02eba519210fe11505333cbbe9cd731e857c48d4",
+      "protected": false
+    },
+    {
+      "name": "fix/tts-interrupt-open-channel-loop",
+      "sha": "8aea407ac1b9446af3818d0ff3f83c8ab7e26742",
+      "protected": false
+    },
+    {
+      "name": "fix/tunnel-emulator-gate",
+      "sha": "ac6f14d95a85602c9b29f202680dc7bbcb441d71",
+      "protected": false
+    },
+    {
+      "name": "fix/universal-gguf-import",
+      "sha": "df674348adefa026b3d9baad2c89d0cdd04c12cf",
+      "protected": false
+    },
+    {
+      "name": "fix/update-preserve-failed-artifact-on-newer-release",
+      "sha": "b92e80921b8cd073b9a1577064de9c3625d991c4",
+      "protected": false
+    },
+    {
+      "name": "fix/update-timeout-progress-observability-20261129",
+      "sha": "aaa00c347c9c0cbf41c4d32710c201e9eb899351",
+      "protected": false
+    },
+    {
+      "name": "fix/updater-ambiguous-shizuku-commit-20261129",
+      "sha": "2e4e32ee41f8f4202001f93c123a7e83216b5aa2",
+      "protected": false
+    },
+    {
+      "name": "fix/updater-installed-identity-truth-20261223",
+      "sha": "b38145d96aa21ea622f2362fa36eef3d58003e27",
+      "protected": false
+    },
+    {
+      "name": "fix/updater-notification-cleanup-20261129",
+      "sha": "1d080e2b59afbc7ffbbea44688e35f1d5eee3c56",
+      "protected": false
+    },
+    {
+      "name": "fix/voice-async-tts-fallback",
+      "sha": "df4f3b3347f8d59e95f30bcc70426c59057d4721",
+      "protected": false
+    },
+    {
+      "name": "fix/voice-dialog-primary-inline-backup",
+      "sha": "9dbb7616461d1b671d5c3bc2e338d8449d47040c",
+      "protected": false
+    },
+    {
+      "name": "fix/voice-evidence-and-visible-failures",
+      "sha": "223809690ca1be17c9831bec73b606534dbc33d4",
+      "protected": false
+    },
+    {
+      "name": "fix/voice-listen-timeline-fallback",
+      "sha": "3363fcc3c92ec1af60d7a66f7b8626d82726002c",
+      "protected": false
+    },
+    {
+      "name": "fix/voice-locale-specific-stt-evidence",
+      "sha": "7db6640b1f852d127b91cd7da9d7f4bf840c3756",
+      "protected": false
+    },
+    {
+      "name": "fix/voice-natural-pause-tolerance",
+      "sha": "3f21e5f4eba97511c73b055e54c62e592de5eafc",
+      "protected": false
+    },
+    {
+      "name": "fix/voice-output-failure-evidence",
+      "sha": "5959f23180893dbf7327dc96c0e40a181fae9be1",
+      "protected": false
+    },
+    {
+      "name": "fix/voice-output-playback-and-stt-fallback",
+      "sha": "03ce04c641295c1b20b8a58d0ab99a97a6ec66bc",
+      "protected": false
+    },
+    {
+      "name": "fix/voice-output-truthful-metadata",
+      "sha": "9199f129c0599937c1231be60db5fa9c61f86b55",
+      "protected": false
+    },
+    {
+      "name": "fix/voice-preserve-all-local-fallback-warnings",
+      "sha": "7ad3e4fd876f73c3c7157488f28c930135023a8a",
+      "protected": false
+    },
+    {
+      "name": "fix/voice-system-default-ci-regression",
+      "sha": "e68ec0fbd3c783ae8f1fae1f2cc2d8a71b6720ab",
+      "protected": false
+    },
+    {
+      "name": "fix/voice-turn-lifecycle-evidence-20261211",
+      "sha": "ef2cf34660ab38c3468c23b95eca1164c578a166",
+      "protected": false
+    },
+    {
+      "name": "fix/voice-vad-fallback-and-support-probe",
+      "sha": "85703ab4d55a909b93fe69f4aa3002b11de24cf3",
+      "protected": false
+    },
+    {
+      "name": "fix/watchdog-recovery-publication-test",
+      "sha": "5dce527152789e5c6f3af71207690f5c8f4cd338",
+      "protected": false
+    },
+    {
+      "name": "fix/whole-device-resource-semantics",
+      "sha": "8ddf076709cbe6bc1b650f17d9c347ade7b06626",
+      "protected": false
+    },
+    {
+      "name": "fix/workmanager-data-sync-contract-tests",
+      "sha": "8e1cf8578a8d0f877751e4ab906b6fa7388bf2f2",
+      "protected": false
+    },
+    {
+      "name": "fmef/arm64-runtime-kernel-dispatch",
+      "sha": "d6ddc0c1a426c4fb6203a9ac6dac0173e4df013e",
+      "protected": false
+    },
+    {
+      "name": "fmef/gguf-demand-paged-admission",
+      "sha": "6036009591e2b18a223332f3fb851e2d16ec3d6f",
+      "protected": false
+    },
+    {
+      "name": "fmef/gguf-resident-rebase",
+      "sha": "b3112b2a9cfcd9c2b5f58544e1e87478ad1f5f77",
+      "protected": false
+    },
+    {
+      "name": "friday/candidate/biz-research-001",
+      "sha": "c53f2a713dd25ffff917bcbe653e8356e1f4aa0c",
+      "protected": false
+    },
+    {
+      "name": "friday/candidate/friday-next-20261223",
+      "sha": "173940eabf92a01aedfdcaabef1aca5d1a2c2ba5",
+      "protected": false
+    },
+    {
+      "name": "friday/candidate/site-petzone",
+      "sha": "1567dc4b3c7ce79f2b070c3210c3184d89b4f9c9",
+      "protected": false
+    },
+    {
+      "name": "friday/independent-guardian-rollback",
+      "sha": "dacae0472b153a00770fe434de4dd0e51376196f",
+      "protected": false
+    },
+    {
+      "name": "friday/individual-experience-proof",
+      "sha": "002acf8225dd3ef9290fbb4cd0b3773a74771a05",
+      "protected": false
+    },
+    {
+      "name": "friday/permanent-release-signing",
+      "sha": "f0c053b7a8f1ae903d145e92e63e4d111e2f80fc",
+      "protected": false
+    },
+    {
+      "name": "friday/rea-device-capability",
+      "sha": "0e90f57be870769009184568f7ad66e3e5863511",
+      "protected": false
+    },
+    {
+      "name": "friday/rea-system-foundation",
+      "sha": "3025f7c3b2f9a7541a60e66a1c48ab76ce77a0bd",
+      "protected": false
+    },
+    {
+      "name": "friday-host-bootstrap-runtime",
+      "sha": "c7e4405726581077d49fbdcedb70cd187cc1d702",
+      "protected": false
+    },
+    {
+      "name": "friday-native-ai-workforce-bridge",
+      "sha": "47ba7906dec048f7ba58c3118a57246e3754244d",
+      "protected": false
+    },
+    {
+      "name": "friday-proposals/bootstrap-queue-20261118",
+      "sha": "cb469f0caf7c2f1617f4ef365dce41d38591d1a2",
+      "protected": false
+    },
+    {
+      "name": "friday-proposals/ci-44096970175",
+      "sha": "7bae2988a5afa4fe48518212f64b808ba7937f34",
+      "protected": false
+    },
+    {
+      "name": "friday-proposals/ci-44788397051",
+      "sha": "461e80bd90c74e74c0e366946e8abd17e827afe4",
+      "protected": false
+    },
+    {
+      "name": "friday-proposals/ci-44792245121",
+      "sha": "4da1d3321280c68ad1715a90f97009b250aecdc5",
+      "protected": false
+    },
+    {
+      "name": "friday-proposals/ci-44810273981",
+      "sha": "340b34aa8439519da40c0a1ff473e4a870b541b2",
+      "protected": false
+    },
+    {
+      "name": "friday-proposals/ci-44817191472",
+      "sha": "7b6b3d14507869ff9cbc5cf568a97cf91c7fa5ed",
+      "protected": false
+    },
+    {
+      "name": "friday-proposals/ci-44838841019",
+      "sha": "c8762dd74e451bb85a7b7ec4621f4e4ce17950a0",
+      "protected": false
+    },
+    {
+      "name": "friday-proposals/ci-44848278556",
+      "sha": "c4ca80333a8bee06983dab0c7a3874e01b95d3ff",
+      "protected": false
+    },
+    {
+      "name": "friday-proposals/ci-44848340882",
+      "sha": "cd1bcc5f41ac8d374003030c8f52928e19f36ef6",
+      "protected": false
+    },
+    {
+      "name": "friday-proposals/phone-resident-builder-runtime-20261118",
+      "sha": "22cc03314d48b15fa02af4774d40bc3d0def65f9",
+      "protected": false
+    },
+    {
+      "name": "friday-table-zero-bill-ai-pool",
+      "sha": "5c062be0a7ecdbe7641b9def1db57313a2bbb964",
+      "protected": false
+    },
+    {
+      "name": "frx/device-intelligence-installed-1.0.1178",
+      "sha": "a359232bc715d84a8a7762ffff42086d6c05b8ae",
+      "protected": false
+    },
+    {
+      "name": "hardening/runtime-health-no-false-positives",
+      "sha": "ac47bd694978c52f00fc6b5a3dbd38cb16ee065f",
+      "protected": false
+    },
+    {
+      "name": "human-friday-core-network-boundary",
+      "sha": "693a551c7231aa120d3c368fa575392ff5204280",
+      "protected": false
+    },
+    {
+      "name": "inference/report-live-backend-availability",
+      "sha": "e18ae2c83fd604280fa21c1db9edbe7140bf93c2",
+      "protected": false
+    },
+    {
+      "name": "inference/report-live-backend-availability-v2",
+      "sha": "e18ae2c83fd604280fa21c1db9edbe7140bf93c2",
+      "protected": false
+    },
+    {
+      "name": "integrate/private-chatgpt-worker-mainline-20261129",
+      "sha": "bec71daa7fa9bd7d8fcd6f91727096c4d3e0f4f4",
+      "protected": false
+    },
+    {
+      "name": "integrate/shizuku-memory-mainline-20261129",
+      "sha": "51c60cbc7250f944744e8861a28b0803eb891a97",
+      "protected": false
+    },
+    {
+      "name": "main",
+      "sha": "e82e437c7867b479433be587840aa7b950c5c8cd",
+      "protected": false
+    },
+    {
+      "name": "milestone-2-grounded-character-state",
+      "sha": "831c4005f861cf416622af17a14910c73aacd0e0",
+      "protected": false
+    },
+    {
+      "name": "objective1-builder-ci-verification",
+      "sha": "ddb685cfc5a024944396a52ae63c4fc59d5be78c",
+      "protected": false
+    },
+    {
+      "name": "objective1-builder-mainline",
+      "sha": "b022808334871d1320f9e8da2deb2670533c312c",
+      "protected": false
+    },
+    {
+      "name": "objective1-device-self-acceptance",
+      "sha": "ab1f3ce5658e9efaaa156af6e32f365fa4be58bd",
+      "protected": false
+    },
+    {
+      "name": "objective1-strengthening-20261123",
+      "sha": "ddd20c0d55baa41cd821dc239cedcb578ce0af69",
+      "protected": false
+    },
+    {
+      "name": "objective-1-ai-pool-builder-contract",
+      "sha": "af54b1e474b55066edf36dae9aa53aa7557e62be",
+      "protected": false
+    },
+    {
+      "name": "objective-1/chatgpt-plan-seat",
+      "sha": "34b647c36ae8ec656fe0c9d594259d9a220d5edc",
+      "protected": false
+    },
+    {
+      "name": "objective-1/chatgpt-plan-seat-final",
+      "sha": "bc9e84a6b2b87d2c258f9a6716364031bfb0f8f7",
+      "protected": false
+    },
+    {
+      "name": "objective-1/github-device-reporting",
+      "sha": "84689627b554b37f846a6785b0d3f77382bd7505",
+      "protected": false
+    },
+    {
+      "name": "objective-1/post-ci-chatgpt-review",
+      "sha": "1505e600fcec1511ca51c582df79b41e917aa233",
+      "protected": false
+    },
+    {
+      "name": "objective-1/refresh-acceptance-record",
+      "sha": "a39b5b21de533f2ebfac00cc5cc1c70f64064b23",
+      "protected": false
+    },
+    {
+      "name": "objective-1/self-repair-loop-contract",
+      "sha": "f773f6a75f8d9d7fc9d1e5087ad8b69dff728694",
+      "protected": false
+    },
+    {
+      "name": "objective-1/shizuku-background-installer",
+      "sha": "68199052d0989007d50fdf21f294817c37c9226a",
+      "protected": false
+    },
+    {
+      "name": "objective-1/shizuku-next-alignment",
+      "sha": "bb295e4e3e52f26b550052f0395109f26a4cf64f",
+      "protected": false
+    },
+    {
+      "name": "objective-1/sync-bundled-delivery-plan",
+      "sha": "d497f9f99986c7e87fa06c52de22417d66d91e06",
+      "protected": false
+    },
+    {
+      "name": "open-ended-invention-evolutionary-seed",
+      "sha": "c5eeed718a0ece32f2943e3042249f2a5c11b660",
+      "protected": false
+    },
+    {
+      "name": "opt/incremental-memory-consolidation",
+      "sha": "0926005d5155a52535ed0e760306b26ac2c7a196",
+      "protected": false
+    },
+    {
+      "name": "opt/incremental-memory-consolidation-main",
+      "sha": "41c4872f34ba842aa85887ecc2dd423baf528550",
+      "protected": false
+    },
+    {
+      "name": "opt/incremental-memory-consolidation-v2",
+      "sha": "7887ac51fba470d081f399d1adb7fcf39da3454d",
+      "protected": false
+    },
+    {
+      "name": "perf/fast-android-sdk-cache-guard",
+      "sha": "ac7445345d0796b86ee439e853f832e168479685",
+      "protected": false
+    },
+    {
+      "name": "plan/agent-native-mechanisms-final-2026-12-01",
+      "sha": "f5d617b2ffad8772bac3261764b1671dae5a70f0",
+      "protected": false
+    },
+    {
+      "name": "plan/agent-native-mechanisms-reviewed-2026-12-01",
+      "sha": "6c49033592c599372fa9bfc0897ced129c483a86",
+      "protected": false
+    },
+    {
+      "name": "plan/continuous-resilience-cognition-efficiency",
+      "sha": "ac42480401c46c95484f15fe7979945d90b819ad",
+      "protected": false
+    },
+    {
+      "name": "plan/current-main-cross-objective-requirements",
+      "sha": "62a7b751228cf97c7bcf79d7c060d1ac517516d6",
+      "protected": false
+    },
+    {
+      "name": "plan/integrate-agent-native-mechanisms-2026-12-01",
+      "sha": "f5d617b2ffad8772bac3261764b1671dae5a70f0",
+      "protected": false
+    },
+    {
+      "name": "plan/live-diagnostic-feedback-loop",
+      "sha": "1f732d00248e49483329428e87d945723c871905",
+      "protected": false
+    },
+    {
+      "name": "plan/parallel-swarm-execution-model",
+      "sha": "a712e2f386a9529d88e078f737d1b41a6d337e61",
+      "protected": false
+    },
+    {
+      "name": "plan/self-constructing-brain-2026-12-04",
+      "sha": "abff10e3cb094dd547d7ad67820aaf8f6d786eb7",
+      "protected": false
+    },
+    {
+      "name": "ralph/wip",
+      "sha": "6c9df3cf3e3504a4209de03aea1a5741c6906369",
+      "protected": false
+    },
+    {
+      "name": "rebuild/friday-coherent-individual",
+      "sha": "40538d40c95bc5e3f98b437974718e46b3166128",
+      "protected": false
+    },
+    {
+      "name": "rebuild/friday-independent-life-core",
+      "sha": "a5d403bc035b9bd573917aaf35071c0396785407",
+      "protected": false
+    },
+    {
+      "name": "rebuild/friday-model-free-development",
+      "sha": "673bc5b0feb3f3138abefb77467f4b4379a92f10",
+      "protected": false
+    },
+    {
+      "name": "rebuild/friday-unified-input",
+      "sha": "8df6dce5bfc7daabd2876daf1d57fbf19060111e",
+      "protected": false
+    },
+    {
+      "name": "refactor/personality-control-to-individual",
+      "sha": "cb693960fd723c3890d5e0368ead6e0c08c056f2",
+      "protected": false
+    },
+    {
+      "name": "release/approve-live-control-ledger-recovery",
+      "sha": "21935253e2b9a4475ffe9bd524eca6901e8a3965",
+      "protected": false
+    },
+    {
+      "name": "release/one-time-publish-queue-recovery",
+      "sha": "755d2c71153ae0e2488f33566e67b7ca679d518f",
+      "protected": false
+    },
+    {
+      "name": "release/universal-fabric-model-import-recovery",
+      "sha": "e1e5953cf67524d664cb732557cd13179a18eed7",
+      "protected": false
+    },
+    {
+      "name": "repair/app-wide-alongside-end-year",
+      "sha": "6fc5919e8b61e44534e342983e9e35ff3eef6ff9",
+      "protected": false
+    },
+    {
+      "name": "repair/forensic-audit-f01-f14",
+      "sha": "175d5b0f42f7d3a1d89a70d1ab0248c7343f1174",
+      "protected": false
+    },
+    {
+      "name": "repair/full-app-resilience-audit",
+      "sha": "678d21c71effc9bb48b3f4765641f6b4efc1a25f",
+      "protected": false
+    },
+    {
+      "name": "repair/full-app-resilience-audit-v2",
+      "sha": "62ba455ad46177e433119000b2e3cd58ff773bdb",
+      "protected": false
+    },
+    {
+      "name": "repair/full-app-resilience-audit-v3",
+      "sha": "e4a65f77813121b2b1004241f73d248e0fbd3fa0",
+      "protected": false
+    },
+    {
+      "name": "reports/cloud",
+      "sha": "3de93f3afd58446c3c69ffd5030f1b05c0bbc727",
+      "protected": false
+    },
+    {
+      "name": "reports/phone",
+      "sha": "6a6ee9c38d2e1882fe2f4a6955739783fed930d7",
+      "protected": false
+    },
+    {
+      "name": "security/disable-cloud-builder-20261219",
+      "sha": "f519d13d7050ff6234ac499abb8b33999858c9b2",
+      "protected": false
+    },
+    {
+      "name": "security/disable-in-app-cloud-providers-20261219",
+      "sha": "7e12238bc6b7daf678bcd680bc1d30c48a58203f",
+      "protected": false
+    },
+    {
+      "name": "security/live-control-cross-spawn-audit",
+      "sha": "7b932028d1297701f2bbc5cb2daf56bf55889baa",
+      "protected": false
+    },
+    {
+      "name": "security/ralph-draft-only-isolated-worker-20261118",
+      "sha": "cc6825d6dcc985d8f7fd567858c9406d9a566c44",
+      "protected": false
+    },
+    {
+      "name": "security/remove-public-owner-archives-20261118",
+      "sha": "3fd2809cce42aa2cee9ed8fa125036e2e7105dc9",
+      "protected": false
+    },
+    {
+      "name": "security/remove-unused-actions-write-20261118",
+      "sha": "ae2820f5d4b193cc39f320b5b910813be16650ee",
+      "protected": false
+    },
+    {
+      "name": "spike/openai-secure-mcp-tunnel-android-20261129",
+      "sha": "970fbaaecd8e9342d81fcf3fb542339d53632af3",
+      "protected": false
+    },
+    {
+      "name": "test/experience-learning-ablation-restart",
+      "sha": "29bc6a0ceb12cf490fb66ddc8fbb5f4eaf5d394e",
+      "protected": false
+    },
+    {
+      "name": "test/github-credential-settings-acceptance",
+      "sha": "f24c223e82855a67350e4a16f92a3598fffaf549",
+      "protected": false
+    },
+    {
+      "name": "test/home-screen-build-repair-acceptance",
+      "sha": "3237ee6c834f5a8fbed592111b97777129f34344",
+      "protected": false
+    },
+    {
+      "name": "test/individual-goal-continuity-replay",
+      "sha": "492f5b0a24b0b48a9cc5ed3944d3c7e618416252",
+      "protected": false
+    },
+    {
+      "name": "test/live-objective-ledger-repair-contract",
+      "sha": "b4378542544bd80bf933d12e09935a5f0ab57aa0",
+      "protected": false
+    },
+    {
+      "name": "test/model-free-outcome-learning-persistence",
+      "sha": "d9bb314fe6c8a7f153d22d92d4aa87d99e2dc8f0",
+      "protected": false
+    },
+    {
+      "name": "test/sessions-screen-persistence-acceptance",
+      "sha": "de889d28153e9cbf2b355965ea311b2b407e70d1",
+      "protected": false
+    },
+    {
+      "name": "test/settings-github-read-access-acceptance",
+      "sha": "356f456182e70bc0827646e168470da577525135",
+      "protected": false
+    },
+    {
+      "name": "test/settings-runtime-toggle-visibility",
+      "sha": "dbee17e44ec5cc1d393aefd66b4f95ab85b8277b",
+      "protected": false
+    },
+    {
+      "name": "universal-adaptive-model-import-fix",
+      "sha": "c7acf4529fb52ab0d0d6f44f4ec554d546fbbe40",
+      "protected": false
+    },
+    {
+      "name": "voice/fix-arabic-tts-provider-routing",
+      "sha": "c20eb64a4e9576412b3157bc33b225aba9256fe1",
+      "protected": false
+    },
+    {
+      "name": "wip/one-3-to-6",
+      "sha": "f937b182678ab40e3e8267a3df39d3149f9157f4",
+      "protected": false
+    },
+    {
+      "name": "work/adaptive-resource-fabric-2026-12-02",
+      "sha": "f99c6175253f7288efee133d0ca6cfd28a2ff50c",
+      "protected": false
+    },
+    {
+      "name": "work/adaptive-vram-residency-budget-2026-12-02",
+      "sha": "03664558968ef3668b1fb53f0f57ed8d28e48f75",
+      "protected": false
+    },
+    {
+      "name": "work/brain-demand-paged-dense-weights",
+      "sha": "e123e0fc480b3d52adc4d5ba0e95141aecf820f7",
+      "protected": false
+    },
+    {
+      "name": "work/brain-demand-paged-dense-weights-rebased",
+      "sha": "c2ecac9f580bfc5a88189b715bfc4f1af0515d2b",
+      "protected": false
+    },
+    {
+      "name": "work/coupled-friday-seed",
+      "sha": "9bff92e6523aafe7e04b93d4b036f4755b1a0033",
+      "protected": false
+    },
+    {
+      "name": "work/friday-expert-fabric-metrics-2026-12-02",
+      "sha": "8e00bd8779a8a2ca47ac640516b33a3ac5446c08",
+      "protected": false
+    },
+    {
+      "name": "work/friday-integrated-core-validation-2026-12-02",
+      "sha": "3521b8d7ddc2c72f75d4600f78151c8f57edd8a2",
+      "protected": false
+    },
+    {
+      "name": "work/friday-model-operational-learning-2026-12-02",
+      "sha": "61cba33a369f13c69a5510978bfed41ad8dfbb4c",
+      "protected": false
+    },
+    {
+      "name": "work/friday-model-operational-learning-rebased-2026-12-02",
+      "sha": "7b8191de08d58815114b8fe69918a17c8873270a",
+      "protected": false
+    },
+    {
+      "name": "work/friday-model-operational-learning-validation-2026-12-02",
+      "sha": "7b8191de08d58815114b8fe69918a17c8873270a",
+      "protected": false
+    },
+    {
+      "name": "work/friday-native-expert-fabric-2026-12-02",
+      "sha": "bb11f004987c35432f9b42116b96dd1831ae3299",
+      "protected": false
+    },
+    {
+      "name": "work/friday-persistent-cuda-expert-cache-2026-12-02",
+      "sha": "9ae8cb4aed77f177859f3597e5832c6368494db7",
+      "protected": false
+    },
+    {
+      "name": "work/friday-persistent-cuda-expert-cache-rebased-2026-12-02",
+      "sha": "1417e181086b0bb386a84777f60fc50774e1a625",
+      "protected": false
+    },
+    {
+      "name": "work/friday-transformer-decode-core-2026-12-02",
+      "sha": "2387a7c5cad6be816c336fa8e4e4d620da9ce1e1",
+      "protected": false
+    },
+    {
+      "name": "work/offline-human-core-nano-integration-2026-12-02",
+      "sha": "5a0ebda1f42581b8b5df83a3c32cab92840a36a7",
+      "protected": false
+    },
+    {
+      "name": "work/owner-pairing-page",
+      "sha": "686314b2996dac4b1556dde719b28afb94520db1",
+      "protected": false
+    },
+    {
+      "name": "work/phone-first-offline-bootstrap",
+      "sha": "8fbe08763b1d15c6b1c4674f658cfc21ad96ecc8",
+      "protected": false
+    },
+    {
+      "name": "work/strata-migration-after-operational-learning-2026-12-02",
+      "sha": "4d1aae55a57798f2ed065a46b868fa7bb867fcdb",
+      "protected": false
+    },
+    {
+      "name": "work/strata-migration-mainline-2026-12-02",
+      "sha": "9e714b0ee7eb5ba62f193265a5e633cc2e07d719",
+      "protected": false
+    },
+    {
+      "name": "work/unified-process-algorithm-2026-12-02",
+      "sha": "ef9a780c3553fb3a848eb186270b7534e151ed52",
+      "protected": false
+    },
+    {
+      "name": "work/upa-mainline-2026-12-03",
+      "sha": "ca5dc915da383b95564fd3f34ae875d65881db0c",
+      "protected": false
+    },
+    {
+      "name": "work/upa-validation-2026-12-02",
+      "sha": "ea08d1291f88234d1d00a383b307ea275b71fdd6",
+      "protected": false
+    },
+    {
+      "name": "work/venom-durable-continuity-2026-12-02",
+      "sha": "d89baa4c667dd7210e0cd3b36d96379093eb7e8c",
+      "protected": false
+    },
+    {
+      "name": "work/vision-alignment-first-deliverable",
+      "sha": "11c1446f874dd6937e2b47fe7ff2fa0f969021d1",
+      "protected": false
+    }
+  ]
+}
