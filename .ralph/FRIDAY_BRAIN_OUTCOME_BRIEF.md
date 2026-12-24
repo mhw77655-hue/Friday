@@ -58,3 +58,9 @@ A real physical-phone conversation must identify the Qwen3 model, prove the nati
 
 ## Execution rule
 Continue in the order above. For each stage: discover → diagnose → design → implement → test → repair → verify → integrate. Do not claim completion without physical or otherwise appropriate acceptance evidence.
+
+## 2026-12-24 memory-admission clarification
+
+The b12971 mmap path must not interpret memory mapping as zero physical RAM. Admission must count the complete mapped GGUF tensor working set, auxiliary tensors, context scratch and native-runtime allowance, while retaining the protected Android headroom reserve (including the existing 1,536 MiB minimum and device-scaled/threshold reserves) plus HostStudy/NAE reserves. It may omit only the *second converted-weight arena* that the old worker created; it must not omit the original mapped tensor pages. Incomplete working-set profiles fail closed. If the measured host cannot cover the model plus these reserves, Friday must defer loading rather than weaken the gate.
+
+The initial PR #566 mmap implementation violated this by returning requiredMemoryMb=0 and removing the reserve/runtime allowance. That implementation was corrected in the candidate. The corrected policy is not yet CI-verified and is not yet connected to the production backend.
