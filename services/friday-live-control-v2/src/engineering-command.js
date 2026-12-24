@@ -545,12 +545,23 @@ function validateClaudeBusinessArguments(operation, args, argumentKeys) {
     case "claude.business.projects.assets.write":
       text("project_id", 36, true); text("path", 500, true);
       text("mime_type", 64, true); text("content", 32 * 1024, true);
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(args.project_id) ||
+          !safeRepositoryPath(args.path)) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
       break;
     case "claude.business.projects.assets.read":
       text("project_id", 36, true); text("path", 500, true);
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(args.project_id) ||
+          !safeRepositoryPath(args.path)) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
       break;
     case "claude.business.projects.export":
       text("project_id", 36, true);
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(args.project_id)) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
       break;
     default:
       throw new Error("engineering_operation_not_allowlisted");
