@@ -117,6 +117,21 @@ class BusinessClientPackageStoreInstrumentedTest {
     }
 
     @Test
+    fun packageHistoryCannotGrowBeyondThePerProjectStorageBudget() {
+        val db = BusinessLedgerDatabase(context)
+        val leadId = db.createLead("Client fixture")
+        db.close()
+        val projectId = BusinessClientPackageStore.create(context, leadId, "History budget")
+        val version = "x".repeat(BusinessClientPackageStore.MAX_ASSET_BYTES)
+        repeat(BusinessClientPackageStore.MAX_PROJECT_BYTES / BusinessClientPackageStore.MAX_ASSET_BYTES) {
+            BusinessClientPackageStore.writeAsset(context, projectId, "history.txt", "text/plain", version)
+        }
+        assertTrue(runCatching {
+            BusinessClientPackageStore.writeAsset(context, projectId, "history.txt", "text/plain", version)
+        }.isFailure)
+    }
+
+    @Test
     fun packageRejectsUnknownLeadAndEnforcesAssetSizeLimit() {
         assertTrue(runCatching {
             BusinessClientPackageStore.create(context, 999_999, "Orphan")
