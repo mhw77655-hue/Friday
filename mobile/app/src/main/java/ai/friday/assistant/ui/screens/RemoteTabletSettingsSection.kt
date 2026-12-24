@@ -27,6 +27,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import ai.friday.assistant.remoteadb.RemoteAdbRuntime
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Local owner-only pairing and reconnect controls for the approved Galaxy Tab A7. */
 @Composable
@@ -45,8 +47,8 @@ internal fun RemoteTabletSettingsSection(context: Context) {
     var statusText by remember { mutableStateOf("Not connected. Pair the tablet once, then reconnect with its saved certificate pin.") }
     var showRevokeConfirmation by remember { mutableStateOf(false) }
 
-    fun refreshStatus() {
-        val status = manager.status()
+    suspend fun refreshStatus() {
+        val status = withContext(Dispatchers.IO) { manager.status() }
         connected = status.connected
         certificatePinned = status.certificatePinned
         displaySize = if (status.screenWidth != null && status.screenHeight != null) {
