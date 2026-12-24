@@ -107,13 +107,15 @@ internal class RemoteAdbConnectionManager(context: Context) {
                 normalizeHost(peerHost) in acceptedHosts &&
                 pinPolicy.verifyPinnedPeer(DEVICE_ID, certificateDer)
         }
-        val adb = Kadb.create(
-            host = host,
-            port = connectPort,
-            connectTimeout = CONNECT_TIMEOUT_MS,
-            socketTimeout = SOCKET_TIMEOUT_MS,
-            options = KadbOptions(peerCertificateVerifier = connectionVerifier)
-        )
+        val adb = withContext(Dispatchers.IO) {
+            Kadb.create(
+                host = host,
+                port = connectPort,
+                connectTimeout = CONNECT_TIMEOUT_MS,
+                socketTimeout = SOCKET_TIMEOUT_MS,
+                options = KadbOptions(peerCertificateVerifier = connectionVerifier)
+            )
+        }
         try {
             val dimensions = withContext(Dispatchers.IO) {
                 val ready = adb.shell("echo friday_adb_ready")
