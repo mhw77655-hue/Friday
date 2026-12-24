@@ -43,6 +43,7 @@ class ObjectiveExecutionLedgerStoreSupervisorInstrumentedTest {
         .put("risk", "LOW")
         .put("reversible", true)
         .put("requires_owner_approval", false)
+        .put("ci", JSONObject().put("state", "FAILURE").put("failed", 1))
         .put("goal", "Fix the verified candidate failure.")
         .put("acceptance_criteria", JSONArray().put("Add a regression test."))
         .put("evidence_needed", JSONArray().put("Exact candidate test evidence."))
