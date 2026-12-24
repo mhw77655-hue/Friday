@@ -53,6 +53,7 @@ class ObjectiveExecutionWorker(
                 )
             }
             store.reconcile()
+            store.expireStaleSupervisorConsultations()
             val recoveredTasks = store.recoverInterruptedTasks(PROCESS_INSTANCE_ID)
             if (recoveredTasks > 0) {
                 android.util.Log.i(TAG, "Recovered $recoveredTasks interrupted Builder task(s) from durable checkpoints.")

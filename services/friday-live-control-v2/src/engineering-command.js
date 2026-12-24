@@ -15,6 +15,32 @@ const ENGINEERING_V3_READ_ONLY_OPERATIONS = new Set([
   "objectives.status", "builder.status", "system.graph"
 ]);
 
+export const SUPERVISOR_OPERATIONS = new Set([
+  "objectives.supervisor.next", "objectives.supervisor.respond"
+]);
+export const SUPERVISOR_READ_ONLY_OPERATIONS = new Set(["objectives.supervisor.next"]);
+export const SUPERVISOR_ARGUMENT_CONTRACTS = Object.freeze({
+  "objectives.supervisor.next": Object.freeze({ required: Object.freeze([]), optional: Object.freeze([]) }),
+  "objectives.supervisor.respond": Object.freeze({
+    required: Object.freeze([
+      "task_id", "request_id", "candidate_sha", "response_id", "diagnosis",
+      "recommended_fix", "hypotheses", "regression_tests", "risk_notes",
+      "evidence_requests", "confidence"
+    ]),
+    optional: Object.freeze([])
+  })
+});
+const supervisorManifestPayload = JSON.stringify({
+  manifest_version: 1,
+  command_schema: "friday-engineering-command-v2",
+  operations: [...SUPERVISOR_OPERATIONS].sort(),
+  read_only: [...SUPERVISOR_READ_ONLY_OPERATIONS].sort(),
+  argument_contracts: SUPERVISOR_ARGUMENT_CONTRACTS
+});
+export const SUPERVISOR_MANIFEST_HASH = createHash("sha256")
+  .update(supervisorManifestPayload)
+  .digest("hex");
+
 export const CLAUDE_COMPANION_OPERATIONS = new Set([
   "claude.obsidian.status", "claude.obsidian.list", "claude.obsidian.search",
   "claude.obsidian.read", "claude.obsidian.create", "claude.obsidian.update",
@@ -401,6 +427,46 @@ const claudeMcpManifestPayload = JSON.stringify({
 export const CLAUDE_MCP_MANIFEST_HASH = createHash("sha256")
   .update(claudeMcpManifestPayload)
   .digest("hex");
+
+
+function validateSupervisorArguments(operation, args, argumentKeys) {
+  const contract = SUPERVISOR_ARGUMENT_CONTRACTS[operation];
+  if (!contract || contract.required.some(key => !Object.hasOwn(args, key)) ||
+      argumentKeys.some(key => ![...contract.required, ...contract.optional].includes(key))) {
+    throw new Error("engineering_command_arguments_invalid");
+  }
+  if (operation === "objectives.supervisor.next") {
+    if (argumentKeys.length !== 0) throw new Error("engineering_command_arguments_invalid");
+    return;
+  }
+  const text = (key, max) => {
+    if (typeof args[key] !== "string" || args[key].trim().length === 0 || args[key].length > max) {
+      throw new Error("engineering_command_arguments_invalid");
+    }
+  };
+  for (const [key, max] of [
+    ["task_id", 160], ["request_id", 40], ["candidate_sha", 40], ["response_id", 128],
+    ["diagnosis", 1200], ["recommended_fix", 1600], ["risk_notes", 1000]
+  ]) text(key, max);
+  if (!/^[A-Za-z0-9._:-]{8,160}$/.test(args.task_id) ||
+      !/^sup-[0-9a-f]{32}$/.test(args.request_id) ||
+      !/^[0-9a-f]{40}$/.test(args.candidate_sha) ||
+      !/^[A-Za-z0-9._:-]{8,128}$/.test(args.response_id)) {
+    throw new Error("engineering_command_arguments_invalid");
+  }
+  for (const [key, minItems, maxItems, maxChars] of [
+    ["hypotheses", 0, 5, 500], ["regression_tests", 1, 8, 400], ["evidence_requests", 0, 5, 400]
+  ]) {
+    const values = args[key];
+    if (!Array.isArray(values) || values.length < minItems || values.length > maxItems ||
+        values.some(value => typeof value !== "string" || !value.trim() || value.length > maxChars)) {
+      throw new Error("engineering_command_arguments_invalid");
+    }
+  }
+  if (!Number.isSafeInteger(args.confidence) || args.confidence < 0 || args.confidence > 100) {
+    throw new Error("engineering_command_arguments_invalid");
+  }
+}
 
 function usesV3Manifest(operation, args) {
   return (operation === "models.load_model" && args.provider_type === "LOCAL_GGUF") ||
@@ -990,7 +1056,9 @@ export function buildEngineeringCommand(
   operation, argumentsValue, idempotencyKey, sourceRevision, now = Date.now(), actor = null
 ) {
   if (actor !== null && actor !== "CLAUDE") throw new Error("engineering_command_actor_invalid");
-  const allowedOperations = actor === "CLAUDE" ? CLAUDE_MCP_OPERATIONS : ENGINEERING_OPERATIONS;
+  const allowedOperations = actor === "CLAUDE"
+    ? CLAUDE_MCP_OPERATIONS
+    : new Set([...ENGINEERING_OPERATIONS, ...SUPERVISOR_OPERATIONS]);
   if (!allowedOperations.has(operation)) throw new Error("engineering_operation_not_allowlisted");
   if (typeof idempotencyKey !== "string" || !/^[A-Za-z0-9._:-]{8,128}$/.test(idempotencyKey)) {
     throw new Error("engineering_command_idempotency_invalid");
@@ -1002,7 +1070,9 @@ export function buildEngineeringCommand(
     ? argumentsValue : {};
   const argumentKeys = Object.keys(args).sort();
   const validationOperation = CLAUDE_FRIDAY_OPERATION_MAP[operation] || operation;
-  if (CLAUDE_COMPANION_OPERATIONS.has(operation)) {
+  if (SUPERVISOR_OPERATIONS.has(operation)) {
+    validateSupervisorArguments(operation, args, argumentKeys);
+  } else if (CLAUDE_COMPANION_OPERATIONS.has(operation)) {
     validateClaudeCompanionArguments(operation, args, argumentKeys);
   } else if (CLAUDE_GITHUB_OPERATIONS.has(operation)) {
     validateClaudeGitHubArguments(operation, args, argumentKeys);
@@ -1124,7 +1194,9 @@ export function buildEngineeringCommand(
   }
   const manifestHash = actor === "CLAUDE"
     ? CLAUDE_MCP_MANIFEST_HASH
-    : usesV4Manifest(operation)
+    : SUPERVISOR_OPERATIONS.has(operation)
+      ? SUPERVISOR_MANIFEST_HASH
+      : usesV4Manifest(operation)
       ? CLAUDE_COMPANION_MANIFEST_HASH
       : usesV3Manifest(operation, args)
         ? ENGINEERING_MANIFEST_HASH

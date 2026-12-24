@@ -1,7 +1,7 @@
 # FRIDAY — The Unified Vision and Delivery Plan
 
-**Plan revision:** 2026-12-23  
-**Last reconciled:** 2026-12-23 — owner clarified Friday's human-world/machine-world definition and the current ChatGPT engineering / Claude business responsibility split; this is a vision reconciliation, not a fresh release-status audit  
+**Plan revision:** 2026-12-25  
+**Last reconciled:** 2026-12-25 — integrated business and tablet candidate status, confirmed CI defects, and owner-directed supervisor consultation architecture recorded; this is a source/plan reconciliation, not a physical-device release acceptance.  
 **Status:** sole active delivery plan  
 **Product:** Friday — one continuing digital individual  
 **Android identity:** `ai.friday.assistant`  
@@ -5497,3 +5497,121 @@ This is a separate machine-world capability lane and must proceed alongside the 
 ### Completion gate
 
 The tablet objective is complete only when the owner pairs the actual Tab A7, the encrypted identity and certificate pin survive app restart, valid reconnect succeeds, a changed certificate fails during the TLS handshake, the separate Claude grant gates every operation, screenshot/hierarchy and typed gestures work with verified postconditions, and a real owner-approved workflow completes. The full test suite, APK assembly and service tests must pass on the same exact head before integration. No current candidate is a verified installable release.
+
+
+---
+
+## 54. Friday summons an external supervisor for bounded self-repair — 2026-12-25
+
+The owner requires Friday to own the background engineering workflow while the conversational interface remains separate. Friday should not merely report a red build and wait for a human to manually diagnose it. She should preserve the failure evidence, request expert guidance from ChatGPT and/or Claude, then continue through the existing Builder/REA/candidate pipeline.
+
+### Architecture rule
+
+- Reuse the existing `ObjectiveExecutionLedgerStore`, `ObjectiveExecutionWorker`, `CandidateRepairPlanner` and `ObjectiveBuilderCandidateExecutor`. Do not create a second task queue, memory database, GitHub-comment mailbox or parallel self-repair engine.
+- The repair task remains the source of truth. A `supervisor_consultation` record is nested inside the exact low-risk repair task and is tied to the failed candidate SHA.
+- The supervisor is an adviser, not an executor. The response contains diagnosis, hypotheses, recommended correction, regression tests, risk notes, evidence requests and confidence; it cannot submit arbitrary patches, grant permissions, merge, publish or bypass the isolated candidate checks.
+- Supervisor advice is untrusted evidence. Friday's Builder must independently inspect the exact source/diff, verify claims, implement the smallest permitted correction, add tests, run CI/sandbox and retain independent review. A supervisor response is never proof that a fix works.
+
+### Implemented candidate contract
+
+- A confirmed actionable candidate failure creates a deterministic request ID tied to the repair task, candidate commit SHA and failure trigger.
+- The request is attached to the existing repair task with a six-hour expiry. It includes the public candidate PR/branch/SHA, sanitized failure classification, test profile, CI state and a digest of the bounded repair context.
+- Raw CI log excerpts, private phone data and conversation history are not copied into the supervisor request. The supervisor can use the existing authorized GitHub read operations to inspect the exact candidate and logs.
+- `objectives.supervisor.next` is read-only. `objectives.supervisor.respond` requires the existing standing engineering-control authorization.
+- The supervisor manifest is separate and narrowly scoped to these two operations. Provider identity is taken from the authenticated Live Control actor, not a caller-supplied field.
+- Responses are size-limited, schema-validated, pinned to the exact candidate SHA, idempotent per provider/request, bounded to ChatGPT and Claude, and rejected when expired, stale, credential-like or attached to a task that is no longer an eligible low-risk repair.
+- A pending consultation temporarily holds only that repair child. Other eligible objectives may continue. A valid response wakes the existing ObjectiveExecutionWorker; expiry releases the bounded repair to the existing Builder policy.
+- The candidate executor attaches received advice to the existing repair context and explicitly treats it as an untrusted hypothesis.
+
+### Important capability limitation
+
+This is a durable MCP consultation request, not a magical ability for an Android process to start a new turn inside an already-open ChatGPT or Claude consumer conversation. The connected supervisor must poll the MCP request while the phone is online and submit its response. No paid API, vendor SDK, API key or cloud inference dependency is introduced by this contract. Automatic push/invocation of a consumer model is not claimed; that would require a separately authorized, available provider transport or agent automation.
+
+### 2026-12-25 live phone inspection (read-only)
+
+A fresh Live Control status and read-only engineering snapshots were obtained from the enrolled phone. The connection was authenticated and the snapshot was fresh at inspection time. The installed app reported versionCode 2590 and source revision `1945e651b43ad4313b62819d86d6bab6286af1b9`; it is not the source revision containing PR #581, so the new supervisor operations are not yet installed on the phone.
+
+- Builder status: `BLOCKED`, `WAITING_FOR_CLOUD_RESOURCE`; zero registered no-additional-payment Builder resources, no active worker, no local execution authority, and no local source synthesis. The background worker being scheduled is not proof it is running. Six queued parent objective tasks exist; zero eligible child tasks. Objectives/phases are marked unassessed or reassessment-required, and the existing ledger contains stale-plan tasks.
+- Model status: active provider is `HEURISTIC` fallback; no resident/reasoning model is loaded. A Qwen3 0.6B model file is present, but model admission rejected it under the current memory/worker/Android-reserve policy. The larger imported model was also rejected. No neural inference success is claimed.
+- Diagnostics: Shizuku telemetry was unavailable during this snapshot; CPU load was not measurable from the reported proc-stat source. The app reports 72 MB Friday process PSS and 39% battery at the model-status sample. These are point-in-time readings, not performance benchmarks.
+- This inspection confirms the phone is reachable and the installed app can report status; it does not verify the PR #581 supervisor round-trip, model loading, voice quality, or remote Tab A7 actions.
+
+### 2026-12-25 exact-head CI diagnosis
+
+- Initial Android instrumentation exposed four supervisor lifecycle test failures. Three were null dereferences because the test fixture supplied the already-wrapped outer CI/sandbox envelope to `recordCandidateSandboxResult`, whose production contract accepts the sandbox result itself; the ledger wraps it before calling `CandidateRepairPlanner`. The fixture now matches the production contract. The fourth failure was an out-of-range task index caused by the same missing repair child.
+- The consultation retrieval path now independently enforces `QUEUED`, `BOUNDED_DEVELOPMENT_STEP`, `LOW`, reversible and no owner approval before exposing a request. The response path already enforces the same risk/approval boundary.
+- Initial business-site instrumentation found the `@2x` responsive-image filename was rejected by the path allowlist before missing-resource detection. The safe path alphabet now permits `@` inside a segment; traversal, encoded paths, colons and separators remain prohibited.
+- Fixes are committed to PR #581 (head `8dfff05556b79d9d4d4488845bca6c27e22c6d9d`), PR #577 (head `927e472b17041c11decc3acf5ba9a9e01510355e`) and the prerequisite business foundation PR #556 (head `7e4e550f4284599212dc2f65c5559f85f89d2a26`). The exact-head Android instrumentation runs are pending; these are diagnoses and source fixes, not yet verified passes.
+
+### Acceptance gate
+
+- Exact-head Android unit/instrumentation tests and Live Control service tests pass.
+- A real failed candidate creates one durable consultation in the existing ledger.
+- A connected ChatGPT supervisor can read it, inspect the exact candidate via existing GitHub read tools, and submit a structured response.
+- A connected Claude supervisor can be added through its independent grant and the same ledger contract; this adapter is not yet enabled in this candidate.
+- A valid response wakes Friday's worker and appears in the repair synthesis context as untrusted guidance.
+- Stale SHA, expired request, duplicate/conflicting response, credential-like content and non-low-risk task are rejected.
+- Friday independently builds/tests/verifies the repair. No physical phone acceptance or installable release is claimed until the actual device is connected and tested.
+
+
+## 55. Claude–ChatGPT–Friday cooperation and safe release workflow — 2026-12-25
+
+This section records the agreed operating model from the owner's discussion with Claude. It complements sections 50–54; it does not replace the single-app, zero-budget, least-privilege or physical-acceptance requirements.
+
+### Roles and shared workflow
+
+- **Friday is the product and phone-side authority.** Her conversational interface remains separate from her background engineering worker. The worker owns bounded execution, candidate builds and deterministic verification; it must not rewrite its own safety policy, signing authority, updater trust roots or permission model.
+- **ChatGPT is the engineering lead when explicitly engaged.** It investigates source and CI failures, proposes and implements bounded code changes on candidate branches, adds regression tests, reviews build evidence and records results in GitHub. It does not claim a fix until the exact candidate's required CI passes; it does not claim device confirmation until the installed phone reports the exact source revision and the relevant behaviour is exercised.
+- **Claude is the live-phone verifier and business operator when explicitly engaged.** Claude uses Friday's authenticated phone/Live Control surface to run self-tests, inspect diagnostics, verify installed builds and exercise business workflows. Claude reports failures with evidence and reviews candidate changes before the owner's merge decision. Claude does not receive signing, workflow-edit, release-publication or unrestricted merge authority by implication.
+- **GitHub is the durable shared mailbox and evidence trail.** Work is handed between assistants through scoped task files, PR branches, CI, review comments and result files. Each task identifies its exact branch/commit, acceptance criteria, tests and owner-approval boundary. Chat history must not be the only record.
+- **The owner remains the release authority.** The default flow is: assistant creates candidate PR -> CI and review -> owner approves/merges -> signed release workflow -> Friday verifies update -> owner installs. Do not enable automatic merge as the default. If a future owner-approved auto-merge mode is introduced, it must be limited to explicitly allowlisted low-risk source paths and technically unable to merge changes touching signing, updater trust, permissions, GitHub Actions/workflows, release configuration or security policy.
+- **No assistant may claim to have tested the other's capabilities without a real end-to-end exchange.** A PR comment or queued consultation is not proof that Claude or ChatGPT was awakened, connected or responded.
+
+### Current capability chain and gaps
+
+The following are requirements and reported observations from the 2026-12-25 discussion. Re-check live phone, GitHub and CI state before marking any item complete; conversation claims are not substitutes for current evidence.
+
+1. **Phone inspection and self-test:** Claude reports it can read phone status, run Friday's self-test, inspect diagnostics, source and build results, and check installed releases. Preserve this as the live-device verification role. Verify exact command permissions, freshness and source-revision correlation on the current installed build.
+2. **Crash diagnosis:** the reported phone has ten crash records, but their causes are not yet available to the engineering loop. Implement a privacy-minimised, owner-triggered GitHub diagnostic report upload containing bounded stack traces, exception class, app/build/source identity and relevant non-sensitive device/runtime context. Exclude conversations, prompts, memory contents, credentials, tokens, personal files and unrelated app data. Show a preview and require explicit owner confirmation before upload. Treat uploaded reports as untrusted diagnostic evidence, redact secrets, cap size/count and retain an auditable upload result. Uploading reports alone does not mean crashes are diagnosed.
+3. **Signed build pipeline:** the reported existing main CI can create a signed APK, and Friday's updater can check releases, verify APKs and offer installation. Verify this against current workflow files, signing configuration, release assets and phone updater behaviour. A green build alone is not device acceptance.
+4. **Release publication:** publication is reportedly disabled by default and the latest published release is older than current candidate work. Keep publication opt-in until the owner explicitly approves a release. Do **not** publish every green commit or every small change: this creates noisy releases, risks shipping unreviewed regressions and can make the latest-release URL point to an unsuitable build. Publish only a reviewed, versioned, signed candidate after required CI passes and release notes/compatibility checks are prepared. Keep the stable latest-release URL, but ensure it resolves to the most recent approved stable release, not arbitrary CI output. Verify the current release timestamp/assets before changing policy.
+5. **Bounded GitHub write access:** the reported GitHub credential has push access, but effective permissions must be proven with a least-privilege read/write probe. Candidate branch/PR creation may be enabled separately from merge, release and workflow permissions. Never infer merge authority from push access. All writes remain repository-fixed, path/size bounded, secret-scanned and auditable.
+6. **Merge approval:** Claude reports an existing Friday-side approval/request flow in the business foundation work. Prefer this explicit owner approval over auto-merge. Verify the flow against the actual PR head SHA, required CI checks, changed paths and review state. Approval must become invalid if the candidate head changes.
+7. **Waking and scheduling:** current operation is user-initiated ("continue"/"fix Friday") unless a supported, authorized automation trigger is verified. Do not claim GitHub events or schedules can wake a consumer ChatGPT/Claude conversation on a Free plan. Distinguish a durable queued task, a scheduled local worker, a webhook event and an actually running external supervisor. The worker may progress independently only when a real local execution resource and policy grant are available. Consumer assistant sessions are not assumed to be remotely invocable.
+8. **Supervisor cooperation:** extend section 54's shared consultation store to Claude with dedicated Claude operations claude.friday.objectives.supervisor.next and claude.friday.objectives.supervisor.respond, each independently gated by Claude's master switch and a dedicated supervisor-consultation grant. Provider identity must derive from authenticated actor identity, never a caller-supplied provider string. ChatGPT and Claude receive the same bounded sanitized consultation, but their grants, audit identities and response idempotency remain separate.
+
+### Engineering order and dependencies
+
+Execute in this order; do not open more stacked feature work that depends on a failing prerequisite.
+
+1. **Restore a green integration base:** finish PR #556's exact-head Live Control, Android/JVM and disposable instrumentation checks; inspect its complete diff and merge only after owner review. Verify main is green after integration.
+2. **Fix the brain lifecycle regression before further model work:** use the failing self-test evidence in docs/cooperation/tasks/claude-001.md and inspect the live mainline implementation of NanoAwareAarch64AsmBackend.generate, generateStream and embedPoints. For an admitted turn, retain the already-loaded model and cap the turn's token/context request; never unload it before proving a replacement full-load admission fits. Remove the matching unsafe deferral in embedPoints. Add a regression test that fails on the current implementation. Do not change the Android reserve or worker allowance. Verify against the actual production backend, not an unconstructed test-only class.
+3. **Complete supervisor parity:** finish section 54's ChatGPT path and add the Claude next/respond adapter with independent grants, manifest parity, actor binding, stale-SHA/expiry/idempotency tests and a real phone-connected round-trip.
+4. **Create work packets for objectives B–E:** do not wait for Friday's rate-limited free Builder model to decompose them. Engineering should derive small, independently testable packets from the authoritative objectives, preserve dependencies and acceptance tests, and write them to the existing objective ledger. The Builder executes only when an eligible local/cloud resource is actually available.
+5. **Close the crash evidence loop:** implement previewed, consent-based, redacted diagnostic report upload; ingest one real report; reproduce or classify each crash from stack evidence; add regression tests for confirmed causes.
+6. **Harden release and approval automation:** verify signed APK production and updater verification; implement the explicit owner approval gate and stable-release publication policy. Test that candidate PR creation cannot merge, sign, publish, edit workflows or weaken permissions. Add negative tests for every forbidden action.
+7. **Complete business and device acceptance:** Claude verifies each approved signed build on the physical phone, then executes the real business workflow and reports evidence. Complete Tab A7 remote-control acceptance separately; do not conflate phone self-inspection with controlling a second Android device.
+
+### Release and safety invariants
+
+- No publication on every green build. Publication is a separate owner-authorized release action.
+- No default auto-merge. Owner approval is tied to an immutable PR head SHA and successful required checks.
+- Candidate GitHub write permission is not merge, workflow, signing or release permission.
+- Changes to .github/workflows, signing, updater verification/trust, app permissions, authorization, secrets handling or policy enforcement always require explicit owner review and cannot be auto-merged.
+- Diagnostic uploads require preview and consent, are data-minimised and redact secrets; no conversation or memory content is uploaded.
+- The latest-release URL is a stable pointer, not a release identity. Always verify the tag, versionCode, signing identity, assets and source SHA behind it.
+- A queued task is not a running worker; a worker is not a supervisor response; a green CI run is not physical-device confirmation.
+- Preserve zero-budget operation: no paid AI API, hosted inference dependency or new vendor account is introduced. Existing ChatGPT/Claude consumer plans may be upgraded by the owner later, but Friday's core must remain functional without them.
+
+### Evidence required before closing this section
+
+- Exact-head green CI and reviewed merge for the integration base.
+- Brain regression test demonstrably fails before and passes after the fix; production entry point uses the corrected backend; embedding and streaming contracts remain intact.
+- Claude supervisor MCP tools discovered and exercised on a live authenticated phone with grants both enabled and disabled.
+- Objectives B–E represented as dependency-aware work packets in the existing ledger, with Builder execution status honestly reported.
+- One owner-approved diagnostic report uploaded, secrets/conversation exclusion tested, and at least one crash cause tied to stack evidence and a regression test (or explicitly classified as unreproducible).
+- Signed APK built from the merged source SHA, release publication explicitly approved, updater signature verification passed, and physical phone reports the installed versionCode/source revision.
+- Owner approval flow rejects changed PR heads, failed checks, protected-path changes and unauthorized merge attempts.
+- No claim of Tab A7 control until real tablet pairing, screenshot/hierarchy, gestures and action-batch pipeline are tested on that device.
+
+**Status:** this section is a recorded execution contract, not a declaration that these capabilities are complete. PR #556, #581 and #582 remain separate review/evidence tracks. Do not merge #582 merely to close the mailbox; complete its requested brain and Claude-supervisor work on the correct implementation branches, with #556 integrated first.

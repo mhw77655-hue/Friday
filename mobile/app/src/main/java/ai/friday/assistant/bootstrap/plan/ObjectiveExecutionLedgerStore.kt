@@ -325,6 +325,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
             tasks.optJSONObject(index)?.takeIf { task ->
                 task.optString("task_type") == "BOUNDED_DEVELOPMENT_STEP" &&
                     task.optString("status") == "QUEUED" &&
+                    !isAwaitingSupervisor(task, System.currentTimeMillis()) &&
                     task.optBoolean("reversible", false) &&
                     task.optString("risk") == "LOW" &&
                     !task.optBoolean("requires_owner_approval", true) &&
@@ -358,6 +359,202 @@ class ObjectiveExecutionLedgerStore(context: Context) {
         ledger.put("updated_at_epoch_ms", System.currentTimeMillis())
             .put("execution_state", "CANDIDATE_PUBLISHED_AWAITING_CI_SANDBOX_AND_SECOND_PASS_REVIEW")
         writeAtomically(ledgerFile, ledger.toString(2))
+    }
+
+
+    @Synchronized
+    fun nextSupervisorConsultation(nowEpochMs: Long = System.currentTimeMillis()): JSONObject? {
+        val tasks = snapshot()?.optJSONArray("tasks") ?: return null
+        val pending = (0 until tasks.length()).mapNotNull { index ->
+            tasks.optJSONObject(index)?.let { task ->
+                val consultation = task.optJSONObject("supervisor_consultation") ?: return@let null
+                if (task.optString("status") != "QUEUED" ||
+                    task.optString("task_type") != "BOUNDED_DEVELOPMENT_STEP" ||
+                    task.optString("risk") != "LOW" ||
+                    !task.optBoolean("reversible", false) ||
+                    task.optBoolean("requires_owner_approval", true) ||
+                    consultation.optString("state") != "REQUESTED" ||
+                    consultation.optLong("expires_at_epoch_ms") <= nowEpochMs
+                ) return@let null
+                task to consultation
+            }
+        }.minByOrNull { it.second.optLong("created_at_epoch_ms") } ?: return null
+        val (task, consultation) = pending
+        return JSONObject()
+            .put("available", true)
+            .put("task_id", task.optString("task_id"))
+            .put("objective_id", task.optString("objective_id"))
+            .put("repair_attempt", task.optInt("repair_attempt"))
+            .put("goal", task.optString("goal").take(1_000))
+            .put("acceptance_criteria", JSONArray(task.optJSONArray("acceptance_criteria")?.toString() ?: "[]"))
+            .put("request", JSONObject(consultation.toString()))
+            .put("candidate", JSONObject()
+                .put("commit_sha", consultation.optString("candidate_sha"))
+                .put("number", consultation.opt("candidate_pr_number") ?: JSONObject.NULL)
+                .put("url", consultation.optString("candidate_url").take(300))
+                .put("branch", consultation.optString("candidate_branch").take(120)))
+            .put("private_phone_data_included", false)
+            .put("conversation_history_included", false)
+    }
+
+    @Synchronized
+    fun recordSupervisorResponse(
+        taskId: String,
+        requestId: String,
+        candidateSha: String,
+        responseId: String,
+        provider: String,
+        response: JSONObject,
+        nowEpochMs: Long = System.currentTimeMillis()
+    ): Boolean {
+        require(taskId.matches(Regex("[A-Za-z0-9._:-]{8,160}"))) { "supervisor_task_id_invalid" }
+        require(requestId.matches(Regex("^sup-[0-9a-f]{32}$"))) { "supervisor_request_id_invalid" }
+        require(candidateSha.matches(Regex("^[0-9a-f]{40}$"))) { "supervisor_candidate_sha_invalid" }
+        require(responseId.matches(Regex("^[A-Za-z0-9._:-]{8,128}$"))) { "supervisor_response_id_invalid" }
+        require(provider in setOf("CHATGPT", "CLAUDE")) { "supervisor_provider_invalid" }
+        val requiredKeys = setOf(
+            "diagnosis", "recommended_fix", "hypotheses", "regression_tests",
+            "risk_notes", "evidence_requests", "confidence"
+        )
+        require(response.keys().asSequence().toSet() == requiredKeys) {
+            "supervisor_response_schema_invalid"
+        }
+        fun boundedText(key: String, maximum: Int): String {
+            val value = response.opt(key)
+            require(value is String && value.isNotBlank() && value.length <= maximum) {
+                "supervisor_response_field_invalid"
+            }
+            return value.trim()
+        }
+        fun boundedArray(key: String, minimumItems: Int, maximumItems: Int, maximumChars: Int): JSONArray {
+            val source = response.optJSONArray(key)
+                ?: throw IllegalArgumentException("supervisor_response_field_invalid")
+            require(source.length() in minimumItems..maximumItems) { "supervisor_response_field_invalid" }
+            val target = JSONArray()
+            for (index in 0 until source.length()) {
+                val value = source.opt(index)
+                require(value is String && value.isNotBlank() && value.length <= maximumChars) {
+                    "supervisor_response_field_invalid"
+                }
+                target.put(value.trim())
+            }
+            return target
+        }
+        val diagnosis = boundedText("diagnosis", 1_200)
+        val recommendedFix = boundedText("recommended_fix", 1_600)
+        val hypotheses = boundedArray("hypotheses", 0, 5, 500)
+        val regressionTests = boundedArray("regression_tests", 1, 8, 400)
+        val riskNotes = boundedText("risk_notes", 1_000)
+        val evidenceRequests = boundedArray("evidence_requests", 0, 5, 400)
+        val confidenceValue = response.opt("confidence")
+        require(confidenceValue is Number && confidenceValue.toDouble() % 1.0 == 0.0 &&
+            confidenceValue.toInt() in 0..100) { "supervisor_response_field_invalid" }
+        val canonicalResponse = JSONObject()
+            .put("diagnosis", diagnosis)
+            .put("recommended_fix", recommendedFix)
+            .put("hypotheses", hypotheses)
+            .put("regression_tests", regressionTests)
+            .put("risk_notes", riskNotes)
+            .put("evidence_requests", evidenceRequests)
+            .put("confidence", confidenceValue.toInt())
+        require(!SUPERVISOR_SECRET_PATTERN.containsMatchIn(canonicalResponse.toString())) {
+            "supervisor_response_sensitive_content_rejected"
+        }
+        val digest = sha256("$provider|$responseId|$candidateSha|$canonicalResponse")
+        val ledger = snapshot() ?: error("Execution ledger is not initialized.")
+        val tasks = ledger.optJSONArray("tasks") ?: error("Task ledger is missing.")
+        val task = (0 until tasks.length()).map { tasks.getJSONObject(it) }
+            .firstOrNull { it.optString("task_id") == taskId }
+            ?: error("Supervisor task no longer exists.")
+        require(task.optString("status") == "QUEUED" &&
+            task.optString("task_type") == "BOUNDED_DEVELOPMENT_STEP" &&
+            task.optString("risk") == "LOW" && task.optBoolean("reversible", false) &&
+            !task.optBoolean("requires_owner_approval", true)) {
+            "supervisor_task_not_eligible"
+        }
+        val consultation = task.optJSONObject("supervisor_consultation")
+            ?: throw IllegalStateException("Supervisor consultation is not attached to this task.")
+        require(consultation.optString("request_id") == requestId &&
+            consultation.optString("candidate_sha") == candidateSha) {
+            "supervisor_request_identity_mismatch"
+        }
+        require(consultation.optLong("expires_at_epoch_ms") > nowEpochMs &&
+            consultation.optString("state") in setOf("REQUESTED", "RESPONSE_RECEIVED")) {
+            "supervisor_request_expired_or_closed"
+        }
+        val responses = consultation.optJSONArray("responses") ?: JSONArray()
+        for (index in 0 until responses.length()) {
+            val existing = responses.getJSONObject(index)
+            if (existing.optString("provider") == provider) {
+                require(existing.optString("response_id") == responseId &&
+                    existing.optString("response_sha256") == digest) {
+                    "supervisor_provider_already_responded"
+                }
+                return true
+            }
+        }
+        require(responses.length() < 2) { "supervisor_response_limit_reached" }
+        responses.put(canonicalResponse
+            .put("provider", provider)
+            .put("response_id", responseId)
+            .put("candidate_sha", candidateSha)
+            .put("response_sha256", digest)
+            .put("received_at_epoch_ms", nowEpochMs))
+        consultation.put("responses", responses)
+            .put("state", "RESPONSE_RECEIVED")
+            .put("updated_at_epoch_ms", nowEpochMs)
+        task.put("supervisor_consultation", consultation)
+            .put("checkpoint", JSONObject()
+                .put("stage", "SUPERVISOR_GUIDANCE_RECEIVED")
+                .put("updated_at_epoch_ms", nowEpochMs))
+            .put("updated_at_epoch_ms", nowEpochMs)
+        ledger.put("updated_at_epoch_ms", nowEpochMs)
+            .put("execution_state", "SUPERVISOR_GUIDANCE_READY_FOR_BOUNDED_REPAIR")
+        writeAtomically(ledgerFile, ledger.toString(2))
+        return true
+    }
+
+    @Synchronized
+    fun expireStaleSupervisorConsultations(nowEpochMs: Long = System.currentTimeMillis()): Int {
+        val ledger = snapshot() ?: return 0
+        val tasks = ledger.optJSONArray("tasks") ?: return 0
+        var expired = 0
+        for (index in 0 until tasks.length()) {
+            val task = tasks.optJSONObject(index) ?: continue
+            val consultation = task.optJSONObject("supervisor_consultation") ?: continue
+            if (consultation.optString("state") == "REQUESTED" &&
+                consultation.optLong("expires_at_epoch_ms") in 1 until nowEpochMs
+            ) {
+                consultation.put("state", "EXPIRED")
+                    .put("expired_at_epoch_ms", nowEpochMs)
+                task.put("supervisor_consultation", consultation)
+                    .put("updated_at_epoch_ms", nowEpochMs)
+                expired++
+            }
+        }
+        if (expired > 0) {
+            ledger.put("updated_at_epoch_ms", nowEpochMs)
+                .put("execution_state", "SUPERVISOR_WAIT_EXPIRED_BUILDER_MAY_RESUME")
+            writeAtomically(ledgerFile, ledger.toString(2))
+        }
+        return expired
+    }
+
+    @Synchronized
+    fun nextAwaitingSupervisorTaskId(nowEpochMs: Long = System.currentTimeMillis()): String? {
+        val tasks = snapshot()?.optJSONArray("tasks") ?: return null
+        return (0 until tasks.length()).mapNotNull { index ->
+            tasks.optJSONObject(index)?.takeIf { isAwaitingSupervisor(it, nowEpochMs) }
+                ?.optString("task_id")?.takeIf { it.isNotBlank() }
+        }.firstOrNull()
+    }
+
+    private fun isAwaitingSupervisor(task: JSONObject, nowEpochMs: Long): Boolean {
+        val consultation = task.optJSONObject("supervisor_consultation") ?: return false
+        return task.optString("status") == "QUEUED" &&
+            task.optString("task_type") == "BOUNDED_DEVELOPMENT_STEP" &&
+            consultation.optString("state") == "REQUESTED" &&
+            consultation.optLong("expires_at_epoch_ms") > nowEpochMs
     }
 
     @Synchronized
@@ -536,6 +733,48 @@ class ObjectiveExecutionLedgerStore(context: Context) {
         if ((0 until tasks.length()).any { tasks.optJSONObject(it)?.optString("task_id") == repairId }) {
             return false
         }
+        val failedCandidate = failedTask.optJSONObject("candidate") ?: JSONObject()
+        val candidateSha = failedCandidate.optString("commit_sha")
+        val now = System.currentTimeMillis()
+        val trigger = evidence.optString("trigger").take(80)
+        val requestId = "sup-" + sha256(repairId + "|" + candidateSha + "|" + trigger).take(32)
+        val sandbox = evidence.optJSONObject("sandbox") ?: JSONObject()
+        val summary = sandbox.optJSONObject("summary") ?: JSONObject()
+        val ci = evidence.optJSONObject("ci") ?: JSONObject()
+        val review = evidence.optJSONObject("review") ?: JSONObject()
+        repair.put("supervisor_consultation", JSONObject()
+            .put("schema_version", 1)
+            .put("request_id", requestId)
+            .put("state", "REQUESTED")
+            .put("candidate_sha", candidateSha)
+            .put("candidate_pr_number", failedCandidate.opt("number") ?: JSONObject.NULL)
+            .put("candidate_url", failedCandidate.optString("url").take(300))
+            .put("candidate_branch", failedCandidate.optString("branch").take(120))
+            .put("trigger", trigger)
+            .put("ci_state", ci.optString("state").take(20))
+            .put("failure_classification", summary.optString("failure_classification").take(32))
+            .put("test_profile", summary.optString("test_profile").take(80))
+            .put("failure_summary", buildString {
+                append("Exact candidate isolated-test classification: ")
+                append(summary.optString("failure_classification", "UNKNOWN").take(32))
+                append("; evidence=")
+                append(summary.optString("failure_evidence_kind", "NONE").take(24))
+                append("; test_failures=")
+                append(summary.optInt("test_failure_count"))
+                append("; compiler_diagnostics=")
+                append(summary.optInt("compiler_diagnostic_count"))
+                append("; lint_errors=")
+                append(summary.optInt("lint_error_count"))
+                if (review.optString("stance").isNotBlank()) {
+                    append("; independent_review=")
+                    append(review.optString("stance").take(20))
+                }
+            }.take(600))
+            .put("review_stance", review.optString("stance").take(20))
+            .put("repair_context_sha256", sha256(repair.optString("repair_context")))
+            .put("created_at_epoch_ms", now)
+            .put("expires_at_epoch_ms", now + SUPERVISOR_CONSULTATION_TTL_MS)
+            .put("responses", JSONArray()))
         tasks.put(repair)
         return true
     }
@@ -829,6 +1068,10 @@ class ObjectiveExecutionLedgerStore(context: Context) {
         internal const val MAX_AUTOMATIC_BUILDER_ATTEMPTS = 3
         internal const val MAX_AUTOMATIC_DECOMPOSITION_ATTEMPTS = 6
         internal const val MAX_REMOTE_AGENT_POLL_ATTEMPTS = 40
+        internal const val SUPERVISOR_CONSULTATION_TTL_MS = 6 * 60 * 60 * 1000L
+        private val SUPERVISOR_SECRET_PATTERN = Regex(
+            "(?i)(github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|sk-(?:proj-)?[A-Za-z0-9_-]{20,}|bearer\\s+[A-Za-z0-9._-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)"
+        )
         private const val EXECUTION_LEASE_STALE_MS = 6 * 60 * 60 * 1000L
     }
 }

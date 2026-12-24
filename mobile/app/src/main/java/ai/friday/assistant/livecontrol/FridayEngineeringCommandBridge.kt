@@ -347,6 +347,7 @@ internal object FridayEngineeringCommandBridge {
         "diagnostics.process_exits",
         "events.observe",
         "objectives.status",
+        "objectives.supervisor.next",
         "builder.status",
         "system.graph",
         "claude.obsidian.status",
@@ -459,6 +460,8 @@ internal object FridayEngineeringCommandBridge {
             }
             "system.graph" -> systemGraph(args)
             "objectives.status" -> objectivesStatus(context, args)
+            "objectives.supervisor.next" -> objectivesSupervisorNext(context, args)
+            "objectives.supervisor.respond" -> objectivesSupervisorRespond(context, args, actor)
             "builder.status" -> builderStatus(context, args)
             "builder.kick" -> builderKick(context, args)
             "claude.obsidian.status",
@@ -551,6 +554,43 @@ internal object FridayEngineeringCommandBridge {
     private fun objectivesStatus(context: Context, args: JSONObject): JSONObject {
         requireOnlyKeys(args, emptySet())
         return summarizeObjectiveLedger(ObjectiveExecutionLedgerStore(context).snapshot())
+    }
+
+    private fun objectivesSupervisorNext(context: Context, args: JSONObject): JSONObject {
+        requireOnlyKeys(args, emptySet())
+        return ObjectiveExecutionLedgerStore(context).nextSupervisorConsultation()
+            ?: JSONObject().put("available", false)
+    }
+
+    private fun objectivesSupervisorRespond(context: Context, args: JSONObject, actor: String): JSONObject {
+        val keys = setOf(
+            "task_id", "request_id", "candidate_sha", "response_id", "diagnosis",
+            "recommended_fix", "hypotheses", "regression_tests", "risk_notes",
+            "evidence_requests", "confidence"
+        )
+        requireOnlyKeys(args, keys)
+        require(args.keys().asSequence().toSet() == keys) { "supervisor_response_arguments_invalid" }
+        val response = JSONObject()
+            .put("diagnosis", args.opt("diagnosis"))
+            .put("recommended_fix", args.opt("recommended_fix"))
+            .put("hypotheses", args.opt("hypotheses"))
+            .put("regression_tests", args.opt("regression_tests"))
+            .put("risk_notes", args.opt("risk_notes"))
+            .put("evidence_requests", args.opt("evidence_requests"))
+            .put("confidence", args.opt("confidence"))
+        val accepted = ObjectiveExecutionLedgerStore(context).recordSupervisorResponse(
+            taskId = args.optString("task_id"),
+            requestId = args.optString("request_id"),
+            candidateSha = args.optString("candidate_sha"),
+            responseId = args.optString("response_id"),
+            provider = actor,
+            response = response
+        )
+        if (accepted) ObjectiveExecutionWorker.wakeAfterResourceChange(context)
+        return JSONObject()
+            .put("accepted", accepted)
+            .put("provider", actor)
+            .put("task_id", args.optString("task_id"))
     }
 
     private fun builderStatus(context: Context, args: JSONObject): JSONObject {
@@ -1972,6 +2012,7 @@ internal object FridayEngineeringCommandBridge {
     internal const val CLAUDE_COMPANION_MANIFEST_V4_HASH = "938f2651a48bd70032783108f31581aac83b62e732a87a138766d47143906c57"
     internal const val CLAUDE_COMPANION_MANIFEST_V4_LEGACY_HASH = "663441ad0c7635523dadcc41ec64404e8ee0c9fc3e73c3ea21f19e5c3ecef1c0"
     internal const val CLAUDE_COMPANION_MANIFEST_V5_HASH = "4c7bd8de653abb1f0cd41cb6c0cb8b154b69caed4330db926fc79da43c06cce0"
+    private const val SUPERVISOR_MANIFEST_HASH = "bafa836095ee680e718521fef3341f42a58824e3e079ab45bc456035aa96814a"
     private const val MAX_COMMANDS_PER_CYCLE = 8
     private const val MAX_REQUEST_BYTES = 48 * 1024L
     private const val MAX_RESPONSE_BYTES = 64 * 1024
@@ -2005,6 +2046,9 @@ internal object FridayEngineeringCommandBridge {
         operation: String,
         args: JSONObject
     ): Boolean {
+        if (value == SUPERVISOR_MANIFEST_HASH) {
+            return operation in setOf("objectives.supervisor.next", "objectives.supervisor.respond")
+        }
         if (value == CLAUDE_COMPANION_MANIFEST_V5_HASH) {
             return operation in CLAUDE_MCP_MANIFEST_V5_OPERATIONS
         }
