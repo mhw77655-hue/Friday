@@ -1,7 +1,7 @@
 # FRIDAY — The Unified Vision and Delivery Plan
 
-**Plan revision:** 2026-12-23  
-**Last reconciled:** 2026-12-23 — owner clarified Friday's human-world/machine-world definition and the current ChatGPT engineering / Claude business responsibility split; this is a vision reconciliation, not a fresh release-status audit  
+**Plan revision:** 2026-12-25  
+**Last reconciled:** 2026-12-25 — integrated business and tablet candidate status, confirmed CI defects, and owner-directed supervisor consultation architecture recorded; this is a source/plan reconciliation, not a physical-device release acceptance.  
 **Status:** sole active delivery plan  
 **Product:** Friday — one continuing digital individual  
 **Android identity:** `ai.friday.assistant`  
@@ -5497,3 +5497,43 @@ This is a separate machine-world capability lane and must proceed alongside the 
 ### Completion gate
 
 The tablet objective is complete only when the owner pairs the actual Tab A7, the encrypted identity and certificate pin survive app restart, valid reconnect succeeds, a changed certificate fails during the TLS handshake, the separate Claude grant gates every operation, screenshot/hierarchy and typed gestures work with verified postconditions, and a real owner-approved workflow completes. The full test suite, APK assembly and service tests must pass on the same exact head before integration. No current candidate is a verified installable release.
+
+
+---
+
+## 54. Friday summons an external supervisor for bounded self-repair — 2026-12-25
+
+The owner requires Friday to own the background engineering workflow while the conversational interface remains separate. Friday should not merely report a red build and wait for a human to manually diagnose it. She should preserve the failure evidence, request expert guidance from ChatGPT and/or Claude, then continue through the existing Builder/REA/candidate pipeline.
+
+### Architecture rule
+
+- Reuse the existing `ObjectiveExecutionLedgerStore`, `ObjectiveExecutionWorker`, `CandidateRepairPlanner` and `ObjectiveBuilderCandidateExecutor`. Do not create a second task queue, memory database, GitHub-comment mailbox or parallel self-repair engine.
+- The repair task remains the source of truth. A `supervisor_consultation` record is nested inside the exact low-risk repair task and is tied to the failed candidate SHA.
+- The supervisor is an adviser, not an executor. The response contains diagnosis, hypotheses, recommended correction, regression tests, risk notes, evidence requests and confidence; it cannot submit arbitrary patches, grant permissions, merge, publish or bypass the isolated candidate checks.
+- Supervisor advice is untrusted evidence. Friday's Builder must independently inspect the exact source/diff, verify claims, implement the smallest permitted correction, add tests, run CI/sandbox and retain independent review. A supervisor response is never proof that a fix works.
+
+### Implemented candidate contract
+
+- A confirmed actionable candidate failure creates a deterministic request ID tied to the repair task, candidate commit SHA and failure trigger.
+- The request is attached to the existing repair task with a six-hour expiry. It includes the public candidate PR/branch/SHA, sanitized failure classification, test profile, CI state and a digest of the bounded repair context.
+- Raw CI log excerpts, private phone data and conversation history are not copied into the supervisor request. The supervisor can use the existing authorized GitHub read operations to inspect the exact candidate and logs.
+- `objectives.supervisor.next` is read-only. `objectives.supervisor.respond` requires the existing standing engineering-control authorization.
+- The supervisor manifest is separate and narrowly scoped to these two operations. Provider identity is taken from the authenticated Live Control actor, not a caller-supplied field.
+- Responses are size-limited, schema-validated, pinned to the exact candidate SHA, idempotent per provider/request, bounded to ChatGPT and Claude, and rejected when expired, stale, credential-like or attached to a task that is no longer an eligible low-risk repair.
+- A pending consultation temporarily holds only that repair child. Other eligible objectives may continue. A valid response wakes the existing ObjectiveExecutionWorker; expiry releases the bounded repair to the existing Builder policy.
+- The candidate executor attaches received advice to the existing repair context and explicitly treats it as an untrusted hypothesis.
+
+### Important capability limitation
+
+This is a durable MCP consultation request, not a magical ability for an Android process to start a new turn inside an already-open ChatGPT or Claude consumer conversation. The connected supervisor must poll the MCP request while the phone is online and submit its response. No paid API, vendor SDK, API key or cloud inference dependency is introduced by this contract. Automatic push/invocation of a consumer model is not claimed; that would require a separately authorized, available provider transport or agent automation.
+
+### Acceptance gate
+
+- Exact-head Android unit/instrumentation tests and Live Control service tests pass.
+- A real failed candidate creates one durable consultation in the existing ledger.
+- A connected ChatGPT supervisor can read it, inspect the exact candidate via existing GitHub read tools, and submit a structured response.
+- A connected Claude supervisor can be added through its independent grant and the same ledger contract; this adapter is not yet enabled in this candidate.
+- A valid response wakes Friday's worker and appears in the repair synthesis context as untrusted guidance.
+- Stale SHA, expired request, duplicate/conflicting response, credential-like content and non-low-risk task are rejected.
+- Friday independently builds/tests/verifies the repair. No physical phone acceptance or installable release is claimed until the actual device is connected and tested.
+
