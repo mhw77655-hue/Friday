@@ -53,7 +53,7 @@ internal class RemoteTabletBatchExecutor(
         port: Port
     ): BatchReceipt {
         RemoteTabletActionPolicy.validate(steps)
-        require(maxBatchDurationMs in 1..MAX_BATCH_DURATION_MS) { "remote_batch_deadline_invalid" }
+        require(maxBatchDurationMs in 1..MAX_BATCH_DEADLINE_MS) { "remote_batch_deadline_invalid" }
         val started = clock.elapsedRealtime()
         val deadline = started + maxBatchDurationMs
         val receipts = mutableListOf<StepReceipt>()
