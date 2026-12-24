@@ -97,6 +97,33 @@ class FridayEngineeringCommandAuthorizationTest {
     }
 
     @Test
+    fun manifestV7AllowsOnlyTheNewClientProjectOperationFamily() {
+        val v7 = FridayEngineeringCommandBridge.CLAUDE_COMPANION_MANIFEST_V7_HASH
+        val v6 = FridayEngineeringCommandBridge.CLAUDE_COMPANION_MANIFEST_V6_HASH
+        val args = org.json.JSONObject()
+        assertTrue(
+            FridayEngineeringCommandBridge.isManifestHashAllowedForCommand(
+                v7, "claude.business.projects.list", args
+            )
+        )
+        assertTrue(
+            FridayEngineeringCommandBridge.isManifestHashAllowedForCommand(
+                v7, "claude.business.projects.assets.read", args
+            )
+        )
+        assertFalse(
+            FridayEngineeringCommandBridge.isManifestHashAllowedForCommand(
+                v6, "claude.business.projects.list", args
+            )
+        )
+        assertFalse(
+            FridayEngineeringCommandBridge.isManifestHashAllowedForCommand(
+                v7, "claude.business.projects.unknown", args
+            )
+        )
+    }
+
+    @Test
     fun acceptsLegacyAndCurrentManifestDuringSafeRollout() {
         assertTrue(
             FridayEngineeringCommandBridge.isCurrentManifestHash(
