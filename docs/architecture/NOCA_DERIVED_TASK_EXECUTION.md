@@ -93,3 +93,10 @@ The separate remote-tablet workstream remains blocked on TLS certificate validat
 ## Design invariant
 
 The task orchestrator may decide task state; models may propose plans and report observations, but they cannot mark a task complete, self-certify evidence, or authorize actions. Completion is a verdict derived from trusted evidence and explicit acceptance requirements.
+
+
+## 2026-12-24 Android packaging regression
+
+The PR #567 CI run 51534587041 reached `:mobile:app:mergeDebugJavaResource` and failed because four dependencies contributed the same multi-release metadata path `META-INF/versions/9/OSGI-INF/MANIFEST.MF`: jspecify 1.0.0 and Bouncy Castle bcpkix/bcutil/bcprov 1.82. This is duplicate OSGi manifest metadata, not a runtime resource used by Friday.
+
+The candidate now excludes only `META-INF/versions/**/OSGI-INF/MANIFEST.MF` in Android resource packaging. No dependency is removed and no application runtime behavior is changed by this exclusion. The next CI run must confirm APK assembly and instrumentation; this fix is not considered verified until that run completes.
