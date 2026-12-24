@@ -156,8 +156,6 @@ export const CLAUDE_FRIDAY_OPERATION_MAP = Object.freeze({
   "claude.friday.memory.add_fact": "memory.add_fact",
   "claude.friday.ui.snapshot": "ui.snapshot",
   "claude.friday.ui.act": "ui.act",
-  "claude.friday.remote_tablet.status": "remote_tablet.status",
-  "claude.friday.remote_tablet.batch": "remote_tablet.batch",
   "claude.friday.device.packages.scan": "device.packages.scan",
   "claude.friday.device.packages.page": "device.packages.page",
   "claude.friday.system.graph": "system.graph",
@@ -194,9 +192,8 @@ export const CLAUDE_MCP_READ_ONLY_OPERATIONS = new Set([
   "claude.friday.diagnostics.status", "claude.friday.diagnostics.failures",
   "claude.friday.diagnostics.process_exits",
   "claude.friday.events.observe", "claude.friday.memory.query", "claude.friday.memory.history",
-  "claude.friday.ui.snapshot", "claude.friday.remote_tablet.status",
-  "claude.friday.device.packages.scan", "claude.friday.device.packages.page",
-  "claude.friday.system.graph",
+  "claude.friday.ui.snapshot", "claude.friday.device.packages.scan",
+  "claude.friday.device.packages.page", "claude.friday.system.graph",
   "claude.friday.objectives.status", "claude.friday.builder.status",
   "claude.github.status", "claude.github.tree", "claude.github.read_file",
   "claude.github.read_commit", "claude.github.inventory",
@@ -402,7 +399,7 @@ const claudeMcpManifestPayload = JSON.stringify({
   parent_manifest_hash: CLAUDE_COMPANION_MANIFEST_HASH,
   operations: [...CLAUDE_MCP_OPERATIONS].sort(),
   read_only: [...CLAUDE_MCP_READ_ONLY_OPERATIONS].sort(),
-  argument_contract_version: "claude_mcp_arguments_v4"
+  argument_contract_version: "claude_mcp_arguments_v3"
 });
 export const CLAUDE_MCP_MANIFEST_HASH = createHash("sha256")
   .update(claudeMcpManifestPayload)
@@ -1085,12 +1082,6 @@ export function buildEngineeringCommand(
     ? argumentsValue : {};
   const argumentKeys = Object.keys(args).sort();
   const validationOperation = CLAUDE_FRIDAY_OPERATION_MAP[operation] || operation;
-  if (operation === "claude.friday.remote_tablet.status") {
-    if (argumentKeys.length !== 0) throw new Error("engineering_command_arguments_invalid");
-  }
-  if (operation === "claude.friday.remote_tablet.batch") {
-    validateRemoteTabletBatch(args, argumentKeys);
-  }
   if (CLAUDE_COMPANION_OPERATIONS.has(operation)) {
     validateClaudeCompanionArguments(operation, args, argumentKeys);
   } else if (CLAUDE_GITHUB_OPERATIONS.has(operation)) {
@@ -1101,10 +1092,14 @@ export function buildEngineeringCommand(
       new Set([
         "enable_accessibility", "second_screen_start", "second_screen_status",
         "second_screen_screenshot", "second_screen_tap", "second_screen_swipe",
-        "second_screen_type", "second_screen_key", "second_screen_stop", "launch_app"
+        "second_screen_type", "second_screen_key", "second_screen_stop", "launch_app",
+        "remote_tablet_status", "remote_tablet_batch"
       ]).has(args.action)) {
     const action = args.action;
-    if (action === "launch_app") {
+    const remoteTabletAction = action === "remote_tablet_status" || action === "remote_tablet_batch";
+    if (remoteTabletAction) {
+      if (Object.hasOwn(args, "expected_package")) throw new Error("engineering_command_arguments_invalid");
+    } else if (action === "launch_app") {
       if (typeof args.expected_package !== "string" ||
           !/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/.test(args.expected_package)) {
         throw new Error("engineering_command_arguments_invalid");
@@ -1113,6 +1108,8 @@ export function buildEngineeringCommand(
       throw new Error("engineering_command_arguments_invalid");
     }
     const expectedKeys = {
+      remote_tablet_status: ["action"],
+      remote_tablet_batch: ["action", "steps"],
       enable_accessibility: ["action", "allow_existing_services", "expected_package"],
       second_screen_start: ["action", "expected_package"],
       second_screen_status: ["action", "expected_package"],
@@ -1127,6 +1124,9 @@ export function buildEngineeringCommand(
     if (argumentKeys.length !== expectedKeys.length ||
         argumentKeys.some((key, index) => key !== expectedKeys[index])) {
       throw new Error("engineering_command_arguments_invalid");
+    }
+    if (action === "remote_tablet_batch") {
+      validateRemoteTabletBatch({ steps: args.steps }, ["steps"]);
     }
     if (action === "enable_accessibility" && typeof args.allow_existing_services !== "boolean") {
       throw new Error("engineering_command_arguments_invalid");
