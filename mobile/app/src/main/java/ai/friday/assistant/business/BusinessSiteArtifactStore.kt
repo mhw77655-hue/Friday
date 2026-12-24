@@ -111,6 +111,36 @@ class BusinessSiteArtifactStore(context: Context) {
 
     fun hasPreview(siteId: Long): Boolean = openFile(siteId, "index.html") != null
 
+    /**
+     * Hash and serve through the same open file descriptor. This closes the
+     * verify-then-reopen race where an atomic replacement could otherwise swap
+     * unverified bytes between the digest check and WebView opening the path.
+     */
+    fun openVerifiedStream(siteId: Long, relativePath: String): InputStream? = lock.withLock {
+        val artifact = database.getSiteArtifact(siteId, relativePath) ?: return@withLock null
+        val file = verifiedFile(siteId, artifact) ?: return@withLock null
+        val input = runCatching { FileInputStream(file) }.getOrNull() ?: return@withLock null
+        try {
+            val digest = MessageDigest.getInstance("SHA-256")
+            val buffer = ByteArray(32 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+            val actual = digest.digest().joinToString("") { "%02x".format(it) }
+            if (!actual.equals(artifact.sha256, ignoreCase = true)) {
+                input.close()
+                return@withLock null
+            }
+            input.channel.position(0L)
+            input
+        } catch (failure: Throwable) {
+            runCatching { input.close() }
+            null
+        }
+    }
+
     fun deleteFile(siteId: Long, relativePath: String): Boolean = lock.withLock {
         database.getSiteArtifact(siteId, relativePath) ?: return false
         val file = resolveFile(siteId, relativePath)
