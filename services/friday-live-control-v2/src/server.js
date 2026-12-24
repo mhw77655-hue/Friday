@@ -11,7 +11,8 @@ import {
   ENGINEERING_MANIFEST_HASH, LEGACY_ENGINEERING_MANIFEST_HASH, CLAUDE_COMPANION_MANIFEST_HASH,
   CLAUDE_MCP_MANIFEST_HASH, CLAUDE_MCP_OPERATIONS, CLAUDE_MCP_READ_ONLY_OPERATIONS,
   CLAUDE_MCP_ARGUMENT_CONTRACTS, ENGINEERING_OPERATIONS, ENGINEERING_READ_ONLY_OPERATIONS,
-  ENGINEERING_ARGUMENT_CONTRACTS_V4, buildEngineeringCommand, validateEngineeringCommandResult
+  ENGINEERING_ARGUMENT_CONTRACTS_V4, SUPERVISOR_OPERATIONS, SUPERVISOR_READ_ONLY_OPERATIONS,
+  buildEngineeringCommand, validateEngineeringCommandResult
 } from "./engineering-command.js";
 import { validateCapabilityManifestEnvelope } from "./capability-manifest.js";
 import { collectDeviceIntelligence, legacyDevicePackageRequest } from "./device-intelligence-workflow.js";
@@ -442,7 +443,8 @@ function engineeringAuthorization(operation, actor = "CHATGPT") {
       ? "CLAUDE_COMPANION_READ_GRANT"
       : "CLAUDE_COMPANION_MUTATION_GRANT";
   }
-  if (READ_ONLY_ENGINEERING_OPERATIONS.has(operation)) return "LIVE_CONTROL_SESSION";
+  if (SUPERVISOR_READ_ONLY_OPERATIONS.has(operation) ||
+      READ_ONLY_ENGINEERING_OPERATIONS.has(operation)) return "LIVE_CONTROL_SESSION";
   if (operation === "ui.snapshot" || operation === "ui.act" || operation === "ui.enable_accessibility" || operation.startsWith("ui.second_screen.")) return "ENGINEERING_CONTROL_AND_FRIDAY_PACKAGE_SCOPE";
   if (operation === "builder.kick") return "ENGINEERING_CONTROL_AND_BUILDER_READINESS";
   return "ENGINEERING_CONTROL";
@@ -457,7 +459,9 @@ function activeConnectedDeviceId() {
 
 export function createMcpServer({ actor = "CHATGPT" } = {}) {
   const isClaude = actor === "CLAUDE";
-  const operationSet = isClaude ? CLAUDE_MCP_OPERATIONS : ENGINEERING_OPERATIONS;
+  const operationSet = isClaude
+    ? CLAUDE_MCP_OPERATIONS
+    : new Set([...ENGINEERING_OPERATIONS, ...SUPERVISOR_OPERATIONS]);
   const mcp = new McpServer({
     name: isClaude ? "friday-claude-companion" : "friday-live-control-v2",
     version: isClaude ? "6.0.0" : "2.0.0"
