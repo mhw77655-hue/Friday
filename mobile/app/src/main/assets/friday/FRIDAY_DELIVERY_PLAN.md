@@ -5443,3 +5443,32 @@ CI run 51558230326 assembled the APK but failed one instrumentation test: `Setti
 ### Release boundary
 
 All three workstreams remain unmerged candidates. No new installable release, physical-device acceptance, or release readiness is claimed by this update. Preserve the existing known-good installation and do not merge PR #523 while its memory accounting undercounts.
+
+
+## 2026-12-24 follow-up verification and repairs
+
+### Claude efficiency (PR #557)
+
+The failed service test was an outdated exact MCP tool inventory. The real server correctly listed the new `friday_efficiency_batch` tool; the expected list omitted it. Updated the integration assertion in commit `93e93f64`. Service test run 51568154716 passed. Full repository CI run 51568154674 was still in progress at the last check. Token savings remain unmeasured; this work reduces calls and payloads but does not yet report provider token counts.
+
+### Remote ADB / Claude (PR #563)
+
+The prior full run exposed:
+- Nullable `Socket.port` access in the ADB TLS trust manager. Fixed to fail closed when socket/port context is missing (`09417964`).
+- Missing stable tablet `DEVICE_ID` constant in the connection manager. Added (`9260fe34`).
+- An invalid import of Compose's internal `weight` implementation. Removed; the RowScope extension remains available in the Row content (`48b54138`).
+- Fake transport tests lacked the approved AI Studio host, actionable hierarchy nodes and an `openUrl` implementation. Test fixtures were corrected.
+
+The latest full candidate CI run 51568561918 and service test run 51568561374 were in progress at the last check. Do not treat prior successful service-only tests as full Android verification.
+
+### NOCA task runtime packaging / CI (PR #567)
+
+The duplicate OSGi metadata issue no longer appeared in the later build: `:mobile:app:checkDebugDuplicateClasses` passed. The same run exposed two separate blockers:
+- Android Gradle Plugin lint model configuration-cache serialization failure. The lint invocation now uses `--no-configuration-cache`.
+- Android instrumentation dependency resolution conflict between legacy MockWebServer/OkHttp TLS Kotlin 1.8.21 jdk7 transitives and AndroidX Test's strict 1.8.0 constraint. Targeted exclusions were added only to those test dependencies.
+
+Follow-up runs 51568351338 and 51568392116 were queued at the last check. No success is claimed until APK assembly, lint, Android-test manifest processing and instrumentation complete.
+
+### PR #568 test failure correction
+
+The captured failing test line is the first `performTouchInput { click() }` on the Keep Friday alive switch, while trying to turn it ON. The earlier interpretation that it was waiting for the switch to turn OFF was incorrect. The failure occurs at the first touch dispatch; the underlying cause remains unproven. Do not label it a tablet-perception regression or call it flaky without further evidence.
