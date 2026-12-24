@@ -7,7 +7,9 @@ import androidx.test.core.app.ApplicationProvider
 import java.io.File
 import java.util.zip.ZipFile
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -58,6 +60,14 @@ class BusinessSiteArtifactStoreInstrumentedTest {
             assertTrue(store.hasPreview(siteId))
             assertEquals(html, store.readTextFile(siteId, "index.html"))
             assertEquals(2, store.listFiles(siteId).size)
+
+            // A same-length disk edit must not be served by the preview WebView.
+            val htmlFile = File(context.getFilesDir(), "business-sites/$siteId/index.html")
+            htmlFile.writeText("x".repeat(html.toByteArray(Charsets.UTF_8).size), Charsets.UTF_8)
+            assertNull(store.openFile(siteId, "index.html"))
+            assertFalse(store.hasPreview(siteId))
+            store.writeTextFile(siteId, "index.html", "text/html", html)
+            assertTrue(store.hasPreview(siteId))
 
             val export = store.exportZip(siteId)
             assertTrue(export.file.isFile)
