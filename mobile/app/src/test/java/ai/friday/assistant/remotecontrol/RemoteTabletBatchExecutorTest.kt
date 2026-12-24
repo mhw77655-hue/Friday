@@ -110,4 +110,24 @@ class RemoteTabletBatchExecutorTest {
         assertEquals("remote_batch_deadline_exceeded", receipt.failureCode)
         assertEquals(1, port.calls)
     }
+
+    @Test fun refusesSuccessWithoutEvidenceReference() = runBlocking {
+        val clock = FakeClock()
+        val port = object : RemoteTabletBatchExecutor.Port {
+            override suspend fun execute(step: RemoteTabletActionPolicy.Step) =
+                RemoteTabletBatchExecutor.Execution(true, "command accepted")
+            override suspend fun verify(
+                step: RemoteTabletActionPolicy.Step,
+                execution: RemoteTabletBatchExecutor.Execution
+            ) = RemoteTabletBatchExecutor.Verification(true, "claimed verified", null)
+            override suspend fun observeAfterMutation() {}
+        }
+        val receipt = RemoteTabletBatchExecutor(clock).execute(
+            listOf(RemoteTabletActionPolicy.Step(RemoteTabletActionPolicy.Kind.SNAPSHOT)), port
+        )
+        assertFalse(receipt.complete)
+        assertFalse(receipt.receipts.single().verified)
+        assertEquals("remote_postcondition_failed", receipt.failureCode)
+    }
+
 }
