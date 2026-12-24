@@ -1472,8 +1472,13 @@ fun SettingsScreen(
                     !shizukuGranted -> {
                         shizukuRequestRunning = true
                         scope.launch(Dispatchers.IO) {
-                            try { ai.friday.assistant.ShizukuBridge.requestPermission() }
-                            finally { shizukuRequestRunning = false }
+                            try {
+                                ai.friday.assistant.ShizukuBridge.requestPermission()
+                            } finally {
+                                withContext(Dispatchers.Main.immediate) {
+                                    shizukuRequestRunning = false
+                                }
+                            }
                         }
                     }
                     else -> {
