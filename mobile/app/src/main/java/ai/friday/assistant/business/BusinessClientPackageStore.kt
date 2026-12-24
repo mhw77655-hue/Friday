@@ -168,7 +168,7 @@ internal object BusinessClientPackageStore {
                 .put("lead_id", project.getLong("lead_id"))
                 .put("title", project.getString("title"))
                 .put("asset_count", assets.length())
-                .put("latest_asset_bytes", totalBytes)
+                .put("current_asset_bytes", totalBytes)
                 .put("updated_at_epoch_ms", project.optLong("updated_at_epoch_ms"))
                 .put("preview_available", false)
                 .put("published", false))
