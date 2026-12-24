@@ -71,3 +71,40 @@ Not yet examined exhaustively in this pass. Must enumerate open and closed PRs, 
 ## Audit status
 
 **INCOMPLETE — no upgraded canonical roadmap is proposed as authoritative yet.** This branch records the audit method and known coverage gaps so later work cannot mistake partial inspection for completion.
+
+
+## 2026-12-25 audit continuation — verified live inventory
+
+- Main revision: `e82e437c7867b479433be587840aa7b950c5c8cd`.
+- Recursive tree: 1,845 entries / 1,505 blobs; not truncated.
+- Repository size: 237,936 KB; default branch `main`; latest push observed 2026-12-24T23:37:41Z.
+- Canonical plan: 5,387 lines, full file returned; blob `bc5802d832f03ff5bbf931157f762aa95fe69780`.
+- Packaged Android plan: exact same blob SHA and size on main.
+- Branches: 588 enumerated across six pages; classification not complete.
+- Open PRs/issues and all-state PRs/issues: initial pages retrieved; complete pagination and comment/review inventory not complete.
+- Latest published release: Friday 1.0.1178, published 2026-12-07T01:17:57Z; APK 54,902,194 bytes.
+- Latest Actions snapshot: audit PR build run 51689544582 in progress; supervisor service run 51687609041 succeeded; Android run 51687609063 in progress.
+- Existing audit PR #583 was discovered and is being continued. No duplicate branch or PR was created.
+
+### Complete document payloads fetched and structurally reviewed
+
+See `docs/audit/2026-12-25-PLAN_RECONCILIATION_FINDINGS.md` for the complete path list, line counts, authority/disposition and remaining gaps. The fetched/reviewed set includes the canonical plan, VISION, OWNER_WORDS, brain outcome brief, Claude full-inspection objective, end-of-year reports, Claude/ChatGPT integration contracts, governance, host adaptation, human-individual research, language/formal methods, Laya research, local/cloud architecture, REA, self-governance, vision contract, Objective 1 plans/reports, physical-device acceptance, MCP plans, resident memory plan, and historical JARVIS specifications/research/audits.
+
+Important classification correction: `vault/` explicitly labels the JARVIS material as historical, read-only-by-default and non-authoritative. It may be mined for mechanisms only; it cannot override Friday's current identity, architecture, endpoints, permissions or roadmap.
+
+### Current status
+
+- [x] Enumerated complete recursive main tree (1,505 files).
+- [x] Enumerated all 588 branch names (six API pages).
+- [x] Retrieved full canonical plan and verified packaged-plan blob equality.
+- [x] Retrieved and structurally reviewed the document set listed in the findings report.
+- [ ] Complete semantic requirement extraction from all remaining documents and owner-history sources.
+- [ ] Classify all 588 branches and map active/merged/stale branches to PRs and commits.
+- [ ] Paginate all-state PRs/issues and inventory comments, reviews and inline comments.
+- [ ] Inventory every workflow, recent run/job log, artifact and release asset.
+- [ ] Trace production source reachability and test sensitivity for each objective.
+- [ ] Reconcile current phone/tablet evidence and exact installed artifact/source lineage.
+- [ ] Produce lossless owner-requirement traceability and contradiction/supersession matrix.
+- [ ] Complete Phase 4 ranked leverage analysis before replacing canonical plans.
+
+**Current audit status: PARTIAL.** Do not mark the programme reconciled, do not replace the canonical roadmap, and do not merge this PR until all required coverage is complete.
