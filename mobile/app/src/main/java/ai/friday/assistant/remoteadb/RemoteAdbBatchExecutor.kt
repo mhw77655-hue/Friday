@@ -136,7 +136,7 @@ internal class RemoteAdbBatchExecutor(
         var screenshotIncluded = false
         for ((index, step) in steps.withIndex()) {
             try {
-                val receipt = withTimeout(STEP_TIMEOUT_MS) {
+                var receipt = withTimeout(STEP_TIMEOUT_MS) {
                     when (step) {
                         RemoteAdbStep.Snapshot -> {
                             val observed = transport.snapshot().also(::validateSnapshot)
