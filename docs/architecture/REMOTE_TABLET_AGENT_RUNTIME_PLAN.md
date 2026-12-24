@@ -196,3 +196,11 @@ Optimization order: actionable filtering -> compact serialization -> query/pagin
 - Added executor-level tests (`7365dbb`) for approved launch and default denial.
 - The existing `OPEN_APP` happy-path test now explicitly supplies the owner allowlist.
 - CI must validate the latest combined commits; no runtime UI for managing the owner allowlist exists yet, and no tablet launch has been executed.
+
+
+## 2026-12-24 follow-on hardening: complete deadline and resize invalidation coverage
+
+- Added a third deadline regression for a verifier that stalls after execution; commit `118736a` requires the batch to fail as deadline-exceeded, unverified and outcome-unknown. This complements existing blocked-action and blocked-observation tests.
+- Review found the delta cache did not itself invalidate when display dimensions changed. Its documented caller contract required invalidation on rotation/resize, but the cache could report `unchanged=true` if a caller forgot.
+- Added the resize regression first in `3973ea5`, corrected its parser reference in `ba7e90c`, and implemented automatic display-size invalidation in `d173f9f`. First observations and dimension changes now force a full actionable delta; explicit invalidate also clears the remembered display size.
+- Latest source/test candidate is `d173f9f`. Its fresh CI run is not yet confirmed; do not mark this hardening verified until the final candidate's JVM, APK and instrumentation jobs pass.
