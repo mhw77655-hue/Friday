@@ -39,7 +39,7 @@ The JNI implementation must compile against this exact tag and not copy API call
 6. Maintain one long-lived context per active handle (or an explicitly bounded context pool), with cancellation, bounded context/output tokens, thread limits and streaming events. Do not create and destroy the context for every turn.
 7. Preserve existing backend contracts and truthful model identity in every generated reply/trace. No HEURISTIC reply may be labelled as model output.
 8. Keep inference inside `:inference`; do not change voice, microphone, VAD, ASR or TTS paths.
-9. Preserve Android low-memory/LMK and severe kernel-pressure checks. Remove the legacy fixed 1,536 MiB reserve and 512 MiB worker allowance from the mmap model-load path only. Do not remove unrelated voice or host-observation protections.
+9. Preserve Android low-memory/LMK and severe kernel-pressure checks. Count all mapped tensor bytes, auxiliary memory and context scratch; retain the full Android headroom reserve (including the 1,536 MiB minimum and device-scaled/threshold reserves) and the 512 MiB native-runtime allowance until physical measurements justify a change. Do not charge a second Q8 conversion arena when llama.cpp maps original GGUF tensors. Do not remove unrelated voice or host-observation protections.
 10. Retire the old `llm.asm` runtime only after the llama.cpp backend is wired, passes backend contract tests and real-device acceptance. Do not remove the working fallback before a new model is loaded successfully.
 
 ## Algorithms worth adopting (and what not to import)
@@ -48,7 +48,7 @@ Adopt where they are relevant and measurable:
 - OS demand paging via mmap; let Android page in model tensors instead of copying every matrix into an eager heap arena.
 - Incremental chat-template rendering from the model metadata, so conversation serialization is model-specific.
 - Token-by-token decode with bounded KV/context state and cancellation.
-- Adaptive context selection based on actual Android memory pressure, not a hard-coded reserve formula.
+- Adaptive context selection based on actual Android memory pressure and NAE's workload plan, while retaining conservative OS headroom until real-device measurements justify reducing it.
 - Transactional model replacement: candidate-load → validate → atomic activation → retire previous model.
 - Explicit error provenance: file/metadata/architecture/template/context/decode failures remain distinct.
 - Performance counters (load latency, prompt tokens/s, decode tokens/s, peak PSS, page faults where available) to tune thread count/context rather than guess.
@@ -60,12 +60,12 @@ Do not add speculative algorithms merely because they sound advanced:
 
 ## Current implementation in this PR
 
-This first commit adds the dedicated mmap admission contract to Nano's policy/controller and regression tests. It does **not yet switch the production backend**. The old backend remains active until the native b12971 implementation and integration tests are complete. This is deliberate: a policy method not wired to a runtime must never be described as fixing the model load.
+This candidate adds the b12971 native build/JNI foundation and a dedicated mmap admission contract. The admission now counts the full mapped tensor working set and auxiliary memory, context scratch, the 512 MiB native-runtime allowance, and the existing Android reserve; it avoids charging a second Q8 conversion arena. An incomplete working-set profile fails closed. This conservative gate may still deny a model load on a phone without sufficient measured headroom. The new JNI runtime is **not yet wired into the production backend**; the old backend remains active until streaming, embeddings, transactional lifecycle and integration tests are complete. A policy method or compiled library that the app does not construct must never be described as fixing model loading.
 
 ## Acceptance gates still required
 
 - b12971 native build succeeds for arm64-v8a and x86_64 CI emulator.
-- JVM tests prove mmap admission ignores the old reserve/allowance but rejects Android LOW_MEMORY and severe pressure.
+- JVM tests prove mmap admission counts mapped tensor and auxiliary bytes, retains the Android reserve and native-runtime allowance, rejects insufficient headroom, fails closed on incomplete profiles, and rejects Android LOW_MEMORY/severe pressure.
 - Backend tests prove failed candidate load preserves old model; successful candidate swaps identity; old handle unloads only after activation.
 - Model metadata tests prove Qwen3 and Qwen3.5 use their own embedded templates.
 - Native errors reach UI/diagnostics with model ID and underlying llama.cpp error.
