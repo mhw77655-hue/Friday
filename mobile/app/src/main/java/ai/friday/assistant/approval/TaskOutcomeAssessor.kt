@@ -66,7 +66,8 @@ object TaskOutcomeAssessor {
     fun assess(
         result: Map<String, Any>,
         startedAtEpochMs: Long,
-        completedAtEpochMs: Long
+        completedAtEpochMs: Long,
+        verifyEvidence: (Evidence) -> Boolean
     ): Assessment? {
         if (!result.containsKey("acceptance_requirements")) return null
         val rawRequirements = result["acceptance_requirements"] as? List<*>
@@ -94,7 +95,8 @@ object TaskOutcomeAssessor {
                     item.verifier in trustedVerifiers &&
                     item.source.isNotBlank() &&
                     item.reference.isNotBlank() &&
-                    item.observedAtEpochMs in startedAtEpochMs..completedAtEpochMs
+                    item.observedAtEpochMs in startedAtEpochMs..completedAtEpochMs &&
+                    runCatching { verifyEvidence(item) }.getOrDefault(false)
             }
             if (matching != null) {
                 RequirementResult(requirement.id, true, evidenceReference = matching.reference)
