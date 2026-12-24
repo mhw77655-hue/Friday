@@ -146,10 +146,16 @@ internal class RemoteUiDeltaCache {
 
     @Synchronized
     fun update(observation: RemoteTabletPerceptionPolicy.Observation): Delta {
-        val current = RemoteUiCompactView.actionableRows(observation).associate { row ->
-            val identity = row.resourceId?.takeIf { it.isNotBlank() }
-                ?: "${row.className}:${row.label}:${row.bounds}"
-            identity to "${row.className}|${row.label}|${row.bounds}|${row.clickable}|${row.editable}"
+        val occurrences = mutableMapOf<String, Int>()
+        val current = buildMap {
+            RemoteUiCompactView.actionableRows(observation).forEach { row ->
+                val baseIdentity = row.resourceId?.takeIf { it.isNotBlank() }
+                    ?: "${row.className}:${row.label}:${row.bounds}"
+                val occurrence = occurrences.getOrDefault(baseIdentity, 0)
+                occurrences[baseIdentity] = occurrence + 1
+                val identity = "$baseIdentity#$occurrence"
+                put(identity, "${row.className}|${row.label}|${row.bounds}|${row.clickable}|${row.editable}")
+            }
         }
         val changed = current.filter { (key, value) -> previous[key] != value }
             .map { (key, value) -> "$key=$value" }
