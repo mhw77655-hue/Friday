@@ -6,6 +6,7 @@ const MAX_RESULT_BYTES = 1800;
 const MAX_STRING_BYTES = 320;
 const MAX_ARRAY_ITEMS = 12;
 const MAX_OBJECT_KEYS = 32;
+const MAX_DEPTH = 5;
 
 export function validateEfficiencyBatch(steps, readOnlyOperations) {
   if (!Array.isArray(steps) || steps.length < 1 || steps.length > MAX_STEPS) {
@@ -43,13 +44,14 @@ function compact(value, depth = 0) {
     return { omitted: true, bytes, sha256: digest(value), retrieval: "repeat_the_original_read_operation_with_narrower_arguments" };
   }
   if (value === null || typeof value === "number" || typeof value === "boolean") return value;
+  // Apply the depth bound before branching so nested arrays cannot bypass it.
+  if (depth > MAX_DEPTH) return { omitted: true, sha256: digest(value), retrieval: "repeat_the_original_read_operation" };
   if (Array.isArray(value)) {
     const items = value.slice(0, MAX_ARRAY_ITEMS).map(item => compact(item, depth + 1));
     if (value.length > MAX_ARRAY_ITEMS) items.push({ omitted_items: value.length - MAX_ARRAY_ITEMS });
     return items;
   }
   if (typeof value === "object") {
-    if (depth > 5) return { omitted: true, sha256: digest(value), retrieval: "repeat_the_original_read_operation" };
     const entries = Object.entries(value);
     const output = {};
     for (const [key, item] of entries.slice(0, MAX_OBJECT_KEYS)) output[key] = compact(item, depth + 1);
