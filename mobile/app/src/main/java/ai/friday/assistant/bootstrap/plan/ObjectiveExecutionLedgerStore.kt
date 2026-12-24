@@ -375,7 +375,6 @@ class ObjectiveExecutionLedgerStore(context: Context) {
             }
         }.minByOrNull { it.second.optLong("created_at_epoch_ms") } ?: return null
         val (task, consultation) = pending
-        val candidate = task.optJSONObject("candidate") ?: JSONObject()
         return JSONObject()
             .put("available", true)
             .put("task_id", task.optString("task_id"))
@@ -386,9 +385,9 @@ class ObjectiveExecutionLedgerStore(context: Context) {
             .put("request", JSONObject(consultation.toString()))
             .put("candidate", JSONObject()
                 .put("commit_sha", consultation.optString("candidate_sha"))
-                .put("number", candidate.opt("number") ?: JSONObject.NULL)
-                .put("url", candidate.optString("url").take(300))
-                .put("branch", candidate.optString("branch").take(120)))
+                .put("number", consultation.opt("candidate_pr_number") ?: JSONObject.NULL)
+                .put("url", consultation.optString("candidate_url").take(300))
+                .put("branch", consultation.optString("candidate_branch").take(120)))
             .put("private_phone_data_included", false)
             .put("conversation_history_included", false)
     }
@@ -736,6 +735,8 @@ class ObjectiveExecutionLedgerStore(context: Context) {
             .put("state", "REQUESTED")
             .put("candidate_sha", candidateSha)
             .put("candidate_pr_number", failedCandidate.opt("number") ?: JSONObject.NULL)
+            .put("candidate_url", failedCandidate.optString("url").take(300))
+            .put("candidate_branch", failedCandidate.optString("branch").take(120))
             .put("trigger", trigger)
             .put("ci_state", ci.optString("state").take(20))
             .put("failure_classification", summary.optString("failure_classification").take(32))
