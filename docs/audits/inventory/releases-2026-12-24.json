@@ -1,0 +1,2856 @@
+{
+  "repository": "mhw77655-hue/Friday",
+  "snapshot_date": "2026-12-24",
+  "count": 89,
+  "latest": "friday-v1.0.1178",
+  "releases": [
+    {
+      "id": 471691044,
+      "tag_name": "friday-v1.0.1178",
+      "name": "Friday 1.0.1178",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-12-07T00:19:23Z",
+      "published_at": "2026-12-07T01:17:57Z",
+      "assets": [
+        {
+          "id": 843320661,
+          "name": "app-release.apk",
+          "size": 54902194,
+          "download_count": 21,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 843320656,
+          "name": "friday-release-metadata.json",
+          "size": 370,
+          "download_count": 1028,
+          "content_type": "application/json"
+        },
+        {
+          "id": 843320658,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 2,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 471394551,
+      "tag_name": "friday-v1.0.1095",
+      "name": "Friday 1.0.1095",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-12-06T17:21:36Z",
+      "published_at": "2026-12-06T17:37:10Z",
+      "assets": [
+        {
+          "id": 841900215,
+          "name": "app-release.apk",
+          "size": 54876430,
+          "download_count": 3,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 841900198,
+          "name": "friday-release-metadata.json",
+          "size": 370,
+          "download_count": 24,
+          "content_type": "application/json"
+        },
+        {
+          "id": 841900203,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 471380157,
+      "tag_name": "friday-v1.0.1094",
+      "name": "Friday 1.0.1094",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-12-06T17:00:14Z",
+      "published_at": "2026-12-06T17:16:48Z",
+      "assets": [
+        {
+          "id": 841834079,
+          "name": "app-release.apk",
+          "size": 54877198,
+          "download_count": 1,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 841834085,
+          "name": "friday-release-metadata.json",
+          "size": 370,
+          "download_count": 4,
+          "content_type": "application/json"
+        },
+        {
+          "id": 841834087,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 471314883,
+      "tag_name": "friday-v1.0.1092",
+      "name": "Friday 1.0.1092",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-12-06T15:31:52Z",
+      "published_at": "2026-12-06T15:48:53Z",
+      "assets": [
+        {
+          "id": 841527690,
+          "name": "app-release.apk",
+          "size": 54876942,
+          "download_count": 2,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 841527688,
+          "name": "friday-release-metadata.json",
+          "size": 370,
+          "download_count": 7,
+          "content_type": "application/json"
+        },
+        {
+          "id": 841527693,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 471193630,
+      "tag_name": "friday-v1.0.1073",
+      "name": "Friday 1.0.1073",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-12-06T12:49:57Z",
+      "published_at": "2026-12-06T13:06:54Z",
+      "assets": [
+        {
+          "id": 840974823,
+          "name": "app-release.apk",
+          "size": 54875294,
+          "download_count": 3,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 840974825,
+          "name": "friday-release-metadata.json",
+          "size": 370,
+          "download_count": 8,
+          "content_type": "application/json"
+        },
+        {
+          "id": 840974826,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 471134029,
+      "tag_name": "friday-v1.0.1071",
+      "name": "Friday 1.0.1071",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-12-06T11:19:37Z",
+      "published_at": "2026-12-06T11:37:17Z",
+      "assets": [
+        {
+          "id": 840681581,
+          "name": "app-release.apk",
+          "size": 54873278,
+          "download_count": 3,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 840681582,
+          "name": "friday-release-metadata.json",
+          "size": 370,
+          "download_count": 8,
+          "content_type": "application/json"
+        },
+        {
+          "id": 840681583,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 470910094,
+      "tag_name": "friday-v1.0.1068",
+      "name": "Friday 1.0.1068",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-12-06T04:37:05Z",
+      "published_at": "2026-12-06T04:53:22Z",
+      "assets": [
+        {
+          "id": 839533820,
+          "name": "app-release.apk",
+          "size": 54873118,
+          "download_count": 3,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 839533819,
+          "name": "friday-release-metadata.json",
+          "size": 370,
+          "download_count": 13,
+          "content_type": "application/json"
+        },
+        {
+          "id": 839533823,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 470799913,
+      "tag_name": "friday-v1.0.1065",
+      "name": "Friday 1.0.1065",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-12-06T01:06:56Z",
+      "published_at": "2026-12-06T01:25:21Z",
+      "assets": [
+        {
+          "id": 838982198,
+          "name": "app-release.apk",
+          "size": 71236267,
+          "download_count": 2,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 838982195,
+          "name": "friday-release-metadata.json",
+          "size": 370,
+          "download_count": 22,
+          "content_type": "application/json"
+        },
+        {
+          "id": 838982196,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 468637757,
+      "tag_name": "friday-v1.0.1043",
+      "name": "Friday 1.0.1043",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-12-04T02:52:34Z",
+      "published_at": "2026-12-04T03:09:55Z",
+      "assets": [
+        {
+          "id": 830218684,
+          "name": "app-release.apk",
+          "size": 71080251,
+          "download_count": 4,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 830218691,
+          "name": "friday-release-metadata.json",
+          "size": 370,
+          "download_count": 213,
+          "content_type": "application/json"
+        },
+        {
+          "id": 830218690,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 468558996,
+      "tag_name": "friday-v1.0.1042",
+      "name": "Friday 1.0.1042",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-12-04T00:38:04Z",
+      "published_at": "2026-12-04T01:21:05Z",
+      "assets": [
+        {
+          "id": 829877877,
+          "name": "app-release.apk",
+          "size": 71079139,
+          "download_count": 1,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 829877874,
+          "name": "friday-release-metadata.json",
+          "size": 370,
+          "download_count": 13,
+          "content_type": "application/json"
+        },
+        {
+          "id": 829877875,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 467355673,
+      "tag_name": "friday-v1.0.981",
+      "name": "Friday 1.0.981",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-12-03T06:32:43Z",
+      "published_at": "2026-12-03T06:49:56Z",
+      "assets": [
+        {
+          "id": 825939952,
+          "name": "app-release.apk",
+          "size": 70995155,
+          "download_count": 2,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 825939951,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 7,
+          "content_type": "application/json"
+        },
+        {
+          "id": 825939953,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 467319297,
+      "tag_name": "friday-v1.0.971",
+      "name": "Friday 1.0.971",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-12-03T05:48:26Z",
+      "published_at": "2026-12-03T06:02:26Z",
+      "assets": [
+        {
+          "id": 825790484,
+          "name": "app-release.apk",
+          "size": 70986687,
+          "download_count": 1,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 825790483,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 5,
+          "content_type": "application/json"
+        },
+        {
+          "id": 825790482,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 467300992,
+      "tag_name": "friday-v1.0.969",
+      "name": "Friday 1.0.969",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-12-03T05:20:24Z",
+      "published_at": "2026-12-03T05:36:04Z",
+      "assets": [
+        {
+          "id": 825712939,
+          "name": "app-release.apk",
+          "size": 70985919,
+          "download_count": 1,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 825712929,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 4,
+          "content_type": "application/json"
+        },
+        {
+          "id": 825712927,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 467280647,
+      "tag_name": "friday-v1.0.967",
+      "name": "Friday 1.0.967",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-12-03T04:51:55Z",
+      "published_at": "2026-12-03T05:07:14Z",
+      "assets": [
+        {
+          "id": 825624458,
+          "name": "app-release.apk",
+          "size": 70984791,
+          "download_count": 1,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 825624452,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 5,
+          "content_type": "application/json"
+        },
+        {
+          "id": 825624453,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 467256451,
+      "tag_name": "friday-v1.0.963",
+      "name": "Friday 1.0.963",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-12-03T04:15:02Z",
+      "published_at": "2026-12-03T04:30:37Z",
+      "assets": [
+        {
+          "id": 825514873,
+          "name": "app-release.apk",
+          "size": 70982115,
+          "download_count": 1,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 825514870,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 10,
+          "content_type": "application/json"
+        },
+        {
+          "id": 825514874,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 467233294,
+      "tag_name": "friday-v1.0.959",
+      "name": "Friday 1.0.959",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-12-03T03:43:05Z",
+      "published_at": "2026-12-03T03:56:58Z",
+      "assets": [
+        {
+          "id": 825413836,
+          "name": "app-release.apk",
+          "size": 70979599,
+          "download_count": 1,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 825413838,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 4,
+          "content_type": "application/json"
+        },
+        {
+          "id": 825413837,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 467196067,
+      "tag_name": "friday-v1.0.955",
+      "name": "Friday 1.0.955",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-12-03T02:48:54Z",
+      "published_at": "2026-12-03T03:03:42Z",
+      "assets": [
+        {
+          "id": 825247987,
+          "name": "app-release.apk",
+          "size": 70965131,
+          "download_count": 1,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 825247985,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 8,
+          "content_type": "application/json"
+        },
+        {
+          "id": 825247990,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 467121767,
+      "tag_name": "friday-v1.0.952",
+      "name": "Friday 1.0.952",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-12-03T01:04:09Z",
+      "published_at": "2026-12-03T01:22:47Z",
+      "assets": [
+        {
+          "id": 824929694,
+          "name": "app-release.apk",
+          "size": 70946119,
+          "download_count": 2,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 824929696,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 9,
+          "content_type": "application/json"
+        },
+        {
+          "id": 824929693,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 468475318,
+      "tag_name": "friday-v1.0.1041",
+      "name": "Friday 1.0.1041",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-12-03T22:59:04Z",
+      "published_at": "2026-12-03T23:14:25Z",
+      "assets": [
+        {
+          "id": 829507082,
+          "name": "app-release.apk",
+          "size": 71057739,
+          "download_count": 2,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 829507078,
+          "name": "friday-release-metadata.json",
+          "size": 370,
+          "download_count": 8,
+          "content_type": "application/json"
+        },
+        {
+          "id": 829507088,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 468451242,
+      "tag_name": "friday-v1.0.1039",
+      "name": "Friday 1.0.1039",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-12-03T22:30:07Z",
+      "published_at": "2026-12-03T22:45:52Z",
+      "assets": [
+        {
+          "id": 829412203,
+          "name": "app-release.apk",
+          "size": 71056979,
+          "download_count": 2,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 829412205,
+          "name": "friday-release-metadata.json",
+          "size": 370,
+          "download_count": 4,
+          "content_type": "application/json"
+        },
+        {
+          "id": 829412206,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 468059789,
+      "tag_name": "friday-v1.0.1038",
+      "name": "Friday 1.0.1038",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-12-03T16:36:39Z",
+      "published_at": "2026-12-03T16:54:31Z",
+      "assets": [
+        {
+          "id": 828125860,
+          "name": "app-release.apk",
+          "size": 71052147,
+          "download_count": 2,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 828125862,
+          "name": "friday-release-metadata.json",
+          "size": 370,
+          "download_count": 7,
+          "content_type": "application/json"
+        },
+        {
+          "id": 828125869,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 467919472,
+      "tag_name": "friday-v1.0.1034",
+      "name": "Friday 1.0.1034",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-12-03T14:59:22Z",
+      "published_at": "2026-12-03T15:07:18Z",
+      "assets": [
+        {
+          "id": 827702093,
+          "name": "app-release.apk",
+          "size": 71050567,
+          "download_count": 5,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 827702095,
+          "name": "friday-release-metadata.json",
+          "size": 370,
+          "download_count": 12,
+          "content_type": "application/json"
+        },
+        {
+          "id": 827702096,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 467404779,
+      "tag_name": "friday-v1.0.1000",
+      "name": "Friday 1.0.1000",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-12-03T07:27:15Z",
+      "published_at": "2026-12-03T07:48:05Z",
+      "assets": [
+        {
+          "id": 826135173,
+          "name": "app-release.apk",
+          "size": 71033831,
+          "download_count": 2,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 826135180,
+          "name": "friday-release-metadata.json",
+          "size": 370,
+          "download_count": 19,
+          "content_type": "application/json"
+        },
+        {
+          "id": 826135175,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 466941046,
+      "tag_name": "friday-v1.0.951",
+      "name": "Friday 1.0.951",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-12-02T21:31:07Z",
+      "published_at": "2026-12-02T21:51:08Z",
+      "assets": [
+        {
+          "id": 824257178,
+          "name": "app-release.apk",
+          "size": 177081177,
+          "download_count": 1,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 824257175,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 7,
+          "content_type": "application/json"
+        },
+        {
+          "id": 824257179,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 466887238,
+      "tag_name": "friday-v1.0.949",
+      "name": "Friday 1.0.949",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-12-02T20:43:07Z",
+      "published_at": "2026-12-02T21:01:41Z",
+      "assets": [
+        {
+          "id": 824084824,
+          "name": "app-release.apk",
+          "size": 177081177,
+          "download_count": 1,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 824084825,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 5,
+          "content_type": "application/json"
+        },
+        {
+          "id": 824084821,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 466845942,
+      "tag_name": "friday-v1.0.943",
+      "name": "Friday 1.0.943",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-12-02T20:01:58Z",
+      "published_at": "2026-12-02T20:25:02Z",
+      "assets": [
+        {
+          "id": 823947288,
+          "name": "app-release.apk",
+          "size": 177076469,
+          "download_count": 1,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 823947292,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 3,
+          "content_type": "application/json"
+        },
+        {
+          "id": 823947289,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 466361467,
+      "tag_name": "friday-v1.0.940",
+      "name": "Friday 1.0.940",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-12-02T13:24:37Z",
+      "published_at": "2026-12-02T13:39:03Z",
+      "assets": [
+        {
+          "id": 822415623,
+          "name": "app-release.apk",
+          "size": 177060089,
+          "download_count": 2,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 822415626,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 42,
+          "content_type": "application/json"
+        },
+        {
+          "id": 822415628,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 465808510,
+      "tag_name": "friday-v1.0.939",
+      "name": "Friday 1.0.939",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-12-02T03:54:55Z",
+      "published_at": "2026-12-02T04:18:28Z",
+      "assets": [
+        {
+          "id": 820569817,
+          "name": "app-release.apk",
+          "size": 177027321,
+          "download_count": 1,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 820569819,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 11,
+          "content_type": "application/json"
+        },
+        {
+          "id": 820569816,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 465750568,
+      "tag_name": "friday-v1.0.933",
+      "name": "Friday 1.0.933",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-12-02T02:35:15Z",
+      "published_at": "2026-12-02T02:55:14Z",
+      "assets": [
+        {
+          "id": 820338573,
+          "name": "app-release.apk",
+          "size": 177010933,
+          "download_count": 1,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 820338579,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 7,
+          "content_type": "application/json"
+        },
+        {
+          "id": 820338570,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 465724271,
+      "tag_name": "friday-v1.0.919",
+      "name": "Friday 1.0.919",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-12-02T01:56:11Z",
+      "published_at": "2026-12-02T02:18:01Z",
+      "assets": [
+        {
+          "id": 820228109,
+          "name": "app-release.apk",
+          "size": 177004957,
+          "download_count": 1,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 820228108,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 8,
+          "content_type": "application/json"
+        },
+        {
+          "id": 820228110,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 465536193,
+      "tag_name": "friday-v1.0.907",
+      "name": "Friday 1.0.907",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-12-01T22:01:25Z",
+      "published_at": "2026-12-01T22:26:24Z",
+      "assets": [
+        {
+          "id": 819510510,
+          "name": "app-release.apk",
+          "size": 176967605,
+          "download_count": 1,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 819510515,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 21,
+          "content_type": "application/json"
+        },
+        {
+          "id": 819510511,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 465390717,
+      "tag_name": "friday-v1.0.904",
+      "name": "Friday 1.0.904",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-12-01T20:04:03Z",
+      "published_at": "2026-12-01T20:25:51Z",
+      "assets": [
+        {
+          "id": 819088343,
+          "name": "app-release.apk",
+          "size": 176967605,
+          "download_count": 2,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 819088338,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 11,
+          "content_type": "application/json"
+        },
+        {
+          "id": 819088348,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 465310605,
+      "tag_name": "friday-v1.0.903",
+      "name": "Friday 1.0.903",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-12-01T19:07:08Z",
+      "published_at": "2026-12-01T19:27:12Z",
+      "assets": [
+        {
+          "id": 818887027,
+          "name": "app-release.apk",
+          "size": 176845769,
+          "download_count": 2,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 818887022,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 4,
+          "content_type": "application/json"
+        },
+        {
+          "id": 818887024,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 465236784,
+      "tag_name": "friday-v1.0.901",
+      "name": "Friday 1.0.901",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-12-01T18:20:13Z",
+      "published_at": "2026-12-01T18:42:33Z",
+      "assets": [
+        {
+          "id": 818730462,
+          "name": "app-release.apk",
+          "size": 176845769,
+          "download_count": 2,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 818730466,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 5,
+          "content_type": "application/json"
+        },
+        {
+          "id": 818730464,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 465007707,
+      "tag_name": "friday-v1.0.898",
+      "name": "Friday 1.0.898",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-12-01T15:27:20Z",
+      "published_at": "2026-12-01T15:49:35Z",
+      "assets": [
+        {
+          "id": 818096475,
+          "name": "app-release.apk",
+          "size": 176712665,
+          "download_count": 7,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 818096474,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 17,
+          "content_type": "application/json"
+        },
+        {
+          "id": 818096476,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 464926332,
+      "tag_name": "friday-v1.0.897",
+      "name": "Friday 1.0.897",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-12-01T14:28:04Z",
+      "published_at": "2026-12-01T14:49:18Z",
+      "assets": [
+        {
+          "id": 817858994,
+          "name": "app-release.apk",
+          "size": 176703957,
+          "download_count": 1,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 817858997,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 5,
+          "content_type": "application/json"
+        },
+        {
+          "id": 817858992,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 2,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 464841179,
+      "tag_name": "friday-v1.0.896",
+      "name": "Friday 1.0.896",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-12-01T13:27:12Z",
+      "published_at": "2026-12-01T13:47:00Z",
+      "assets": [
+        {
+          "id": 817614523,
+          "name": "app-release.apk",
+          "size": 176703957,
+          "download_count": 1,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 817614510,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 9,
+          "content_type": "application/json"
+        },
+        {
+          "id": 817614512,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 464762574,
+      "tag_name": "friday-v1.0.895",
+      "name": "Friday 1.0.895",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-12-01T12:25:09Z",
+      "published_at": "2026-12-01T12:47:03Z",
+      "assets": [
+        {
+          "id": 817401849,
+          "name": "app-release.apk",
+          "size": 176685653,
+          "download_count": 1,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 817401850,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 13,
+          "content_type": "application/json"
+        },
+        {
+          "id": 817401851,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 464310724,
+      "tag_name": "friday-v1.0.894",
+      "name": "Friday 1.0.894",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-12-01T04:55:16Z",
+      "published_at": "2026-12-01T05:11:44Z",
+      "assets": [
+        {
+          "id": 815886011,
+          "name": "app-release.apk",
+          "size": 176685649,
+          "download_count": 3,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 815886002,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 11,
+          "content_type": "application/json"
+        },
+        {
+          "id": 815885995,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 464277754,
+      "tag_name": "friday-v1.0.893",
+      "name": "Friday 1.0.893",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-12-01T04:02:58Z",
+      "published_at": "2026-12-01T04:22:57Z",
+      "assets": [
+        {
+          "id": 815751233,
+          "name": "app-release.apk",
+          "size": 176685649,
+          "download_count": 1,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 815751230,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 8,
+          "content_type": "application/json"
+        },
+        {
+          "id": 815751234,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 464218515,
+      "tag_name": "friday-v1.0.892",
+      "name": "Friday 1.0.892",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-12-01T02:37:59Z",
+      "published_at": "2026-12-01T02:56:52Z",
+      "assets": [
+        {
+          "id": 815504439,
+          "name": "app-release.apk",
+          "size": 176685653,
+          "download_count": 5,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 815504441,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 12,
+          "content_type": "application/json"
+        },
+        {
+          "id": 815504442,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 464202927,
+      "tag_name": "friday-v1.0.891",
+      "name": "Friday 1.0.891",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-12-01T02:14:40Z",
+      "published_at": "2026-12-01T02:34:25Z",
+      "assets": [
+        {
+          "id": 815442149,
+          "name": "app-release.apk",
+          "size": 176685649,
+          "download_count": 1,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 815442152,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 2,
+          "content_type": "application/json"
+        },
+        {
+          "id": 815442148,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 464118702,
+      "tag_name": "friday-v1.0.889",
+      "name": "Friday 1.0.889",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-12-01T00:15:00Z",
+      "published_at": "2026-12-01T00:35:18Z",
+      "assets": [
+        {
+          "id": 815088778,
+          "name": "app-release.apk",
+          "size": 176683525,
+          "download_count": 2,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 815088777,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 10,
+          "content_type": "application/json"
+        },
+        {
+          "id": 815088770,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 464032240,
+      "tag_name": "friday-v1.0.885",
+      "name": "Friday 1.0.885",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-11-30T22:15:38Z",
+      "published_at": "2026-11-30T22:37:42Z",
+      "assets": [
+        {
+          "id": 814752314,
+          "name": "app-release.apk",
+          "size": 176519685,
+          "download_count": 3,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 814752315,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 15,
+          "content_type": "application/json"
+        },
+        {
+          "id": 814752312,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 463905470,
+      "tag_name": "friday-v1.0.884",
+      "name": "Friday 1.0.884",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-11-30T20:10:39Z",
+      "published_at": "2026-11-30T20:29:37Z",
+      "assets": [
+        {
+          "id": 814325173,
+          "name": "app-release.apk",
+          "size": 176503305,
+          "download_count": 2,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 814325178,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 7,
+          "content_type": "application/json"
+        },
+        {
+          "id": 814325183,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 463842183,
+      "tag_name": "friday-v1.0.883",
+      "name": "Friday 1.0.883",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-11-30T19:08:43Z",
+      "published_at": "2026-11-30T19:29:57Z",
+      "assets": [
+        {
+          "id": 814116297,
+          "name": "app-release.apk",
+          "size": 176503301,
+          "download_count": 1,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 814116302,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 5,
+          "content_type": "application/json"
+        },
+        {
+          "id": 814116303,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 463643406,
+      "tag_name": "friday-v1.0.882",
+      "name": "Friday 1.0.882",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-11-30T16:16:08Z",
+      "published_at": "2026-11-30T16:33:21Z",
+      "assets": [
+        {
+          "id": 813505733,
+          "name": "app-release.apk",
+          "size": 176503305,
+          "download_count": 2,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 813505735,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 7,
+          "content_type": "application/json"
+        },
+        {
+          "id": 813505731,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 463392683,
+      "tag_name": "friday-v1.0.881",
+      "name": "Friday 1.0.881",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-11-30T12:55:21Z",
+      "published_at": "2026-11-30T13:12:57Z",
+      "assets": [
+        {
+          "id": 812748114,
+          "name": "app-release.apk",
+          "size": 176503305,
+          "download_count": 2,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 812748117,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 6,
+          "content_type": "application/json"
+        },
+        {
+          "id": 812748116,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 462455200,
+      "tag_name": "friday-v1.0.880",
+      "name": "Friday 1.0.880",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-11-29T15:16:20Z",
+      "published_at": "2026-11-29T15:35:21Z",
+      "assets": [
+        {
+          "id": 808873276,
+          "name": "app-release.apk",
+          "size": 176355849,
+          "download_count": 9,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 808873280,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 25,
+          "content_type": "application/json"
+        },
+        {
+          "id": 808873275,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 462380114,
+      "tag_name": "friday-v1.0.877",
+      "name": "Friday 1.0.877",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-11-29T13:21:11Z",
+      "published_at": "2026-11-29T13:43:01Z",
+      "assets": [
+        {
+          "id": 808528172,
+          "name": "app-release.apk",
+          "size": 130005360,
+          "download_count": 1,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 808528169,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 10,
+          "content_type": "application/json"
+        },
+        {
+          "id": 808528176,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 462351550,
+      "tag_name": "friday-v1.0.876",
+      "name": "Friday 1.0.876",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-11-29T12:35:51Z",
+      "published_at": "2026-11-29T12:58:56Z",
+      "assets": [
+        {
+          "id": 808402954,
+          "name": "app-release.apk",
+          "size": 130005360,
+          "download_count": 1,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 808402952,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 11,
+          "content_type": "application/json"
+        },
+        {
+          "id": 808402955,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 462315064,
+      "tag_name": "friday-v1.0.875",
+      "name": "Friday 1.0.875",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-11-29T11:41:29Z",
+      "published_at": "2026-11-29T11:57:45Z",
+      "assets": [
+        {
+          "id": 808224942,
+          "name": "app-release.apk",
+          "size": 129988976,
+          "download_count": 1,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 808224953,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 10,
+          "content_type": "application/json"
+        },
+        {
+          "id": 808224944,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 462294287,
+      "tag_name": "friday-v1.0.873",
+      "name": "Friday 1.0.873",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-11-29T11:04:20Z",
+      "published_at": "2026-11-29T11:22:07Z",
+      "assets": [
+        {
+          "id": 808125175,
+          "name": "app-release.apk",
+          "size": 129988976,
+          "download_count": 4,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 808125180,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 7,
+          "content_type": "application/json"
+        },
+        {
+          "id": 808125178,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 462033520,
+      "tag_name": "friday-v1.0.869",
+      "name": "Friday 1.0.869",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-11-29T02:43:21Z",
+      "published_at": "2026-11-29T03:04:18Z",
+      "assets": [
+        {
+          "id": 806886643,
+          "name": "app-release.apk",
+          "size": 129972320,
+          "download_count": 3,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 806886641,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 12,
+          "content_type": "application/json"
+        },
+        {
+          "id": 806886642,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 462019945,
+      "tag_name": "friday-v1.0.867",
+      "name": "Friday 1.0.867",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-11-29T02:18:22Z",
+      "published_at": "2026-11-29T02:33:58Z",
+      "assets": [
+        {
+          "id": 806807560,
+          "name": "app-release.apk",
+          "size": 129972320,
+          "download_count": 2,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 806807559,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 5,
+          "content_type": "application/json"
+        },
+        {
+          "id": 806807562,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 461878650,
+      "tag_name": "friday-v1.0.828",
+      "name": "Friday 1.0.828",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-11-28T21:17:32Z",
+      "published_at": "2026-11-28T21:39:42Z",
+      "assets": [
+        {
+          "id": 806090999,
+          "name": "app-release.apk",
+          "size": 129935792,
+          "download_count": 9,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 806090996,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 49,
+          "content_type": "application/json"
+        },
+        {
+          "id": 806091000,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 461760496,
+      "tag_name": "friday-v1.0.747",
+      "name": "Friday 1.0.747",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-11-28T17:57:01Z",
+      "published_at": "2026-11-28T18:16:01Z",
+      "assets": [
+        {
+          "id": 805528346,
+          "name": "app-release.apk",
+          "size": 129903028,
+          "download_count": 2,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 805528344,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 74,
+          "content_type": "application/json"
+        },
+        {
+          "id": 805528343,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 461591610,
+      "tag_name": "friday-v1.0.657",
+      "name": "Friday 1.0.657",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-11-28T13:31:03Z",
+      "published_at": "2026-11-28T13:49:12Z",
+      "assets": [
+        {
+          "id": 804730377,
+          "name": "app-release.apk",
+          "size": 129853876,
+          "download_count": 3,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 804730369,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 64,
+          "content_type": "application/json"
+        },
+        {
+          "id": 804730375,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 461397529,
+      "tag_name": "friday-v1.0.653",
+      "name": "Friday 1.0.653",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-11-28T07:36:53Z",
+      "published_at": "2026-11-28T08:01:41Z",
+      "assets": [
+        {
+          "id": 803755361,
+          "name": "app-release.apk",
+          "size": 129837492,
+          "download_count": 1,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 803755360,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 5,
+          "content_type": "application/json"
+        },
+        {
+          "id": 803755359,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 461369535,
+      "tag_name": "friday-v1.0.639",
+      "name": "Friday 1.0.639",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-11-28T05:57:05Z",
+      "published_at": "2026-11-28T07:02:26Z",
+      "assets": [
+        {
+          "id": 803602861,
+          "name": "app-release.apk",
+          "size": 129804724,
+          "download_count": 1,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 803602859,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 22,
+          "content_type": "application/json"
+        },
+        {
+          "id": 803602858,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 461229247,
+      "tag_name": "friday-v1.0.631",
+      "name": "Friday 1.0.631",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-11-28T01:07:51Z",
+      "published_at": "2026-11-28T01:59:45Z",
+      "assets": [
+        {
+          "id": 802824576,
+          "name": "app-release.apk",
+          "size": 129802992,
+          "download_count": 5,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 802824577,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 24,
+          "content_type": "application/json"
+        },
+        {
+          "id": 802824578,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 10,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 461197946,
+      "tag_name": "friday-v1.0.611",
+      "name": "Friday 1.0.611",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-11-28T00:37:02Z",
+      "published_at": "2026-11-28T00:54:06Z",
+      "assets": [
+        {
+          "id": 802653054,
+          "name": "app-release.apk",
+          "size": 129786608,
+          "download_count": 1,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 802653058,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 25,
+          "content_type": "application/json"
+        },
+        {
+          "id": 802653051,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 461069330,
+      "tag_name": "friday-v1.0.610",
+      "name": "Friday 1.0.610",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-11-27T20:57:25Z",
+      "published_at": "2026-11-27T21:13:29Z",
+      "assets": [
+        {
+          "id": 802077877,
+          "name": "app-release.apk",
+          "size": 129737452,
+          "download_count": 2,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 802077878,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 19,
+          "content_type": "application/json"
+        },
+        {
+          "id": 802077880,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 461060584,
+      "tag_name": "friday-v1.0.609",
+      "name": "Friday 1.0.609",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-11-27T20:42:35Z",
+      "published_at": "2026-11-27T21:01:25Z",
+      "assets": [
+        {
+          "id": 802043166,
+          "name": "app-release.apk",
+          "size": 129737452,
+          "download_count": 1,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 802043167,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 5,
+          "content_type": "application/json"
+        },
+        {
+          "id": 802043169,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 460940357,
+      "tag_name": "friday-v1.0.601",
+      "name": "Friday 1.0.601",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-11-27T17:59:31Z",
+      "published_at": "2026-11-27T18:24:48Z",
+      "assets": [
+        {
+          "id": 801575910,
+          "name": "app-release.apk",
+          "size": 129721072,
+          "download_count": 2,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 801575913,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 19,
+          "content_type": "application/json"
+        },
+        {
+          "id": 801575909,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 460895411,
+      "tag_name": "friday-v1.0.588",
+      "name": "Friday 1.0.588",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-11-27T17:09:12Z",
+      "published_at": "2026-11-27T17:31:32Z",
+      "assets": [
+        {
+          "id": 801413381,
+          "name": "app-release.apk",
+          "size": 129719620,
+          "download_count": 1,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 801413385,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 24,
+          "content_type": "application/json"
+        },
+        {
+          "id": 801413383,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 460833653,
+      "tag_name": "friday-v1.0.583",
+      "name": "Friday 1.0.583",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-11-27T16:01:34Z",
+      "published_at": "2026-11-27T16:24:28Z",
+      "assets": [
+        {
+          "id": 801193055,
+          "name": "app-release.apk",
+          "size": 129718028,
+          "download_count": 2,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 801193054,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 14,
+          "content_type": "application/json"
+        },
+        {
+          "id": 801193056,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 460609041,
+      "tag_name": "friday-v1.0.577",
+      "name": "Friday 1.0.577",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-11-27T12:45:12Z",
+      "published_at": "2026-11-27T13:02:59Z",
+      "assets": [
+        {
+          "id": 800520387,
+          "name": "app-release.apk",
+          "size": 129717576,
+          "download_count": 1,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 800520388,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 12,
+          "content_type": "application/json"
+        },
+        {
+          "id": 800520386,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 460580820,
+      "tag_name": "friday-v1.0.571",
+      "name": "Friday 1.0.571",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-11-27T12:15:45Z",
+      "published_at": "2026-11-27T12:34:42Z",
+      "assets": [
+        {
+          "id": 800428110,
+          "name": "app-release.apk",
+          "size": 129715136,
+          "download_count": 1,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 800428111,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 15,
+          "content_type": "application/json"
+        },
+        {
+          "id": 800428108,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 459995321,
+      "tag_name": "friday-v1.0.569",
+      "name": "Friday 1.0.569",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-11-26T23:09:08Z",
+      "published_at": "2026-11-26T23:27:06Z",
+      "assets": [
+        {
+          "id": 798126364,
+          "name": "app-release.apk",
+          "size": 129714460,
+          "download_count": 2,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 798126365,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 4,
+          "content_type": "application/json"
+        },
+        {
+          "id": 798126368,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 459983528,
+      "tag_name": "friday-v1.0.568",
+      "name": "Friday 1.0.568",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-11-26T22:47:49Z",
+      "published_at": "2026-11-26T23:05:47Z",
+      "assets": [
+        {
+          "id": 798062106,
+          "name": "app-release.apk",
+          "size": 129713136,
+          "download_count": 1,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 798062109,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 5,
+          "content_type": "application/json"
+        },
+        {
+          "id": 798062112,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 459749251,
+      "tag_name": "friday-v1.0.567",
+      "name": "Friday 1.0.567",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-11-26T17:37:03Z",
+      "published_at": "2026-11-26T17:59:41Z",
+      "assets": [
+        {
+          "id": 797086752,
+          "name": "app-release.apk",
+          "size": 129713136,
+          "download_count": 2,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 797086751,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 5,
+          "content_type": "application/json"
+        },
+        {
+          "id": 797086758,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 459072722,
+      "tag_name": "friday-v1.0.548",
+      "name": "Friday 1.0.548",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-11-26T07:01:52Z",
+      "published_at": "2026-11-26T07:17:18Z",
+      "assets": [
+        {
+          "id": 794736898,
+          "name": "app-release.apk",
+          "size": 129756844,
+          "download_count": 3,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 794736896,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 46,
+          "content_type": "application/json"
+        },
+        {
+          "id": 794736897,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 458994752,
+      "tag_name": "friday-v1.0.547",
+      "name": "Friday 1.0.547",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-11-26T05:02:38Z",
+      "published_at": "2026-11-26T05:23:59Z",
+      "assets": [
+        {
+          "id": 794449238,
+          "name": "app-release.apk",
+          "size": 129755264,
+          "download_count": 27,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 794449239,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 9,
+          "content_type": "application/json"
+        },
+        {
+          "id": 794449236,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 458780003,
+      "tag_name": "friday-v1.0.543",
+      "name": "Friday 1.0.543",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-11-25T23:40:49Z",
+      "published_at": "2026-11-25T23:58:00Z",
+      "assets": [
+        {
+          "id": 793629753,
+          "name": "app-release.apk",
+          "size": 129738880,
+          "download_count": 3,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 793629755,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 16,
+          "content_type": "application/json"
+        },
+        {
+          "id": 793629752,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 457822702,
+      "tag_name": "friday-v1.0.539",
+      "name": "Friday 1.0.539",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-11-25T07:56:55Z",
+      "published_at": "2026-11-25T08:20:01Z",
+      "assets": [
+        {
+          "id": 790688260,
+          "name": "app-release.apk",
+          "size": 129672336,
+          "download_count": 12,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 790688271,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 54,
+          "content_type": "application/json"
+        },
+        {
+          "id": 790688258,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 457795552,
+      "tag_name": "friday-v1.0.538",
+      "name": "Friday 1.0.538",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-11-25T07:27:48Z",
+      "published_at": "2026-11-25T07:49:34Z",
+      "assets": [
+        {
+          "id": 790598415,
+          "name": "app-release.apk",
+          "size": 129655952,
+          "download_count": 3,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 790598418,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 6,
+          "content_type": "application/json"
+        },
+        {
+          "id": 790598416,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 456913831,
+      "tag_name": "friday-v1.0.528",
+      "name": "Friday 1.0.528",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-11-24T13:51:43Z",
+      "published_at": "2026-11-24T14:55:51Z",
+      "assets": [
+        {
+          "id": 787618865,
+          "name": "app-release.apk",
+          "size": 129648816,
+          "download_count": 12,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 787618860,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 63,
+          "content_type": "application/json"
+        },
+        {
+          "id": 787618861,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 456804914,
+      "tag_name": "friday-v1.0.522",
+      "name": "Friday 1.0.522",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-11-24T13:11:51Z",
+      "published_at": "2026-11-24T13:30:05Z",
+      "assets": [
+        {
+          "id": 787321077,
+          "name": "app-release.apk",
+          "size": 129644412,
+          "download_count": 4,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 787321075,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 65,
+          "content_type": "application/json"
+        },
+        {
+          "id": 787321080,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 456785448,
+      "tag_name": "friday-v1.0.521",
+      "name": "Friday 1.0.521",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-11-24T12:51:49Z",
+      "published_at": "2026-11-24T13:13:52Z",
+      "assets": [
+        {
+          "id": 787267417,
+          "name": "app-release.apk",
+          "size": 129628028,
+          "download_count": 5,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 787267422,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 12,
+          "content_type": "application/json"
+        },
+        {
+          "id": 787267420,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 456151785,
+      "tag_name": "friday-v1.0.520",
+      "name": "Friday 1.0.520",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-11-23T23:32:11Z",
+      "published_at": "2026-11-24T00:13:56Z",
+      "assets": [
+        {
+          "id": 785060192,
+          "name": "app-release.apk",
+          "size": 130853290,
+          "download_count": 5,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 785060197,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 11,
+          "content_type": "application/json"
+        },
+        {
+          "id": 785060195,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 456107058,
+      "tag_name": "friday-v1.0.512",
+      "name": "Friday 1.0.512",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-11-23T22:47:52Z",
+      "published_at": "2026-11-23T23:08:57Z",
+      "assets": [
+        {
+          "id": 784890291,
+          "name": "app-release.apk",
+          "size": 130853290,
+          "download_count": 3,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 784890292,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 49,
+          "content_type": "application/json"
+        },
+        {
+          "id": 784890287,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 455823277,
+      "tag_name": "friday-v1.0.510",
+      "name": "Friday 1.0.510",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-11-23T18:02:26Z",
+      "published_at": "2026-11-23T18:27:20Z",
+      "assets": [
+        {
+          "id": 784068999,
+          "name": "app-release.apk",
+          "size": 130853290,
+          "download_count": 4,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 784069002,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 11,
+          "content_type": "application/json"
+        },
+        {
+          "id": 784069001,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 455734004,
+      "tag_name": "friday-v1.0.509",
+      "name": "Friday 1.0.509",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-11-23T16:39:21Z",
+      "published_at": "2026-11-23T17:06:56Z",
+      "assets": [
+        {
+          "id": 783803876,
+          "name": "app-release.apk",
+          "size": 130836906,
+          "download_count": 3,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 783803879,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 16,
+          "content_type": "application/json"
+        },
+        {
+          "id": 783803881,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 455698594,
+      "tag_name": "friday-v1.0.508",
+      "name": "Friday 1.0.508",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-11-23T16:20:05Z",
+      "published_at": "2026-11-23T16:39:15Z",
+      "assets": [
+        {
+          "id": 783712705,
+          "name": "app-release.apk",
+          "size": 130836906,
+          "download_count": 3,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 783712706,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 13,
+          "content_type": "application/json"
+        },
+        {
+          "id": 783712702,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 455571445,
+      "tag_name": "friday-v1.0.506",
+      "name": "Friday 1.0.506",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-11-23T14:32:39Z",
+      "published_at": "2026-11-23T14:55:11Z",
+      "assets": [
+        {
+          "id": 783348021,
+          "name": "app-release.apk",
+          "size": 130819706,
+          "download_count": 1,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 783348032,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 20,
+          "content_type": "application/json"
+        },
+        {
+          "id": 783348037,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 454509526,
+      "tag_name": "friday-v1.0.492",
+      "name": "Friday 1.0.492",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-11-22T14:08:54Z",
+      "published_at": "2026-11-22T14:35:26Z",
+      "assets": [
+        {
+          "id": 779346490,
+          "name": "app-release.apk",
+          "size": 130655047,
+          "download_count": 1,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 779346489,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 133,
+          "content_type": "application/json"
+        },
+        {
+          "id": 779346487,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 454271390,
+      "tag_name": "friday-v1.0.491",
+      "name": "Friday 1.0.491",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-11-22T06:49:03Z",
+      "published_at": "2026-11-22T07:15:21Z",
+      "assets": [
+        {
+          "id": 778233859,
+          "name": "app-release.apk",
+          "size": 130638663,
+          "download_count": 3,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 778233860,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 22,
+          "content_type": "application/json"
+        },
+        {
+          "id": 778233861,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    },
+    {
+      "id": 454243652,
+      "tag_name": "friday-v1.0.477",
+      "name": "Friday 1.0.477",
+      "draft": false,
+      "prerelease": false,
+      "created_at": "2026-11-22T04:42:56Z",
+      "published_at": "2026-11-22T06:12:31Z",
+      "assets": [
+        {
+          "id": 778084315,
+          "name": "app-release.apk",
+          "size": 130638659,
+          "download_count": 1,
+          "content_type": "application/vnd.android.package-archive"
+        },
+        {
+          "id": 778084309,
+          "name": "friday-release-metadata.json",
+          "size": 369,
+          "download_count": 11,
+          "content_type": "application/json"
+        },
+        {
+          "id": 778084312,
+          "name": "friday.apk.sha256",
+          "size": 77,
+          "download_count": 1,
+          "content_type": "application/octet-stream"
+        }
+      ]
+    }
+  ]
+}
