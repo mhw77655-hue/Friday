@@ -5527,6 +5527,15 @@ The owner requires Friday to own the background engineering workflow while the c
 
 This is a durable MCP consultation request, not a magical ability for an Android process to start a new turn inside an already-open ChatGPT or Claude consumer conversation. The connected supervisor must poll the MCP request while the phone is online and submit its response. No paid API, vendor SDK, API key or cloud inference dependency is introduced by this contract. Automatic push/invocation of a consumer model is not claimed; that would require a separately authorized, available provider transport or agent automation.
 
+### 2026-12-25 live phone inspection (read-only)
+
+A fresh Live Control status and read-only engineering snapshots were obtained from the enrolled phone. The connection was authenticated and the snapshot was fresh at inspection time. The installed app reported versionCode 2590 and source revision `1945e651b43ad4313b62819d86d6bab6286af1b9`; it is not the source revision containing PR #581, so the new supervisor operations are not yet installed on the phone.
+
+- Builder status: `BLOCKED`, `WAITING_FOR_CLOUD_RESOURCE`; zero registered no-additional-payment Builder resources, no active worker, no local execution authority, and no local source synthesis. The background worker being scheduled is not proof it is running. Six queued parent objective tasks exist; zero eligible child tasks. Objectives/phases are marked unassessed or reassessment-required, and the existing ledger contains stale-plan tasks.
+- Model status: active provider is `HEURISTIC` fallback; no resident/reasoning model is loaded. A Qwen3 0.6B model file is present, but model admission rejected it under the current memory/worker/Android-reserve policy. The larger imported model was also rejected. No neural inference success is claimed.
+- Diagnostics: Shizuku telemetry was unavailable during this snapshot; CPU load was not measurable from the reported proc-stat source. The app reports 72 MB Friday process PSS and 39% battery at the model-status sample. These are point-in-time readings, not performance benchmarks.
+- This inspection confirms the phone is reachable and the installed app can report status; it does not verify the PR #581 supervisor round-trip, model loading, voice quality, or remote Tab A7 actions.
+
 ### 2026-12-25 exact-head CI diagnosis
 
 - Initial Android instrumentation exposed four supervisor lifecycle test failures. Three were null dereferences because the test fixture supplied the already-wrapped outer CI/sandbox envelope to `recordCandidateSandboxResult`, whose production contract accepts the sandbox result itself; the ledger wraps it before calling `CandidateRepairPlanner`. The fixture now matches the production contract. The fourth failure was an out-of-range task index caused by the same missing repair child.
