@@ -36,6 +36,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Regression coverage for the Settings surface that failed on the owner's
@@ -48,9 +49,15 @@ class SettingsScreenInteractionInstrumentedTest {
     val compose = createComposeRule()
 
     private var disposeComposeThreadAudit: (() -> Unit)? = null
+    private val offMainComposeWrites = AtomicInteger()
+    private val offMainComposeApplies = AtomicInteger()
 
     @After
     fun disposeComposeThreadAudit() {
+        Log.i(
+            "FridayComposeThreadAudit",
+            "Observer summary: off_main_writes=${offMainComposeWrites.get()}, off_main_applies=${offMainComposeApplies.get()}"
+        )
         disposeComposeThreadAudit?.invoke()
         disposeComposeThreadAudit = null
     }
@@ -60,6 +67,7 @@ class SettingsScreenInteractionInstrumentedTest {
         val writes = Snapshot.registerGlobalWriteObserver {
             val thread = Thread.currentThread()
             if (thread !== mainThread) {
+                offMainComposeWrites.incrementAndGet()
                 Log.e(
                     "FridayComposeThreadAudit",
                     "Compose snapshot state written off main by ${thread.name}",
@@ -70,6 +78,7 @@ class SettingsScreenInteractionInstrumentedTest {
         val applies = Snapshot.registerApplyObserver { _, _ ->
             val thread = Thread.currentThread()
             if (thread !== mainThread) {
+                offMainComposeApplies.incrementAndGet()
                 Log.e(
                     "FridayComposeThreadAudit",
                     "Compose snapshot applied off main by ${thread.name}",
