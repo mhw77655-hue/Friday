@@ -40,8 +40,7 @@ internal object RemoteAdbHostPolicy {
 
     private fun normalizeHost(host: String): String = host.trim().lowercase(Locale.ROOT)
 
-    private val IPV4_PATTERN = Regex(
-        "^(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)(?:\\.(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)){3}$"
-    )
+    private val IPV4_OCTET = "(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])"
+    private val IPV4_PATTERN = Regex("^$IPV4_OCTET(?:\\.$IPV4_OCTET){3}$")
     private val IPV6_CHARS = Regex("^[0-9a-fA-F:.]+$")
 }
