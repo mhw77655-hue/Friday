@@ -24,5 +24,6 @@ dependencyResolutionManagement {
 
 rootProject.name = "Friday"
 include(":mobile:app")
+include(":mobile:adb-host")
 
 include(":mobile:shizuku-hidden-api-stub")

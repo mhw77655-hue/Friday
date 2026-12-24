@@ -205,9 +205,12 @@ export const CLAUDE_MCP_READ_ONLY_OPERATIONS = new Set([
 const CLAUDE_FRIDAY_ARGUMENT_CONTRACTS = Object.freeze(Object.fromEntries(
   Object.entries(CLAUDE_FRIDAY_OPERATION_MAP).map(([operation, mapped]) => [
     operation,
-    ENGINEERING_ARGUMENT_CONTRACTS[mapped] || Object.freeze({
-      required: Object.freeze([]), optional: Object.freeze([])
-    })
+    operation === "claude.friday.remote_tablet.batch"
+      ? Object.freeze({ required: Object.freeze(["steps"]), optional: Object.freeze([]),
+          limits: Object.freeze({ steps: Object.freeze([1, 12]), text_chars: 24_000 }) })
+      : ENGINEERING_ARGUMENT_CONTRACTS[mapped] || Object.freeze({
+          required: Object.freeze([]), optional: Object.freeze([])
+        })
   ])
 ));
 const CLAUDE_GITHUB_ARGUMENT_CONTRACTS = Object.freeze({
@@ -986,6 +989,83 @@ export function canonicalEngineeringJson(value) {
   throw new Error("engineering_argument_type_invalid");
 }
 
+function validateRemoteTabletBatch(args, argumentKeys) {
+  if (argumentKeys.length !== 1 || argumentKeys[0] !== "steps" ||
+      !Array.isArray(args.steps) || args.steps.length < 1 || args.steps.length > 12) {
+    throw new Error("engineering_command_arguments_invalid");
+  }
+  const hash = value => typeof value === "string" && /^[0-9a-f]{64}$/.test(value);
+  const text = (value, max = 96) => typeof value === "string" &&
+    value.trim().length > 0 && value.length <= max &&
+    ![...value].some(character => character.codePointAt(0) < 0x20);
+  const integer = (value, min = 0, max = 8191) =>
+    Number.isSafeInteger(value) && value >= min && value <= max;
+  let textBytes = 0;
+  let screenshots = 0;
+  for (const step of args.steps) {
+    if (!step || typeof step !== "object" || Array.isArray(step) ||
+        typeof step.kind !== "string") throw new Error("engineering_command_arguments_invalid");
+    const keys = Object.keys(step).sort();
+    const exact = expected => JSON.stringify(keys) === JSON.stringify([...expected].sort());
+    switch (step.kind) {
+      case "snapshot":
+        if (!exact(["kind"])) throw new Error("engineering_command_arguments_invalid");
+        break;
+      case "screenshot":
+        screenshots++;
+        if (!exact(["kind"])) throw new Error("engineering_command_arguments_invalid");
+        break;
+      case "open_url": {
+        if (!exact(["kind", "url", "expected_visible_text_after"]) ||
+            !text(step.expected_visible_text_after)) throw new Error("engineering_command_arguments_invalid");
+        let url;
+        try { url = new URL(step.url); } catch { throw new Error("engineering_command_arguments_invalid"); }
+        if (url.protocol !== "https:" || url.hostname !== "aistudio.google.com" ||
+            url.username || url.password || (url.port && url.port !== "443")) {
+          throw new Error("engineering_command_arguments_invalid");
+        }
+        break;
+      }
+      case "tap":
+        if (!exact(["kind", "x", "y", "expected_tree_sha256", "expected_visible_text_after"]) ||
+            !integer(step.x) || !integer(step.y) || !hash(step.expected_tree_sha256) ||
+            !text(step.expected_visible_text_after)) throw new Error("engineering_command_arguments_invalid");
+        break;
+      case "type":
+        if (!exact(["kind", "text", "expected_tree_sha256", "expected_focused_input_length_after"]) ||
+            typeof step.text !== "string" || step.text.length < 1 || step.text.length > 20_000 ||
+            [...step.text].some(character => character.codePointAt(0) === 0 ||
+              (character.codePointAt(0) < 0x20 && character !== "\n" && character !== "\t")) ||
+            !hash(step.expected_tree_sha256) ||
+            !integer(step.expected_focused_input_length_after, 0, 20_000)) {
+          throw new Error("engineering_command_arguments_invalid");
+        }
+        textBytes += Buffer.byteLength(step.text, "utf8");
+        break;
+      case "swipe":
+        if (!exact(["kind", "start_x", "start_y", "end_x", "end_y", "duration_ms",
+          "expected_tree_sha256", "expected_visible_text_after"]) ||
+            !integer(step.start_x) || !integer(step.start_y) || !integer(step.end_x) ||
+            !integer(step.end_y) || !integer(step.duration_ms, 80, 5000) ||
+            !hash(step.expected_tree_sha256) || !text(step.expected_visible_text_after)) {
+          throw new Error("engineering_command_arguments_invalid");
+        }
+        break;
+      case "back":
+        if (!exact(["kind", "expected_tree_sha256", "expected_visible_text_after"]) ||
+            !hash(step.expected_tree_sha256) || !text(step.expected_visible_text_after)) {
+          throw new Error("engineering_command_arguments_invalid");
+        }
+        break;
+      default:
+        throw new Error("engineering_command_arguments_invalid");
+    }
+  }
+  if (screenshots > 1 || textBytes > 24_000) {
+    throw new Error("engineering_command_arguments_invalid");
+  }
+}
+
 export function buildEngineeringCommand(
   operation, argumentsValue, idempotencyKey, sourceRevision, now = Date.now(), actor = null
 ) {
@@ -1012,10 +1092,14 @@ export function buildEngineeringCommand(
       new Set([
         "enable_accessibility", "second_screen_start", "second_screen_status",
         "second_screen_screenshot", "second_screen_tap", "second_screen_swipe",
-        "second_screen_type", "second_screen_key", "second_screen_stop", "launch_app"
+        "second_screen_type", "second_screen_key", "second_screen_stop", "launch_app",
+        "remote_tablet_status", "remote_tablet_batch"
       ]).has(args.action)) {
     const action = args.action;
-    if (action === "launch_app") {
+    const remoteTabletAction = action === "remote_tablet_status" || action === "remote_tablet_batch";
+    if (remoteTabletAction) {
+      if (Object.hasOwn(args, "expected_package")) throw new Error("engineering_command_arguments_invalid");
+    } else if (action === "launch_app") {
       if (typeof args.expected_package !== "string" ||
           !/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/.test(args.expected_package)) {
         throw new Error("engineering_command_arguments_invalid");
@@ -1024,6 +1108,8 @@ export function buildEngineeringCommand(
       throw new Error("engineering_command_arguments_invalid");
     }
     const expectedKeys = {
+      remote_tablet_status: ["action"],
+      remote_tablet_batch: ["action", "steps"],
       enable_accessibility: ["action", "allow_existing_services", "expected_package"],
       second_screen_start: ["action", "expected_package"],
       second_screen_status: ["action", "expected_package"],
@@ -1038,6 +1124,9 @@ export function buildEngineeringCommand(
     if (argumentKeys.length !== expectedKeys.length ||
         argumentKeys.some((key, index) => key !== expectedKeys[index])) {
       throw new Error("engineering_command_arguments_invalid");
+    }
+    if (action === "remote_tablet_batch") {
+      validateRemoteTabletBatch({ steps: args.steps }, ["steps"]);
     }
     if (action === "enable_accessibility" && typeof args.allow_existing_services !== "boolean") {
       throw new Error("engineering_command_arguments_invalid");

@@ -81,6 +81,7 @@ fun ClaudeCompanionScreen() {
     var approvedUiPackages by remember { mutableStateOf(uiScopeStore.approvedPackages().sorted()) }
     var uiPackageInput by remember { mutableStateOf("") }
     var deviceInspectionEnabled by remember { mutableStateOf(store.isFridayDeviceInspectionEnabled()) }
+    var remoteTabletEnabled by remember { mutableStateOf(store.isRemoteTabletEnabled()) }
     var modelControlEnabled by remember { mutableStateOf(store.isFridayModelControlEnabled()) }
     var builderEnabled by remember { mutableStateOf(store.isFridayBuilderEnabled()) }
     var vaultName by remember {
@@ -358,6 +359,12 @@ fun ClaudeCompanionScreen() {
                     detail = "Read-only inventory; requires the existing supported device inspection path.",
                     checked = deviceInspectionEnabled,
                     onChange = { store.setFridayDeviceInspectionEnabled(it); deviceInspectionEnabled = it }
+                )
+                PermissionSwitch(
+                    title = "Allow Claude to control the paired Galaxy Tab A7",
+                    detail = "Requires an owner-paired, TLS-pinned tablet connection. Claude can request bounded Chrome UI observations and typed action batches; pairing and certificate revocation remain owner-only.",
+                    checked = remoteTabletEnabled,
+                    onChange = { store.setRemoteTabletEnabled(it); remoteTabletEnabled = it }
                 )
                 PermissionSwitch(
                     title = "Allow Claude to manage local models",
