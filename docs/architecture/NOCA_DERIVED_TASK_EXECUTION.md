@@ -43,6 +43,17 @@ The callback is deliberately separate from the capability/model result. Setting 
 
 Legacy capabilities without `acceptance_requirements` retain their previous result contract.
 
+### Ambiguous action retry policy
+
+Added `TaskRetryPolicy` as a deterministic policy primitive for capability adapters. It distinguishes observation, idempotent and non-idempotent effects; definitely-not-applied, definitely-applied and unknown outcomes; transient versus permanent failures; and a bounded attempt count.
+
+- Unknown outcome for a non-idempotent action returns RECONCILE, never RETRY.
+- Definitely-applied returns VERIFY_POSTCONDITION, never RETRY.
+- Transient idempotent/observation failures may retry only within the attempt budget.
+- Permanent failures and exhausted budgets stop.
+
+This policy is not yet wired into the remote ADB transport; that transport must call it before retrying any gesture or text action. It is deliberately not allowed to infer action effect from arbitrary model text.
+
 ### Tests
 
 The JVM test suite covers:
@@ -53,7 +64,12 @@ The JVM test suite covers:
 - wrong evidence kind;
 - malformed opt-in contract;
 - legacy compatibility; and
-- duplicate requirement IDs.
+- duplicate requirement IDs;
+- unknown non-idempotent outcomes;
+- already-applied actions;
+- transient idempotent retries;
+- permanent failures; and
+- exhausted retry budgets.
 
 ## Explicitly not claimed
 
