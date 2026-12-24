@@ -62,7 +62,11 @@ class BusinessSiteArtifactStoreInstrumentedTest {
             assertEquals(2, store.listFiles(siteId).size)
             val verifiedStream = store.openVerifiedStream(siteId, "index.html")
             assertNotNull(verifiedStream)
+            val updatedHtml = html.replace("Welcome", "Updated")
+            store.writeTextFile(siteId, "index.html", "text/html", updatedHtml)
+            // The stream remains attached to the exact inode whose digest was checked.
             assertEquals(html, verifiedStream!!.bufferedReader().use { it.readText() })
+            assertEquals(updatedHtml, store.readTextFile(siteId, "index.html"))
 
             // A same-length disk edit must not be served by the preview WebView.
             val htmlFile = File(context.getFilesDir(), "business-sites/$siteId/index.html")
