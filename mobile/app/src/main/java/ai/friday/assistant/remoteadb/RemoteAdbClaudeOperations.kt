@@ -19,6 +19,7 @@ internal object RemoteAdbClaudeOperations {
         return JSONObject()
             .put("connected", value.connected)
             .put("device_id", value.deviceId)
+            .put("certificate_pinned", value.certificatePinned)
             .put("screen_width", value.screenWidth ?: JSONObject.NULL)
             .put("screen_height", value.screenHeight ?: JSONObject.NULL)
     }
@@ -28,7 +29,9 @@ internal object RemoteAdbClaudeOperations {
         val raw = args.optJSONArray("steps") ?: throw IllegalArgumentException("remote_adb_batch_steps_invalid")
         require(raw.length() in 1..12) { "remote_adb_batch_size_invalid" }
         val steps = (0 until raw.length()).map { parseStep(raw.getJSONObject(it)) }
-        val result = RemoteAdbRuntime.get(context).executeBatch(steps)
+        val manager = RemoteAdbRuntime.get(context)
+        val connection = manager.status()
+        val result = manager.executeBatch(steps)
         val receipts = JSONArray()
         result.receipts.forEach { receipt ->
             val value = JSONObject()
@@ -63,6 +66,9 @@ internal object RemoteAdbClaudeOperations {
         }
         return JSONObject()
             .put("status", result.status)
+            .put("device_id", connection.deviceId)
+            .put("screen_width", connection.screenWidth ?: JSONObject.NULL)
+            .put("screen_height", connection.screenHeight ?: JSONObject.NULL)
             .put("completed_steps", result.completedSteps)
             .put("failed_step_index", result.failedStepIndex ?: JSONObject.NULL)
             .put("receipts", receipts)
