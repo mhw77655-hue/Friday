@@ -49,3 +49,14 @@ iCode is GPL-3.0. Friday should not copy its source files into the proprietary/o
 ## Status
 
 The perception policy and JVM tests are committed. There is still no ADB transport, parser wired to a live tablet, remote action executor, Claude operation, pairing UI or physical-device verification. Do not advertise the feature as available until those are implemented and tested.
+
+
+## 2026-12-24 implementation update
+
+The follow-on branch `feat/tablet-agent-runtime-accuracy-token-efficiency` adds:
+- `RemoteUiHierarchyParser`: bounded Android UIAutomator XML parsing with DOCTYPE/external-entity protections, display-bounds validation and password-node redaction before constructing an observation.
+- `RemoteUiCompactView`: actionable-only compact rows with a hard character budget.
+- `RemoteUiDeltaCache`: changed/removed semantic rows, intended only as a context optimization; callers must still acquire a fresh observation after every mutation and invalidate on navigation, reconnect, orientation or uncertainty.
+- JVM regression tests for XML parsing, hostile XML, redaction, out-of-bounds nodes, compact budget and deltas.
+
+This is still a parser and policy implementation, not a live tablet adapter. It does not acquire XML, take screenshots, or send any action over ADB. CI and actual Android runtime compatibility remain to be verified.
