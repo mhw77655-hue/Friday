@@ -28,9 +28,17 @@ internal sealed interface RemoteAdbStep {
         val expectedTreeSha256: String,
         val expectedVisibleTextAfter: String
     ) : RemoteAdbStep
+    data class TapLabel(
+        val label: String,
+        val expectedVisibleTextAfter: String
+    ) : RemoteAdbStep
     data class Type(
         val text: String,
         val expectedTreeSha256: String,
+        val expectedFocusedInputLengthAfter: Int
+    ) : RemoteAdbStep
+    data class TypeFocused(
+        val text: String,
         val expectedFocusedInputLengthAfter: Int
     ) : RemoteAdbStep
     data class Swipe(
