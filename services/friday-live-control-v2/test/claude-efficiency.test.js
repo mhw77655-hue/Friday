@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { compactEfficiencyResult, validateEfficiencyBatch } from "../src/claude-efficiency.js";
+import { compactEfficiencyResult, enforceEfficiencyBatchBudget, validateEfficiencyBatch } from "../src/claude-efficiency.js";
 
 const readOnly = new Set(["claude.friday.runtime.status", "claude.github.status"]);
 
@@ -45,6 +45,19 @@ test("applies the depth cap to nested arrays as well as objects", () => {
   const omitted = result.nested[0][0][0][0][0];
   assert.equal(omitted.omitted, true);
   assert.match(omitted.sha256, /^[a-f0-9]{64}$/);
+});
+
+test("caps the aggregate multi-read response at eight kibibytes", () => {
+  const receipts = Array.from({ length: 8 }, (_, index) => ({
+    operation: "claude.friday.runtime.status",
+    status: "completed",
+    elapsed_ms: index,
+    result: { payload: "x".repeat(1500) }
+  }));
+  const bounded = enforceEfficiencyBatchBudget(receipts);
+  assert.ok(Buffer.byteLength(JSON.stringify(bounded), "utf8") <= 8 * 1024);
+  assert.ok(bounded.some(receipt => receipt.result.omitted === true));
+  assert.equal(receipts[7].result.payload.length, 1500);
 });
 
 test("caps wide arrays and deeply nested values", () => {
