@@ -116,6 +116,12 @@ plugins {
     }
 
     packaging {
+        resources {
+            // These are duplicate OSGi bookkeeping manifests inside Java 9 multi-release
+            // JARs (jspecify and Bouncy Castle). They are not runtime service registrations.
+            // Keep one copy so AGP can package the Android APK.
+            pickFirsts += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
+        }
         jniLibs {
             pickFirsts += "**/libonnxruntime.so"
             if (fridayKeepNativeDebugSymbols) {
@@ -239,7 +245,9 @@ dependencies {
     // on-device isolation proof. androidx.test is only on the androidTest
     // classpath; the app itself does not depend on it.
     androidTestImplementation("androidx.test:runner:1.6.2")
-    androidTestImplementation("androidx.test:core-ktx:1.6.1")
+    // ApplicationProvider is in core; avoid the KTX artifact's strict legacy
+    // Kotlin stdlib-jdk7 constraint conflicting with MockWebServer's 1.8.21 runtime.
+    androidTestImplementation("androidx.test:core:1.6.1")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     androidTestImplementation("com.squareup.okhttp3:okhttp-tls:4.12.0")
