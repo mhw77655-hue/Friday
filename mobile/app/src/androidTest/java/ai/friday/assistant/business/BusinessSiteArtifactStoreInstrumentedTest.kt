@@ -42,7 +42,7 @@ class BusinessSiteArtifactStoreInstrumentedTest {
 
             val report = store.auditStaticSite(siteId)
             assertEquals("PASS", report.getString("status"))
-            assertTrue(report.getBoolean("preview_ready"))
+            assertTrue(report.getBoolean("quality_passed"))
             assertFalse(report.getBoolean("published"))
             assertEquals(2, report.getInt("checked_text_files"))
             assertEquals(0, report.getInt("error_count"))
