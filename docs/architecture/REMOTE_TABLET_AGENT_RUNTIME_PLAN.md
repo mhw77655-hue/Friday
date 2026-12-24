@@ -185,3 +185,14 @@ Optimization order: actionable filtering -> compact serialization -> query/pagin
 - The regression's fresh CI must pass against the final code commit `1488f74` before this fix is considered verified.
 - The current upstream `rhythmcache/adb-kt` source was fetched at commit `394dea235b4bfb2ebbfba5a821bbe4f6cd59e460`. Despite its transport KDoc claiming pinning, `TlsPacketTransport.connect` currently leaves `notifyServerCertificate` empty and explicitly accepts the self-signed server certificate. Do not integrate this source unchanged. It also exposes broad shell and raw service APIs; Friday would need a narrow allowlisted adapter even after the TLS trust decision is fixed.
 - AOSP's Wireless Debugging architecture confirms the plaintext A_STLS upgrade followed by TLS and distinguishes the pairing service from the TLS connect service. Keep protocol framing faithful to AOSP; never substitute legacy plaintext TCP/5555.
+
+
+## 2026-12-24 follow-on hardening: owner-approved app launches
+
+- Review found a policy mismatch: the product contract said package launches must be owner-approved, but OPEN_APP validation checked only package-name syntax.
+- Added a regression test first (commit `cdbb18d`) proving an otherwise well-formed but unapproved package was accepted by the old validator.
+- Fixed in `e67e850`: `RemoteTabletActionPolicy.validate` now requires exact membership in an explicit owner-approved package set; default is empty (fail closed).
+- `RemoteTabletBatchExecutor` snapshots the configured set at construction (`85d8b3f`) so a caller mutating its original collection cannot silently change the approval boundary.
+- Added executor-level tests (`7365dbb`) for approved launch and default denial.
+- The existing `OPEN_APP` happy-path test now explicitly supplies the owner allowlist.
+- CI must validate the latest combined commits; no runtime UI for managing the owner allowlist exists yet, and no tablet launch has been executed.
