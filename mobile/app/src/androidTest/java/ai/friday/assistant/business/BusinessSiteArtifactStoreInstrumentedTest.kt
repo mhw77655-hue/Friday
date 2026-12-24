@@ -41,10 +41,24 @@ class BusinessSiteArtifactStoreInstrumentedTest {
         versionOne.execSQL(
             "CREATE TABLE sites (id INTEGER PRIMARY KEY AUTOINCREMENT, lead_id INTEGER NOT NULL REFERENCES leads(id) ON DELETE CASCADE, title TEXT NOT NULL, url TEXT NOT NULL, platform TEXT NOT NULL DEFAULT 'CUSTOM', status TEXT NOT NULL DEFAULT 'ACTIVE', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)"
         )
+        // Version 1 already contained the business inbox. The fixture must model
+        // that real legacy schema rather than accidentally omitting a table that
+        // addInboxMedia/getInboxItem legitimately depend on after migration.
+        versionOne.execSQL(
+            "CREATE TABLE inbox_items (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, body TEXT NOT NULL DEFAULT '', media_path TEXT, mime_type TEXT, source_package TEXT, sha256 TEXT UNIQUE, possible_payment INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'NEEDS_REVIEW', lead_id INTEGER REFERENCES leads(id) ON DELETE SET NULL, created_at INTEGER NOT NULL)"
+        )
+        versionOne.execSQL("CREATE INDEX idx_business_inbox_created ON inbox_items(created_at DESC)")
+        versionOne.execSQL("CREATE INDEX idx_business_inbox_lead ON inbox_items(lead_id)")
+        versionOne.execSQL(
+            "INSERT INTO inbox_items (id, kind, body, sha256, created_at) VALUES (7, 'TEXT', 'legacy inbox record', 'legacy-sha256', 1)"
+        )
         versionOne.version = 1
         versionOne.close()
 
         val ledger = BusinessLedgerDatabase(context)
+        val legacyInboxItem = ledger.getInboxItem(7)
+        assertNotNull("Version-one inbox rows must survive the version-two migration", legacyInboxItem)
+        assertEquals("legacy inbox record", legacyInboxItem!!.body)
         val leadId = ledger.createLead("Example Cafe")
         val siteId = ledger.createSite(leadId, "Example Cafe website", "https://example.test")
         val store = BusinessSiteArtifactStore(context)
