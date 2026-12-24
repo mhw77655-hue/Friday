@@ -68,7 +68,7 @@ internal object RemoteAdbClaudeOperations {
             .put("receipts", receipts)
     }
 
-    private fun parseStep(value: JSONObject): RemoteAdbStep {
+    internal fun parseStep(value: JSONObject): RemoteAdbStep {
         val kind = value.optString("kind")
         fun exactKeys(vararg keys: String) {
             val expected = keys.toSet()
