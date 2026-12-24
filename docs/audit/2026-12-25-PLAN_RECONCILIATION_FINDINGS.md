@@ -177,3 +177,74 @@ The 134 exact paths were emitted by the recursive tree filter during this audit.
 - [ ] Review and classify all remaining candidate files (especially design-system, agent logs, milestone reports, device JSON, manifests and all archival reviews).
 - [ ] Extract every owner requirement into a traceability matrix with source path/line and canonical destination.
 - [ ] Reconcile all-state GitHub and runtime/device evidence.
+
+
+## 9. GitHub inventory pagination and workflow inspection
+
+### Branches
+- All 588 branch names were enumerated across six API pages. Branch-by-branch relationship/classification (active PR, stale, merged-equivalent, audit, build, release, orphaned) remains incomplete.
+
+### Pull requests
+- All-state PR endpoint: 524 PRs across six pages.
+- 39 open; 485 closed; 315 merged; 170 closed without merge; 125 currently marked draft.
+- Open PRs include this audit (#583), cooperation mailbox (#582), supervisor consultation (#581), business consent/skill/site QA (#579/#578/#577/#556), tablet control/perception (#568/#564/#563), NOCA task runtime (#567), native inference (#566/#542/#523), local-only runtime (#561/#526), definition alignment (#560), updater truth (#558), Claude efficiency (#557), production memory forget (#525), Shizuku rebind (#502), and older approval/Sentinel work (#277/#276).
+- PR-by-PR diff, review threads and commit history still require classification; title inventory alone is not review.
+
+### Issues
+- All-state issues endpoint returned 583 records, comprising 524 PR records and 59 issue-only records.
+- Issue-only: 48 open and 11 closed.
+- Key active issues include #551 business growth workspace, #544 business workspace/skill persistence, #505 automated maintenance failure, #501 dense resident inference, #421 real resident neural model, #403 whole-app repair, #396 engineering workspace, #385 truth contract, #391 liquid Builder resources, #270 voice-first device proof, #203 continuity/development, #192 continuity-first collaboration and #188 live device bridge.
+- Full body/comment/history review for all 59 issues remains open.
+
+### Releases and artifacts
+- GitHub returned 89 published releases. Latest is 1.0.1178 (2026-12-07); all 89 release records are enumerated, but historical release-to-mainline/device lineage is not yet audited.
+- Actions artifact endpoint reports 10,733 artifacts. First 100 metadata rows were inspected; artifact ZIP contents were not downloaded or examined. Artifact content inspection is not implied by metadata inventory.
+- Recent artifacts include verified debug APKs, source-audit reports, whole-app traces, JVM test shards and virtual-phone evidence. These remain separate evidence classes; none by itself proves owner-device acceptance.
+
+### Workflows
+All 18 files under `.github/workflows/` were fetched and structurally reviewed (trigger, permissions, concurrency, jobs and purpose):
+1. `analyze-device-logs.yml`
+2. `antigem-bridge-regression.yml`
+3. `apply-owner-patch.yml`
+4. `build.yml`
+5. `candidate-sandbox-contract.yml`
+6. `candidate-sandbox.yml`
+7. `device-report.yml`
+8. `extract-1463-forensic-report.yml`
+9. `extract-arabic-textbook.yml`
+10. `formal.yml`
+11. `friday-identity-migration.yml`
+12. `friday-live-control-v2.yml`
+13. `inspect-uploaded-screenshots.yml`
+14. `opencode-builder.yml`
+15. `rea-assimilation-contract.yml`
+16. `rea-investigation.yml`
+17. `rea-neomas-investigation.yml`
+18. `release.yml`
+
+Notable design facts requiring deeper risk/behavior review:
+- `build.yml` runs on main push and PR; full source audit and automated tests are separately opt-in in workflow_dispatch.
+- `release.yml` automatically creates a signed candidate after successful main build, but `publish_release` defaults false and is owner-dispatched. This is not auto-publication of every green build.
+- `opencode-builder.yml` accepts bounded task requests via repository files or dispatch; job permissions are scoped at job level.
+- `candidate-sandbox.yml` is a build/lint-only isolated verification profile, not proof of full emulator or owner-device behavior.
+- `extract-arabic-textbook.yml` currently runs on every main push, despite only needing a bounded OCR extraction. PR #580 is an open path-filter candidate; do not assume the optimization is integrated.
+- `apply-owner-patch.yml` has a workflow-dispatch path with contents/PR write permissions; protected workflow/signing/updater boundaries need exact policy tests and branch protection/ruleset correlation.
+
+### Recent Actions snapshot
+- 30 most recent repository runs were retrieved; only a subset of their job logs/results were examined.
+- Audit branch build run 51689544582 was in progress at the captured snapshot; follow-up commit run state is still to be checked.
+- Supervisor service run 51687609041 succeeded; Android build run 51687609063 was in progress at the snapshot.
+- Job-level durations, flaky tests, skipped steps, full logs and artifacts for all recent runs are not yet reconciled.
+
+### Updated audit status
+- [x] All branch names enumerated (588).
+- [x] All-state PR list paginated (524).
+- [x] All-state issue/PR records paginated (59 issue-only).
+- [x] All 18 workflow definitions fetched and structurally reviewed.
+- [x] All 89 release records enumerated.
+- [x] Artifact metadata total discovered (10,733); first 100 metadata entries sampled.
+- [ ] PR reviews/comments/inline comments/commit comments and per-PR diff/commit evidence.
+- [ ] All issue bodies/comments/history.
+- [ ] All 10,733 artifact contents and retention/lineage (not feasible to claim inspected from metadata).
+- [ ] Full workflow run/job log, skipped/flaky/duration/artifact audit.
+- [ ] Branch classification and commit graph reconciliation.
