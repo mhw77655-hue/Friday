@@ -116,6 +116,12 @@ plugins {
     }
 
     packaging {
+        resources {
+            excludes += setOf("META-INF/DEPENDENCIES", "META-INF/LICENSE*", "META-INF/NOTICE*")
+            // Multi-release OSGi manifests are build metadata, not Android runtime resources.
+            // Bouncy Castle and jspecify contribute the same path; exclude only this metadata.
+            excludes += "META-INF/versions/**/OSGI-INF/MANIFEST.MF"
+        }
         jniLibs {
             pickFirsts += "**/libonnxruntime.so"
             if (fridayKeepNativeDebugSymbols) {
@@ -215,7 +221,11 @@ dependencies {
     // provided on the test classpath — standard practice, test-only.
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
-    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
+    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0") {
+        // Kotlin 2.x folds the jdk7 extension classes into kotlin-stdlib. Avoid
+        // MockWebServer 4.x's obsolete strict 1.8.21 jdk7 edge in test graphs.
+        exclude(group = "org.jetbrains.kotlin", module = "kotlin-stdlib-jdk7")
+    }
 
     // Galaxy Memory Stage 02 unit tests run against pure-Kotlin zero-native
     // reference implementations (FakeMemoryGraphStore, KotlinVectorStore in
@@ -239,8 +249,12 @@ dependencies {
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test:core-ktx:1.6.1")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
-    androidTestImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
-    androidTestImplementation("com.squareup.okhttp3:okhttp-tls:4.12.0")
+    androidTestImplementation("com.squareup.okhttp3:mockwebserver:4.12.0") {
+        exclude(group = "org.jetbrains.kotlin", module = "kotlin-stdlib-jdk7")
+    }
+    androidTestImplementation("com.squareup.okhttp3:okhttp-tls:4.12.0") {
+        exclude(group = "org.jetbrains.kotlin", module = "kotlin-stdlib-jdk7")
+    }
     androidTestImplementation("junit:junit:4.13.2")
     androidTestImplementation(platform("androidx.compose:compose-bom:2024.09.00"))
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
