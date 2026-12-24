@@ -432,6 +432,35 @@ class NanoSymbioticPolicyTest {
     }
 
     @Test
+    fun `mmap admission honors additional HostStudy reserve`() {
+        val host = HostResourceState(
+            availableMemoryMb = 4096,
+            cpuLoadPercent = 20.0,
+            thermalLevel = 0,
+            batteryPercent = 80,
+            isCharging = true,
+            availableStorageMb = 8192,
+            totalMemoryMb = 8192,
+            memoryThresholdMb = 256
+        )
+        val workingSet = ModelWorkingSetEstimate(
+            modelFileBytes = 1_300L * 1024L * 1024L,
+            directWeightBytes = 512L * 1024L * 1024L,
+            convertedWeightBytes = 256L * 1024L * 1024L,
+            auxiliaryBytes = 64L * 1024L * 1024L,
+            complete = true
+        )
+        val baseline = policy.admitMmapModel(host, workingSet, 2048)
+        val withHostStudyReserve = policy.admitMmapModel(
+            host, workingSet, 2048, additionalReserveMb = 2200L
+        )
+
+        assertTrue(withHostStudyReserve.allowed)
+        assertEquals(562L, withHostStudyReserve.requiredMemoryMb - baseline.requiredMemoryMb)
+        assertTrue(withHostStudyReserve.reason.contains("2200 MB Android reserve"))
+    }
+
+    @Test
     fun `mmap admission refuses when mapped weights plus safety headroom do not fit`() {
         val host = HostResourceState(
             availableMemoryMb = 2000,
