@@ -130,7 +130,7 @@ internal object RemoteUiCompactView {
                 }.plus('\n')
                 if (this.length + line.length > maxChars) {
                     val remaining = (maxChars - this.length).coerceAtLeast(0)
-                    append("TRUNCATED\\n".take(remaining))
+                    append("TRUNCATED\n".take(remaining))
                     return@buildString
                 }
                 append(line)
