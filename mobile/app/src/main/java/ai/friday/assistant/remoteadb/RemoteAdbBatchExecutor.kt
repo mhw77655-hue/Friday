@@ -162,7 +162,7 @@ internal class RemoteAdbBatchExecutor(
                                 index, "screenshot", "completed",
                                 observed.packageName, observed.treeSha256,
                                 Base64.getEncoder().encodeToString(image),
-                                "image/jpeg", observed.screenWidth, observed.screenHeight, observed.nodes
+                                "image/jpeg", observed.screenWidth, observed.screenHeight
                             )
                         }
                         is RemoteAdbStep.OpenUrl -> {
