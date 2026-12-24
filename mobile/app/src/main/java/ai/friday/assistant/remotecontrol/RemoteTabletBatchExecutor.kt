@@ -77,15 +77,16 @@ internal class RemoteTabletBatchExecutor(
                 }
 
                 val verification = port.verify(step, execution)
+                val evidenceBacked = verification.satisfied && !verification.evidenceReference.isNullOrBlank()
                 receipts += StepReceipt(
                     index = index,
                     kind = step.kind,
                     executed = true,
-                    verified = verification.satisfied,
+                    verified = evidenceBacked,
                     summary = verification.summary.take(240),
                     evidenceReference = verification.evidenceReference?.take(512)
                 )
-                if (!verification.satisfied) {
+                if (!evidenceBacked) {
                     return receipt(false, started, receipts, "remote_postcondition_failed")
                 }
             } catch (failure: kotlinx.coroutines.CancellationException) {
