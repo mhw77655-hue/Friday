@@ -86,6 +86,11 @@ internal object BusinessClientPackageStore {
             assets.getJSONObject(it).getString("path") == cleanPath
         }
         val old = existingIndex?.let { assets.getJSONObject(it) }
+        if (existingIndex == null) {
+            require(assets.length() < MAX_ASSETS_PER_PROJECT) {
+                "business_asset_count_limit_reached"
+            }
+        }
         val projectAssetsRoot = File(root(context), "$projectId/assets")
         val historicalFiles = if (projectAssetsRoot.isDirectory) {
             projectAssetsRoot.walkTopDown().filter { it.isFile }.toList()
