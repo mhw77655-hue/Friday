@@ -104,11 +104,12 @@ class BusinessSiteArtifactStore(context: Context) {
     /** Returns an app-private file only when its DB record and byte count agree. */
     fun openFile(siteId: Long, relativePath: String): File? {
         val artifact = database.getSiteArtifact(siteId, relativePath) ?: return null
-        return verifiedFile(siteId, artifact)
+        val file = verifiedFile(siteId, artifact) ?: return null
+        val digest = runCatching { sha256(file) }.getOrNull() ?: return null
+        return file.takeIf { digest.equals(artifact.sha256, ignoreCase = true) }
     }
 
-    fun hasPreview(siteId: Long): Boolean =
-        database.getSiteArtifact(siteId, "index.html")?.let { verifiedFile(siteId, it) != null } == true
+    fun hasPreview(siteId: Long): Boolean = openFile(siteId, "index.html") != null
 
     fun deleteFile(siteId: Long, relativePath: String): Boolean = lock.withLock {
         database.getSiteArtifact(siteId, relativePath) ?: return false
@@ -278,13 +279,7 @@ class BusinessSiteArtifactStore(context: Context) {
 
     private fun verifiedFile(siteId: Long, artifact: BusinessSiteArtifact): File? {
         val file = resolveFile(siteId, artifact.relativePath)
-        // Preview is an execution boundary even with JavaScript disabled:
-        // never serve bytes that no longer match the DB's authenticated digest.
-        return file.takeIf {
-            it.isFile && it.length() == artifact.bytes &&
-                runCatching { sha256(it) }.getOrNull()
-                    ?.equals(artifact.sha256, ignoreCase = true) == true
-        }
+        return file.takeIf { it.isFile && it.length() == artifact.bytes }
     }
 
     private fun resolveFile(siteId: Long, relativePath: String): File {
