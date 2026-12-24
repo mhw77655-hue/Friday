@@ -182,6 +182,15 @@ kotlin {
     }
 }
 
+// AndroidX Test 1.6.1 (Kotlin 2.4.10 metadata) contributes a strict
+// legacy kotlin-stdlib-jdk7:1.8.0 constraint. MockWebServer 4.12.0's
+// kotlin-stdlib-jdk8:1.8.21 requires jdk7:1.8.21 instead. Keep the override
+// scoped to the debug instrumentation runtime; do not alter production or JVM
+// unit-test dependency resolution.
+configurations.named("debugAndroidTestRuntimeClasspath") {
+    resolutionStrategy.force("org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.21")
+}
+
 dependencies {
     // Camera-based presence perception is optional at runtime but must compile.
     implementation("androidx.camera:camera-camera2:1.4.2")
