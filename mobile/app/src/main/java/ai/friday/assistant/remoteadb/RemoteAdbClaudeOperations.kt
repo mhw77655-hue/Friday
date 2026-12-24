@@ -1,0 +1,135 @@
+package ai.friday.assistant.remoteadb
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Narrow Live Control adapter. Pairing stays in the local owner-only settings UI. */
+internal object RemoteAdbClaudeOperations {
+    suspend fun execute(context: Context, operation: String, args: JSONObject): JSONObject =
+        when (operation) {
+            "remote_tablet.status" -> status(context, args)
+            "remote_tablet.batch" -> batch(context, args)
+            else -> throw IllegalArgumentException("remote_adb_operation_not_allowlisted")
+        }
+
+    private fun status(context: Context, args: JSONObject): JSONObject {
+        require(args.length() == 0) { "remote_adb_status_arguments_invalid" }
+        val value = RemoteAdbRuntime.get(context).status()
+        return JSONObject()
+            .put("connected", value.connected)
+            .put("device_id", value.deviceId)
+            .put("certificate_pinned", value.certificatePinned)
+            .put("screen_width", value.screenWidth ?: JSONObject.NULL)
+            .put("screen_height", value.screenHeight ?: JSONObject.NULL)
+    }
+
+    private suspend fun batch(context: Context, args: JSONObject): JSONObject {
+        require(args.length() == 1 && args.has("steps")) { "remote_adb_batch_arguments_invalid" }
+        val raw = args.optJSONArray("steps") ?: throw IllegalArgumentException("remote_adb_batch_steps_invalid")
+        require(raw.length() in 1..12) { "remote_adb_batch_size_invalid" }
+        val steps = (0 until raw.length()).map { parseStep(raw.getJSONObject(it)) }
+        val manager = RemoteAdbRuntime.get(context)
+        val connection = manager.status()
+        val result = manager.executeBatch(steps)
+        val receipts = JSONArray()
+        result.receipts.forEach { receipt ->
+            val value = JSONObject()
+                .put("index", receipt.index)
+                .put("action", receipt.action)
+                .put("status", receipt.status)
+                .put("package_name", receipt.packageName ?: JSONObject.NULL)
+                .put("tree_sha256", receipt.treeSha256 ?: JSONObject.NULL)
+                .put("failure_code", receipt.failureCode ?: JSONObject.NULL)
+                .put("screenshot_base64", receipt.screenshotBase64 ?: JSONObject.NULL)
+                .put("screenshot_mime_type", receipt.screenshotMimeType ?: JSONObject.NULL)
+                .put("screenshot_width", receipt.screenshotWidth ?: JSONObject.NULL)
+                .put("screenshot_height", receipt.screenshotHeight ?: JSONObject.NULL)
+            receipt.uiTree?.let { nodes ->
+                val tree = JSONArray()
+                nodes.forEach { node ->
+                    tree.put(JSONObject()
+                        .put("index", node.index)
+                        .put("class_name", node.className)
+                        .put("resource_id", node.resourceId ?: JSONObject.NULL)
+                        .put("text", node.text ?: JSONObject.NULL)
+                        .put("content_description", node.contentDescription ?: JSONObject.NULL)
+                        .put("left", node.left).put("top", node.top)
+                        .put("right", node.right).put("bottom", node.bottom)
+                        .put("clickable", node.clickable).put("editable", node.editable)
+                        .put("enabled", node.enabled).put("scrollable", node.scrollable)
+                        .put("focused", node.focused).put("password", node.password))
+                }
+                value.put("ui_tree", tree)
+            }
+            receipts.put(value)
+        }
+        return JSONObject()
+            .put("status", result.status)
+            .put("device_id", connection.deviceId)
+            .put("screen_width", connection.screenWidth ?: JSONObject.NULL)
+            .put("screen_height", connection.screenHeight ?: JSONObject.NULL)
+            .put("completed_steps", result.completedSteps)
+            .put("failed_step_index", result.failedStepIndex ?: JSONObject.NULL)
+            .put("receipts", receipts)
+    }
+
+    internal fun parseStep(value: JSONObject): RemoteAdbStep {
+        val kind = value.optString("kind")
+        fun exactKeys(vararg keys: String) {
+            val expected = keys.toSet()
+            val actual = value.keys().asSequence().toSet()
+            require(actual == expected) { "remote_adb_step_arguments_invalid" }
+        }
+        fun string(key: String): String {
+            val item = value.opt(key)
+            require(item is String) { "remote_adb_step_arguments_invalid" }
+            return item
+        }
+        fun integer(key: String): Int {
+            val item = value.opt(key)
+            require(item is Number) { "remote_adb_step_arguments_invalid" }
+            val number = item.toDouble()
+            require(number.isFinite() && number % 1.0 == 0.0 &&
+                number >= Int.MIN_VALUE && number <= Int.MAX_VALUE) {
+                "remote_adb_step_arguments_invalid"
+            }
+            return number.toInt()
+        }
+        return when (kind) {
+            "snapshot" -> { exactKeys("kind"); RemoteAdbStep.Snapshot }
+            "screenshot" -> { exactKeys("kind"); RemoteAdbStep.Screenshot }
+            "open_url" -> {
+                exactKeys("kind", "url", "expected_visible_text_after")
+                RemoteAdbStep.OpenUrl(string("url"), string("expected_visible_text_after"))
+            }
+            "tap" -> {
+                exactKeys("kind", "x", "y", "expected_tree_sha256", "expected_visible_text_after")
+                RemoteAdbStep.Tap(integer("x"), integer("y"), string("expected_tree_sha256"),
+                    string("expected_visible_text_after"))
+            }
+            "tap_node" -> {
+                exactKeys("kind", "index", "expected_tree_sha256", "expected_visible_text_after")
+                RemoteAdbStep.TapNode(integer("index"), string("expected_tree_sha256"),
+                    string("expected_visible_text_after"))
+            }
+            "type" -> {
+                exactKeys("kind", "text", "expected_tree_sha256", "expected_focused_input_length_after")
+                RemoteAdbStep.Type(string("text"), string("expected_tree_sha256"),
+                    integer("expected_focused_input_length_after"))
+            }
+            "swipe" -> {
+                exactKeys("kind", "start_x", "start_y", "end_x", "end_y", "duration_ms",
+                    "expected_tree_sha256", "expected_visible_text_after")
+                RemoteAdbStep.Swipe(integer("start_x"), integer("start_y"), integer("end_x"),
+                    integer("end_y"), integer("duration_ms"), string("expected_tree_sha256"),
+                    string("expected_visible_text_after"))
+            }
+            "back" -> {
+                exactKeys("kind", "expected_tree_sha256", "expected_visible_text_after")
+                RemoteAdbStep.Back(string("expected_tree_sha256"), string("expected_visible_text_after"))
+            }
+            else -> throw IllegalArgumentException("remote_adb_step_kind_invalid")
+        }
+    }
+}

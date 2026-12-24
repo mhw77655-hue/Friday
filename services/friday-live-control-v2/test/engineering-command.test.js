@@ -261,6 +261,50 @@ test("routes Shizuku accessibility and isolated second-screen controls through t
 });
 
 
+test("Claude remote tablet actions are bounded typed ui.act commands with no shell vocabulary", () => {
+  const status = buildEngineeringCommand(
+    "claude.friday.ui.act", { action: "remote_tablet_status" },
+    "claude-tablet-status-001", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  const batch = buildEngineeringCommand(
+    "claude.friday.ui.act",
+    { action: "remote_tablet_batch", steps: [
+      { kind: "snapshot" },
+      { kind: "tap", x: 120, y: 240, expected_tree_sha256: "a".repeat(64),
+        expected_visible_text_after: "Prompt" }
+    ] },
+    "claude-tablet-batch-001", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  assert.equal(status.manifest_hash, CLAUDE_MCP_MANIFEST_HASH);
+  assert.equal(batch.manifest_hash, CLAUDE_MCP_MANIFEST_HASH);
+  assert.ok(CLAUDE_MCP_OPERATIONS.has("claude.friday.ui.act"));
+  assert.ok(!CLAUDE_MCP_READ_ONLY_OPERATIONS.has("claude.friday.ui.act"));
+  assert.equal(CLAUDE_MCP_ARGUMENT_CONTRACTS["claude.friday.ui.act"].required.length, 0);
+
+  const invalidBatches = [
+    [{ kind: "shell", command: "input tap 1 2" }],
+    [{ kind: "open_url", url: "https://example.com", expected_visible_text_after: "Ready" }],
+    [{ kind: "tap", x: -1, y: 2, expected_tree_sha256: "a".repeat(64),
+      expected_visible_text_after: "Ready" }],
+    [{ kind: "tap", x: 1, y: 2, expected_tree_sha256: "bad",
+      expected_visible_text_after: "Ready" }],
+    [{ kind: "type", text: "secret", expected_tree_sha256: "a".repeat(64),
+      expected_focused_input_length_after: 6, unexpected: true }],
+    Array.from({ length: 13 }, () => ({ kind: "snapshot" })),
+    [{ kind: "screenshot" }, { kind: "screenshot" }]
+  ];
+  for (const steps of invalidBatches) {
+    assert.throws(() => buildEngineeringCommand(
+      "claude.friday.ui.act", { action: "remote_tablet_batch", steps },
+      "claude-tablet-invalid-01", revision, 1_800_000_000_000, "CLAUDE"
+    ), /arguments_invalid/);
+  }
+  assert.throws(() => buildEngineeringCommand(
+    "claude.friday.ui.act", { action: "remote_tablet_status", expected_package: "ai.friday.assistant" },
+    "claude-tablet-status-invalid", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
+});
+
 test("Claude endpoint emits an actor-bound v5 command identity without changing the ChatGPT command contract", () => {
   const command = buildEngineeringCommand(
     "claude.github.read_file",

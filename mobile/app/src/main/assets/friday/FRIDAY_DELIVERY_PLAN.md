@@ -5411,3 +5411,64 @@ Friday is one continuing digital individual. Her human-world core owns identity,
 - A business workflow is accepted only after a fresh Claude session discovers the live tools, reads/writes the real Friday ledger under grants, produces a complete site/marketing artifact, demonstrates safe preview/export, and records owner-approved outreach/follow-up evidence. A merged PR, skill file or green CI alone is not business acceptance.
 
 **Priority status:** the local Business Workspace is implemented in source, but Claude's business MCP bridge is in draft PR #553 and is not yet Android/phone accepted. Website artifact storage, preview, export and deployment remain unimplemented. The owner priority is business capability first, then verified stronger-model access, then continued individual-core completion.
+
+
+## 2026-12-24 candidate engineering update — not release evidence
+
+### Remote Galaxy Tab A7 / Claude integration (PR #563)
+
+The PR #563 candidate now includes:
+- Kadb host transport with peer-certificate verification in the TLS trust-manager handshake callback; no trust-all fallback.
+- Owner-only ADB PAKE pairing and pin enrollment, Android Keystore-backed host key and peer pin storage, explicit pin revocation.
+- Typed tablet transport for UI hierarchy, compressed screenshots, approved URL navigation, tap, type, swipe and Back.
+- Claude Live Control access through the existing actor-bound `claude.friday.ui.act` envelope using `remote_tablet_status` and `remote_tablet_batch` actions.
+- A separate Claude remote-tablet grant, default off; pairing and pin revocation remain owner-only.
+- Password-field classification/redaction, typed-input and tap blocking, and screenshot refusal when a password field appears in the observed hierarchy, including password nodes beyond the 80-node exported hierarchy cap.
+- Unit, service and Android instrumentation regression coverage.
+
+The candidate is restricted to Chrome on `aistudio.google.com`. It is not universal Android control and does not automate AI Studio prompt submission. The UI hierarchy is not a complete guarantee that every sensitive visual surface can be detected.
+
+**Not verified:** physical Galaxy Tab A7 pairing, TLS reconnect/certificate mismatch rejection on the tablet, an actual Claude MCP call, or an end-to-end website workflow. The latest CI for the current candidate is pending. PR #563 remains draft and unmerged.
+
+Implementation notes: `docs/architecture/REMOTE_ADB_CLAUDE_INTEGRATION.md`.
+
+### NOCA task runtime packaging repair (PR #567)
+
+CI run 51534587041 failed at `:mobile:app:mergeDebugJavaResource` because four dependencies supplied duplicate multi-release OSGi metadata at `META-INF/versions/9/OSGI-INF/MANIFEST.MF`. The PR #567 candidate adds a narrow Android packaging exclusion for that metadata and records the diagnosis in `docs/architecture/NOCA_DERIVED_TASK_EXECUTION.md`. CI run 51565556060 was still in progress at the last check; the repair is not verified until APK assembly and instrumentation pass.
+
+### Tablet perception CI failure (PR #568)
+
+CI run 51558230326 assembled the APK but failed one instrumentation test: `SettingsScreenInteractionInstrumentedTest.keepFridayAliveTogglePersistsTheOwnerSetting`. The captured stack points to the first `performTouchInput { click() }` on the Keep Friday alive switch (test source line 295), while the test is attempting to turn the switch on. It is not the later turn-off transition. The emulator log contains long UI frame timings, but this alone does not establish the underlying cause. Do not label this failure a tablet-perception regression or dismiss it as flaky without further evidence.
+
+### Release boundary
+
+All three workstreams remain unmerged candidates. No new installable release, physical-device acceptance, or release readiness is claimed by this update. Preserve the existing known-good installation and do not merge PR #523 while its memory accounting undercounts.
+
+
+## 2026-12-24 follow-up verification and repairs
+
+### Claude efficiency (PR #557)
+
+The failed service test was an outdated exact MCP tool inventory. The real server correctly listed the new `friday_efficiency_batch` tool; the expected list omitted it. Updated the integration assertion in commit `93e93f64`. Service test run 51568154716 passed. Full repository CI run 51568154674 was still in progress at the last check. Token savings remain unmeasured; this work reduces calls and payloads but does not yet report provider token counts.
+
+### Remote ADB / Claude (PR #563)
+
+The prior full run exposed:
+- Nullable `Socket.port` access in the ADB TLS trust manager. Fixed to fail closed when socket/port context is missing (`09417964`).
+- Missing stable tablet `DEVICE_ID` constant in the connection manager. Added (`9260fe34`).
+- An invalid import of Compose's internal `weight` implementation. Removed; the RowScope extension remains available in the Row content (`48b54138`).
+- Fake transport tests lacked the approved AI Studio host, actionable hierarchy nodes and an `openUrl` implementation. Test fixtures were corrected.
+
+The latest full candidate CI run 51568561918 and service test run 51568561374 were in progress at the last check. Do not treat prior successful service-only tests as full Android verification.
+
+### NOCA task runtime packaging / CI (PR #567)
+
+The duplicate OSGi metadata issue no longer appeared in the later build: `:mobile:app:checkDebugDuplicateClasses` passed. The same run exposed two separate blockers:
+- Android Gradle Plugin lint model configuration-cache serialization failure. The lint invocation now uses `--no-configuration-cache`.
+- Android instrumentation dependency resolution conflict between legacy MockWebServer/OkHttp TLS Kotlin 1.8.21 jdk7 transitives and AndroidX Test's strict 1.8.0 constraint. Targeted exclusions were added only to those test dependencies.
+
+Follow-up runs 51568351338 and 51568392116 were queued at the last check. No success is claimed until APK assembly, lint, Android-test manifest processing and instrumentation complete.
+
+### PR #568 test failure correction
+
+The captured failure is `ComposeTimeoutException: Condition still not satisfied after 10000 ms` in the first post-click wait for `assertIsOn` (test source line 295), while the test expects Keep Friday alive to turn ON. The touch action was issued, but the log does not prove whether the switch received it or why the state failed to change. This is not the later turn-OFF transition. A separate `VOICE_SUBSTRATE_DEMO_CRASH` appears in the voice-process logcat, but no causal link to the Settings timeout is established. Do not label it a tablet-perception regression or call it flaky without further evidence.

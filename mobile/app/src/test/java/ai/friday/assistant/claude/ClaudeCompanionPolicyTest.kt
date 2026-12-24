@@ -258,4 +258,19 @@ class ClaudeCompanionPolicyTest {
         ))
     }
 
+    @Test
+    fun remoteTabletControlRequiresItsOwnGrantAndDoesNotInheritFridayUiGrant() {
+        val master = ClaudeCompanionGrantSnapshot(enabled = true)
+        val remoteStatus = JSONObject().put("action", "remote_tablet_status")
+        val remoteBatch = JSONObject().put("action", "remote_tablet_batch")
+        val fridayUiAction = JSONObject().put("action", "second_screen_status")
+
+        assertFalse(ClaudeCompanionPolicy.allows(master, "claude.friday.ui.act", remoteStatus))
+        assertFalse(ClaudeCompanionPolicy.allows(master.copy(fridayUi = true), "claude.friday.ui.act", remoteBatch))
+        assertFalse(ClaudeCompanionPolicy.allows(master.copy(remoteTablet = true), "claude.friday.ui.act", fridayUiAction))
+        assertTrue(ClaudeCompanionPolicy.allows(master.copy(remoteTablet = true), "claude.friday.ui.act", remoteStatus))
+        assertTrue(ClaudeCompanionPolicy.allows(master.copy(remoteTablet = true), "claude.friday.ui.act", remoteBatch))
+        assertTrue(ClaudeCompanionPolicy.allows(master.copy(fridayUi = true), "claude.friday.ui.act", fridayUiAction))
+    }
+
 }
