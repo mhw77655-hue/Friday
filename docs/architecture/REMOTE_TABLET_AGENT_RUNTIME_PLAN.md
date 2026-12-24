@@ -204,3 +204,10 @@ Optimization order: actionable filtering -> compact serialization -> query/pagin
 - Review found the delta cache did not itself invalidate when display dimensions changed. Its documented caller contract required invalidation on rotation/resize, but the cache could report `unchanged=true` if a caller forgot.
 - Added the resize regression first in `3973ea5`, corrected its parser reference in `ba7e90c`, and implemented automatic display-size invalidation in `d173f9f`. First observations and dimension changes now force a full actionable delta; explicit invalidate also clears the remembered display size.
 - Latest source/test candidate is `d173f9f`. Its fresh CI run is not yet confirmed; do not mark this hardening verified until the final candidate's JVM, APK and instrumentation jobs pass.
+
+
+## Production integration update — 2026-12-24
+
+The perception/runtime branch is now stacked on the pinned Kadb transport branch. The integration merge commit includes both owner-only pairing/TLS pinning and the tablet perception/action policy. The existing production Live Control path remains `RemoteAdbClaudeOperations` → `RemoteAdbRuntime` → `RemoteAdbConnectionManager` → `RemoteAdbBatchExecutor` → `RemoteAdbKadbTransport`; the newer transport-independent `RemoteTabletBatchExecutor` remains a policy/test abstraction and is not the production executor. The real transport executor retains fresh SHA-256 hierarchy preconditions, postcondition checks, password protections, stop-on-first-failure and bounded action vocabulary.
+
+The Claude response now projects the locally retained bounded hierarchy to actionable/scrollable controls only (`ui_tree_mode=actionable_compact`) instead of serializing every node and every nullable field. Password nodes are excluded. The output reports source-node and omitted-control counts so truncation is explicit. A JVM test compares full-hierarchy JSON against compact output on a 60-node fixture; this is a fixture-level payload test, not a measured provider-token benchmark. Physical Tab A7 latency and token savings remain unmeasured.
