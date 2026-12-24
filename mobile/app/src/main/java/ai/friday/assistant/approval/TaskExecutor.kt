@@ -177,7 +177,7 @@ object TaskExecutor {
                     result.details?.let { putAll(it) }
                 })
             } else {
-                inbox.fail(task.id, result.reason ?: "execution failed")
+                inbox.fail(task.id, result.reason ?: "execution failed", result.details)
             }
             safeLog(task, result)
             return result
@@ -297,6 +297,7 @@ object TaskExecutor {
                 put("applied", result.applied)
                 put("output", result.output)
                 put("reason", result.reason)
+                result.details?.let { put("details", JSONObject(it)) }
             })
         }
         appendBoundedLog(entry.toString())
