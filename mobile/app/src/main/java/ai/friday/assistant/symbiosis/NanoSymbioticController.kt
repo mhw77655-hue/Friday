@@ -252,10 +252,15 @@ class NanoSymbioticController(
     }
 
     /** Admission contract for the mmap-backed llama.cpp runtime. */
-    fun admitMmapModel(requestedContextTokens: Int): ModelAdmission {
+    fun admitMmapModel(
+        workingSet: ModelWorkingSetEstimate,
+        requestedContextTokens: Int
+    ): ModelAdmission {
         val admission = policy.admitMmapModel(
             host = readHost(),
-            requestedContextTokens = requestedContextTokens
+            workingSet = workingSet,
+            requestedContextTokens = requestedContextTokens,
+            additionalReserveMb = modelAdmissionReserveMb()
         )
         mutablePlan.value = admission.plan
         return admission
