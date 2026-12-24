@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.json.JSONArray
 import org.json.JSONObject
+import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -16,6 +17,11 @@ import java.util.UUID
 class ObjectiveExecutionLedgerStoreSupervisorInstrumentedTest {
     private val base = ApplicationProvider.getApplicationContext<Context>()
     private val filesRoot = File(base.cacheDir, "supervisor-ledger-${UUID.randomUUID()}")
+
+    @After
+    fun cleanUp() {
+        filesRoot.deleteRecursively()
+    }
 
     private fun storeWith(task: JSONObject): ObjectiveExecutionLedgerStore {
         val context = object : ContextWrapper(base) {
