@@ -11,8 +11,10 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 internal class RemoteTabletBatchExecutor(
     private val clock: Clock,
-    private val maxBatchDurationMs: Long = DEFAULT_BATCH_DEADLINE_MS
+    private val maxBatchDurationMs: Long = DEFAULT_BATCH_DEADLINE_MS,
+    allowedPackages: Set<String> = emptySet()
 ) {
+    private val approvedPackages = allowedPackages.toSet()
     fun interface Clock { fun elapsedRealtime(): Long }
 
     interface Port {
@@ -55,7 +57,7 @@ internal class RemoteTabletBatchExecutor(
         steps: List<RemoteTabletActionPolicy.Step>,
         port: Port
     ): BatchReceipt {
-        RemoteTabletActionPolicy.validate(steps)
+        RemoteTabletActionPolicy.validate(steps, approvedPackages)
         require(maxBatchDurationMs in 1..MAX_BATCH_DEADLINE_MS) { "remote_batch_deadline_invalid" }
         val started = clock.elapsedRealtime()
         val deadline = started + maxBatchDurationMs
