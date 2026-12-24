@@ -71,7 +71,9 @@ class BusinessSiteArtifactStore(context: Context) {
             ?: throw IllegalArgumentException("business_inbox_item_has_no_media")
         require(item.mimeType == mimeType) { "business_inbox_media_mime_mismatch" }
         val inboxRoot = File(app.filesDir, "business-media").canonicalFile
-        val source = File(app.filesDir, mediaPath).canonicalFile
+        // BusinessLedgerDatabase.addInboxMedia persists the canonical absolute path.
+        // Resolve that path directly; it is not relative to filesDir.
+        val source = File(mediaPath).canonicalFile
         require(source.path.startsWith(inboxRoot.path + File.separator)) {
             "business_inbox_media_path_invalid"
         }
