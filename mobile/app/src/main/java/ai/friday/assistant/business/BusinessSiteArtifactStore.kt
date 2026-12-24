@@ -89,15 +89,17 @@ class BusinessSiteArtifactStore(context: Context) {
         require(BusinessSiteArtifactPathPolicy.isTextMimeType(artifact.mimeType)) {
             "business_site_artifact_not_text"
         }
-        val file = verifiedFile(siteId, artifact)
-            ?: throw IllegalStateException("business_site_artifact_file_missing")
-        require(file.length() <= BusinessSiteArtifactPathPolicy.MAX_TEXT_FILE_BYTES) {
+        require(artifact.bytes <= BusinessSiteArtifactPathPolicy.MAX_TEXT_FILE_BYTES) {
             "business_site_text_file_size_invalid"
         }
-        require(sha256(file).equals(artifact.sha256, ignoreCase = true)) {
-            "business_site_artifact_digest_mismatch"
+        val input = openVerifiedStream(siteId, relativePath)
+            ?: throw IllegalStateException("business_site_artifact_digest_mismatch")
+        val bytes = input.use { it.readBytes() }
+        require(bytes.size.toLong() == artifact.bytes &&
+            bytes.size <= BusinessSiteArtifactPathPolicy.MAX_TEXT_FILE_BYTES) {
+            "business_site_text_file_size_invalid"
         }
-        return file.readText(Charsets.UTF_8)
+        return String(bytes, Charsets.UTF_8)
     }
 
     fun hasPreview(siteId: Long): Boolean =
@@ -181,13 +183,10 @@ class BusinessSiteArtifactStore(context: Context) {
             val zip = ZipOutputStream(BufferedOutputStream(raw))
             try {
                 artifacts.forEach { artifact ->
-                    val file = verifiedFile(siteId, artifact)
-                        ?: throw IllegalStateException("business_site_artifact_file_missing:" + artifact.relativePath)
-                    require(sha256(file).equals(artifact.sha256, ignoreCase = true)) {
-                        "business_site_artifact_digest_mismatch:" + artifact.relativePath
-                    }
+                    val input = openVerifiedStream(siteId, artifact.relativePath)
+                        ?: throw IllegalStateException("business_site_artifact_digest_mismatch:" + artifact.relativePath)
                     zip.putNextEntry(ZipEntry(artifact.relativePath))
-                    FileInputStream(file).use { input -> input.copyTo(zip) }
+                    input.use { it.copyTo(zip) }
                     zip.closeEntry()
                 }
                 zip.finish()
