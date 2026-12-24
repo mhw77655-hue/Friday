@@ -584,6 +584,17 @@ class BusinessLedgerDatabase(context: Context) :
     }
 
     @Synchronized
+    fun revertMessageOpened(draftId: Long): Boolean = writableDatabase.update(
+        "message_queue",
+        ContentValues().apply {
+            put("status", "DRAFT")
+            putNull("opened_at")
+        },
+        "id = ? AND status = 'OPENED_IN_EXTERNAL_APP' AND confirmed_sent_at IS NULL",
+        arrayOf(draftId.toString())
+    ) == 1
+
+    @Synchronized
     fun createPayment(
         leadId: Long?,
         amountMinor: Long,
