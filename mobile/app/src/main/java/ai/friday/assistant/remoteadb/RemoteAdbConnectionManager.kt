@@ -17,6 +17,7 @@ private const val DEVICE_ID = "galaxy-tab-a7"
 internal data class RemoteAdbConnectionStatus(
     val connected: Boolean,
     val deviceId: String = DEVICE_ID,
+    val certificatePinned: Boolean = false,
     val screenWidth: Int? = null,
     val screenHeight: Int? = null
 )
@@ -126,7 +127,7 @@ internal class RemoteAdbConnectionManager(context: Context) {
             val connected = RemoteAdbKadbTransport(adb, dimensions.first, dimensions.second)
             transport = connected
             batchExecutor = RemoteAdbBatchExecutor(connected)
-            return RemoteAdbConnectionStatus(true, screenWidth = dimensions.first, screenHeight = dimensions.second)
+            return RemoteAdbConnectionStatus(true, certificatePinned = true, screenWidth = dimensions.first, screenHeight = dimensions.second)
         } catch (failure: Throwable) {
             withContext(Dispatchers.IO) { adb.close() }
             throw failure
@@ -147,13 +148,16 @@ internal class RemoteAdbConnectionManager(context: Context) {
         val current = transport ?: return RemoteAdbConnectionStatus(false)
         return RemoteAdbConnectionStatus(
             connected = true,
+            certificatePinned = pinPolicy.hasPin(DEVICE_ID),
             screenWidth = current.screenWidth,
             screenHeight = current.screenHeight
         )
     }
 
-    fun revokeCertificatePin(ownerApproved: Boolean) {
+    suspend fun revokeCertificatePin(ownerApproved: Boolean) = connectionMutex.withLock {
+        disconnectLocked()
         pinPolicy.revokePin(DEVICE_ID, ownerApproved)
+        Unit
     }
 
     private suspend fun disconnectLocked() {
