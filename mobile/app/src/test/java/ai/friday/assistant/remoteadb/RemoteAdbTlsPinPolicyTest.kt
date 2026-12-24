@@ -89,4 +89,15 @@ class RemoteAdbTlsPinPolicyTest {
         policy.revokePin("galaxy-tab-a7", ownerApproved = true)
         assertFalse(policy.verifyPinnedPeer("galaxy-tab-a7", byteArrayOf(1)))
     }
+    @Test fun hasPinReportsOnlyPersistedValidFingerprints() {
+        val store = MemoryPinStore()
+        val policy = RemoteAdbTlsPinPolicy(store)
+        assertFalse(policy.hasPin("galaxy-tab-a7"))
+        val attempt = policy.beginPairing("galaxy-tab-a7", "192.168.1.42", ownerApproved = true)
+        policy.observePairingPeer(attempt, "192.168.1.42", byteArrayOf(4, 5, 6))
+        assertFalse(policy.hasPin("galaxy-tab-a7"))
+        policy.completePairing(attempt)
+        assertTrue(policy.hasPin("galaxy-tab-a7"))
+    }
+
 }
