@@ -116,6 +116,11 @@ plugins {
     }
 
     packaging {
+        resources {
+            // JVM-only dependencies share this OSGi manifest path; it is not
+            // an Android runtime resource and must not collide during merge.
+            excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
+        }
         jniLibs {
             pickFirsts += "**/libonnxruntime.so"
             if (fridayKeepNativeDebugSymbols) {
