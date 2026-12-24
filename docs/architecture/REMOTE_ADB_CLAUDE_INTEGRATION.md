@@ -38,7 +38,7 @@ The current transport intentionally restricts browser navigation and actions to 
 
 ## Password-field protections
 
-The UI parser preserves the Android password classification while redacting both text and content description. Typed input is rejected when the focused editable node is a password field. Taps into password nodes are rejected. Screenshots are refused when a password field is present in the hierarchy; the hierarchy is checked both before and after capture, and a changed tree invalidates the screenshot result.
+The UI parser preserves the Android password classification while redacting both text and content description. It scans password markers even after the exported-node cap is reached, so a password node beyond the bounded 80-node list still sets a separate sensitive-field flag. Typed input is rejected when the focused editable node is a password field. Taps into password nodes are rejected. Screenshots are refused when a password field is present in the hierarchy; the hierarchy is checked both before and after capture, and a changed tree invalidates the screenshot result.
 
 These checks reduce accidental credential disclosure but do not prove that every possible sensitive surface is represented in Android's UI hierarchy. Screenshot export remains restricted to the approved Chrome context.
 
