@@ -1,0 +1,79 @@
+# NOCA-derived task execution integration
+
+Date: 2026-12-24
+Status: first code increment implemented; CI and physical-device validation pending.
+
+## Scope
+
+Friday adapts selected ideas from NVIDIA Open Computer Agent (NOCA), not its deployment stack. NOCA is a research-oriented computer-use agent with typed planning, per-step execution, independent assessment, persistent SQLite task state and recorded outcomes. Its agent has no bundled model weights and normally relies on a model endpoint. Friday must not inherit OpenShell, Docker, a mandatory cloud model endpoint, or a second agent identity.
+
+NOCA's repository identifies NVIDIA-authored agent code as Apache-2.0 with separate third-party dependency terms. This increment independently implements the contracts below; it does not copy NOCA source. Any future source port must retain the applicable LICENSE/NOTICE and audit dependency licenses.
+
+## Friday components to reuse
+
+| NOCA pattern | Existing Friday authority | Decision |
+|---|---|---|
+| Typed dependency plans | `cognitive/planning/GoalPlanner` and plan graph | Reuse; do not add another planner |
+| Task lifecycle and durable task journal | `LocalTaskInbox` | Reuse existing JSONL inbox and restart recovery |
+| Single action execution boundary | `approval/TaskExecutor` | Extend this boundary; do not add a parallel executor |
+| Permission and approval policy | Friday approval / write-path policy | Preserve; model output never grants authority |
+| Model resource budgets | NAE / resource governor / adaptive model fabric | Reuse existing resource admission |
+| Failure recovery | LocalTaskInbox interrupted-task recovery and GoalPlanner replanning | Reuse; keep bounded recovery and last-known-good work |
+
+## Implemented in this increment
+
+### Evidence-backed completion
+
+Added `TaskOutcomeAssessor` and wired it into `TaskExecutor.runTask`.
+
+A capability opts in by returning:
+- `acceptance_requirements`: non-empty list of unique requirement IDs, descriptions and allowed evidence kinds.
+- `evidence`: evidence records linked to requirement IDs.
+
+A requirement is satisfied only when evidence is:
+- linked to that exact requirement;
+- of an explicitly accepted kind;
+- marked verified;
+- produced by an allowlisted Friday verifier identity;
+- sourced and referenced;
+- timestamped within the task execution window; and
+- accepted by a trusted app-side verification callback.
+
+The callback is deliberately separate from the capability/model result. Setting `verified=true` or copying a verifier name into model-generated JSON is not sufficient. If an opted-in task has no registered trusted verifier, it fails closed. The assessment is persisted in the completed inbox result. Missing, malformed, stale, untrusted or mismatched evidence prevents completion.
+
+Legacy capabilities without `acceptance_requirements` retain their previous result contract.
+
+### Tests
+
+The JVM test suite covers:
+- complete multi-requirement evidence;
+- missing evidence;
+- stale evidence;
+- untrusted verifier identity;
+- wrong evidence kind;
+- malformed opt-in contract;
+- legacy compatibility; and
+- duplicate requirement IDs.
+
+## Explicitly not claimed
+
+- No live tablet action transport is added by this increment.
+- No certificate pinning is added by this increment.
+- No screenshot/UI hierarchy evidence adapter is registered yet.
+- No task is considered physically verified merely because a model or dispatcher returns success.
+- No change to native inference backend selection or streaming/embedding contracts.
+- No physical Galaxy Tab A7 test has been run.
+
+The separate remote-tablet workstream remains blocked on TLS certificate validation inside the handshake, then the observation/action adapters and physical-device acceptance tests.
+
+## Next integration gates
+
+1. Add trusted evidence adapters for actual device snapshots, UI hierarchy, screenshot artifacts, HTTP checks and file digests. Each adapter must independently resolve its artifact reference and verify freshness.
+2. Add typed action effect metadata (read-only, idempotent, non-idempotent) and reconcile unknown outcomes before any retry. Never blindly replay tap/type/send/delete actions.
+3. Wire screenshot and UI hierarchy acquisition as one bounded observation with shared observation identity and dimensions.
+4. Implement certificate pinning in the TLS trust decision, not after connection establishment.
+5. Run unit tests, Android instrumentation, CI APK assembly and physical-device tests before advertising tablet control.
+
+## Design invariant
+
+The task orchestrator may decide task state; models may propose plans and report observations, but they cannot mark a task complete, self-certify evidence, or authorize actions. Completion is a verdict derived from trusted evidence and explicit acceptance requirements.
