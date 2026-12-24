@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 const MAX_STEPS = 8;
 const MAX_KEY_LENGTH = 128;
 const MAX_RESULT_BYTES = 1800;
+const MAX_BATCH_RESULT_BYTES = 8 * 1024;
 const MAX_STRING_BYTES = 320;
 const MAX_ARRAY_ITEMS = 12;
 const MAX_OBJECT_KEYS = 32;
@@ -59,6 +60,24 @@ function compact(value, depth = 0) {
     return output;
   }
   return String(value);
+}
+
+export function enforceEfficiencyBatchBudget(receipts) {
+  const bounded = receipts.map(receipt => ({ ...receipt }));
+  let bytes = Buffer.byteLength(JSON.stringify(bounded), "utf8");
+  for (let index = bounded.length - 1; index >= 0 && bytes > MAX_BATCH_RESULT_BYTES; index--) {
+    const receipt = bounded[index];
+    if (receipt.status !== "completed" || receipt.result === undefined) continue;
+    const serialized = JSON.stringify(receipt.result) ?? "null";
+    receipt.result = {
+      omitted: true,
+      compacted_result_bytes: Buffer.byteLength(serialized, "utf8"),
+      sha256: digest(serialized),
+      retrieval: "repeat_the_original_read_operation_with_narrower_arguments"
+    };
+    bytes = Buffer.byteLength(JSON.stringify(bounded), "utf8");
+  }
+  return bounded;
 }
 
 export function compactEfficiencyResult(value) {
