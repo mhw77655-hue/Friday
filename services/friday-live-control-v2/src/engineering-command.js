@@ -454,11 +454,11 @@ function validateSupervisorArguments(operation, args, argumentKeys) {
       !/^[A-Za-z0-9._:-]{8,128}$/.test(args.response_id)) {
     throw new Error("engineering_command_arguments_invalid");
   }
-  for (const [key, maxItems, maxChars] of [
-    ["hypotheses", 5, 500], ["regression_tests", 8, 400], ["evidence_requests", 5, 400]
+  for (const [key, minItems, maxItems, maxChars] of [
+    ["hypotheses", 0, 5, 500], ["regression_tests", 1, 8, 400], ["evidence_requests", 0, 5, 400]
   ]) {
     const values = args[key];
-    if (!Array.isArray(values) || values.length < 1 || values.length > maxItems ||
+    if (!Array.isArray(values) || values.length < minItems || values.length > maxItems ||
         values.some(value => typeof value !== "string" || !value.trim() || value.length > maxChars)) {
       throw new Error("engineering_command_arguments_invalid");
     }
