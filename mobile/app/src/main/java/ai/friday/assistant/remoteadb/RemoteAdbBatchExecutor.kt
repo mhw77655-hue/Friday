@@ -58,7 +58,8 @@ internal data class RemoteAdbUiNode(
     val editable: Boolean = false,
     val enabled: Boolean = true,
     val scrollable: Boolean = false,
-    val focused: Boolean = false
+    val focused: Boolean = false,
+    val password: Boolean = false
 )
 
 internal data class RemoteAdbUiSnapshot(
