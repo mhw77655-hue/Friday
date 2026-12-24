@@ -5411,3 +5411,35 @@ Friday is one continuing digital individual. Her human-world core owns identity,
 - A business workflow is accepted only after a fresh Claude session discovers the live tools, reads/writes the real Friday ledger under grants, produces a complete site/marketing artifact, demonstrates safe preview/export, and records owner-approved outreach/follow-up evidence. A merged PR, skill file or green CI alone is not business acceptance.
 
 **Priority status:** the local Business Workspace is implemented in source, but Claude's business MCP bridge is in draft PR #553 and is not yet Android/phone accepted. Website artifact storage, preview, export and deployment remain unimplemented. The owner priority is business capability first, then verified stronger-model access, then continued individual-core completion.
+
+
+## 2026-12-24 candidate engineering update — not release evidence
+
+### Remote Galaxy Tab A7 / Claude integration (PR #563)
+
+The PR #563 candidate now includes:
+- Kadb host transport with peer-certificate verification in the TLS trust-manager handshake callback; no trust-all fallback.
+- Owner-only ADB PAKE pairing and pin enrollment, Android Keystore-backed host key and peer pin storage, explicit pin revocation.
+- Typed tablet transport for UI hierarchy, compressed screenshots, approved URL navigation, tap, type, swipe and Back.
+- Claude Live Control access through the existing actor-bound `claude.friday.ui.act` envelope using `remote_tablet_status` and `remote_tablet_batch` actions.
+- A separate Claude remote-tablet grant, default off; pairing and pin revocation remain owner-only.
+- Password-field classification/redaction, typed-input and tap blocking, and screenshot refusal when a password field appears in the observed hierarchy.
+- Unit, service and Android instrumentation regression coverage.
+
+The candidate is restricted to Chrome on `aistudio.google.com`. It is not universal Android control and does not automate AI Studio prompt submission. The UI hierarchy is not a complete guarantee that every sensitive visual surface can be detected.
+
+**Not verified:** physical Galaxy Tab A7 pairing, TLS reconnect/certificate mismatch rejection on the tablet, an actual Claude MCP call, or an end-to-end website workflow. The latest CI for the current candidate is pending. PR #563 remains draft and unmerged.
+
+Implementation notes: `docs/architecture/REMOTE_ADB_CLAUDE_INTEGRATION.md`.
+
+### NOCA task runtime packaging repair (PR #567)
+
+CI run 51534587041 failed at `:mobile:app:mergeDebugJavaResource` because four dependencies supplied duplicate multi-release OSGi metadata at `META-INF/versions/9/OSGI-INF/MANIFEST.MF`. The PR #567 candidate adds a narrow Android packaging exclusion for that metadata and records the diagnosis in `docs/architecture/NOCA_DERIVED_TASK_EXECUTION.md`. CI run 51565556060 was still in progress at the last check; the repair is not verified until APK assembly and instrumentation pass.
+
+### Tablet perception CI failure (PR #568)
+
+CI run 51558230326 assembled the APK but failed one instrumentation test: `SettingsScreenInteractionInstrumentedTest.keepFridayAliveTogglePersistsTheOwnerSetting`. The captured stack points to the first `performTouchInput { click() }` on the Keep Friday alive switch (test source line 295), while the test is attempting to turn the switch on. It is not the later turn-off transition. The emulator log contains long UI frame timings, but this alone does not establish the underlying cause. Do not label this failure a tablet-perception regression or dismiss it as flaky without further evidence.
+
+### Release boundary
+
+All three workstreams remain unmerged candidates. No new installable release, physical-device acceptance, or release readiness is claimed by this update. Preserve the existing known-good installation and do not merge PR #523 while its memory accounting undercounts.
