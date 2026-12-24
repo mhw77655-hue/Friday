@@ -80,7 +80,6 @@ internal object RemoteUiHierarchyParser {
         ).also { RemoteTabletPerceptionPolicy.validateObservation(it, capturedAtElapsedMs) }
     }
 
-    private const val MAX_ATTRIBUTE_CHARS = 2_048
 }
 
 /**
@@ -142,7 +141,6 @@ internal object RemoteUiCompactView {
 /** Returns only changed semantic rows; callers must still refresh after every mutation. */
 internal class RemoteUiDeltaCache {
     private var previous: Map<String, String> = emptyMap()
-    private var previousObservationId: String? = null
 
     data class Delta(val observationId: String, val changed: List<String>, val removed: List<String>, val unchanged: Boolean)
 
@@ -158,13 +156,11 @@ internal class RemoteUiDeltaCache {
         val removed = previous.keys - current.keys
         val delta = Delta(observation.id, changed, removed.toList(), changed.isEmpty() && removed.isEmpty())
         previous = current
-        previousObservationId = observation.id
         return delta
     }
 
     @Synchronized
     fun invalidate() {
         previous = emptyMap()
-        previousObservationId = null
     }
 }
