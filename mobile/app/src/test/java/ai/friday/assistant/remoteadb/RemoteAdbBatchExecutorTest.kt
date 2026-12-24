@@ -94,6 +94,7 @@ class RemoteAdbBatchExecutorTest {
         val result = RemoteAdbBatchExecutor(FakeTransport()).execute(listOf(RemoteAdbStep.Screenshot))
         assertEquals("completed", result.status)
         assertNotNull(result.receipts.single().screenshotBase64)
+        assertNull(result.receipts.single().uiTree)
     }
 
 
