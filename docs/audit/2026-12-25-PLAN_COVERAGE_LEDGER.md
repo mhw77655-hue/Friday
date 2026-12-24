@@ -108,3 +108,22 @@ Important classification correction: `vault/` explicitly labels the JARVIS mater
 - [ ] Complete Phase 4 ranked leverage analysis before replacing canonical plans.
 
 **Current audit status: PARTIAL.** Do not mark the programme reconciled, do not replace the canonical roadmap, and do not merge this PR until all required coverage is complete.
+
+
+## 2026-12-25 — GitHub-wide pagination and workflow inventory
+
+- [x] All 588 branch names enumerated across six API pages; branch classification remains open.
+- [x] All 524 PRs enumerated across six pages: 39 open, 485 closed, 315 merged, 170 closed-unmerged, 125 draft.
+- [x] Issue endpoint paginated: 59 issue-only records (48 open, 11 closed); endpoint also includes PR records.
+- [x] All 18 workflow definitions fetched and structurally reviewed.
+- [x] All 89 published release records enumerated; latest is 1.0.1178 from Dec 7.
+- [x] Artifact metadata reports 10,733 records; first 100 metadata rows sampled.
+- [x] Recent 30 workflow runs enumerated; only a subset of job logs examined.
+- [ ] PR comments/reviews/inline comments/commit comments and every PR diff/commit history.
+- [ ] All issue bodies/comments/history.
+- [ ] Full job logs, durations, skipped/flaky steps and artifact-to-commit lineage.
+- [ ] Artifact ZIP contents (not inspected; only metadata sampled).
+- [ ] Branch-by-branch classification and commit graph.
+- [ ] Production source reachability, dependencies/licenses, external services and phone/tablet acceptance.
+
+See `docs/audit/2026-12-25-PLAN_RECONCILIATION_FINDINGS.md` for exact counts, workflow names, sampled run IDs, release and artifact facts, and risk observations.
