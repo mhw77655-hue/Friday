@@ -251,6 +251,21 @@ class NanoSymbioticController(
         return admission
     }
 
+    /** Admission contract for the mmap-backed llama.cpp runtime. */
+    fun admitMmapModel(
+        workingSet: ModelWorkingSetEstimate,
+        requestedContextTokens: Int
+    ): ModelAdmission {
+        val admission = policy.admitMmapModel(
+            host = readHost(),
+            workingSet = workingSet,
+            requestedContextTokens = requestedContextTokens,
+            additionalReserveMb = modelAdmissionReserveMb()
+        )
+        mutablePlan.value = admission.plan
+        return admission
+    }
+
     /**
      * Admit a Sherpa/ONNX voice model in the isolated :voice process.
      * Its model-specific expected RAM already includes the ASR/TTS working set;

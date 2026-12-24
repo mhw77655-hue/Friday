@@ -399,6 +399,149 @@ class NanoSymbioticPolicyTest {
     }
 
     @Test
+    fun `mmap admission charges mapped weights and preserves Android headroom`() {
+        val host = HostResourceState(
+            availableMemoryMb = 4096,
+            cpuLoadPercent = 20.0,
+            thermalLevel = 0,
+            batteryPercent = 80,
+            isCharging = true,
+            availableStorageMb = 8192,
+            totalMemoryMb = 8192,
+            memoryThresholdMb = 256
+        )
+        val workingSet = ModelWorkingSetEstimate(
+            modelFileBytes = 900L * 1024L * 1024L,
+            directWeightBytes = 512L * 1024L * 1024L,
+            convertedWeightBytes = 256L * 1024L * 1024L,
+            auxiliaryBytes = 64L * 1024L * 1024L,
+            complete = true
+        )
+
+        val admission = policy.admitMmapModel(host, workingSet, requestedContextTokens = 2048)
+
+        assertTrue(admission.allowed)
+        assertEquals(2048, admission.contextTokens)
+        assertEquals(964L, admission.estimatedResidentWeightMb)
+        assertEquals(900L, admission.directWeightMb)
+        assertEquals(0L, admission.convertedWeightMb)
+        assertEquals(64L, admission.auxiliaryMemoryMb)
+        assertTrue(admission.requiredMemoryMb > admission.estimatedResidentWeightMb)
+        assertTrue(admission.reason.contains("Android reserve"))
+        assertTrue(admission.reason.contains("mmap pages still consume physical RAM"))
+    }
+
+    @Test
+    fun `mmap admission honors additional HostStudy reserve`() {
+        val host = HostResourceState(
+            availableMemoryMb = 4096,
+            cpuLoadPercent = 20.0,
+            thermalLevel = 0,
+            batteryPercent = 80,
+            isCharging = true,
+            availableStorageMb = 8192,
+            totalMemoryMb = 8192,
+            memoryThresholdMb = 256
+        )
+        val workingSet = ModelWorkingSetEstimate(
+            modelFileBytes = 900L * 1024L * 1024L,
+            directWeightBytes = 512L * 1024L * 1024L,
+            convertedWeightBytes = 256L * 1024L * 1024L,
+            auxiliaryBytes = 64L * 1024L * 1024L,
+            complete = true
+        )
+        val baseline = policy.admitMmapModel(host, workingSet, 2048)
+        val withHostStudyReserve = policy.admitMmapModel(
+            host, workingSet, 2048, additionalReserveMb = 2200L
+        )
+
+        assertTrue(withHostStudyReserve.allowed)
+        assertEquals(562L, withHostStudyReserve.requiredMemoryMb - baseline.requiredMemoryMb)
+        assertTrue(withHostStudyReserve.reason.contains("2200 MB Android reserve"))
+    }
+
+    @Test
+    fun `mmap admission refuses when mapped weights plus safety headroom do not fit`() {
+        val host = HostResourceState(
+            availableMemoryMb = 2000,
+            cpuLoadPercent = 10.0,
+            thermalLevel = 0,
+            batteryPercent = 80,
+            isCharging = true,
+            availableStorageMb = 8192,
+            totalMemoryMb = 8192,
+            memoryThresholdMb = 256
+        )
+        val workingSet = ModelWorkingSetEstimate(
+            modelFileBytes = 1_300L * 1024L * 1024L,
+            directWeightBytes = 512L * 1024L * 1024L,
+            convertedWeightBytes = 256L * 1024L * 1024L,
+            auxiliaryBytes = 64L * 1024L * 1024L,
+            complete = true
+        )
+
+        val admission = policy.admitMmapModel(host, workingSet, requestedContextTokens = 2048)
+
+        assertFalse(admission.allowed)
+        assertTrue(admission.requiredMemoryMb > host.availableMemoryMb)
+        assertTrue(admission.reason.contains("Android reserve"))
+    }
+
+    @Test
+    fun `mmap admission still refuses Android LOW_MEMORY and severe pressure`() {
+        val workingSet = ModelWorkingSetEstimate(
+            modelFileBytes = 1_300L * 1024L * 1024L,
+            directWeightBytes = 512L * 1024L * 1024L,
+            convertedWeightBytes = 256L * 1024L * 1024L,
+            auxiliaryBytes = 64L * 1024L * 1024L,
+            complete = true
+        )
+        val lowMemory = policy.admitMmapModel(
+            HostResourceState(
+                availableMemoryMb = 4096, cpuLoadPercent = 10.0, thermalLevel = 0,
+                batteryPercent = 90, isCharging = true, availableStorageMb = 8192,
+                lowMemory = true
+            ),
+            workingSet,
+            requestedContextTokens = 2048
+        )
+        assertFalse(lowMemory.allowed)
+        assertTrue(lowMemory.reason.contains("severe system-wide memory pressure"))
+
+        val severePressure = policy.admitMmapModel(
+            HostResourceState(
+                availableMemoryMb = 4096, cpuLoadPercent = 10.0, thermalLevel = 0,
+                batteryPercent = 90, isCharging = true, availableStorageMb = 8192,
+                systemMemoryPressureLevel = 2
+            ),
+            workingSet,
+            requestedContextTokens = 2048
+        )
+        assertFalse(severePressure.allowed)
+    }
+
+    @Test
+    fun `mmap admission fails closed for incomplete working set profiles`() {
+        val admission = policy.admitMmapModel(
+            HostResourceState(
+                availableMemoryMb = 4096, cpuLoadPercent = 10.0, thermalLevel = 0,
+                batteryPercent = 90, isCharging = true, availableStorageMb = 8192
+            ),
+            ModelWorkingSetEstimate(
+                modelFileBytes = 1_300L * 1024L * 1024L,
+                directWeightBytes = 512L * 1024L * 1024L,
+                convertedWeightBytes = 256L * 1024L * 1024L,
+                auxiliaryBytes = 64L * 1024L * 1024L,
+                complete = false
+            ),
+            requestedContextTokens = 2048
+        )
+        assertFalse(admission.allowed)
+        assertEquals(Long.MAX_VALUE, admission.requiredMemoryMb)
+        assertTrue(admission.reason.contains("incomplete"))
+    }
+
+    @Test
     fun `incomplete GGUF memory profile fails closed instead of guessing`() {
         val host = HostResourceState(
             availableMemoryMb = 1800,

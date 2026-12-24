@@ -5384,3 +5384,19 @@ This objective extends section 50: Friday remains the only Android app and autho
 Hold findings while completing Phases 1–4; do not substitute progress narration or a plan for the work. After Phase 4, send one consolidated report in this order: (1) top 10 ranked findings with evidence, impact and cost; (2) coverage ledger summary with found/examined/not examined counts and explicit gaps; (3) the first Phase 5 objective being executed. Then begin Phase 5 immediately without waiting for another prompt.
 
 **Status at this revision:** PR #530 is still in verification; the original Claude screen compilation repair has passed a full PR CI run. The combined inventory/service revision has a passing Live Control v2 service test run, while its Android debug APK and disposable phone-twin gates are still running. The updater-state, repository metadata and full commit-history additions are in stacked PR #533 and are not yet merged or CI-verified. No signed release has been produced or installed. The live phone remains version 1.0.1516 / versionCode 2516 / source revision 8d4d127ff443ea2ead08c17008d1226f9a953bfb. The business skill remains deferred.
+
+
+## 2026-12-24 memory-admission clarification
+
+The b12971 mmap path must not interpret memory mapping as zero physical RAM. Admission must count the complete mapped GGUF tensor working set, auxiliary tensors, context scratch and native-runtime allowance, while retaining the protected Android headroom reserve (including the existing 1,536 MiB minimum and device-scaled/threshold reserves) plus HostStudy/NAE reserves. It may omit only the *second converted-weight arena* that the old worker created; it must not omit the original mapped tensor pages. Incomplete working-set profiles fail closed. If the measured host cannot cover the model plus these reserves, Friday must defer loading rather than weaken the gate.
+
+The initial PR #566 mmap implementation violated this by returning requiredMemoryMb=0 and removing the reserve/runtime allowance. That implementation was corrected in the candidate. The corrected policy is not yet CI-verified and is not yet connected to the production backend.
+
+
+## 2026-12-24 production wiring audit
+
+Verified the current production construction in `InferenceService.onCreate`: it creates `NanoAwareAarch64AsmBackend`, which wraps `Aarch64AsmModelBackend` and the selected AArch64 worker. The b12971 `LlamaCppNative` class is not referenced by that production path. Its current JNI surface only provides load, complete-string generation and unload; it does not yet provide true streaming/cancellation or POINT embeddings, and it does not preserve the existing typed message/sampler contract. Therefore the compiled b12971 library is not yet Friday's production brain.
+
+A separate `InAppLlamaModelBackend` / `LocalInferenceEngine` path calls `System.loadLibrary("friday_llama_jni")`, but no matching packaged library or CMake target was found in the repository. Do not use it as a shortcut.
+
+The native integration remains blocked on a contract-preserving adapter, native streaming/cancellation, POINT embeddings, model lifecycle and production composition wiring. Do not mark Stage 1 complete until the installed app generates a real response through that path.

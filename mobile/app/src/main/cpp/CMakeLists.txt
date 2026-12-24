@@ -18,6 +18,27 @@ add_compile_options(-O2 -g0)
 
 find_library(log_lib log REQUIRED)
 
+# Exact llama.cpp API/runtime pin for local Qwen GGUF inference.
+include(FetchContent)
+set(LLAMA_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_SERVER OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_COMMON OFF CACHE BOOL "" FORCE)
+set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
+set(GGML_OPENMP OFF CACHE BOOL "" FORCE)
+set(GGML_LLAMAFILE OFF CACHE BOOL "" FORCE)
+FetchContent_Declare(llama_cpp
+    GIT_REPOSITORY https://github.com/ggml-org/llama.cpp.git
+    GIT_TAG b12971
+    GIT_SHALLOW TRUE
+)
+FetchContent_MakeAvailable(llama_cpp)
+
+add_library(friday_llama_b12971 SHARED llama_b12971_jni.cpp)
+target_link_libraries(friday_llama_b12971 PRIVATE llama ${log_lib} android)
+target_compile_options(friday_llama_b12971 PRIVATE -fexceptions -frtti -fvisibility=hidden)
+
+
 # Node.js 24 is built for Android by the pinned runtime preparation step and
 # packaged inside Friday's APK. The service runs it in the isolated :omniroute
 # Android process; no Termux, shell, Docker daemon or external server is used.

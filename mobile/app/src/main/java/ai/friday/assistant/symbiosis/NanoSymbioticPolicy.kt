@@ -255,6 +255,55 @@ class NanoSymbioticPolicy {
     }
 
     /**
+     * Admission for llama.cpp mmap-backed GGUF models.
+     *
+     * mmap avoids a second converted-weight arena, not physical memory use:
+     * mapped tensor pages, auxiliary tensors, context scratch, native runtime
+     * overhead and Android headroom are all charged. Original tensor bytes
+     * reported as converted by the legacy worker are still counted as mapped
+     * resident bytes here, but no second Q8 conversion copy is charged.
+     */
+    fun admitMmapModel(
+        host: HostResourceState,
+        workingSet: ModelWorkingSetEstimate,
+        requestedContextTokens: Int,
+        additionalReserveMb: Long = 0L
+    ): ModelAdmission {
+        if (!workingSet.complete) {
+            return ModelAdmission(
+                allowed = false,
+                contextTokens = 0,
+                requiredMemoryMb = Long.MAX_VALUE,
+                reason = "GGUF mmap working-set profile is incomplete; refusing model load rather than assuming mapped weights use zero RAM.",
+                plan = plan(host)
+            )
+        }
+        // The full GGUF file size is a conservative upper bound for mapped
+        // tensor pages. The old worker's direct/converted split is not a valid
+        // mmap resident estimate: convertedWeightBytes describes a Q8 copy,
+        // not the original tensor bytes stored in the file.
+        val mappedTensorMb = ceil(
+            workingSet.modelFileBytes.toDouble() / (1024.0 * 1024.0)
+        ).toLong()
+        val auxiliaryMemoryMb = ceil(
+            workingSet.auxiliaryBytes.toDouble() / (1024.0 * 1024.0)
+        ).toLong()
+        val residentWeightMb = Math.addExact(mappedTensorMb, auxiliaryMemoryMb)
+        return admitModelInternal(
+            host = host,
+            modelBytes = workingSet.modelFileBytes,
+            requestedContextTokens = requestedContextTokens,
+            additionalReserveMb = additionalReserveMb,
+            runtimeOverheadMb = MODEL_LOAD_RUNTIME_OVERHEAD_MB,
+            residentWeightMb = residentWeightMb,
+            directWeightMb = mappedTensorMb,
+            convertedWeightMb = 0L,
+            auxiliaryMemoryMb = auxiliaryMemoryMb,
+            estimateDescription = "GGUF mmap"
+        )
+    }
+
+    /**
      * Admit another inference turn for a model whose weights are already resident.
      * The OS free-memory reading already accounts for those weights; counting them
      * again here double-charges the same allocation and can make a loaded model
@@ -390,11 +439,16 @@ class NanoSymbioticPolicy {
             allowed -> "Admitted within NAE's current ${currentPlan.mode} resource envelope."
             else -> "The model working set, runtime allowance and Android reserve exceed available RAM."
         }
-        val detailedReason = if (allowed && estimateDescription == "GGUF resident") {
-            "$reason GGUF resident memory $residentWeightMb MB (direct $directWeightMb, Q8_0 $convertedWeightMb, auxiliary $auxiliaryMemoryMb); needs $requiredMb MB incl. $runtimeAllowanceMb MB runtime allowance and $reserveMb MB Android reserve, host has ${host.availableMemoryMb} MB. Matrix paging is not implemented."
-        } else if (!allowed && estimateDescription == "GGUF resident") {
-            "$reason GGUF resident $residentWeightMb MB (direct $directWeightMb, Q8_0 $convertedWeightMb, auxiliary $auxiliaryMemoryMb); needs $requiredMb MB incl. $MODEL_LOAD_RUNTIME_OVERHEAD_MB MB worker allowance and $reserveMb MB Android reserve, host has ${host.availableMemoryMb} MB. The loader keeps matrices resident."
-        } else reason
+        val detailedReason = when (estimateDescription) {
+            "GGUF resident" -> if (allowed) {
+                "$reason GGUF resident memory $residentWeightMb MB (direct $directWeightMb, Q8_0 $convertedWeightMb, auxiliary $auxiliaryMemoryMb); needs $requiredMb MB incl. $runtimeAllowanceMb MB runtime allowance and $reserveMb MB Android reserve, host has ${host.availableMemoryMb} MB. Matrix paging is not implemented."
+            } else {
+                "$reason GGUF resident $residentWeightMb MB (direct $directWeightMb, Q8_0 $convertedWeightMb, auxiliary $auxiliaryMemoryMb); needs $requiredMb MB incl. $runtimeAllowanceMb MB runtime allowance and $reserveMb MB Android reserve, host has ${host.availableMemoryMb} MB."
+            }
+            "GGUF mmap" ->
+                "$reason GGUF mapped resident estimate $residentWeightMb MB (full GGUF file upper bound $directWeightMb, auxiliary $auxiliaryMemoryMb, second conversion arena 0 MB); needs $requiredMb MB incl. $runtimeAllowanceMb MB native runtime allowance and $reserveMb MB Android reserve, host has ${host.availableMemoryMb} MB. mmap pages still consume physical RAM."
+            else -> reason
+        }
         return ModelAdmission(
             allowed = allowed,
             contextTokens = selectedContext ?: 0,
