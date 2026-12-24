@@ -129,7 +129,8 @@ internal object RemoteUiCompactView {
                         .append(if (row.editable) 'E' else '-')
                 }.plus('\n')
                 if (this.length + line.length > maxChars) {
-                    append("TRUNCATED\n")
+                    val remaining = (maxChars - this.length).coerceAtLeast(0)
+                    append("TRUNCATED\\n".take(remaining))
                     return@buildString
                 }
                 append(line)
