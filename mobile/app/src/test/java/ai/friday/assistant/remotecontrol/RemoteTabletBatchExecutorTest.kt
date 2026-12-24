@@ -130,4 +130,50 @@ class RemoteTabletBatchExecutorTest {
         assertEquals("remote_postcondition_failed", receipt.failureCode)
     }
 
+
+    @Test fun enforcesTimeoutWhileTransportActionIsStillBlockedAndMarksOutcomeUnknown() = runBlocking {
+        val clock = FakeClock()
+        val port = object : RemoteTabletBatchExecutor.Port {
+            override suspend fun execute(step: RemoteTabletActionPolicy.Step): RemoteTabletBatchExecutor.Execution {
+                kotlinx.coroutines.delay(250)
+                return RemoteTabletBatchExecutor.Execution(true, "late")
+            }
+            override suspend fun verify(
+                step: RemoteTabletActionPolicy.Step,
+                execution: RemoteTabletBatchExecutor.Execution
+            ) = RemoteTabletBatchExecutor.Verification(true, "ok", "evidence://late")
+            override suspend fun observeAfterMutation() {}
+        }
+        val receipt = RemoteTabletBatchExecutor(clock, maxBatchDurationMs = 20L).execute(
+            listOf(RemoteTabletActionPolicy.Step(RemoteTabletActionPolicy.Kind.TAP, x = 1, y = 1)), port
+        )
+        assertFalse(receipt.complete)
+        assertEquals("remote_batch_deadline_exceeded", receipt.failureCode)
+        assertTrue(receipt.receipts.single().outcomeUnknown)
+        assertFalse(receipt.receipts.single().verified)
+    }
+
+    @Test fun enforcesTimeoutDuringPostMutationObservation() = runBlocking {
+        val clock = FakeClock()
+        val port = object : RemoteTabletBatchExecutor.Port {
+            override suspend fun execute(step: RemoteTabletActionPolicy.Step) =
+                RemoteTabletBatchExecutor.Execution(true, "accepted")
+            override suspend fun verify(
+                step: RemoteTabletActionPolicy.Step,
+                execution: RemoteTabletBatchExecutor.Execution
+            ) = RemoteTabletBatchExecutor.Verification(true, "ok", "evidence://should-not-run")
+            override suspend fun observeAfterMutation() {
+                kotlinx.coroutines.delay(250)
+            }
+        }
+        val receipt = RemoteTabletBatchExecutor(clock, maxBatchDurationMs = 20L).execute(
+            listOf(RemoteTabletActionPolicy.Step(RemoteTabletActionPolicy.Kind.TAP, x = 1, y = 1)), port
+        )
+        assertFalse(receipt.complete)
+        assertEquals("remote_batch_deadline_exceeded", receipt.failureCode)
+        assertTrue(receipt.receipts.single().executed)
+        assertTrue(receipt.receipts.single().outcomeUnknown)
+        assertFalse(receipt.receipts.single().verified)
+    }
+
 }
