@@ -39,7 +39,7 @@ A requirement is satisfied only when evidence is:
 - timestamped within the task execution window; and
 - accepted by a trusted app-side verification callback.
 
-The callback is deliberately separate from the capability/model result. Setting `verified=true` or copying a verifier name into model-generated JSON is not sufficient. If an opted-in task has no registered trusted verifier, it fails closed. A passing assessment is attached to the completed inbox result. Missing, malformed, stale, untrusted or mismatched evidence prevents completion. Failed assessment details are not yet persisted by the current `LocalTaskInbox.fail` call; this is an explicit follow-up gap.
+The callback is deliberately separate from the capability/model result. Setting `verified=true` or copying a verifier name into model-generated JSON is not sufficient. If an opted-in task has no registered trusted verifier, it fails closed. A passing assessment is attached to the completed inbox result. Missing, malformed, stale, untrusted or mismatched evidence prevents completion. Failed assessment details are now persisted in the failed inbox result alongside the error reason, including nested maps/lists restored after JSONL restart; regression tests cover this path.
 
 Legacy capabilities without `acceptance_requirements` retain their previous result contract.
 
@@ -65,6 +65,7 @@ The JVM test suite covers:
 - malformed opt-in contract;
 - legacy compatibility; and
 - duplicate requirement IDs;
+- failed assessment details persisted and restored after inbox restart;
 - unknown non-idempotent outcomes;
 - already-applied actions;
 - transient idempotent retries;
@@ -83,7 +84,7 @@ Do not describe this increment as active autonomous task completion. Before acce
 1. Trace and document the actual production task execution call graph from the app entry point.
 2. Select and extend that existing authority; do not introduce a parallel executor.
 3. Register one trusted app-side evidence verifier and opt in one real capability.
-4. Persist failed assessment details alongside the failure reason.
+4. Prove the owner-facing task UI and diagnostic surfaces expose the persisted assessment without allowing model output to self-certify.
 5. Prove pass, fail, restart and retry behavior through the real app entry point.
 
 ## Explicitly not claimed
