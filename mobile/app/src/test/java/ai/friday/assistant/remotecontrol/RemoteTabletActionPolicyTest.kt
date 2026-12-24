@@ -11,7 +11,7 @@ class RemoteTabletActionPolicyTest {
             RemoteTabletActionPolicy.Step(RemoteTabletActionPolicy.Kind.OPEN_APP, packageName = "com.android.chrome"),
             RemoteTabletActionPolicy.Step(RemoteTabletActionPolicy.Kind.TYPE, text = "Build a static page"),
             RemoteTabletActionPolicy.Step(RemoteTabletActionPolicy.Kind.BACK)
-        ))
+        ), allowedPackages = setOf("com.android.chrome"))
     }
 
     @Test fun rejectsEmptyAndOversizedBatches() {
@@ -65,4 +65,18 @@ class RemoteTabletActionPolicyTest {
             RemoteTabletActionPolicy.validatePinnedCertificateFingerprint("aa:bb")
         }
     }
+
+    @Test fun openAppRequiresExactOwnerApprovedPackageAllowlist() {
+        val launch = listOf(RemoteTabletActionPolicy.Step(
+            RemoteTabletActionPolicy.Kind.OPEN_APP, packageName = "com.android.chrome"
+        ))
+        assertThrows(IllegalArgumentException::class.java) {
+            RemoteTabletActionPolicy.validate(launch)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            RemoteTabletActionPolicy.validate(launch, allowedPackages = setOf("com.example.other"))
+        }
+        RemoteTabletActionPolicy.validate(launch, allowedPackages = setOf("com.android.chrome"))
+    }
+
 }
