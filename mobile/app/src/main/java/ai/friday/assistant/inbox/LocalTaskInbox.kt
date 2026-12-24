@@ -675,12 +675,20 @@ data class InboxTask(
             } ?: emptyList()
         )
 
-        /** JSONObject value -> plain Kotlin value (JSONObject.NULL -> null). */
+        /** Recursively restore JSON objects/arrays to Kotlin maps/lists. */
+        private fun fromJsonValue(value: Any?): Any? = when {
+            value == null || value == org.json.JSONObject.NULL -> null
+            value is JSONObject -> fromJsonObject(value)
+            value is org.json.JSONArray -> (0 until value.length()).map { index ->
+                fromJsonValue(value.opt(index))
+            }
+            else -> value
+        }
+
         private fun fromJsonObject(jo: JSONObject): Map<String, Any> {
             val out = mutableMapOf<String, Any>()
             jo.keys().forEach { key ->
-                val v = jo.opt(key)
-                if (v != null && v != org.json.JSONObject.NULL) out[key] = v
+                fromJsonValue(jo.opt(key))?.let { out[key] = it }
             }
             return out
         }
