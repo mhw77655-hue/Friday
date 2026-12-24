@@ -3,7 +3,8 @@ import { createHash } from "node:crypto";
 const MAX_STEPS = 8;
 const MAX_KEY_LENGTH = 128;
 const MAX_RESULT_BYTES = 1800;
-const MAX_BATCH_RESULT_BYTES = 8 * 1024;
+// Reserve envelope headroom so the complete MCP response stays below 8 KiB.
+const MAX_BATCH_RESULT_BYTES = 7 * 1024;
 const MAX_STRING_BYTES = 320;
 const MAX_ARRAY_ITEMS = 12;
 const MAX_OBJECT_KEYS = 32;
