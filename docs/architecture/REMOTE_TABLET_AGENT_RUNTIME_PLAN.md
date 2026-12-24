@@ -166,3 +166,12 @@ Optimization order: actionable filtering -> compact serialization -> query/pagin
 - No blind coordinate automation when semantic controls are available.
 - No false claim that a model's "success" response proves a UI state changed.
 - No claim of physical-device support until the actual Tab A7 is tested.
+
+
+## 2026-12-24 CI failure and repair record
+
+- Run [51537019378](https://github.com/mhw77655-hue/Friday/actions/runs/51537019378) failed; all six JVM shards and the APK/instrumentation build were blocked by the same Kotlin compile error.
+- Exact compiler diagnostic: `RemoteTabletBatchExecutor.kt:56:42 Unresolved reference 'MAX_BATCH_DURATION_MS'`.
+- Root cause confirmed by source inspection: the guard referenced `MAX_BATCH_DURATION_MS`, while the companion object declares `MAX_BATCH_DEADLINE_MS`. This was an identifier typo, not a TLS or Android runtime failure.
+- Fixed in commit `eaea28c1a1463ceccb92876dfd9af957dfc28406` by using the declared constant. A fresh workflow run is required; the failed run remains failed and is not re-labelled.
+- The earlier PR body statement that validation was pending is superseded by this recorded failure and repair. Physical-device validation remains not performed.
