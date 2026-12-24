@@ -145,12 +145,12 @@ internal class RemoteAdbConnectionManager(context: Context) {
     }
 
     fun status(): RemoteAdbConnectionStatus {
-        val current = transport ?: return RemoteAdbConnectionStatus(false)
+        val current = transport
         return RemoteAdbConnectionStatus(
-            connected = true,
+            connected = current != null,
             certificatePinned = pinPolicy.hasPin(DEVICE_ID),
-            screenWidth = current.screenWidth,
-            screenHeight = current.screenHeight
+            screenWidth = current?.screenWidth,
+            screenHeight = current?.screenHeight
         )
     }
 
