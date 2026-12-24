@@ -66,4 +66,29 @@ class RemoteAdbClaudeOperationsTest {
             RemoteAdbClaudeOperations.parseStep(value)
         }
     }
+    @Test
+    fun parsesHierarchyIndexTapWithoutAcceptingCoordinateOrShellOverrides() {
+        val expected = RemoteAdbStep.TapNode(7, "b".repeat(64), "Continue")
+        assertEquals(
+            expected,
+            RemoteAdbClaudeOperations.parseStep(
+                JSONObject()
+                    .put("kind", "tap_node")
+                    .put("index", 7)
+                    .put("expected_tree_sha256", "b".repeat(64))
+                    .put("expected_visible_text_after", "Continue")
+            )
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            RemoteAdbClaudeOperations.parseStep(
+                JSONObject()
+                    .put("kind", "tap_node")
+                    .put("index", 7)
+                    .put("expected_tree_sha256", "b".repeat(64))
+                    .put("expected_visible_text_after", "Continue")
+                    .put("x", 50)
+            )
+        }
+    }
+
 }
