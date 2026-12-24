@@ -129,3 +129,51 @@ This is a substantial reviewed subset, not the complete repository's plan/resear
 6. Only after Phases 1–4 are complete, issue the consolidated ranked report and then prepare the upgraded canonical programme and synchronized Android asset.
 
 **Status: PARTIAL AUDIT. Do not adopt the proposal as canonical.**
+
+
+## 8. Canonical plan full-range review and expanded candidate inventory
+
+The 5,387-line canonical delivery plan has now been retrieved in bounded ranges covering lines 1–5,387, with all 500-line chunks (and final 386-line chunk) returned at the requested sizes. The plan's main structure and dated updates through sections 49–51 were inspected. It explicitly says the plan is append-only for historical evidence, one active roadmap, and owner requirements are not to be deleted or silently rewritten.
+
+The 134-file candidate filter used for the broader plan/spec/report/research/ledger/acceptance inventory is a deliberately broad *discovery set*, not a claim that all 134 are plans. It includes:
+- active roadmap/vision/owner/brain/Claude and objective documents;
+- research, implementation plans, architecture contracts and acceptance matrices;
+- historical archive plans/specs/audits/milestone reports;
+- device and forensic reports;
+- workflow definitions relevant to evidence, builds and releases;
+- JSON device reports and manifests requiring structured rather than Markdown review.
+
+The 134 exact paths were emitted by the recursive tree filter during this audit. Candidate classification and review are still required. The earlier 38-file estimate is superseded and must not be repeated.
+
+### Further complete payloads reviewed
+
+- `docs/FRIDAY_ANDROID_CAPABILITY_TRUTH_AUDIT.md` — 180 lines.
+- `docs/FRIDAY_SENTINEL_CONTINUOUS_RELIABILITY_AUDIT.md` — 121 lines.
+- `docs/NANO_LIQUID_SYMBIOSIS_AND_PHONE_VOICE.md` — 42 lines.
+- `.ralph/FRIDAY_1_0_1475_PHYSICAL_ACCEPTANCE_2026-12-15.md` — 72 lines.
+- `.ralph/archive/FRIDAY_DELIVERY_PLAN_pre_reform_2026-11-26.md` — 1,117 lines; historical/superseded.
+- `.ralph/incidents/2026-07-28_voice_pipeline.md` — 121 lines.
+- `.ralph/incidents/2026-11-10_tts_cold_start_readiness.md` — 44 lines.
+- `FRIDAY_1421_FULL_AUDIT.md` — 570 lines; device forensic snapshot.
+- `FRIDAY_COMPLETE_FORENSIC_FAILURE_AUDIT.md` — 340 lines; historical source audit, must revalidate.
+- `IDLE_RAM_AND_PROCESS_LIFECYCLE_AUDIT.md` — 151 lines; historical device/source report.
+
+### Additional plan-level findings from the canonical sections
+
+- The canonical programme is intentionally outcome-led, not a fixed organ/module list. NAE/UPA are coordination/adaptation mechanisms, not permanent cognitive ownership.
+- Human-side Friday must remain locally continuous and network-independent; remote model/engineering tasks may pause when their remote resources are unavailable.
+- The protected trunk includes identity continuity, authority, security, privacy, recovery and provenance; replaceable capabilities must not mutate it.
+- Adaptive-method research is accepted as a method portfolio, but promotion requires a falsifiable hypothesis, baseline, measured quality/latency/memory/energy/reliability/complexity, safe fallback and reusable provenance.
+- The plan requires independent candidate verification and physical-device evidence distinct from CI/emulator evidence.
+- The owner explicitly required that Objective 2 / engineering enablement accelerate Objective 1 / the actual human-Friday outcome, not replace it or monopolize the schedule.
+- The December brain brief fixes the current brain implementation order; broad research candidates cannot displace it.
+- The plan already requires a business/financial track to be kept subordinate to Friday's identity while still enabling actual user outcomes; newer issue #551/#544 implementation status must be reconciled separately.
+
+### Updated audit status
+
+- [x] Full canonical plan fetched in bounded ranges from line 1 through line 5,387.
+- [x] Canonical and packaged plan blob identity confirmed.
+- [x] Expanded 134-file discovery set enumerated.
+- [ ] Review and classify all remaining candidate files (especially design-system, agent logs, milestone reports, device JSON, manifests and all archival reviews).
+- [ ] Extract every owner requirement into a traceability matrix with source path/line and canonical destination.
+- [ ] Reconcile all-state GitHub and runtime/device evidence.
