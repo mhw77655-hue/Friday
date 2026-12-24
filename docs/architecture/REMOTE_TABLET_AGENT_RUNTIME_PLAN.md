@@ -113,7 +113,7 @@ Optimization order: actionable filtering -> compact serialization -> query/pagin
 ## 5. Security and privacy invariants
 
 - No ADB session until TLS pin is verified in the trust manager.
-- Current `com.flyfishxu:kadb:1.3.0` source was found to use an all-accepting trust manager. Existing `Kadb.create()` must not be used for production connections unchanged. A post-handshake hash check is not pinning.
+- Current `com.flyfishxu:kadb:1.3.0` source was found to use an all-accepting trust manager. I also fetched the upstream Kadb `main` source on 2026-12-24: its `SslUtils.createSslContext` still calls `getAllAcceptingTrustManager()`, whose `checkServerTrusted` is a no-op. Maven Central lists newer 2.1.x releases, but version upgrade alone is not evidence of pinning support. Existing `Kadb.create()` must not be used for production connections unchanged. A post-handshake hash check is not pinning.
 - Pairing fingerprint must identify the tablet TLS peer, not Friday's own ADB host certificate. Existing `RemoteAndroidDeviceClient.pair()` currently returns Friday host fingerprint; this is not the required peer pin.
 - No silent trust-on-first-use. Owner must confirm tablet identity during pairing; changed/missing pin fails closed and requires re-pair.
 - Preserve SPAKE2 pairing and ADB auth. Do not downgrade or bypass.
