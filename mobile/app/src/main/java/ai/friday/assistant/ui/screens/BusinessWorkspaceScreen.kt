@@ -238,7 +238,7 @@ fun BusinessWorkspaceScreen() {
                             val authorization = contactAuthorizations[lead.id]
                             val whatsAppAuthorized = authorization?.let {
                                 it.ownerConfirmed && "WHATSAPP" in it.channels &&
-                                    it.consentAtEpochMs in 1..System.currentTimeMillis() &&
+                                    it.consentAtEpochMs > 0 && it.consentAtEpochMs < System.currentTimeMillis() &&
                                     it.permitEvidenceReference.isNotBlank() &&
                                     it.permitConfirmedAtEpochMs in 1..System.currentTimeMillis()
                             } == true
