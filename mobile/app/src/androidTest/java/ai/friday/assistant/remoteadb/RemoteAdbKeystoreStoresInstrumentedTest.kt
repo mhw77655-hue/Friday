@@ -1,11 +1,13 @@
 package ai.friday.assistant.remoteadb
 
 import android.content.Context
+import android.util.Base64
 import androidx.test.core.app.ApplicationProvider
 import com.flyfishxu.kadb.cert.AndroidKadbPrivateKeyStore
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -21,11 +23,23 @@ class RemoteAdbKeystoreStoresInstrumentedTest {
             assertFalse(store.putFingerprintIfAbsent(deviceId, "b".repeat(64)))
             assertEquals(fingerprint, AndroidRemoteAdbCertificatePinStore(context).getFingerprint(deviceId))
 
-            val encrypted = context.getSharedPreferences(
+            val preferences = context.getSharedPreferences(
                 "friday_remote_adb_pins_v1",
                 Context.MODE_PRIVATE
-            ).getString("encrypted_pins", null).orEmpty()
+            )
+            val encrypted = preferences.getString("encrypted_pins", null).orEmpty()
             assertFalse(encrypted.contains(fingerprint))
+            val firstPayload = Base64.decode(encrypted, Base64.NO_WRAP)
+            assertEquals(12, firstPayload.copyOfRange(0, 12).size)
+            val secondDeviceId = "$deviceId-second"
+            try {
+                assertTrue(store.putFingerprintIfAbsent(secondDeviceId, fingerprint))
+                val secondPayload = preferences.getString("encrypted_pins", null).orEmpty()
+                assertNotEquals(encrypted, secondPayload)
+                assertEquals(fingerprint, AndroidRemoteAdbCertificatePinStore(context).getFingerprint(secondDeviceId))
+            } finally {
+                store.removeFingerprint(secondDeviceId)
+            }
         } finally {
             store.removeFingerprint(deviceId)
         }
@@ -39,11 +53,18 @@ class RemoteAdbKeystoreStoresInstrumentedTest {
         try {
             store.writePrivateKeyPemAtomic(keyMaterial)
             assertArrayEquals(keyMaterial, AndroidKadbPrivateKeyStore(context).readPrivateKeyPem())
-            val encrypted = context.getSharedPreferences(
+            val preferences = context.getSharedPreferences(
                 "friday_remote_adb_host_identity_v1",
                 Context.MODE_PRIVATE
-            ).getString("encrypted_private_key_pem", null).orEmpty()
+            )
+            val encrypted = preferences.getString("encrypted_private_key_pem", null).orEmpty()
             assertFalse(encrypted.contains(String(keyMaterial, Charsets.UTF_8)))
+            val payload = Base64.decode(encrypted, Base64.NO_WRAP)
+            assertEquals(12, payload.copyOfRange(0, 12).size)
+            store.writePrivateKeyPemAtomic(keyMaterial)
+            val reencrypted = preferences.getString("encrypted_private_key_pem", null).orEmpty()
+            assertNotEquals(encrypted, reencrypted)
+            assertArrayEquals(keyMaterial, store.readPrivateKeyPem())
         } finally {
             store.clear()
         }
