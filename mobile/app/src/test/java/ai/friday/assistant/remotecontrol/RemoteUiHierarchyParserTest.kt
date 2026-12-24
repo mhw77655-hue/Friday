@@ -89,4 +89,11 @@ class RemoteUiHierarchyParserTest {
         val observation = RemoteUiHierarchyParser.parse(xml(extra), "obs-1", 100L, 800, 1280)
         assertFalse(observation.nodes.any { it.text == "outside" })
     }
+
+    @Test fun compactViewHardCapsHeaderForMaximumLengthObservationId() {
+        val observation = RemoteUiHierarchyParser.parse(xml(), "o".repeat(128), 100L, 800, 1280)
+        val rendered = RemoteUiCompactView.render(observation, 128)
+        assertTrue(rendered.length <= 128)
+    }
+
 }
