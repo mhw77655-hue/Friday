@@ -411,7 +411,7 @@ class NanoSymbioticPolicyTest {
             memoryThresholdMb = 256
         )
         val workingSet = ModelWorkingSetEstimate(
-            modelFileBytes = 768L * 1024L * 1024L,
+            modelFileBytes = 900L * 1024L * 1024L,
             directWeightBytes = 512L * 1024L * 1024L,
             convertedWeightBytes = 256L * 1024L * 1024L,
             auxiliaryBytes = 64L * 1024L * 1024L,
@@ -422,8 +422,8 @@ class NanoSymbioticPolicyTest {
 
         assertTrue(admission.allowed)
         assertEquals(2048, admission.contextTokens)
-        assertEquals(832L, admission.estimatedResidentWeightMb)
-        assertEquals(768L, admission.directWeightMb)
+        assertEquals(964L, admission.estimatedResidentWeightMb)
+        assertEquals(900L, admission.directWeightMb)
         assertEquals(0L, admission.convertedWeightMb)
         assertEquals(64L, admission.auxiliaryMemoryMb)
         assertTrue(admission.requiredMemoryMb > admission.estimatedResidentWeightMb)
