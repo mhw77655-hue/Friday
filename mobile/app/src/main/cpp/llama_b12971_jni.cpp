@@ -135,17 +135,28 @@ Java_ai_friday_assistant_model_nativeengine_LlamaCppNative_generate(
         throw_java(env, "java/lang/IllegalStateException", "gguf_chat_template_render_failed");
         return nullptr;
     }
-    int32_t token_count = llama_tokenize(session->vocab, formatted.data(), written, nullptr, 0, true, true);
+    // llama_tokenize reports the required capacity as a NEGATIVE count when
+    // called with a null/undersized buffer. Treating that value as a failure
+    // makes every valid prompt fail before prefill.
+    const int32_t required_tokens = llama_tokenize(
+        session->vocab, formatted.data(), written, nullptr, 0, true, true);
+    if (required_tokens >= 0 || required_tokens == INT32_MIN) {
+        throw_java(env, "java/lang/IllegalStateException", "llama_tokenization_size_query_failed");
+        return nullptr;
+    }
+    int32_t token_count = -required_tokens;
     if (token_count <= 0 || token_count > static_cast<int32_t>(llama_n_ctx(session->context))) {
         throw_java(env, "java/lang/IllegalArgumentException", "prompt_exceeds_model_context");
         return nullptr;
     }
     std::vector<llama_token> tokens(static_cast<size_t>(token_count));
-    token_count = llama_tokenize(session->vocab, formatted.data(), written, tokens.data(), token_count, true, true);
-    if (token_count <= 0) {
+    const int32_t tokenized = llama_tokenize(
+        session->vocab, formatted.data(), written, tokens.data(), token_count, true, true);
+    if (tokenized < 0 || tokenized > token_count) {
         throw_java(env, "java/lang/IllegalStateException", "llama_tokenization_failed");
         return nullptr;
     }
+    token_count = tokenized;
     llama_memory_clear(llama_get_memory(session->context), true);
     llama_batch batch = llama_batch_init(1, 0, 1);
     std::string output;
@@ -174,9 +185,21 @@ Java_ai_friday_assistant_model_nativeengine_LlamaCppNative_generate(
     for (int i = 0; i < limit; ++i) {
         llama_token token = llama_sampler_sample(sampler, session->context, -1);
         if (llama_vocab_is_eog(session->vocab, token)) break;
-        char piece[512];
-        int n = llama_token_to_piece(session->vocab, token, piece, sizeof(piece), 0, true);
-        if (n > 0) output.append(piece, static_cast<size_t>(n));
+        std::vector<char> piece(256);
+        int n = llama_token_to_piece(session->vocab, token, piece.data(),
+                                     static_cast<int32_t>(piece.size()), 0, true);
+        if (n < 0) {
+            piece.resize(static_cast<size_t>(-n));
+            n = llama_token_to_piece(session->vocab, token, piece.data(),
+                                     static_cast<int32_t>(piece.size()), 0, true);
+        }
+        if (n < 0) {
+            llama_sampler_free(sampler);
+            llama_batch_free(batch);
+            throw_java(env, "java/lang/IllegalStateException", "llama_token_to_piece_failed");
+            return nullptr;
+        }
+        if (n > 0) output.append(piece.data(), static_cast<size_t>(n));
         if (!decode_token(token, token_count + i, true)) {
             llama_sampler_free(sampler);
             llama_batch_free(batch);
