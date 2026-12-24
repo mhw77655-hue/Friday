@@ -1,8 +1,10 @@
 package ai.friday.assistant.remoteadb
 
 import org.json.JSONObject
+import org.json.JSONArray
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RemoteAdbClaudeOperationsTest {
@@ -111,6 +113,61 @@ class RemoteAdbClaudeOperationsTest {
         )
         assertEquals(RemoteAdbUiProjection.MAX_CONTROLS, projected.controls.size)
         assertEquals(6, projected.omittedControlCount)
+    }
+
+    @Test
+    fun actionableProjectionUsesLessPayloadThanFullHierarchyForTypicalSettingsTree() {
+        val nodes = (0 until 60).map { index ->
+            val actionable = index % 10 == 0
+            RemoteAdbUiNode(
+                index = index,
+                className = if (actionable) "android.widget.Button" else "android.widget.TextView",
+                resourceId = "ai.friday.assistant:id/control_$index",
+                text = if (actionable) "Action $index" else "Decorative descriptive text for row $index",
+                contentDescription = null,
+                left = 0, top = index * 24, right = 400, bottom = index * 24 + 24,
+                clickable = actionable,
+                editable = false,
+                enabled = true,
+                scrollable = false,
+                focused = false,
+                password = false
+            )
+        }
+        val full = JSONArray()
+        nodes.forEach { node ->
+            full.put(JSONObject()
+                .put("index", node.index)
+                .put("class_name", node.className)
+                .put("resource_id", node.resourceId)
+                .put("text", node.text)
+                .put("content_description", JSONObject.NULL)
+                .put("left", node.left).put("top", node.top)
+                .put("right", node.right).put("bottom", node.bottom)
+                .put("clickable", node.clickable).put("editable", node.editable)
+                .put("enabled", node.enabled).put("scrollable", node.scrollable)
+                .put("focused", node.focused).put("password", node.password))
+        }
+        val compact = JSONArray()
+        RemoteAdbUiProjection.project(
+            RemoteAdbUiSnapshot("com.android.chrome", "c".repeat(64), emptySet(), nodes = nodes)
+        ).controls.forEach { control ->
+            compact.put(JSONObject()
+                .put("index", control.index)
+                .put("label", control.label)
+                .put("resource_id", control.resourceId)
+                .put("class", control.className)
+                .put("bounds", JSONArray(control.bounds))
+                .put("clickable", control.clickable)
+                .put("editable", control.editable)
+                .put("scrollable", control.scrollable)
+                .put("enabled", control.enabled)
+                .put("focused", control.focused))
+        }
+        val fullBytes = full.toString().toByteArray(Charsets.UTF_8).size
+        val compactBytes = compact.toString().toByteArray(Charsets.UTF_8).size
+        assertEquals(6, compact.length())
+        assertTrue(compactBytes < fullBytes * 0.70)
     }
 
 }
