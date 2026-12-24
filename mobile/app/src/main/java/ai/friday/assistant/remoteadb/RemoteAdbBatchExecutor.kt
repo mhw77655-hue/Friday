@@ -143,12 +143,20 @@ internal class RemoteAdbBatchExecutor(
                                 observed.packageName, observed.treeSha256, uiTree = observed.nodes)
                         }
                         RemoteAdbStep.Screenshot -> {
+                            val before = transport.snapshot().also(::validateSnapshot)
+                            requireAiStudioContext(before)
+                            require(before.nodes.none { it.password }) {
+                                "remote_adb_sensitive_screen_screenshot_blocked"
+                            }
                             val image = transport.screenshot()
                             require(image.isNotEmpty() && image.size <= MAX_SCREENSHOT_BYTES) {
                                 "remote_adb_screenshot_size_invalid"
                             }
                             val observed = transport.snapshot().also(::validateSnapshot)
                             requireAiStudioContext(observed)
+                            require(observed.treeSha256 == before.treeSha256 && observed.nodes.none { it.password }) {
+                                "remote_adb_sensitive_screen_screenshot_blocked"
+                            }
                             current = observed
                             RemoteAdbStepReceipt(
                                 index, "screenshot", "completed",
@@ -180,6 +188,7 @@ internal class RemoteAdbBatchExecutor(
                             requireAiStudioContext(before)
                             val focused = before.nodes.firstOrNull { it.editable && it.focused }
                                 ?: throw IllegalStateException("remote_adb_focused_input_not_found")
+                            require(!focused.password) { "remote_adb_password_input_blocked" }
                             require(!ADDRESS_BAR_PATTERN.containsMatchIn(focused.resourceId.orEmpty())) {
                                 "remote_adb_address_bar_control_blocked"
                             }
@@ -283,6 +292,7 @@ internal class RemoteAdbBatchExecutor(
         require(target.enabled && (target.clickable || target.editable)) {
             "remote_adb_tap_target_not_actionable"
         }
+        require(!target.password) { "remote_adb_password_tap_blocked" }
         require(!ADDRESS_BAR_PATTERN.containsMatchIn(target.resourceId.orEmpty())) {
             "remote_adb_address_bar_control_blocked"
         }
@@ -323,6 +333,9 @@ internal class RemoteAdbBatchExecutor(
             }
             require(!node.editable || node.text.isNullOrEmpty()) {
                 "remote_adb_editable_text_must_be_redacted"
+            }
+            require(!node.password || (node.text.isNullOrEmpty() && node.contentDescription.isNullOrEmpty())) {
+                "remote_adb_password_node_must_be_redacted"
             }
         }
         require(snapshot.visibleText.all { it.length <= 96 }) { "remote_adb_visible_text_invalid" }
