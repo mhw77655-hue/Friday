@@ -27,7 +27,7 @@ data class BusinessSiteExport(
 class BusinessSiteArtifactStore(context: Context) {
     private val app = context.applicationContext
     private val database = BusinessLedgerDatabase(app)
-    private val lock = ReentrantLock()
+    private val lock = GLOBAL_LOCK
     private val root = File(app.filesDir, "business-sites")
     private val exportRoot = File(app.filesDir, "business-site-exports")
 
@@ -316,6 +316,12 @@ class BusinessSiteArtifactStore(context: Context) {
             "business_site_artifact_path_escape"
         }
         return file
+    }
+
+    private companion object {
+        // Claude MCP, the UI and the preview Activity each own a store instance.
+        // Share one lock so their atomic file/metadata transitions cannot race.
+        val GLOBAL_LOCK = ReentrantLock()
     }
 
     private fun sha256(file: File): String {
