@@ -252,7 +252,11 @@ internal object ClaudeCompanionPolicy {
             }
             "claude.friday.memory.query", "claude.friday.memory.history" -> grants.memoryRead
             "claude.friday.memory.add_fact" -> grants.memoryWrite
-            "claude.friday.ui.snapshot", "claude.friday.ui.act" -> grants.fridayUi
+            "claude.friday.ui.snapshot" -> grants.fridayUi
+            "claude.friday.ui.act" -> if (
+                args.optString("action") == "remote_tablet_status" ||
+                args.optString("action") == "remote_tablet_batch"
+            ) grants.remoteTablet else grants.fridayUi
             "claude.friday.device.packages.scan", "claude.friday.device.packages.page",
             "claude.friday.runtime.refresh_inventory" -> grants.deviceInspection
             "claude.friday.remote_tablet.status", "claude.friday.remote_tablet.batch" -> grants.remoteTablet
