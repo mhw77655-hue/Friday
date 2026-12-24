@@ -71,7 +71,9 @@ internal data class RemoteAdbUiSnapshot(
     val screenWidth: Int = 1,
     val screenHeight: Int = 1,
     /** Host only; never expose the full URL or query string to Claude. */
-    val browserHost: String? = null
+    val browserHost: String? = null,
+    /** True even when a password node falls beyond the bounded exported-node list. */
+    val passwordFieldPresent: Boolean = false
 )
 
 internal interface RemoteAdbTransport {
@@ -145,7 +147,7 @@ internal class RemoteAdbBatchExecutor(
                         RemoteAdbStep.Screenshot -> {
                             val before = transport.snapshot().also(::validateSnapshot)
                             requireAiStudioContext(before)
-                            require(before.nodes.none { it.password }) {
+                            require(!before.passwordFieldPresent && before.nodes.none { it.password }) {
                                 "remote_adb_sensitive_screen_screenshot_blocked"
                             }
                             val image = transport.screenshot()
@@ -154,7 +156,8 @@ internal class RemoteAdbBatchExecutor(
                             }
                             val observed = transport.snapshot().also(::validateSnapshot)
                             requireAiStudioContext(observed)
-                            require(observed.treeSha256 == before.treeSha256 && observed.nodes.none { it.password }) {
+                            require(observed.treeSha256 == before.treeSha256 && !observed.passwordFieldPresent &&
+                                observed.nodes.none { it.password }) {
                                 "remote_adb_sensitive_screen_screenshot_blocked"
                             }
                             current = observed
