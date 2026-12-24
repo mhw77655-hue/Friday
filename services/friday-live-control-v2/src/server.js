@@ -380,6 +380,11 @@ async function executeWorkflowEngineeringCommand(deviceId, operation, commandArg
 
 function engineeringAuthorization(operation, actor = "CHATGPT") {
   if (actor === "CLAUDE") {
+    if (operation.startsWith("claude.business.")) {
+      return CLAUDE_MCP_READ_ONLY_OPERATIONS.has(operation)
+        ? "CLAUDE_BUSINESS_READ_GRANT"
+        : "CLAUDE_BUSINESS_WRITE_GRANT";
+    }
     return CLAUDE_MCP_READ_ONLY_OPERATIONS.has(operation)
       ? "CLAUDE_COMPANION_READ_GRANT"
       : "CLAUDE_COMPANION_MUTATION_GRANT";
@@ -453,7 +458,7 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
     const connection = deviceId ? connectedDevices.get(deviceId) : null;
     return {
       content: [{ type: "text", text: JSON.stringify({
-        manifest_version: isClaude ? 6 : 4,
+        manifest_version: isClaude ? 7 : 4,
         manifest_hash: isClaude ? CLAUDE_MCP_MANIFEST_HASH : CLAUDE_COMPANION_MANIFEST_HASH,
         v3_manifest_hash: ENGINEERING_MANIFEST_HASH,
         v4_manifest_hash: CLAUDE_COMPANION_MANIFEST_HASH,
