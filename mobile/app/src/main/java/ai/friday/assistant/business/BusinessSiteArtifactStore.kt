@@ -83,7 +83,7 @@ class BusinessSiteArtifactStore(context: Context) {
         )
     }
 
-    fun readTextFile(siteId: Long, relativePath: String): String {
+    fun readTextFile(siteId: Long, relativePath: String): String = lock.withLock {
         val artifact = database.getSiteArtifact(siteId, relativePath)
             ?: throw IllegalArgumentException("business_site_artifact_not_found")
         require(BusinessSiteArtifactPathPolicy.isTextMimeType(artifact.mimeType)) {
@@ -99,7 +99,7 @@ class BusinessSiteArtifactStore(context: Context) {
             bytes.size <= BusinessSiteArtifactPathPolicy.MAX_TEXT_FILE_BYTES) {
             "business_site_text_file_size_invalid"
         }
-        return String(bytes, Charsets.UTF_8)
+        String(bytes, Charsets.UTF_8)
     }
 
     fun hasPreview(siteId: Long): Boolean =
