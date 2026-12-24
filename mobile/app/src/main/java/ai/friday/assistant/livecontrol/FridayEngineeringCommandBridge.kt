@@ -1958,6 +1958,7 @@ internal object FridayEngineeringCommandBridge {
     internal const val CLAUDE_COMPANION_MANIFEST_V4_HASH = "663441ad0c7635523dadcc41ec64404e8ee0c9fc3e73c3ea21f19e5c3ecef1c0"
     internal const val CLAUDE_COMPANION_MANIFEST_V5_HASH = "96de78213a1a9e2c108a617973010917f85aa5c56ea80c199dec9cdadf8da88f"
     internal const val CLAUDE_COMPANION_MANIFEST_V6_HASH = "4cb026e06abff8907a8518feea0a25bb6d94a16437cc2b0f8fc22b17b1a5340d"
+    internal const val CLAUDE_COMPANION_MANIFEST_V7_HASH = "cb3ebb4c15a3f435454546286a95a44e0de6c90af715769b57dcaf9a8fcf98af"
     private const val MAX_COMMANDS_PER_CYCLE = 8
     private const val MAX_REQUEST_BYTES = 48 * 1024L
     private const val MAX_RESPONSE_BYTES = 64 * 1024
@@ -1991,6 +1992,9 @@ internal object FridayEngineeringCommandBridge {
         operation: String,
         args: JSONObject
     ): Boolean {
+        if (value == CLAUDE_COMPANION_MANIFEST_V7_HASH) {
+            return operation in CLAUDE_MCP_MANIFEST_V7_OPERATIONS
+        }
         if (value == CLAUDE_COMPANION_MANIFEST_V6_HASH) {
             return operation in CLAUDE_MCP_MANIFEST_V6_OPERATIONS
         }
@@ -2076,5 +2080,10 @@ internal object FridayEngineeringCommandBridge {
         "claude.business.dashboard", "claude.business.leads.create", "claude.business.leads.update",
         "claude.business.inbox.add_text", "claude.business.messages.draft",
         "claude.business.followups.schedule", "claude.business.sites.content_draft"
+    )
+    private val CLAUDE_MCP_MANIFEST_V7_OPERATIONS = CLAUDE_MCP_MANIFEST_V6_OPERATIONS + setOf(
+        "claude.business.projects.list", "claude.business.projects.create",
+        "claude.business.projects.assets.write", "claude.business.projects.assets.read",
+        "claude.business.projects.export"
     )
 }
