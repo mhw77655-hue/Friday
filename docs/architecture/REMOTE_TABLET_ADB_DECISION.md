@@ -71,6 +71,23 @@ Not implemented or verified yet:
 
 No tablet control capability should be advertised as available until the missing transport, command bridge and physical-device acceptance tests are complete.
 
+## Website workflow — current Google policy check (2026-12-24)
+
+Sources reviewed:
+- Google Terms of Service, effective 2026-07-30: https://policies.google.com/terms
+- Google AI Studio Build mode documentation: https://ai.google.dev/gemini-api/docs/aistudio-build-mode
+- Gemini API Additional Terms: https://ai.google.dev/gemini-api/terms
+
+Google's general Terms prohibit automated means of accessing Google service content when that access violates machine-readable instructions (including robots.txt), and prohibit bypassing service protections. The public AI Studio Build documentation describes supported user-facing workflows including GitHub sync, ZIP download and Cloud Run deployment; it does not grant blanket permission for third-party agents to automate the interactive AI Studio web UI.
+
+The AI Studio robots.txt endpoint could not be retrieved during this check, and no explicit AI Studio-specific authorization for third-party UI automation was found. Therefore the safe engineering decision is **do not automate prompt entry/submission in AI Studio's web UI** until its current machine-readable instructions and written permission are confirmed. A person may use the UI manually; Friday can then handle local artifact validation, branch creation, static HTML checks and GitHub commit after the user provides or exports the generated content.
+
+The supported automation route is the Gemini API under its API terms, but it is a separate service with separate quota/billing and data-use rules. Google's current terms distinguish unpaid AI Studio/API use, where submitted content and responses may be used to improve Google products and human review may occur; sensitive, confidential or personal data must not be submitted to unpaid services. Paid services have different data handling terms. Do not assume a Google AI subscription grants API quota or paid-service privacy.
+
+The AI Studio Build product commonly generates full-stack app projects, not necessarily one self-contained static `index.html`. Friday must not silently convert or discard project files. A static `docs/sites/<slug>/index.html` deliverable must be explicitly requested and validated, with external assets/dependencies reported.
+
+**Decision:** no automated AI Studio UI control in the first release. Keep the tablet's general remote UI control separate and require explicit user initiation for any future website-generation workflow. Prefer API-based generation only if the user explicitly configures an API key and accepts the applicable separate quota/data terms.
+
 ## Website workflow
 
 Do not make unattended AI Studio UI automation the foundation. First verify current Google AI Studio terms and machine-readable access policy. If permission is unclear, keep generation user-initiated and let Friday handle artifact validation, branch creation, file writes and GitHub commits. A static `docs/sites/<slug>/index.html` must be explicitly validated as a single static deliverable; do not silently accept Build mode's default React/Node project output.
