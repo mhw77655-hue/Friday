@@ -251,18 +251,18 @@ class BusinessSiteArtifactStore(context: Context) {
         if (title.isNullOrBlank()) {
             addIssue("ERROR", "title_missing", "Add a non-empty page title.")
         }
-        val viewport = Regex("""(?is)<meta\\b(?=[^>]*\\bname\\s*=\\s*["']viewport["'])[^>]*>""")
+        val viewport = Regex("""(?is)<meta\b(?=[^>]*\bname\s*=\s*["']viewport["'])[^>]*>""")
         if (!viewport.containsMatchIn(html)) {
             addIssue("ERROR", "viewport_missing", "Add the mobile viewport meta tag.")
         }
-        val description = Regex("""(?is)<meta\\b(?=[^>]*\\bname\\s*=\\s*["']description["'])[^>]*>""")
+        val description = Regex("""(?is)<meta\b(?=[^>]*\bname\s*=\s*["']description["'])[^>]*>""")
         if (!description.containsMatchIn(html)) {
             addIssue("WARNING", "description_missing", "Add a concise search-result description.")
         }
 
         val htmlAttributes = Regex("(?is)<html\\b([^>]*)>").find(html)?.groupValues?.get(1).orEmpty()
         fun attribute(attributes: String, name: String): String? {
-            val match = Regex("""(?is)\\b${Regex.escape(name)}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))""")
+            val match = Regex("""(?is)\b${Regex.escape(name)}\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))""")
                 .find(attributes) ?: return null
             return match.groupValues.drop(1).firstOrNull { it.isNotEmpty() }
         }
@@ -329,7 +329,7 @@ class BusinessSiteArtifactStore(context: Context) {
                 return@forEach
             }
             checkedFiles++
-            val urlPattern = Regex("""(?is)url\\(\\s*(?:"([^"]*)"|'([^']*)'|([^)]*?))\\s*\\)""")
+            val urlPattern = Regex("""(?is)url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*?))\s*\)""")
             urlPattern.findAll(css).forEach { match ->
                 val reference = match.groupValues.drop(1).firstOrNull { it.isNotEmpty() }?.trim()
                 checkLocalResource(cssArtifact.relativePath, reference)
