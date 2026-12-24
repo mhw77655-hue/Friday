@@ -278,18 +278,17 @@ class NanoSymbioticPolicy {
                 plan = plan(host)
             )
         }
-        val mappedWeightBytes = Math.addExact(
-            Math.addExact(workingSet.directWeightBytes, workingSet.convertedWeightBytes),
-            workingSet.auxiliaryBytes
-        )
-        val residentWeightMb = ceil(mappedWeightBytes.toDouble() / (1024.0 * 1024.0)).toLong()
+        // The full GGUF file size is a conservative upper bound for mapped
+        // tensor pages. The old worker's direct/converted split is not a valid
+        // mmap resident estimate: convertedWeightBytes describes a Q8 copy,
+        // not the original tensor bytes stored in the file.
         val mappedTensorMb = ceil(
-            Math.addExact(workingSet.directWeightBytes, workingSet.convertedWeightBytes)
-                .toDouble() / (1024.0 * 1024.0)
+            workingSet.modelFileBytes.toDouble() / (1024.0 * 1024.0)
         ).toLong()
         val auxiliaryMemoryMb = ceil(
             workingSet.auxiliaryBytes.toDouble() / (1024.0 * 1024.0)
         ).toLong()
+        val residentWeightMb = Math.addExact(mappedTensorMb, auxiliaryMemoryMb)
         return admitModelInternal(
             host = host,
             modelBytes = workingSet.modelFileBytes,
@@ -447,7 +446,7 @@ class NanoSymbioticPolicy {
                 "$reason GGUF resident $residentWeightMb MB (direct $directWeightMb, Q8_0 $convertedWeightMb, auxiliary $auxiliaryMemoryMb); needs $requiredMb MB incl. $runtimeAllowanceMb MB runtime allowance and $reserveMb MB Android reserve, host has ${host.availableMemoryMb} MB."
             }
             "GGUF mmap" ->
-                "$reason GGUF mapped resident estimate $residentWeightMb MB (mapped tensors $directWeightMb, auxiliary $auxiliaryMemoryMb, second conversion arena 0 MB); needs $requiredMb MB incl. $runtimeAllowanceMb MB native runtime allowance and $reserveMb MB Android reserve, host has ${host.availableMemoryMb} MB. mmap pages still consume physical RAM."
+                "$reason GGUF mapped resident estimate $residentWeightMb MB (full GGUF file upper bound $directWeightMb, auxiliary $auxiliaryMemoryMb, second conversion arena 0 MB); needs $requiredMb MB incl. $runtimeAllowanceMb MB native runtime allowance and $reserveMb MB Android reserve, host has ${host.availableMemoryMb} MB. mmap pages still consume physical RAM."
             else -> reason
         }
         return ModelAdmission(
