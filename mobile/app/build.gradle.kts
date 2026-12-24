@@ -177,8 +177,10 @@ kotlin {
 }
 
 // Scope the legacy Kotlin jdk7 alignment to Android instrumentation only.
-configurations.named("debugAndroidTestRuntimeClasspath") {
-    resolutionStrategy.force("org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.21")
+configurations.configureEach {
+    if (name == "debugAndroidTestRuntimeClasspath") {
+        resolutionStrategy.force("org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.21")
+    }
 }
 
 dependencies {
