@@ -55,6 +55,16 @@ class BusinessLedgerDatabaseInstrumentedTest {
         assertTrue(database.attachInboxToLead(imageId, leadId))
 
         val siteDraftId = database.createSiteContentDraft(siteId, imageId, "New product photo")
+        assertTrue(
+            database.recordContactAuthorization(
+                leadId,
+                setOf("WHATSAPP"),
+                "test://prior-consent/evidence-1",
+                System.currentTimeMillis() - 60_000,
+                "test://direct-marketing-permit/evidence-1",
+                ownerConfirmed = true
+            )
+        )
         val messageId = database.createMessageDraft(
             leadId, "WHATSAPP", "+201001234567", "Hello, the first website draft is ready."
         )
@@ -85,6 +95,12 @@ class BusinessLedgerDatabaseInstrumentedTest {
         assertEquals(1, restarted.listSites().size)
         assertEquals(2, restarted.listInbox().size)
         assertEquals("OPENED_IN_EXTERNAL_APP", restarted.listMessageDrafts().first().status)
+        assertTrue(restarted.listMessageDrafts().first().contactAllowed)
+        val authorization = restarted.getContactAuthorization(leadId)!!
+        assertTrue(authorization.ownerConfirmed)
+        assertEquals(setOf("WHATSAPP"), authorization.channels)
+        assertTrue(restarted.canContactLead(leadId, "WHATSAPP"))
+        assertFalse(restarted.canContactLead(leadId, "SMS"))
         assertEquals("CONFIRMED_BY_OWNER", restarted.listPayments().first().status)
         assertEquals(1, restarted.listSiteContentDrafts().count { it.id == siteDraftId })
         val storedMediaPath = restarted.listInbox().first { it.id == imageId }.mediaPath!!
@@ -92,6 +108,52 @@ class BusinessLedgerDatabaseInstrumentedTest {
         assertTrue(restarted.listSiteContentDrafts().isEmpty())
         assertFalse(File(storedMediaPath).exists())
         restarted.close()
+    }
+
+    @Test
+    fun outboundMessagesAreBlockedUntilPriorConsentAndPermitEvidenceAreOwnerRecorded() {
+        val database = BusinessLedgerDatabase(context)
+        val leadId = database.createLead("Consent-gated customer", phone = "+201001234567")
+        assertFalse(database.canContactLead(leadId, "WHATSAPP"))
+        assertTrue(runCatching {
+            database.createMessageDraft(leadId, "WHATSAPP", "+201001234567", "Unapproved message")
+        }.isFailure)
+
+        assertTrue(runCatching {
+            database.recordContactAuthorization(
+                leadId, setOf("WHATSAPP"), "test://future-consent",
+                System.currentTimeMillis() + 60_000, "test://permit", ownerConfirmed = true
+            )
+        }.isFailure)
+        assertTrue(runCatching {
+            database.recordContactAuthorization(
+                leadId, setOf("WHATSAPP"), "test://consent",
+                System.currentTimeMillis() - 60_000, "test://permit", ownerConfirmed = false
+            )
+        }.isFailure)
+
+        assertTrue(
+            database.recordContactAuthorization(
+                leadId,
+                setOf("WHATSAPP"),
+                "test://prior-consent/evidence-2",
+                System.currentTimeMillis() - 60_000,
+                "test://direct-marketing-permit/evidence-2",
+                ownerConfirmed = true
+            )
+        )
+        assertTrue(database.canContactLead(leadId, "WHATSAPP"))
+        assertFalse(database.canContactLead(leadId, "SMS"))
+        val draftId = database.createMessageDraft(leadId, "WHATSAPP", "+201001234567", "Approved channel draft")
+        assertTrue(database.listMessageDrafts().single().contactAllowed)
+        assertTrue(database.markMessageOpened(draftId))
+        assertTrue(database.revertMessageOpened(draftId))
+        assertEquals("DRAFT", database.listMessageDrafts().single().status)
+        assertTrue(database.revokeContactAuthorization(leadId))
+        assertFalse(database.canContactLead(leadId, "WHATSAPP"))
+        assertFalse(database.markMessageOpened(draftId))
+        assertFalse(database.listMessageDrafts().single().contactAllowed)
+        database.close()
     }
 
     @Test

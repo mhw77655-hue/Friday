@@ -57,11 +57,12 @@ class BusinessSiteArtifactStoreInstrumentedTest {
 
         val ledger = BusinessLedgerDatabase(context)
         val legacyInboxItem = ledger.getInboxItem(7)
-        assertNotNull("Version-one inbox rows must survive the version-two migration", legacyInboxItem)
+        assertNotNull("Version-one inbox rows must survive all forward schema migrations", legacyInboxItem)
         assertEquals("TEXT", legacyInboxItem!!.kind)
         assertEquals("legacy inbox record", legacyInboxItem.body)
         assertEquals("legacy-sha256", legacyInboxItem.sha256)
         val leadId = ledger.createLead("Example Cafe")
+        assertNull("New consent table must exist after the v1-to-v3 migration", ledger.getContactAuthorization(leadId))
         val siteId = ledger.createSite(leadId, "Example Cafe website", "https://example.test")
         val store = BusinessSiteArtifactStore(context)
         val html = "<!doctype html><html><head><title>Example Cafe</title><link rel=\"stylesheet\" href=\"styles.css\"></head><body><h1>Example Cafe</h1><a href=\"mailto:hello@example.test\">Contact</a></body></html>"

@@ -56,6 +56,17 @@ data class BusinessInboxItem(
     val createdAt: Long
 )
 
+data class BusinessContactAuthorization(
+    val leadId: Long,
+    val channels: Set<String>,
+    val consentEvidenceReference: String,
+    val consentAtEpochMs: Long,
+    val permitEvidenceReference: String,
+    val permitConfirmedAtEpochMs: Long,
+    val ownerConfirmed: Boolean,
+    val updatedAtEpochMs: Long
+)
+
 data class BusinessMessageDraft(
     val id: Long,
     val leadId: Long?,
@@ -64,7 +75,8 @@ data class BusinessMessageDraft(
     val body: String,
     val status: String,
     val createdAt: Long,
-    val openedAt: Long?
+    val openedAt: Long?,
+    val contactAllowed: Boolean = false
 )
 
 data class BusinessPayment(
@@ -127,9 +139,12 @@ class BusinessLedgerDatabase(context: Context) :
         db.beginTransaction()
         try {
             if (oldVersion < 1) {
-                SCHEMA.filterNot { it == SITE_ARTIFACTS_SCHEMA }.forEach { statement -> db.execSQL(statement) }
+                SCHEMA.filterNot {
+                    it == SITE_ARTIFACTS_SCHEMA || it == CONTACT_AUTHORIZATION_SCHEMA
+                }.forEach { statement -> db.execSQL(statement) }
             }
             if (oldVersion < 2) db.execSQL(SITE_ARTIFACTS_SCHEMA)
+            if (oldVersion < 3) db.execSQL(CONTACT_AUTHORIZATION_SCHEMA)
             // Future schema changes must add forward-only ALTER TABLE migrations.
             db.setTransactionSuccessful()
         } finally {
@@ -434,12 +449,92 @@ class BusinessLedgerDatabase(context: Context) :
     }
 
     @Synchronized
+    fun recordContactAuthorization(
+        leadId: Long,
+        channels: Set<String>,
+        consentEvidenceReference: String,
+        consentAtEpochMs: Long,
+        permitEvidenceReference: String,
+        ownerConfirmed: Boolean
+    ): Boolean {
+        require(getLead(leadId) != null) { "business_lead_not_found" }
+        require(channels.isNotEmpty() && channels.all { it in MESSAGE_CHANNELS }) {
+            "business_contact_channels_invalid"
+        }
+        val consentRef = consentEvidenceReference.trim()
+        val permitRef = permitEvidenceReference.trim()
+        require(consentRef.isNotEmpty() && consentRef.length <= 512) { "business_consent_evidence_required" }
+        require(permitRef.isNotEmpty() && permitRef.length <= 512) { "business_permit_evidence_required" }
+        val now = System.currentTimeMillis()
+        require(consentAtEpochMs > 0 && consentAtEpochMs < now) { "business_consent_must_precede_contact" }
+        require(ownerConfirmed) { "business_contact_owner_confirmation_required" }
+        val channelsJson = org.json.JSONArray(channels.sorted()).toString()
+        writableDatabase.insertWithOnConflict(
+            "contact_authorizations",
+            null,
+            ContentValues().apply {
+                put("lead_id", leadId)
+                put("channels", channelsJson)
+                put("consent_evidence_reference", consentRef)
+                put("consent_at", consentAtEpochMs)
+                put("permit_evidence_reference", permitRef)
+                put("permit_confirmed_at", now)
+                put("owner_confirmed", 1)
+                put("updated_at", now)
+            },
+            SQLiteDatabase.CONFLICT_REPLACE
+        )
+        return true
+    }
+
+    @Synchronized
+    fun revokeContactAuthorization(leadId: Long): Boolean =
+        writableDatabase.delete("contact_authorizations", "lead_id = ?", arrayOf(leadId.toString())) == 1
+
+    fun getContactAuthorization(leadId: Long): BusinessContactAuthorization? =
+        readableDatabase.rawQuery(
+            "SELECT channels,consent_evidence_reference,consent_at,permit_evidence_reference,permit_confirmed_at,owner_confirmed,updated_at " +
+                "FROM contact_authorizations WHERE lead_id = ?",
+            arrayOf(leadId.toString())
+        ).use { cursor ->
+            if (!cursor.moveToFirst()) return@use null
+            val channels = runCatching {
+                val array = org.json.JSONArray(cursor.getString(0))
+                (0 until array.length()).mapNotNull { array.optString(it).takeIf(String::isNotBlank) }.toSet()
+            }.getOrDefault(emptySet())
+            BusinessContactAuthorization(
+                leadId = leadId,
+                channels = channels,
+                consentEvidenceReference = cursor.getString(1),
+                consentAtEpochMs = cursor.getLong(2),
+                permitEvidenceReference = cursor.getString(3),
+                permitConfirmedAtEpochMs = cursor.getLong(4),
+                ownerConfirmed = cursor.getInt(5) == 1,
+                updatedAtEpochMs = cursor.getLong(6)
+            )
+        }
+
+    fun canContactLead(leadId: Long, channel: String): Boolean {
+        if (channel !in MESSAGE_CHANNELS) return false
+        val authorization = getContactAuthorization(leadId) ?: return false
+        val now = System.currentTimeMillis()
+        return authorization.ownerConfirmed &&
+            channel in authorization.channels &&
+            authorization.consentEvidenceReference.isNotBlank() &&
+            authorization.consentAtEpochMs > 0 && authorization.consentAtEpochMs < now &&
+            authorization.permitEvidenceReference.isNotBlank() &&
+            authorization.permitConfirmedAtEpochMs in 1..now
+    }
+
+    @Synchronized
     fun createMessageDraft(leadId: Long?, channel: String, recipient: String, body: String): Long {
         require(channel in MESSAGE_CHANNELS && recipient.isNotBlank() && recipient.length <= 254)
         require(body.isNotBlank() && body.toByteArray(Charsets.UTF_8).size <= MAX_MESSAGE_BYTES)
-        if (leadId != null) require(getLead(leadId) != null) { "business_lead_not_found" }
+        val authorizedLeadId = requireNotNull(leadId) { "business_message_lead_required" }
+        require(getLead(authorizedLeadId) != null) { "business_lead_not_found" }
+        require(canContactLead(authorizedLeadId, channel)) { "business_outbound_contact_not_authorized" }
         return writableDatabase.insertOrThrow("message_queue", null, ContentValues().apply {
-            if (leadId != null) put("lead_id", leadId) else putNull("lead_id")
+            put("lead_id", authorizedLeadId)
             put("channel", channel)
             put("recipient", recipient.trim())
             put("body", body.trim())
@@ -450,18 +545,53 @@ class BusinessLedgerDatabase(context: Context) :
 
     fun listMessageDrafts(limit: Int = 100): List<BusinessMessageDraft> {
         require(limit in 1..200)
-        return readableDatabase.rawQuery(
+        val drafts = readableDatabase.rawQuery(
             "SELECT id,lead_id,channel,recipient,body,status,created_at,opened_at FROM message_queue " +
                 "ORDER BY created_at DESC LIMIT ?",
             arrayOf(limit.toString())
         ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.toMessageDraft()) } }
+        return drafts.map { draft ->
+            draft.copy(contactAllowed = draft.leadId?.let { canContactLead(it, draft.channel) } == true)
+        }
     }
 
     @Synchronized
-    fun markMessageOpened(draftId: Long): Boolean = writableDatabase.update(
+    fun markMessageOpened(draftId: Long): Boolean {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val draft = db.rawQuery(
+                "SELECT lead_id,channel FROM message_queue WHERE id = ? AND status = 'DRAFT'",
+                arrayOf(draftId.toString())
+            ).use { cursor ->
+                if (!cursor.moveToFirst() || cursor.isNull(0)) null
+                else cursor.getLong(0) to cursor.getString(1)
+            } ?: return false
+            if (!canContactLead(draft.first, draft.second)) return false
+            val updated = db.update(
+                "message_queue",
+                ContentValues().apply {
+                    put("status", "OPENED_IN_EXTERNAL_APP")
+                    put("opened_at", System.currentTimeMillis())
+                },
+                "id = ? AND status = 'DRAFT'", arrayOf(draftId.toString())
+            )
+            if (updated == 1) db.setTransactionSuccessful()
+            return updated == 1
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    @Synchronized
+    fun revertMessageOpened(draftId: Long): Boolean = writableDatabase.update(
         "message_queue",
-        ContentValues().apply { put("status", "OPENED_IN_EXTERNAL_APP"); put("opened_at", System.currentTimeMillis()) },
-        "id = ? AND status = 'DRAFT'", arrayOf(draftId.toString())
+        ContentValues().apply {
+            put("status", "DRAFT")
+            putNull("opened_at")
+        },
+        "id = ? AND status = 'OPENED_IN_EXTERNAL_APP' AND confirmed_sent_at IS NULL",
+        arrayOf(draftId.toString())
     ) == 1
 
     @Synchronized
@@ -644,8 +774,10 @@ class BusinessLedgerDatabase(context: Context) :
     companion object {
         private const val SITE_ARTIFACTS_SCHEMA =
             "CREATE TABLE site_artifacts (id INTEGER PRIMARY KEY AUTOINCREMENT, site_id INTEGER NOT NULL REFERENCES sites(id) ON DELETE CASCADE, relative_path TEXT NOT NULL, mime_type TEXT NOT NULL, sha256 TEXT NOT NULL, bytes INTEGER NOT NULL CHECK(bytes > 0), updated_at INTEGER NOT NULL, UNIQUE(site_id, relative_path))"
+        private const val CONTACT_AUTHORIZATION_SCHEMA =
+            "CREATE TABLE contact_authorizations (lead_id INTEGER PRIMARY KEY REFERENCES leads(id) ON DELETE CASCADE, channels TEXT NOT NULL, consent_evidence_reference TEXT NOT NULL, consent_at INTEGER NOT NULL, permit_evidence_reference TEXT NOT NULL, permit_confirmed_at INTEGER NOT NULL, owner_confirmed INTEGER NOT NULL CHECK(owner_confirmed IN (0,1)), updated_at INTEGER NOT NULL)"
         private const val DATABASE_NAME = "friday-business-ledger.db"
-        private const val SCHEMA_VERSION = 2
+        private const val SCHEMA_VERSION = 3
         const val MAX_INBOX_TEXT_BYTES = 32 * 1024
         const val MAX_NOTIFICATION_BYTES = 8 * 1024
         const val MAX_MESSAGE_BYTES = 8 * 1024
@@ -697,7 +829,8 @@ class BusinessLedgerDatabase(context: Context) :
             "CREATE INDEX idx_business_followup_due ON followups(status, due_at)",
             "CREATE TABLE site_content_drafts (id INTEGER PRIMARY KEY AUTOINCREMENT, site_id INTEGER NOT NULL REFERENCES sites(id) ON DELETE CASCADE, inbox_item_id INTEGER NOT NULL REFERENCES inbox_items(id) ON DELETE CASCADE, caption TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'NEEDS_OWNER_PUBLISH', created_at INTEGER NOT NULL, published_at INTEGER)"
 ,
-            SITE_ARTIFACTS_SCHEMA
+            SITE_ARTIFACTS_SCHEMA,
+            CONTACT_AUTHORIZATION_SCHEMA
         )
     }
 }
