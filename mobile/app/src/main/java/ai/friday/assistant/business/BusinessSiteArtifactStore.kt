@@ -364,6 +364,7 @@ class BusinessSiteArtifactStore(context: Context) {
         .put("site_id", siteId)
         .put("status", if (errors == 0) "PASS" else "FAIL")
         .put("quality_passed", previewReady)
+        .put("preview_ready", previewReady)
         .put("published", false)
         .put("file_count", fileCount)
         .put("checked_text_files", checkedFiles)
