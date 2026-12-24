@@ -5527,6 +5527,13 @@ The owner requires Friday to own the background engineering workflow while the c
 
 This is a durable MCP consultation request, not a magical ability for an Android process to start a new turn inside an already-open ChatGPT or Claude consumer conversation. The connected supervisor must poll the MCP request while the phone is online and submit its response. No paid API, vendor SDK, API key or cloud inference dependency is introduced by this contract. Automatic push/invocation of a consumer model is not claimed; that would require a separately authorized, available provider transport or agent automation.
 
+### 2026-12-25 exact-head CI diagnosis
+
+- Initial Android instrumentation exposed four supervisor lifecycle test failures. Three were null dereferences because the test fixture supplied the already-wrapped outer CI/sandbox envelope to `recordCandidateSandboxResult`, whose production contract accepts the sandbox result itself; the ledger wraps it before calling `CandidateRepairPlanner`. The fixture now matches the production contract. The fourth failure was an out-of-range task index caused by the same missing repair child.
+- The consultation retrieval path now independently enforces `QUEUED`, `BOUNDED_DEVELOPMENT_STEP`, `LOW`, reversible and no owner approval before exposing a request. The response path already enforces the same risk/approval boundary.
+- Initial business-site instrumentation found the `@2x` responsive-image filename was rejected by the path allowlist before missing-resource detection. The safe path alphabet now permits `@` inside a segment; traversal, encoded paths, colons and separators remain prohibited.
+- Fixes are committed to PR #581 (head `8dfff05556b79d9d4d4488845bca6c27e22c6d9d`), PR #577 (head `927e472b17041c11decc3acf5ba9a9e01510355e`) and the prerequisite business foundation PR #556 (head `7e4e550f4284599212dc2f65c5559f85f89d2a26`). The exact-head Android instrumentation runs are pending; these are diagnoses and source fixes, not yet verified passes.
+
 ### Acceptance gate
 
 - Exact-head Android unit/instrumentation tests and Live Control service tests pass.
