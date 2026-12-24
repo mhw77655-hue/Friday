@@ -264,7 +264,7 @@ class BusinessSiteArtifactStore(context: Context) {
         fun attribute(attributes: String, name: String): String? {
             val match = Regex("""(?is)\b${Regex.escape(name)}\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))""")
                 .find(attributes) ?: return null
-            return match.groupValues.drop(1).firstOrNull { it.isNotEmpty() }
+            return match.groups[1]?.value ?: match.groups[2]?.value ?: match.groups[3]?.value
         }
         if (attribute(htmlAttributes, "lang").isNullOrBlank()) {
             addIssue("WARNING", "html_lang_missing", "Declare the page language on the html element.")
