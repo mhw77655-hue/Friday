@@ -129,11 +129,12 @@ class ClaudeBusinessOperationsInstrumentedTest {
         assertTrue(created.getBoolean("created"))
         assertFalse(created.getBoolean("published"))
 
+        val html = "\n  <!doctype html>\n  <html><body><h1>Client</h1></body></html>\n"
         val written = ClaudeBusinessOperations.execute(
             context, "claude.business.projects.assets.write",
             JSONObject().put("project_id", projectId).put("path", "index.html")
                 .put("mime_type", "text/html")
-                .put("content", "<!doctype html><html><body><h1>Client</h1></body></html>")
+                .put("content", html)
         )
         assertTrue(written.getBoolean("written"))
         assertFalse(written.getBoolean("executed"))
@@ -142,7 +143,7 @@ class ClaudeBusinessOperationsInstrumentedTest {
             context, "claude.business.projects.assets.read",
             JSONObject().put("project_id", projectId).put("path", "index.html")
         )
-        assertTrue(read.getString("content").contains("Client"))
+        assertEquals(html, read.getString("content"))
 
         val listed = ClaudeBusinessOperations.execute(
             context, "claude.business.projects.list", JSONObject().put("limit", 10)
