@@ -105,8 +105,8 @@ class RemoteUiHierarchyParserTest {
 
 
     @Test fun deltaCacheInvalidatesWhenDisplayDimensionsChange() {
-        val first = RemoteTabletHierarchyParser.parse(xml(), "obs-1", 100L, 800, 1280)
-        val resized = RemoteTabletHierarchyParser.parse(xml(), "obs-2", 200L, 900, 1280)
+        val first = RemoteUiHierarchyParser.parse(xml(), "obs-1", 100L, 800, 1280)
+        val resized = RemoteUiHierarchyParser.parse(xml(), "obs-2", 200L, 900, 1280)
         val cache = RemoteUiDeltaCache()
         assertFalse(cache.update(first).unchanged)
         val delta = cache.update(resized)
