@@ -5427,3 +5427,45 @@ The owner explicitly directed that the money-making business work proceed **alon
 ### Completion definition
 
 The business track is not complete when the app has a CRM, website generator, lead list or green CI. It is complete only after at least one real owner-approved client engagement traverses the full evidence-backed pipeline, the contracted work is delivered, payment is reconciled as received, and actual contribution after costs/rework is measured. Until then, report implementation and pipeline evidence honestly, not profitability or revenue claims.
+
+---
+
+## 53. Remote Galaxy Tab A7 control and compact Claude perception — 2026-12-24
+
+This is a separate machine-world capability lane and must proceed alongside the business and Phase 1 work. The tablet is Friday's remote hands; Claude is the reasoning client. Friday remains the owner of the authenticated transport, permissions, action policy, execution receipts and safety boundary.
+
+### Architecture and authority
+
+- The intended production chain is the existing Claude Live Control command → RemoteAdbClaudeOperations → RemoteAdbRuntime → RemoteAdbConnectionManager → RemoteAdbBatchExecutor → RemoteAdbKadbTransport.
+- The wireless ADB host uses PAKE pairing and a pinned peer certificate verified inside the TLS trust-manager handshake. There is no trust-all fallback or post-handshake-only trust check.
+- The host private key and tablet certificate pin are encrypted using Android Keystore. Pairing, disconnect and pin revocation remain explicit owner actions.
+- Claude's tablet access is behind a separate owner-controlled remote-tablet grant, default off. It does not inherit Friday UI control, device inventory, model control or general engineering grants.
+- Commands are typed, bounded and sequential, with tree-hash preconditions, postconditions, per-step receipts, timeouts and stop-on-first-failure. Arbitrary shell commands are not representable.
+- Current browser scope is Chrome on aistudio.google.com; this is not universal Android control. AI Studio prompt submission automation is not enabled.
+
+### Compact perception and token efficiency
+
+- Claude receives a compact actionable-control projection rather than the full accessibility hierarchy. It keeps original node indices, a bounded label/resource ID, class, geometry and actionable state; password nodes are excluded.
+- The 60-node JVM fixture contains six actionable controls. The compact JSON must be under 70% of the full hierarchy JSON byte size (at least 30% smaller on that fixture). This is a deterministic payload-size test, not a measured provider-token reduction.
+- The actual token count, end-to-end Claude latency and real Tab A7 screenshot/hierarchy quality remain unmeasured. Do not claim token savings beyond the tested serialized-byte reduction.
+
+### Failure evidence and repair
+
+- The prior PR #568 instrumentation run #51581266681 executed 146 tests and failed two encrypted-store tests with InvalidAlgorithmParameterException: Caller-provided IV not permitted.
+- Source confirmed the cause: both Android Keystore AES-GCM encryption paths enabled setRandomizedEncryptionRequired(true) but supplied a manually generated IV. Android Keystore correctly rejected that caller-provided encryption IV.
+- PR #563 now lets Android Keystore generate the encryption IV, verifies its 12-byte length, stores IV || ciphertext+tag, and continues to supply the stored IV only for decryption. Regression tests verify successful persistence/decryption and fresh ciphertext when identical plaintext is re-encrypted.
+- The previous PR #568 debug-APK job also failed its byte-for-byte canonical/packaged plan comparison. The missing Sentinel inventory upload was downstream because the failed parity step stopped the job before inventory generation. The packaged plan is now synchronized to the canonical file on the integrated tablet branch.
+- Fresh full CI run #51602811675 and service run #51602811702 are running on PR #563's repaired head; the service run has passed. Fresh integrated PR #568 run #51603018479 is running after the Keystore-base and plan-parity repairs. None is yet a full green acceptance result.
+
+### Current candidates and acceptance gaps
+
+- PR #563 contains the pinned Kadb transport, owner-only pairing, encrypted key/pin stores, typed batch executor and Claude adapter. It remains draft.
+- PR #564 contains the separate secure tablet action/perception boundary; its earlier full run #51520331187 passed CI, but physical-device acceptance remains absent.
+- PR #568 integrates the tablet runtime and compact perception over PR #563. Its current full run is #51603018479; no result is assumed before completion.
+- The prior runner reported /dev/kvm unavailable and ADB startup retries. These are runner-environment observations; they do not establish production transport failure, and they do not excuse the two deterministic Keystore test failures.
+- Not yet verified: physical Tab A7 PAKE pairing; a valid pinned reconnect; rejection of a changed certificate during TLS handshake; actual Claude MCP invocation; screenshot and hierarchy accuracy on the tablet; real tap/type/swipe/Back postconditions; disconnect/revocation; and a complete AI Studio workflow.
+- The actual phone's installed version and source revision must be checked independently before any release claim. A passing disposable emulator is not a physical Tab A7 test.
+
+### Completion gate
+
+The tablet objective is complete only when the owner pairs the actual Tab A7, the encrypted identity and certificate pin survive app restart, valid reconnect succeeds, a changed certificate fails during the TLS handshake, the separate Claude grant gates every operation, screenshot/hierarchy and typed gestures work with verified postconditions, and a real owner-approved workflow completes. The full test suite, APK assembly and service tests must pass on the same exact head before integration. No current candidate is a verified installable release.
