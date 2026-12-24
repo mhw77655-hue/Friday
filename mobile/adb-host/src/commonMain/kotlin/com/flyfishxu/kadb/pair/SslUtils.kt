@@ -125,7 +125,8 @@ internal object SslUtils {
             val host = (socket as? SSLSocket)?.handshakeSession?.peerHost
                 ?: socket?.inetAddress?.hostAddress
                 ?: throw CertificateException("adb_tls_peer_host_unavailable")
-            val port = socket.port
+            val port = socket?.port
+                ?: throw CertificateException("adb_tls_peer_port_unavailable")
             verifyPeer(chain, authType, host, port, verifier)
         }
 
