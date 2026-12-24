@@ -96,6 +96,59 @@ class RemoteAdbBatchExecutorTest {
         assertNotNull(result.receipts.single().screenshotBase64)
     }
 
+
+    @Test fun passwordInputCannotReceiveTypedText() = runBlocking {
+        val password = RemoteAdbUiNode(
+            index = 0, className = "android.widget.EditText",
+            resourceId = "com.android.chrome:id/password",
+            left = 0, top = 0, right = 100, bottom = 60,
+            editable = true, focused = true, password = true
+        )
+        val transport = FakeTransport().apply {
+            current = snapshot("a", emptySet(), focusedLength = 0, nodes = listOf(password))
+        }
+        val result = RemoteAdbBatchExecutor(transport).execute(listOf(
+            RemoteAdbStep.Type("not-a-real-secret", hash("a"), expectedFocusedInputLengthAfter = 16)
+        ))
+        assertEquals("failed", result.status)
+        assertEquals("remote_adb_password_input_blocked", result.receipts.single().failureCode)
+        assertEquals(0, transport.events.count { it.startsWith("type:") })
+    }
+
+    @Test fun passwordFieldCannotBeTapped() = runBlocking {
+        val password = RemoteAdbUiNode(
+            index = 0, className = "android.widget.EditText",
+            resourceId = "com.android.chrome:id/password",
+            left = 0, top = 0, right = 100, bottom = 60,
+            clickable = true, editable = true, focused = true, password = true
+        )
+        val transport = FakeTransport().apply {
+            current = snapshot("a", emptySet(), nodes = listOf(password))
+        }
+        val result = RemoteAdbBatchExecutor(transport).execute(listOf(
+            RemoteAdbStep.Tap(20, 20, hash("a"), expectedVisibleTextAfter = "Submitted")
+        ))
+        assertEquals("failed", result.status)
+        assertEquals("remote_adb_password_tap_blocked", result.receipts.single().failureCode)
+        assertEquals(0, transport.events.count { it.startsWith("tap:") })
+    }
+
+    @Test fun screenshotIsNotExportedWhenPasswordFieldIsVisible() = runBlocking {
+        val password = RemoteAdbUiNode(
+            index = 0, className = "android.widget.EditText",
+            resourceId = "com.android.chrome:id/password",
+            left = 0, top = 0, right = 100, bottom = 60,
+            editable = true, focused = true, password = true
+        )
+        val transport = FakeTransport().apply {
+            current = snapshot("a", emptySet(), nodes = listOf(password))
+        }
+        val result = RemoteAdbBatchExecutor(transport).execute(listOf(RemoteAdbStep.Screenshot))
+        assertEquals("failed", result.status)
+        assertEquals("remote_adb_sensitive_screen_screenshot_blocked", result.receipts.single().failureCode)
+        assertEquals(0, transport.events.count { it == "screenshot" })
+    }
+
     @Test fun batchSizeAndMutationPostconditionsAreRequired() = runBlocking {
         val transport = FakeTransport()
         val tooMany = List(13) { RemoteAdbStep.Snapshot }
@@ -112,7 +165,8 @@ class RemoteAdbBatchExecutorTest {
         fun snapshot(
             value: String,
             text: Set<String>,
-            focusedLength: Int? = null
-        ) = RemoteAdbUiSnapshot("com.android.chrome", hash(value), text, focusedLength)
+            focusedLength: Int? = null,
+            nodes: List<RemoteAdbUiNode> = emptyList()
+        ) = RemoteAdbUiSnapshot("com.android.chrome", hash(value), text, focusedLength, nodes)
     }
 }
