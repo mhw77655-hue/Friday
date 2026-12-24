@@ -18,7 +18,7 @@ const ENGINEERING_V3_READ_ONLY_OPERATIONS = new Set([
 export const SUPERVISOR_OPERATIONS = new Set([
   "objectives.supervisor.next", "objectives.supervisor.respond"
 ]);
-const SUPERVISOR_READ_ONLY_OPERATIONS = new Set(["objectives.supervisor.next"]);
+export const SUPERVISOR_READ_ONLY_OPERATIONS = new Set(["objectives.supervisor.next"]);
 const SUPERVISOR_ARGUMENT_CONTRACTS = Object.freeze({
   "objectives.supervisor.next": Object.freeze({ required: Object.freeze([]), optional: Object.freeze([]) }),
   "objectives.supervisor.respond": Object.freeze({
