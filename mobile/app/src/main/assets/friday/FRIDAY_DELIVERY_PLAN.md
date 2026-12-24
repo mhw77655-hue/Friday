@@ -5471,4 +5471,4 @@ Follow-up runs 51568351338 and 51568392116 were queued at the last check. No suc
 
 ### PR #568 test failure correction
 
-The captured failing test line is the first `performTouchInput { click() }` on the Keep Friday alive switch, while trying to turn it ON. The earlier interpretation that it was waiting for the switch to turn OFF was incorrect. The failure occurs at the first touch dispatch; the underlying cause remains unproven. Do not label it a tablet-perception regression or call it flaky without further evidence.
+The captured failure is `ComposeTimeoutException: Condition still not satisfied after 10000 ms` in the first post-click wait for `assertIsOn` (test source line 295), while the test expects Keep Friday alive to turn ON. The touch action was issued, but the log does not prove whether the switch received it or why the state failed to change. This is not the later turn-OFF transition. A separate `VOICE_SUBSTRATE_DEMO_CRASH` appears in the voice-process logcat, but no causal link to the Settings timeout is established. Do not label it a tablet-perception regression or call it flaky without further evidence.
