@@ -257,33 +257,50 @@ class NanoSymbioticPolicy {
     /**
      * Admission for llama.cpp mmap-backed GGUF models.
      *
-     * Unlike the retired resident-copy worker, mmap does not eagerly copy every
-     * quantized matrix into a second Q8 arena. Do not charge the legacy 1.5 GiB
-     * reserve or 512 MiB worker allowance to this path. Android's explicit
-     * low-memory signal, severe kernel pressure/OOM history, thermal pressure,
-     * and storage viability remain hard blockers. The context is still bounded
-     * by NAE's current workload plan.
+     * mmap avoids a second converted-weight arena, not physical memory use:
+     * mapped tensor pages, auxiliary tensors, context scratch, native runtime
+     * overhead and Android headroom are all charged. Original tensor bytes
+     * reported as converted by the legacy worker are still counted as mapped
+     * resident bytes here, but no second Q8 conversion copy is charged.
      */
     fun admitMmapModel(
         host: HostResourceState,
-        requestedContextTokens: Int
+        workingSet: ModelWorkingSetEstimate,
+        requestedContextTokens: Int,
+        additionalReserveMb: Long = 0L
     ): ModelAdmission {
-        val currentPlan = plan(host)
-        val blockedReason = when {
-            host.lowMemory -> "Android reports LOW_MEMORY; mmap model load is deferred."
-            host.systemMemoryPressureLevel == 2 || host.recentOomKills > 0L ->
-                "Android reports severe system-wide memory pressure or recent OOM kills."
-            host.thermalLevel >= 2 -> "Thermal pressure is high; wait for the phone to cool."
-            host.availableStorageMb in 0L..255L -> "Free storage is too low to preserve model data."
-            else -> null
+        if (!workingSet.complete) {
+            return ModelAdmission(
+                allowed = false,
+                contextTokens = 0,
+                requiredMemoryMb = Long.MAX_VALUE,
+                reason = "GGUF mmap working-set profile is incomplete; refusing model load rather than assuming mapped weights use zero RAM.",
+                plan = plan(host)
+            )
         }
-        val context = min(requestedContextTokens.coerceAtLeast(512), currentPlan.contextTokenBudget)
-        return ModelAdmission(
-            allowed = blockedReason == null,
-            contextTokens = if (blockedReason == null) context else 0,
-            requiredMemoryMb = 0L,
-            reason = blockedReason ?: "Admitted through mmap path; no legacy Android reserve or worker allowance charged.",
-            plan = currentPlan
+        val mappedWeightBytes = Math.addExact(
+            Math.addExact(workingSet.directWeightBytes, workingSet.convertedWeightBytes),
+            workingSet.auxiliaryBytes
+        )
+        val residentWeightMb = ceil(mappedWeightBytes.toDouble() / (1024.0 * 1024.0)).toLong()
+        val mappedTensorMb = ceil(
+            Math.addExact(workingSet.directWeightBytes, workingSet.convertedWeightBytes)
+                .toDouble() / (1024.0 * 1024.0)
+        ).toLong()
+        val auxiliaryMemoryMb = ceil(
+            workingSet.auxiliaryBytes.toDouble() / (1024.0 * 1024.0)
+        ).toLong()
+        return admitModelInternal(
+            host = host,
+            modelBytes = workingSet.modelFileBytes,
+            requestedContextTokens = requestedContextTokens,
+            additionalReserveMb = additionalReserveMb,
+            runtimeOverheadMb = MODEL_LOAD_RUNTIME_OVERHEAD_MB,
+            residentWeightMb = residentWeightMb,
+            directWeightMb = mappedTensorMb,
+            convertedWeightMb = 0L,
+            auxiliaryMemoryMb = auxiliaryMemoryMb,
+            estimateDescription = "GGUF mmap"
         )
     }
 
@@ -423,11 +440,16 @@ class NanoSymbioticPolicy {
             allowed -> "Admitted within NAE's current ${currentPlan.mode} resource envelope."
             else -> "The model working set, runtime allowance and Android reserve exceed available RAM."
         }
-        val detailedReason = if (allowed && estimateDescription == "GGUF resident") {
-            "$reason GGUF resident memory $residentWeightMb MB (direct $directWeightMb, Q8_0 $convertedWeightMb, auxiliary $auxiliaryMemoryMb); needs $requiredMb MB incl. $runtimeAllowanceMb MB runtime allowance and $reserveMb MB Android reserve, host has ${host.availableMemoryMb} MB. Matrix paging is not implemented."
-        } else if (!allowed && estimateDescription == "GGUF resident") {
-            "$reason GGUF resident $residentWeightMb MB (direct $directWeightMb, Q8_0 $convertedWeightMb, auxiliary $auxiliaryMemoryMb); needs $requiredMb MB incl. $MODEL_LOAD_RUNTIME_OVERHEAD_MB MB worker allowance and $reserveMb MB Android reserve, host has ${host.availableMemoryMb} MB. The loader keeps matrices resident."
-        } else reason
+        val detailedReason = when (estimateDescription) {
+            "GGUF resident" -> if (allowed) {
+                "$reason GGUF resident memory $residentWeightMb MB (direct $directWeightMb, Q8_0 $convertedWeightMb, auxiliary $auxiliaryMemoryMb); needs $requiredMb MB incl. $runtimeAllowanceMb MB runtime allowance and $reserveMb MB Android reserve, host has ${host.availableMemoryMb} MB. Matrix paging is not implemented."
+            } else {
+                "$reason GGUF resident $residentWeightMb MB (direct $directWeightMb, Q8_0 $convertedWeightMb, auxiliary $auxiliaryMemoryMb); needs $requiredMb MB incl. $runtimeAllowanceMb MB runtime allowance and $reserveMb MB Android reserve, host has ${host.availableMemoryMb} MB."
+            }
+            "GGUF mmap" ->
+                "$reason GGUF mapped resident estimate $residentWeightMb MB (mapped tensors $directWeightMb, auxiliary $auxiliaryMemoryMb, second conversion arena 0 MB); needs $requiredMb MB incl. $runtimeAllowanceMb MB native runtime allowance and $reserveMb MB Android reserve, host has ${host.availableMemoryMb} MB. mmap pages still consume physical RAM."
+            else -> reason
+        }
         return ModelAdmission(
             allowed = allowed,
             contextTokens = selectedContext ?: 0,
