@@ -17,6 +17,34 @@ class ObjectiveBuilderCandidateExecutorTest {
         .put("requires_owner_approval", false)
 
     @Test
+    fun supervisorAdviceIsAttachedToExistingRepairContextAsUntrustedEvidence() {
+        val task = task().put("supervisor_consultation", JSONObject()
+            .put("state", "RESPONSE_RECEIVED")
+            .put("candidate_sha", "a".repeat(40))
+            .put("responses", JSONArray().put(JSONObject()
+                .put("provider", "CHATGPT")
+                .put("diagnosis", "A missing postcondition check allowed false success.")
+                .put("recommended_fix", "Add a deterministic postcondition assertion.")
+                .put("confidence", 82))))
+        val original = JSONObject().put("failure", "instrumentation assertion failed").toString()
+        val attached = JSONObject(attachSupervisorAdvisory(task, original))
+        assertEquals("instrumentation assertion failed", attached.getString("failure"))
+        val advisory = attached.getJSONObject("supervisor_advisory")
+        assertEquals("RESPONSE_RECEIVED", advisory.getString("state"))
+        assertEquals("a".repeat(40), advisory.getString("candidate_sha"))
+        assertEquals("CHATGPT", advisory.getJSONArray("responses").getJSONObject(0).getString("provider"))
+    }
+
+    @Test
+    fun supervisorAdviceIsNotAttachedWhenNoResponseHasArrived() {
+        val task = task().put("supervisor_consultation", JSONObject()
+            .put("state", "REQUESTED")
+            .put("responses", JSONArray()))
+        val original = JSONObject().put("failure", "awaiting supervisor").toString()
+        assertEquals(original, attachSupervisorAdvisory(task, original))
+    }
+
+    @Test
     fun builderNoLongerRequiresTheChatGPTBackgroundConsentSeat() {
         assertEquals(
             BuilderSourceSynthesisRoute.CLOUD,
