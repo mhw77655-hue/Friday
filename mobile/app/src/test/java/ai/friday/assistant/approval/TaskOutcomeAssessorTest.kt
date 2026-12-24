@@ -33,7 +33,8 @@ class TaskOutcomeAssessorTest {
         val assessment = TaskOutcomeAssessor.assess(
             result(listOf(requirement("r1", "Expected state", "screenshot")), emptyList()),
             100L,
-            200L
+            200L,
+            verifyEvidence = { it.reference.startsWith("artifact://") }
         )
 
         assertFalse(assessment!!.complete)
@@ -48,7 +49,8 @@ class TaskOutcomeAssessorTest {
                 listOf(evidence("r1", "screenshot", "friday.device_observer", "artifact://old", 99L))
             ),
             100L,
-            200L
+            200L,
+            verifyEvidence = { it.reference.startsWith("artifact://") }
         )
 
         assertFalse(assessment!!.complete)
@@ -60,7 +62,8 @@ class TaskOutcomeAssessorTest {
         val assessment = TaskOutcomeAssessor.assess(
             result(listOf(requirement("r1", "Expected state", "screenshot")), listOf(untrusted)),
             100L,
-            200L
+            200L,
+            verifyEvidence = { it.reference.startsWith("artifact://") }
         )
 
         assertFalse(assessment!!.complete)
@@ -74,7 +77,8 @@ class TaskOutcomeAssessorTest {
                 listOf(evidence("r1", "screenshot", "friday.device_observer", "artifact://screen", 150L))
             ),
             100L,
-            200L
+            200L,
+            verifyEvidence = { it.reference.startsWith("artifact://") }
         )
 
         assertFalse(assessment!!.complete)
@@ -85,7 +89,8 @@ class TaskOutcomeAssessorTest {
         val assessment = TaskOutcomeAssessor.assess(
             mapOf("acceptance_requirements" to "not-a-list"),
             100L,
-            200L
+            200L,
+            verifyEvidence = { it.reference.startsWith("artifact://") }
         )
 
         assertFalse(assessment!!.complete)
@@ -93,7 +98,7 @@ class TaskOutcomeAssessorTest {
 
     @Test
     fun `legacy capability without requirements remains compatible`() {
-        assertNull(TaskOutcomeAssessor.assess(mapOf("message" to "ok"), 100L, 200L))
+        assertNull(TaskOutcomeAssessor.assess(mapOf("message" to "ok"), 100L, 200L) { false })
     }
 
     @Test
@@ -102,7 +107,8 @@ class TaskOutcomeAssessorTest {
         val assessment = TaskOutcomeAssessor.assess(
             result(listOf(item, item), emptyList()),
             100L,
-            200L
+            200L,
+            verifyEvidence = { it.reference.startsWith("artifact://") }
         )
 
         assertFalse(assessment!!.complete)
