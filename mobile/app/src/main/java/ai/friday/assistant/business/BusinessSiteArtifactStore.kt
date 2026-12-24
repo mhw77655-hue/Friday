@@ -313,7 +313,7 @@ class BusinessSiteArtifactStore(context: Context) {
         }
 
         fun checkLocalNavigation(rawReference: String?) {
-            val reference = rawReference?.trim()?.trim('"', '\\'') ?: return
+            val reference = rawReference?.trim() ?: return
             if (reference.isEmpty() || reference.startsWith("#") || reference.startsWith("?") ||
                 reference.startsWith("//") ||
                 Regex("(?i)^(https?://|mailto:|tel:)").containsMatchIn(reference)) return
