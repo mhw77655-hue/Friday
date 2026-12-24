@@ -132,6 +132,57 @@ class BusinessClientPackageStoreInstrumentedTest {
     }
 
     @Test
+    fun projectSummariesAndArchiveExportsRemainLocalAndBounded() {
+        val db = BusinessLedgerDatabase(context)
+        val leadId = db.createLead("Client fixture")
+        db.close()
+        val projectId = BusinessClientPackageStore.create(context, leadId, "Exportable client")
+        BusinessClientPackageStore.writeAsset(
+            context, projectId, "index.html", "text/html",
+            "<!doctype html><html><head><title>Client</title></head><body><h1>Welcome</h1></body></html>"
+        )
+        val projects = BusinessClientPackageStore.listProjects(context, 20)
+        assertEquals(1, projects.getInt("project_count_returned"))
+        val summary = projects.getJSONArray("projects").getJSONObject(0)
+        assertEquals(projectId, summary.getString("project_id"))
+        assertEquals(1, summary.getInt("asset_count"))
+        assertTrue(summary.getInt("current_asset_bytes") > 0)
+        assertFalse(summary.getBoolean("preview_available"))
+        assertFalse(summary.getBoolean("published"))
+
+        val exported = BusinessClientPackageStore.exportToFile(context, projectId)
+        assertTrue(exported.getBoolean("stored_locally"))
+        assertFalse(exported.getBoolean("preview_available"))
+        assertFalse(exported.getBoolean("published"))
+        val exportId = exported.getString("export_id")
+        assertTrue(exportId.matches(Regex("^[0-9a-fA-F-]{36}$")))
+        val archiveFile = context.filesDir.resolve("business-client-packages/exports/$exportId.zip")
+        assertTrue(archiveFile.isFile)
+        assertEquals(exported.getInt("bytes").toLong(), archiveFile.length())
+        val bytes = archiveFile.readBytes()
+        assertTrue(bytes.size >= 4)
+        assertEquals('P'.code.toByte(), bytes[0])
+        assertEquals('K'.code.toByte(), bytes[1])
+        assertTrue(exported.getString("sha256").matches(Regex("^[0-9a-f]{64}$")))
+    }
+
+    @Test
+    fun archiveExportCountIsBounded() {
+        val db = BusinessLedgerDatabase(context)
+        val leadId = db.createLead("Client fixture")
+        db.close()
+        val projectId = BusinessClientPackageStore.create(context, leadId, "Export cap")
+        BusinessClientPackageStore.writeAsset(
+            context, projectId, "index.html", "text/html",
+            "<!doctype html><html><head><title>Client</title></head><body>Client</body></html>"
+        )
+        repeat(5) { BusinessClientPackageStore.exportToFile(context, projectId) }
+        assertTrue(runCatching {
+            BusinessClientPackageStore.exportToFile(context, projectId)
+        }.isFailure)
+    }
+
+    @Test
     fun packageRejectsProtocolRelativeAndDataHtmlResources() {
         val db = BusinessLedgerDatabase(context)
         val leadId = db.createLead("Client fixture")
