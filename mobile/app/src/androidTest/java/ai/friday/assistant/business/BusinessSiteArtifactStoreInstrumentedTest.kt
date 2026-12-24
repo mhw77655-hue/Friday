@@ -5,6 +5,7 @@ import android.content.ContextWrapper
 import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
 import java.io.File
+import java.security.MessageDigest
 import java.util.zip.ZipFile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -60,6 +61,22 @@ class BusinessSiteArtifactStoreInstrumentedTest {
             assertTrue(store.hasPreview(siteId))
             assertEquals(html, store.readTextFile(siteId, "index.html"))
             assertEquals(2, store.listFiles(siteId).size)
+
+            val mediaRoot = File(context.getFilesDir(), "business-media").apply { mkdirs() }
+            val mediaFile = File(mediaRoot, "sample.png")
+            val mediaBytes = byteArrayOf(0x89.toByte(), 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)
+            mediaFile.writeBytes(mediaBytes)
+            val mediaDigest = MessageDigest.getInstance("SHA-256").digest(mediaBytes)
+                .joinToString("") { "%02x".format(it) }
+            val inboxId = ledger.addInboxMedia(mediaFile.absolutePath, "image/png", mediaDigest)
+            val attached = store.copyInboxMedia(siteId, inboxId, "assets/sample.png")
+            assertEquals(mediaDigest, attached.sha256)
+            assertEquals(mediaBytes.toList(), File(context.getFilesDir(), "business-sites/$siteId/assets/sample.png").readBytes().toList())
+            mediaFile.writeBytes(ByteArray(mediaBytes.size) { 0x41 })
+            assertTrue(runCatching {
+                store.copyInboxMedia(siteId, inboxId, "assets/tampered.png")
+            }.isFailure)
+
             val verifiedStream = store.openVerifiedStream(siteId, "index.html")
             assertNotNull(verifiedStream)
             val updatedHtml = html.replace("Welcome", "Updated")
@@ -88,8 +105,11 @@ class BusinessSiteArtifactStoreInstrumentedTest {
             assertTrue(store.deleteFile(siteId, "styles.css"))
             assertEquals(1, store.listFiles(siteId).size)
         } finally {
+            store.close()
+            ledger.close()
             File(context.getFilesDir(), "business-sites/$siteId").deleteRecursively()
             File(context.getFilesDir(), "business-site-exports/site-$siteId.zip").delete()
+            File(context.getFilesDir(), "business-media").deleteRecursively()
             testRoot.deleteRecursively()
         }
     }
