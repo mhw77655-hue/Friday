@@ -116,6 +116,11 @@ plugins {
     }
 
     packaging {
+        resources {
+            // Multi-release OSGi manifests are build metadata, not Android runtime resources.
+            // Bouncy Castle and jspecify contribute the same path; exclude only this metadata.
+            excludes += "META-INF/versions/**/OSGI-INF/MANIFEST.MF"
+        }
         jniLibs {
             pickFirsts += "**/libonnxruntime.so"
             if (fridayKeepNativeDebugSymbols) {
