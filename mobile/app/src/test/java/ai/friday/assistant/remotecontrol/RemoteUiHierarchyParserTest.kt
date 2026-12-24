@@ -96,4 +96,11 @@ class RemoteUiHierarchyParserTest {
         assertTrue(rendered.length <= 128)
     }
 
+
+    @Test fun compactViewTruncationMarkerNeverExceedsOutputBudget() {
+        val observation = RemoteUiHierarchyParser.parse(xml(), "o".repeat(64), 100L, 800, 1280)
+        val rendered = RemoteUiCompactView.render(observation, 100)
+        assertTrue("rendered ${rendered.length} chars for 100-char budget", rendered.length <= 100)
+    }
+
 }
