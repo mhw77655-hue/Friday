@@ -176,4 +176,34 @@ class RemoteTabletBatchExecutorTest {
         assertFalse(receipt.receipts.single().verified)
     }
 
+
+    @Test fun executorUsesItsOwnerApprovedPackageSnapshot() = runBlocking {
+        val clock = FakeClock()
+        val mutableAllowlist = mutableSetOf("com.android.chrome")
+        val port = FakePort(clock)
+        val executor = RemoteTabletBatchExecutor(clock, allowedPackages = mutableAllowlist)
+        mutableAllowlist.clear()
+        val receipt = executor.execute(
+            listOf(RemoteTabletActionPolicy.Step(
+                RemoteTabletActionPolicy.Kind.OPEN_APP, packageName = "com.android.chrome"
+            )), port
+        )
+        assertTrue(receipt.complete)
+        assertEquals(listOf(RemoteTabletActionPolicy.Kind.OPEN_APP), port.executed)
+    }
+
+    @Test fun executorRejectsAppLaunchWhenNoOwnerAllowlistWasConfigured() = runBlocking {
+        val clock = FakeClock()
+        val port = FakePort(clock)
+        val error = runCatching {
+            RemoteTabletBatchExecutor(clock).execute(
+                listOf(RemoteTabletActionPolicy.Step(
+                    RemoteTabletActionPolicy.Kind.OPEN_APP, packageName = "com.android.chrome"
+                )), port
+            )
+        }.exceptionOrNull()
+        assertTrue(error is IllegalArgumentException)
+        assertTrue(port.executed.isEmpty())
+    }
+
 }
