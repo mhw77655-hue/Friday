@@ -15,7 +15,7 @@ import {
 } from "./engineering-command.js";
 import { validateCapabilityManifestEnvelope } from "./capability-manifest.js";
 import { collectDeviceIntelligence, legacyDevicePackageRequest } from "./device-intelligence-workflow.js";
-import { validateEfficiencyBatch, compactEfficiencyResult } from "./claude-efficiency.js";
+import { validateEfficiencyBatch, compactEfficiencyResult, enforceEfficiencyBatchBudget } from "./claude-efficiency.js";
 import {
   constantTimeEqual,
   isFresh,
@@ -703,7 +703,7 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
 
   if (isClaude) {
     mcp.registerTool("friday_efficiency_batch", {
-      description: "Run up to eight independent READ-ONLY Friday operations in one Claude tool call. Use this to avoid repeated model round trips. Only operations in Friday's published read-only allowlist are accepted; each is still authorized and executed by Friday on-device. Large fields are replaced by byte counts and SHA-256 fingerprints. If full detail is needed, call the original operation with the same arguments. This tool does not store results in cloud state.",
+      description: "Run up to eight independent READ-ONLY Friday operations in one Claude tool call. Use this to avoid repeated model round trips. Only operations in Friday's published read-only allowlist are accepted; each is still authorized and executed by Friday on-device. Large fields are replaced by byte counts and SHA-256 fingerprints; the combined batch response is capped at 8 KiB. If full detail is needed, call the original operation with the same arguments. This tool does not store results in cloud state.",
       inputSchema: {
         steps: z.array(z.object({
           operation: z.enum([...CLAUDE_MCP_READ_ONLY_OPERATIONS]),
@@ -753,7 +753,7 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
         steps_requested: validated.length,
         steps_completed: receipts.filter(item => item.status === "completed").length,
         steps_failed: receipts.filter(item => item.status === "failed").length,
-        receipts
+        receipts: enforceEfficiencyBatchBudget(receipts)
       }) }] };
     });
   }
