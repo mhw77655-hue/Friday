@@ -64,3 +64,12 @@ Continue in the order above. For each stage: discover → diagnose → design �
 The b12971 mmap path must not interpret memory mapping as zero physical RAM. Admission must count the complete mapped GGUF tensor working set, auxiliary tensors, context scratch and native-runtime allowance, while retaining the protected Android headroom reserve (including the existing 1,536 MiB minimum and device-scaled/threshold reserves) plus HostStudy/NAE reserves. It may omit only the *second converted-weight arena* that the old worker created; it must not omit the original mapped tensor pages. Incomplete working-set profiles fail closed. If the measured host cannot cover the model plus these reserves, Friday must defer loading rather than weaken the gate.
 
 The initial PR #566 mmap implementation violated this by returning requiredMemoryMb=0 and removing the reserve/runtime allowance. That implementation was corrected in the candidate. The corrected policy is not yet CI-verified and is not yet connected to the production backend.
+
+
+## 2026-12-24 production wiring audit
+
+Verified the current production construction in `InferenceService.onCreate`: it creates `NanoAwareAarch64AsmBackend`, which wraps `Aarch64AsmModelBackend` and the selected AArch64 worker. The b12971 `LlamaCppNative` class is not referenced by that production path. Its current JNI surface only provides load, complete-string generation and unload; it does not yet provide true streaming/cancellation or POINT embeddings, and it does not preserve the existing typed message/sampler contract. Therefore the compiled b12971 library is not yet Friday's production brain.
+
+A separate `InAppLlamaModelBackend` / `LocalInferenceEngine` path calls `System.loadLibrary("friday_llama_jni")`, but no matching packaged library or CMake target was found in the repository. Do not use it as a shortcut.
+
+The native integration remains blocked on a contract-preserving adapter, native streaming/cancellation, POINT embeddings, model lifecycle and production composition wiring. Do not mark Stage 1 complete until the installed app generates a real response through that path.
