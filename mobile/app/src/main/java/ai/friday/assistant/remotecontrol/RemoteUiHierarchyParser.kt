@@ -116,7 +116,7 @@ internal object RemoteUiCompactView {
     fun render(observation: RemoteTabletPerceptionPolicy.Observation, maxChars: Int = 8_000): String {
         require(maxChars in 128..32_000)
         val rows = actionableRows(observation)
-        val header = "OBS ${observation.id.take(64)} ${observation.displayWidth}x${observation.displayHeight} ACTIONABLE ${rows.size}\\n"
+        val header = "OBS ${observation.id.take(64)} ${observation.displayWidth}x${observation.displayHeight} ACTIONABLE ${rows.size}\n"
         if (header.length >= maxChars) return header.take(maxChars)
         return buildString {
             append(header)
