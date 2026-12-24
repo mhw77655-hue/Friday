@@ -210,6 +210,16 @@ internal class RemoteAdbBatchExecutor(
                             RemoteAdbStepReceipt(index, "tap_node", "completed",
                                 after.packageName, after.treeSha256)
                         }
+                        is RemoteAdbStep.TapLabel -> {
+                            val before = transport.snapshot().also(::validateSnapshot)
+                            requireAiStudioContext(before)
+                            val point = resolveUniqueActionableLabel(before, step.label)
+                            transport.tap(point.first, point.second)
+                            val after = waitForPostcondition(before, step.expectedVisibleTextAfter)
+                            current = after
+                            RemoteAdbStepReceipt(index, "tap_label", "completed",
+                                after.packageName, after.treeSha256)
+                        }
                         is RemoteAdbStep.Type -> {
                             val before = requireFreshSnapshot(step.expectedTreeSha256)
                             requireAiStudioContext(before)
@@ -228,6 +238,30 @@ internal class RemoteAdbBatchExecutor(
                             }
                             current = after
                             RemoteAdbStepReceipt(index, "type", "completed",
+                                after.packageName, after.treeSha256)
+                        }
+                        is RemoteAdbStep.TypeFocused -> {
+                            val before = transport.snapshot().also(::validateSnapshot)
+                            requireAiStudioContext(before)
+                            val focusedNodes = before.nodes.filter { it.editable && it.focused }
+                            require(focusedNodes.size == 1) {
+                                if (focusedNodes.isEmpty()) "remote_adb_focused_input_not_found"
+                                else "remote_adb_focused_input_ambiguous"
+                            }
+                            val focused = focusedNodes.single()
+                            require(!focused.password) { "remote_adb_password_input_blocked" }
+                            require(!ADDRESS_BAR_PATTERN.containsMatchIn(focused.resourceId.orEmpty())) {
+                                "remote_adb_address_bar_control_blocked"
+                            }
+                            transport.type(step.text)
+                            val after = transport.snapshot().also(::validateSnapshot)
+                            requireAiStudioContext(after)
+                            require(after.focusedEditableTextLength == step.expectedFocusedInputLengthAfter &&
+                                after.focusedEditableTextLength != before.focusedEditableTextLength) {
+                                "remote_adb_type_postcondition_failed"
+                            }
+                            current = after
+                            RemoteAdbStepReceipt(index, "type_focused", "completed",
                                 after.packageName, after.treeSha256)
                         }
                         is RemoteAdbStep.Swipe -> {
@@ -318,6 +352,20 @@ internal class RemoteAdbBatchExecutor(
         require(snapshot.packageName == CHROME_PACKAGE && snapshot.browserHost == AI_STUDIO_HOST) {
             "remote_adb_outside_approved_ai_studio_origin"
         }
+    }
+
+    private fun resolveUniqueActionableLabel(
+        snapshot: RemoteAdbUiSnapshot,
+        label: String
+    ): Pair<Int, Int> {
+        val matches = snapshot.nodes.filter { node ->
+            node.enabled && (node.clickable || node.editable) && !node.password &&
+                listOfNotNull(node.text, node.contentDescription, node.resourceId)
+                    .any { it.equals(label, ignoreCase = true) }
+        }
+        require(matches.isNotEmpty()) { "remote_adb_semantic_target_not_found" }
+        require(matches.size == 1) { "remote_adb_semantic_target_ambiguous" }
+        return resolveSafeTapNode(snapshot, matches.single().index)
     }
 
     private fun resolveSafeTapNode(snapshot: RemoteAdbUiSnapshot, index: Int): Pair<Int, Int> {
@@ -421,6 +469,11 @@ internal class RemoteAdbBatchExecutor(
                         step.expectedVisibleTextAfter.isNotBlank() &&
                         step.expectedVisibleTextAfter.length <= 96
                 ) { "remote_adb_tap_node_arguments_invalid" }
+                is RemoteAdbStep.TapLabel -> require(
+                    step.label.isNotBlank() && step.label.length <= 96 &&
+                        step.expectedVisibleTextAfter.isNotBlank() &&
+                        step.expectedVisibleTextAfter.length <= 96
+                ) { "remote_adb_tap_label_arguments_invalid" }
                 is RemoteAdbStep.Type -> {
                     require(step.text.isNotEmpty() && step.text.length <= MAX_TEXT_CHARS &&
                         step.text.none { it == '\u0000' || it.isISOControl() && it != '\n' && it != '\t' }) {
@@ -428,6 +481,16 @@ internal class RemoteAdbBatchExecutor(
                     }
                     require(HASH_PATTERN.matches(step.expectedTreeSha256) &&
                         step.expectedFocusedInputLengthAfter in 0..MAX_TEXT_CHARS) {
+                        "remote_adb_type_arguments_invalid"
+                    }
+                    totalText += step.text.length
+                }
+                is RemoteAdbStep.TypeFocused -> {
+                    require(step.text.isNotEmpty() && step.text.length <= MAX_TEXT_CHARS &&
+                        step.text.none { it == '\u0000' || it.isISOControl() && it != '\n' && it != '\t' }) {
+                        "remote_adb_type_text_invalid"
+                    }
+                    require(step.expectedFocusedInputLengthAfter in 0..MAX_TEXT_CHARS) {
                         "remote_adb_type_arguments_invalid"
                     }
                     totalText += step.text.length
@@ -454,7 +517,9 @@ internal class RemoteAdbBatchExecutor(
         is RemoteAdbStep.OpenUrl -> "open_url"
         is RemoteAdbStep.Tap -> "tap"
         is RemoteAdbStep.TapNode -> "tap_node"
+        is RemoteAdbStep.TapLabel -> "tap_label"
         is RemoteAdbStep.Type -> "type"
+        is RemoteAdbStep.TypeFocused -> "type_focused"
         is RemoteAdbStep.Swipe -> "swipe"
         is RemoteAdbStep.Back -> "back"
     }
