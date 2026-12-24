@@ -101,15 +101,8 @@ class BusinessSiteArtifactStore(context: Context) {
         return file.readText(Charsets.UTF_8)
     }
 
-    /** Returns an app-private file only when its DB record and byte count agree. */
-    fun openFile(siteId: Long, relativePath: String): File? {
-        val artifact = database.getSiteArtifact(siteId, relativePath) ?: return null
-        val file = verifiedFile(siteId, artifact) ?: return null
-        val digest = runCatching { sha256(file) }.getOrNull() ?: return null
-        return file.takeIf { digest.equals(artifact.sha256, ignoreCase = true) }
-    }
-
-    fun hasPreview(siteId: Long): Boolean = openFile(siteId, "index.html") != null
+    fun hasPreview(siteId: Long): Boolean =
+        openVerifiedStream(siteId, "index.html")?.use { true } ?: false
 
     /**
      * Hash and serve through the same open file descriptor. This closes the
