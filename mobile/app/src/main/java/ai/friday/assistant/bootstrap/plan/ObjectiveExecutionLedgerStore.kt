@@ -370,6 +370,9 @@ class ObjectiveExecutionLedgerStore(context: Context) {
                 val consultation = task.optJSONObject("supervisor_consultation") ?: return@let null
                 if (task.optString("status") != "QUEUED" ||
                     task.optString("task_type") != "BOUNDED_DEVELOPMENT_STEP" ||
+                    task.optString("risk") != "LOW" ||
+                    !task.optBoolean("reversible", false) ||
+                    task.optBoolean("requires_owner_approval", true) ||
                     consultation.optString("state") != "REQUESTED" ||
                     consultation.optLong("expires_at_epoch_ms") <= nowEpochMs
                 ) return@let null
