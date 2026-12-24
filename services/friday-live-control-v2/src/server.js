@@ -521,8 +521,10 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
         v3_manifest_hash: ENGINEERING_MANIFEST_HASH,
         v4_manifest_hash: CLAUDE_COMPANION_MANIFEST_HASH,
         legacy_manifest_hash: LEGACY_ENGINEERING_MANIFEST_HASH,
-        supervisor_manifest_version: 1,
-        supervisor_manifest_hash: SUPERVISOR_MANIFEST_HASH,
+        ...(isClaude ? {} : {
+          supervisor_manifest_version: 1,
+          supervisor_manifest_hash: SUPERVISOR_MANIFEST_HASH
+        }),
         argument_contracts: isClaude ? CLAUDE_MCP_ARGUMENT_CONTRACTS : ENGINEERING_ARGUMENT_CONTRACTS_V4,
         source_revision: connection?.capabilityManifestSourceRevision ?? null,
         runtime_availability_verified: false,
