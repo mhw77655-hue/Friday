@@ -16,6 +16,85 @@ import org.junit.Test
 
 class BusinessSiteArtifactStoreInstrumentedTest {
     @Test
+    fun staticSiteAuditPassesMobileReadyLocalPackage() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.deleteDatabase("friday-business-ledger.db")
+        File(context.filesDir, "business-sites").deleteRecursively()
+        val ledger = BusinessLedgerDatabase(context)
+        val leadId = ledger.createLead("QA fixture")
+        val siteId = ledger.createSite(leadId, "QA fixture", "https://qa.example.test")
+        val store = BusinessSiteArtifactStore(context)
+        try {
+            val html = """
+                <!doctype html>
+                <html lang="ar" dir="rtl">
+                <head>
+                  <meta name="viewport" content="width=device-width, initial-scale=1">
+                  <meta name="description" content="Verified local business site">
+                  <title>QA fixture</title>
+                  <link rel="stylesheet" href="styles.css">
+                </head>
+                <body><h1>مرحبا</h1></body>
+                </html>
+            """.trimIndent()
+            store.writeTextFile(siteId, "index.html", "text/html", html)
+            store.writeTextFile(siteId, "styles.css", "text/css", "body { margin: 0; }")
+
+            val report = store.auditStaticSite(siteId)
+            assertEquals("PASS", report.getString("status"))
+            assertTrue(report.getBoolean("preview_ready"))
+            assertFalse(report.getBoolean("published"))
+            assertEquals(2, report.getInt("checked_text_files"))
+            assertEquals(0, report.getInt("error_count"))
+            assertEquals(0, report.getInt("warning_count"))
+        } finally {
+            store.close()
+            ledger.close()
+            context.deleteDatabase("friday-business-ledger.db")
+            File(context.filesDir, "business-sites/$siteId").deleteRecursively()
+        }
+    }
+
+    @Test
+    fun staticSiteAuditFindsBrokenLocalResourcesAndMissingImageAlt() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.deleteDatabase("friday-business-ledger.db")
+        File(context.filesDir, "business-sites").deleteRecursively()
+        val ledger = BusinessLedgerDatabase(context)
+        val leadId = ledger.createLead("QA fixture")
+        val siteId = ledger.createSite(leadId, "Broken QA fixture", "https://qa.example.test")
+        val store = BusinessSiteArtifactStore(context)
+        try {
+            val html = """
+                <!doctype html>
+                <html lang="ar" dir="rtl">
+                <head>
+                  <meta name="viewport" content="width=device-width, initial-scale=1">
+                  <meta name="description" content="Broken local asset fixture">
+                  <title>Broken fixture</title>
+                </head>
+                <body><h1>مرحبا</h1><img src="assets/missing.webp"></body>
+                </html>
+            """.trimIndent()
+            store.writeTextFile(siteId, "index.html", "text/html", html)
+
+            val report = store.auditStaticSite(siteId)
+            assertEquals("FAIL", report.getString("status"))
+            assertFalse(report.getBoolean("preview_ready"))
+            val codes = (0 until report.getJSONArray("issues").length()).map {
+                report.getJSONArray("issues").getJSONObject(it).getString("code")
+            }
+            assertTrue("Missing local asset must be reported", codes.contains("resource_missing"))
+            assertTrue("Missing image alt text must be reported", codes.contains("image_alt_missing"))
+        } finally {
+            store.close()
+            ledger.close()
+            context.deleteDatabase("friday-business-ledger.db")
+            File(context.filesDir, "business-sites/$siteId").deleteRecursively()
+        }
+    }
+
+    @Test
     fun versionOneLedgerMigratesAndStaticSiteFilesRoundTripAndExport() {
         val base = ApplicationProvider.getApplicationContext<Context>()
         val testRoot = File(base.cacheDir, "business-site-artifact-test-" + System.nanoTime())
