@@ -312,6 +312,25 @@ class BusinessSiteArtifactStore(context: Context) {
             }
         }
 
+        fun checkLocalNavigation(rawReference: String?) {
+            val reference = rawReference?.trim()?.trim('"', '\\'') ?: return
+            if (reference.isEmpty() || reference.startsWith("#") || reference.startsWith("?") ||
+                reference.startsWith("//") ||
+                Regex("(?i)^(https?://|mailto:|tel:)").containsMatchIn(reference)) return
+            checkLocalResource("index.html", reference)
+        }
+
+        fun checkSrcSet(attributes: String) {
+            val srcSet = attribute(attributes, "srcset") ?: return
+            srcSet.split(',').forEach { candidate ->
+                val reference = candidate.trim().split(Regex("\\s+"), limit = 2).firstOrNull()
+                if (!reference.isNullOrBlank()) checkLocalResource("index.html", reference)
+            }
+        }
+
+        Regex("(?is)<a\\b([^>]*)>").findAll(html).forEach { match ->
+            checkLocalNavigation(attribute(match.groupValues[1], "href"))
+        }
         Regex("(?is)<img\\b([^>]*)>").findAll(html).forEach { match ->
             val attrs = match.groupValues[1]
             if (attribute(attrs, "alt") == null) {
@@ -320,11 +339,21 @@ class BusinessSiteArtifactStore(context: Context) {
             val src = attribute(attrs, "src")
             if (src.isNullOrBlank()) addIssue("ERROR", "image_src_missing", "An image has no local source.")
             else checkLocalResource("index.html", src)
+            checkSrcSet(attrs)
         }
         Regex("(?is)<source\\b([^>]*)>").findAll(html).forEach { match ->
-            val src = attribute(match.groupValues[1], "src")
-            if (src.isNullOrBlank()) addIssue("ERROR", "source_src_missing", "A source element has no local source.")
-            else checkLocalResource("index.html", src)
+            val attrs = match.groupValues[1]
+            val src = attribute(attrs, "src")
+            if (src.isNullOrBlank() && attribute(attrs, "srcset").isNullOrBlank()) {
+                addIssue("ERROR", "source_src_missing", "A source element has no local source.")
+            } else if (!src.isNullOrBlank()) {
+                checkLocalResource("index.html", src)
+            }
+            checkSrcSet(attrs)
+        }
+        Regex("(?is)<video\\b([^>]*)>").findAll(html).forEach { match ->
+            val poster = attribute(match.groupValues[1], "poster")
+            if (!poster.isNullOrBlank()) checkLocalResource("index.html", poster)
         }
         Regex("(?is)<link\\b([^>]*)>").findAll(html).forEach { match ->
             val attrs = match.groupValues[1]
