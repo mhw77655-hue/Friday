@@ -95,3 +95,20 @@ Do not make unattended AI Studio UI automation the foundation. First verify curr
 ## Codex
 
 Codex Cloud entitlement is not required for this architecture. On a Free plan, assume Codex Cloud is unavailable unless the user interface or account documentation proves otherwise. Friday can still create/comment on PRs and run its own GitHub Actions. Do not pretend an `@codex` comment launches a cloud coding task unless GitHub confirms the Codex app/bot is installed and authorized.
+
+
+## 2026-12-24 follow-on implementation status
+
+See [REMOTE_TABLET_AGENT_RUNTIME_PLAN.md](REMOTE_TABLET_AGENT_RUNTIME_PLAN.md) for the canonical integrated research, design, acceptance criteria and implementation ledger.
+
+The follow-on branch adds a transport-independent sequential batch coordinator with:
+- the existing bounded typed action vocabulary;
+- per-step execution and independent postcondition callback;
+- a global deadline;
+- forced observation callback after mutating actions;
+- stop-on-first-failure receipts; and
+- no automatic mutation retry.
+
+It also adds bounded XML hierarchy parsing, password redaction, compact actionable-control rendering and observation deltas. These are independently testable components, not a claim that the tablet transport is functional.
+
+**The Kadb TLS trust-all blocker remains unresolved and release-blocking.** No new code in the follow-on branch opens a live ADB connection or changes the TLS trust decision. Pairing still must distinguish Friday's host identity from the tablet's peer certificate. Physical Galaxy Tab A7 testing remains not performed.
