@@ -58,6 +58,13 @@ object TaskExecutor {
     @Volatile
     var executeCapability: (suspend (capability: String, args: Map<String, Any>) -> Result<Map<String, Any>>)? = null
 
+    /**
+     * Independent verifier installed by trusted app-side capability adapters.
+     * Model/tool output cannot self-certify its own evidence by setting JSON flags.
+     */
+    @Volatile
+    var verifyTaskEvidence: ((TaskOutcomeAssessor.Evidence) -> Boolean)? = null
+
     @Synchronized
     fun init(filesDir: File) {
         if (initialized) return
@@ -137,7 +144,8 @@ object TaskExecutor {
                         val assessment = TaskOutcomeAssessor.assess(
                             payload,
                             task.startedAt ?: task.createdAt,
-                            completedAt
+                            completedAt,
+                            verifyEvidence = verifyTaskEvidence ?: { false }
                         )
                         if (assessment != null && !assessment.complete) {
                             ExecResult(
