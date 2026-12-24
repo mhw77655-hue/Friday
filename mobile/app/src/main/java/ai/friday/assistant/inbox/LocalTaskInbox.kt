@@ -323,13 +323,18 @@ class LocalTaskInbox(
     }
 
     /** Fail a task with error */
-    suspend fun fail(taskId: String, error: String): Result<Unit> = withContext(Dispatchers.IO) {
+    suspend fun fail(
+        taskId: String,
+        error: String,
+        resultDetails: Map<String, Any>? = null
+    ): Result<Unit> = withContext(Dispatchers.IO) {
         val task = _tasks.value.find { it.id == taskId }
             ?: return@withContext Result.failure(IllegalArgumentException("Task not found"))
         val updated = task.copy(
             status = InboxTaskStatus.FAILED,
             completedAt = System.currentTimeMillis(),
-            error = error
+            error = error,
+            result = resultDetails
         )
         updateTask(updated)
         Result.success(Unit)
@@ -670,12 +675,20 @@ data class InboxTask(
             } ?: emptyList()
         )
 
-        /** JSONObject value -> plain Kotlin value (JSONObject.NULL -> null). */
+        /** Recursively restore JSON objects/arrays to Kotlin maps/lists. */
+        private fun fromJsonValue(value: Any?): Any? = when {
+            value == null || value == org.json.JSONObject.NULL -> null
+            value is JSONObject -> fromJsonObject(value)
+            value is org.json.JSONArray -> (0 until value.length()).map { index ->
+                fromJsonValue(value.opt(index))
+            }
+            else -> value
+        }
+
         private fun fromJsonObject(jo: JSONObject): Map<String, Any> {
             val out = mutableMapOf<String, Any>()
             jo.keys().forEach { key ->
-                val v = jo.opt(key)
-                if (v != null && v != org.json.JSONObject.NULL) out[key] = v
+                fromJsonValue(jo.opt(key))?.let { out[key] = it }
             }
             return out
         }

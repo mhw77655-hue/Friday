@@ -78,6 +78,40 @@ class LocalTaskInboxTest {
     }
 
     @Test
+    fun `failed task preserves structured assessment details across restart`() = runBlocking {
+        val dir = tempDir()
+        val first = inbox(dir)
+        val task = first.submit("test", "Verify the UI state", "REMOTE_UI_CHECK", emptyMap())
+        first.claimNext()
+        val details = mapOf(
+            "assessment" to mapOf(
+                "complete" to false,
+                "requirements" to listOf(
+                    mapOf(
+                        "requirement_id" to "screen",
+                        "satisfied" to false,
+                        "reason" to "no trusted screenshot evidence"
+                    )
+                )
+            )
+        )
+        assertTrue(first.fail(task.id, "acceptance requirements were not independently satisfied", details).isSuccess)
+        val failed = first.getTask(task.id)!!
+        assertEquals(InboxTaskStatus.FAILED, failed.status)
+        assertEquals(false, ((failed.result?.get("assessment") as Map<*, *>)["complete"] as Boolean))
+
+        val reopened = inbox(dir)
+        reopened.awaitReady()
+        val restored = reopened.getTask(task.id)!!
+        assertEquals(InboxTaskStatus.FAILED, restored.status)
+        val assessment = restored.result?.get("assessment") as Map<*, *>
+        assertEquals(false, assessment["complete"])
+        val requirement = (assessment["requirements"] as List<*>).single() as Map<*, *>
+        assertEquals("screen", requirement["requirement_id"])
+        assertEquals("no trusted screenshot evidence", requirement["reason"])
+    }
+
+    @Test
     fun `claimNext moves a pending task to RUNNING`() = runBlocking {
         val i = inbox(tempDir())
         val task = i.submit("test", "Work", "TASK_SUBMIT", emptyMap())

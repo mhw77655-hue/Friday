@@ -29,7 +29,8 @@ class ExecutionError(message: String) : Exception(message)
 data class ExecResult(
     val applied: Boolean,
     val output: String? = null,
-    val reason: String? = null
+    val reason: String? = null,
+    val details: Map<String, Any>? = null
 )
 
 /**
@@ -56,6 +57,13 @@ object TaskExecutor {
     /** Capability dispatcher seam — set by CapabilityRegistry (or tests). */
     @Volatile
     var executeCapability: (suspend (capability: String, args: Map<String, Any>) -> Result<Map<String, Any>>)? = null
+
+    /**
+     * Independent verifier installed by trusted app-side capability adapters.
+     * Model/tool output cannot self-certify its own evidence by setting JSON flags.
+     */
+    @Volatile
+    var verifyTaskEvidence: ((TaskOutcomeAssessor.Evidence) -> Boolean)? = null
 
     @Synchronized
     fun init(filesDir: File) {
@@ -131,7 +139,27 @@ object TaskExecutor {
                 } else {
                     val outcome = dispatcher(task.capability, task.arguments)
                     if (outcome.isSuccess) {
-                        ExecResult(applied = true, output = "executed ${task.capability}")
+                        val payload = outcome.getOrThrow()
+                        val completedAt = System.currentTimeMillis()
+                        val assessment = TaskOutcomeAssessor.assess(
+                            payload,
+                            task.startedAt ?: task.createdAt,
+                            completedAt,
+                            verifyEvidence = verifyTaskEvidence ?: { false }
+                        )
+                        if (assessment != null && !assessment.complete) {
+                            ExecResult(
+                                applied = false,
+                                reason = "acceptance requirements were not independently satisfied",
+                                details = mapOf("assessment" to assessment.toMap())
+                            )
+                        } else {
+                            ExecResult(
+                                applied = true,
+                                output = "executed ${task.capability}",
+                                details = assessment?.let { mapOf("assessment" to it.toMap()) }
+                            )
+                        }
                     } else {
                         ExecResult(applied = false, reason = outcome.exceptionOrNull()?.message)
                     }
@@ -143,9 +171,13 @@ object TaskExecutor {
             }
 
             if (result.applied) {
-                inbox.complete(task.id, mapOf("applied" to true, "output" to (result.output ?: "")))
+                inbox.complete(task.id, buildMap {
+                    put("applied", true)
+                    put("output", result.output ?: "")
+                    result.details?.let { putAll(it) }
+                })
             } else {
-                inbox.fail(task.id, result.reason ?: "execution failed")
+                inbox.fail(task.id, result.reason ?: "execution failed", result.details)
             }
             safeLog(task, result)
             return result
@@ -265,6 +297,7 @@ object TaskExecutor {
                 put("applied", result.applied)
                 put("output", result.output)
                 put("reason", result.reason)
+                result.details?.let { put("details", JSONObject(it)) }
             })
         }
         appendBoundedLog(entry.toString())
