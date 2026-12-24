@@ -98,6 +98,24 @@ class RemoteAdbBatchExecutorTest {
     }
 
 
+    @Test fun screenshotAndHierarchyNeverDuplicateLargePayloadsInOneBatch() = runBlocking {
+        val beforeScreenshot = RemoteAdbBatchExecutor(FakeTransport()).execute(listOf(
+            RemoteAdbStep.Snapshot,
+            RemoteAdbStep.Screenshot
+        ))
+        assertEquals("completed", beforeScreenshot.status)
+        assertNull(beforeScreenshot.receipts[0].uiTree)
+        assertNotNull(beforeScreenshot.receipts[1].screenshotBase64)
+
+        val afterScreenshot = RemoteAdbBatchExecutor(FakeTransport()).execute(listOf(
+            RemoteAdbStep.Screenshot,
+            RemoteAdbStep.Snapshot
+        ))
+        assertEquals("completed", afterScreenshot.status)
+        assertNotNull(afterScreenshot.receipts[0].screenshotBase64)
+        assertNull(afterScreenshot.receipts[1].uiTree)
+    }
+
     @Test fun passwordInputCannotReceiveTypedText() = runBlocking {
         val password = RemoteAdbUiNode(
             index = 0, className = "android.widget.EditText",
