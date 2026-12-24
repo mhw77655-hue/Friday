@@ -38,4 +38,25 @@ class RemoteAdbKadbTransportInstrumentedTest {
         assertNull(password.text)
         assertNull(password.contentDescription)
     }
+    @Test
+    fun passwordFieldBeyondExportedNodeLimitStillBlocksSensitiveCapture() {
+        val transport = RemoteAdbKadbTransport(
+            adb = Kadb("127.0.0.1", 1234),
+            screenWidth = 500,
+            screenHeight = 900
+        )
+        val xml = buildString {
+            append("<hierarchy>")
+            repeat(80) { index ->
+                append("""<node index="$index" class="android.widget.TextView" package="com.android.chrome" bounds="[0,0][10,10]" enabled="true" />""")
+            }
+            append("""<node index="80" class="android.widget.EditText" package="com.android.chrome" password="true" focused="true" text="must-not-export" content-desc="password" bounds="[0,0][100,50]" enabled="true" />""")
+            append("</hierarchy>")
+        }
+
+        val snapshot = transport.parseUiTree(xml, width = 500, height = 900)
+        assertTrue(snapshot.nodes.size == 80)
+        assertTrue(snapshot.passwordFieldPresent)
+    }
+
 }
