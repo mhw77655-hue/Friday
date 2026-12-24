@@ -78,10 +78,9 @@ class BusinessSiteArtifactStore(context: Context) {
         }
         val expectedSha = item.sha256?.lowercase()
             ?: throw IllegalArgumentException("business_inbox_media_digest_missing")
-        require(sha256(source).equals(expectedSha, ignoreCase = true)) {
-            "business_inbox_media_digest_mismatch"
-        }
-        return writeBytes(siteId, relativePath, mimeType, FileInputStream(source), source.length())
+        return writeBytes(
+            siteId, relativePath, mimeType, FileInputStream(source), source.length(), expectedSha
+        )
     }
 
     fun readTextFile(siteId: Long, relativePath: String): String {
@@ -216,7 +215,8 @@ class BusinessSiteArtifactStore(context: Context) {
         relativePath: String,
         mimeType: String,
         input: InputStream,
-        expectedBytes: Long
+        expectedBytes: Long,
+        expectedSha256: String? = null
     ): BusinessSiteArtifact = lock.withLock {
         require(database.getSite(siteId) != null) { "business_site_not_found" }
         BusinessSiteArtifactPathPolicy.validateRelativePath(relativePath)
@@ -275,6 +275,9 @@ class BusinessSiteArtifactStore(context: Context) {
             }
             require(copied == expectedBytes) { "business_site_artifact_size_changed" }
             val hash = digest.digest().joinToString("") { "%02x".format(it) }
+            require(expectedSha256 == null || hash.equals(expectedSha256, ignoreCase = true)) {
+                "business_inbox_media_digest_mismatch"
+            }
             if (target.exists() && !target.renameTo(backup)) {
                 throw IllegalStateException("business_site_artifact_replace_stage_failed")
             }
