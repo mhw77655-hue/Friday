@@ -724,7 +724,9 @@ internal object ClaudeCompanionOperations {
                 "claude.business.dashboard", "claude.business.leads.create",
                 "claude.business.leads.update", "claude.business.inbox.add_text",
                 "claude.business.messages.draft", "claude.business.followups.schedule",
-                "claude.business.sites.content_draft" -> {
+                "claude.business.sites.content_draft", "claude.business.projects.list",
+                "claude.business.projects.create", "claude.business.projects.assets.write",
+                "claude.business.projects.assets.read", "claude.business.projects.export" -> {
                     requireEnabled(context)
                     require(ClaudeCompanionStore(context).allows(operation, args)) { "claude_permission_denied" }
                     ClaudeBusinessOperations.execute(context, operation, args)
