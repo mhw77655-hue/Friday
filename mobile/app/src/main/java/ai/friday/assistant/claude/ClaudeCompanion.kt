@@ -130,6 +130,8 @@ internal class ClaudeCompanionStore(context: Context) {
     fun setFridayUiEnabled(value: Boolean) { check(prefs.edit().putBoolean("friday_ui", value).commit()) }
     fun isFridayDeviceInspectionEnabled() = prefs.getBoolean("friday_device_inspection", false)
     fun setFridayDeviceInspectionEnabled(value: Boolean) { check(prefs.edit().putBoolean("friday_device_inspection", value).commit()) }
+    fun isRemoteTabletEnabled() = prefs.getBoolean("remote_tablet", false)
+    fun setRemoteTabletEnabled(value: Boolean) { check(prefs.edit().putBoolean("remote_tablet", value).commit()) }
     fun isFridayModelControlEnabled() = prefs.getBoolean("friday_model_control", false)
     fun setFridayModelControlEnabled(value: Boolean) { check(prefs.edit().putBoolean("friday_model_control", value).commit()) }
     fun isFridayBuilderEnabled() = prefs.getBoolean("friday_builder", false)
@@ -151,6 +153,7 @@ internal class ClaudeCompanionStore(context: Context) {
                 memoryWrite = isFridayMemoryWriteEnabled(),
                 fridayUi = isFridayUiEnabled(),
                 deviceInspection = isFridayDeviceInspectionEnabled(),
+                remoteTablet = isRemoteTabletEnabled(),
                 modelControl = isFridayModelControlEnabled(),
                 builder = isFridayBuilderEnabled()
             ),
@@ -201,6 +204,7 @@ internal data class ClaudeCompanionGrantSnapshot(
     val memoryWrite: Boolean = false,
     val fridayUi: Boolean = false,
     val deviceInspection: Boolean = false,
+    val remoteTablet: Boolean = false,
     val modelControl: Boolean = false,
     val builder: Boolean = false
 )
@@ -251,6 +255,7 @@ internal object ClaudeCompanionPolicy {
             "claude.friday.ui.snapshot", "claude.friday.ui.act" -> grants.fridayUi
             "claude.friday.device.packages.scan", "claude.friday.device.packages.page",
             "claude.friday.runtime.refresh_inventory" -> grants.deviceInspection
+            "claude.friday.remote_tablet.status", "claude.friday.remote_tablet.batch" -> grants.remoteTablet
             "claude.friday.models.set_active_provider", "claude.friday.models.load_model",
             "claude.friday.models.unload_model", "claude.friday.models.refresh_health" -> grants.modelControl
             "claude.friday.builder.kick" -> grants.builder
