@@ -144,3 +144,37 @@ object TaskOutcomeAssessor {
         return Evidence(requirementId, kind, source, verifier, reference, observedAt, verified)
     }
 }
+
+
+/**
+ * Safe retry decision for actions whose delivery result may be ambiguous.
+ * Mutating, non-idempotent actions are never replayed when their outcome is unknown.
+ */
+object TaskRetryPolicy {
+    enum class Effect { OBSERVATION, IDEMPOTENT, NON_IDEMPOTENT }
+    enum class OutcomeKnowledge { DEFINITELY_NOT_APPLIED, DEFINITELY_APPLIED, UNKNOWN }
+    enum class FailureClass { TRANSIENT, PERMANENT }
+    enum class Decision { RETRY, RECONCILE, VERIFY_POSTCONDITION, STOP }
+
+    fun decide(
+        effect: Effect,
+        outcome: OutcomeKnowledge,
+        failure: FailureClass,
+        attemptsAlreadyMade: Int,
+        maxAttempts: Int
+    ): Decision {
+        require(attemptsAlreadyMade >= 1) { "attemptsAlreadyMade must include the failed attempt" }
+        require(maxAttempts >= 1) { "maxAttempts must be positive" }
+
+        if (outcome == OutcomeKnowledge.DEFINITELY_APPLIED) {
+            return Decision.VERIFY_POSTCONDITION
+        }
+        if (outcome == OutcomeKnowledge.UNKNOWN && effect == Effect.NON_IDEMPOTENT) {
+            return Decision.RECONCILE
+        }
+        if (failure == FailureClass.PERMANENT || attemptsAlreadyMade >= maxAttempts) {
+            return Decision.STOP
+        }
+        return Decision.RETRY
+    }
+}
