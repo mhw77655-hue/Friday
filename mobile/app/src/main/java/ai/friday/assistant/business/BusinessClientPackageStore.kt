@@ -22,6 +22,7 @@ internal object BusinessClientPackageStore {
     const val MAX_ASSET_BYTES = 256 * 1024
     const val MAX_PROJECT_BYTES = 2 * 1024 * 1024
     const val MAX_EXPORT_BYTES = 4 * 1024 * 1024
+    const val MAX_TOTAL_STORAGE_BYTES = 20 * 1024 * 1024
     private const val MAX_PROJECTS = 100
     private val allowedExtensions = setOf("html", "css", "md", "txt", "json")
     private val allowedMimeTypes = mapOf(
@@ -84,9 +85,18 @@ internal object BusinessClientPackageStore {
         }
         val old = existingIndex?.let { assets.getJSONObject(it) }
         val previousBytes = old?.optInt("bytes", 0) ?: 0
-        val currentBytes = (0 until assets.length()).sumOf { assets.getJSONObject(it).optInt("bytes", 0) }
-        require(currentBytes - previousBytes + bytes.size <= MAX_PROJECT_BYTES) {
+        val projectAssetsRoot = File(root(context), "$projectId/assets")
+        val historicalBytes = if (projectAssetsRoot.isDirectory) {
+            projectAssetsRoot.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+        } else 0L
+        require(historicalBytes + bytes.size <= MAX_PROJECT_BYTES) {
             "business_project_size_limit_reached"
+        }
+        val totalStoredBytes = root(context).walkTopDown()
+            .filter { it.isFile && it.name != "index.json" }
+            .sumOf { it.length() }
+        require(totalStoredBytes + bytes.size <= MAX_TOTAL_STORAGE_BYTES) {
+            "business_total_storage_limit_reached"
         }
         val version = (old?.optInt("version", 0) ?: 0) + 1
         val target = assetFile(context, projectId, cleanPath, version)
@@ -224,8 +234,9 @@ internal object BusinessClientPackageStore {
     private fun readIndex(context: Context): JSONObject {
         val file = File(root(context), "index.json")
         if (!file.exists()) return JSONObject().put("schema_version", 1).put("projects", JSONArray())
-        return runCatching { JSONObject(file.readText(Charsets.UTF_8)) }
-            .getOrElse { throw IllegalStateException("business_project_index_corrupt", it) }
+        return runCatching {
+            indexFile(context).openRead().bufferedReader(Charsets.UTF_8).use { JSONObject(it.readText()) }
+        }.getOrElse { throw IllegalStateException("business_project_index_corrupt", it) }
             .also { require(it.optInt("schema_version") == 1 && it.optJSONArray("projects") != null) {
                 "business_project_index_invalid"
             } }
