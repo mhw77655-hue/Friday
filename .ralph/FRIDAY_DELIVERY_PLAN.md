@@ -5411,3 +5411,8 @@ Friday is one continuing digital individual. Her human-world core owns identity,
 - A business workflow is accepted only after a fresh Claude session discovers the live tools, reads/writes the real Friday ledger under grants, produces a complete site/marketing artifact, demonstrates safe preview/export, and records owner-approved outreach/follow-up evidence. A merged PR, skill file or green CI alone is not business acceptance.
 
 **Priority status:** the local Business Workspace is implemented in source, but Claude's business MCP bridge is in draft PR #553 and is not yet Android/phone accepted. Website artifact storage, preview, export and deployment remain unimplemented. The owner priority is business capability first, then verified stronger-model access, then continued individual-core completion.
+
+
+### PR #568 Settings instrumentation follow-up — 2026-12-24
+
+The failing test was `SettingsScreenInteractionInstrumentedTest.keepFridayAliveTogglePersistsTheOwnerSetting`, specifically the post-click wait for the Switch to become ON. The previous note correctly identified the assertion location but did not establish why the pointer action failed. `assertIsDisplayed()` only proves that a node intersects the viewport; it does not prove that the Switch's full hit target is visible. The test now waits until the Switch bounds are wholly contained by the root viewport before dispatching the pointer click. This is a targeted test-harness correction, not proof of the underlying cause. The fresh CI run on the new head must pass the same test; if it still fails, inspect pointer dispatch, overlapping semantics/hit targets and the persisted preference independently. The separate `VOICE_SUBSTRATE_DEMO_CRASH` is still not causally linked to this failure.
