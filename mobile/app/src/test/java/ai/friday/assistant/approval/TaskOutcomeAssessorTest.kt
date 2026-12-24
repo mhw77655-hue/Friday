@@ -21,7 +21,8 @@ class TaskOutcomeAssessorTest {
                 )
             ),
             startedAtEpochMs = 100L,
-            completedAtEpochMs = 200L
+            completedAtEpochMs = 200L,
+            verifyEvidence = { it.reference.startsWith("artifact://") }
         )
 
         assertTrue(assessment!!.complete)
