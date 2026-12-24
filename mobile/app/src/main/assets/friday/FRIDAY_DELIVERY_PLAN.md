@@ -5472,3 +5472,14 @@ Follow-up runs 51568351338 and 51568392116 were queued at the last check. No suc
 ### PR #568 test failure correction
 
 The captured failure is `ComposeTimeoutException: Condition still not satisfied after 10000 ms` in the first post-click wait for `assertIsOn` (test source line 295), while the test expects Keep Friday alive to turn ON. The touch action was issued, but the log does not prove whether the switch received it or why the state failed to change. This is not the later turn-OFF transition. A separate `VOICE_SUBSTRATE_DEMO_CRASH` appears in the voice-process logcat, but no causal link to the Settings timeout is established. Do not label it a tablet-perception regression or call it flaky without further evidence.
+
+
+## 2026-12-24 integrated tablet stack and compact perception update
+
+PR #568 is now stacked on PR #563. A two-parent Git merge commit combines the TLS-pinned Kadb transport, owner-only pairing and separate Claude remote-tablet grant with the PR #564 perception/action policy and PR #568 bounded parser/batch work. The production Live Control path remains the existing RemoteAdbClaudeOperations → RemoteAdbRuntime → RemoteAdbConnectionManager → RemoteAdbBatchExecutor → RemoteAdbKadbTransport chain; the transport-independent RemoteTabletBatchExecutor remains an isolated abstraction and is not presented as the production executor.
+
+Claude's tablet response now uses an actionable_compact projection of the bounded hierarchy, excluding non-actionable nodes and password nodes, while reporting node/control omission counts. A JVM fixture compares compact output against the previous full-node JSON for a 60-node sample. This verifies payload reduction on the fixture only; actual provider tokens and physical-device latency are not measured.
+
+CI evidence: PR #563 full run 51572314543 passed JVM shards, source inventory, embedded runtime preparation, debug APK assembly and disposable Android instrumentation. PR #567 full run 51568392116 passed the same gates including lint. PR #557 full run 51571572016 passed. PR #566 full run 51572314543 passed all CI gates, but b12971 JNI is still not production-wired. PR #568 integration-only run 51576629658 passed before compact-projection changes; fresh full run 51577198722 is queued for the compact-projection head.
+
+Still not accepted: physical Tab A7 pairing, pinned reconnect and wrong-certificate rejection, real Claude MCP invocation, end-to-end AI Studio website workflow, actual provider token accounting, installed phone version/revision, and real-device model load/generation/POINT embedding/streaming. No release is ready. PR #523 remains unmerged due to the memory-accounting issue.
