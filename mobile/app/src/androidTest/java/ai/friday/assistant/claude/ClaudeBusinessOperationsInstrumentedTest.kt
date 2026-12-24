@@ -2,6 +2,7 @@ package ai.friday.assistant.claude
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import androidx.core.content.FileProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import ai.friday.assistant.business.BusinessLedgerDatabase
 import org.json.JSONObject
@@ -156,6 +157,14 @@ class ClaudeBusinessOperationsInstrumentedTest {
         )
         assertTrue(exported.getBoolean("stored_locally"))
         assertFalse(exported.getBoolean("published"))
+        val exportFile = context.filesDir.resolve(
+            "business-client-packages/exports/${exported.getString("export_id")}.zip"
+        )
+        assertTrue(exportFile.isFile)
+        val shareUri = FileProvider.getUriForFile(
+            context, "${context.packageName}.fileprovider", exportFile
+        )
+        assertEquals("content", shareUri.scheme)
 
         val readOnly = ClaudeCompanionGrantSnapshot(enabled = true, businessRead = true)
         assertTrue(ClaudeCompanionPolicy.allows(readOnly, "claude.business.projects.list"))
