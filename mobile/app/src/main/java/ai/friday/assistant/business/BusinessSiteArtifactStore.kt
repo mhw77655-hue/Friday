@@ -311,15 +311,21 @@ class BusinessSiteArtifactStore(context: Context) {
             if (attribute(attrs, "alt") == null) {
                 addIssue("WARNING", "image_alt_missing", "An image is missing alternative text.")
             }
-            checkLocalResource("index.html", attribute(attrs, "src"))
+            val src = attribute(attrs, "src")
+            if (src.isNullOrBlank()) addIssue("ERROR", "image_src_missing", "An image has no local source.")
+            else checkLocalResource("index.html", src)
         }
         Regex("(?is)<source\\b([^>]*)>").findAll(html).forEach { match ->
-            checkLocalResource("index.html", attribute(match.groupValues[1], "src"))
+            val src = attribute(match.groupValues[1], "src")
+            if (src.isNullOrBlank()) addIssue("ERROR", "source_src_missing", "A source element has no local source.")
+            else checkLocalResource("index.html", src)
         }
         Regex("(?is)<link\\b([^>]*)>").findAll(html).forEach { match ->
             val attrs = match.groupValues[1]
             if (attribute(attrs, "rel").orEmpty().split(Regex("\\s+")).any { it.equals("stylesheet", true) }) {
-                checkLocalResource("index.html", attribute(attrs, "href"))
+                val href = attribute(attrs, "href")
+                if (href.isNullOrBlank()) addIssue("ERROR", "stylesheet_href_missing", "A stylesheet link has no local file.")
+                else checkLocalResource("index.html", href)
             }
         }
 
@@ -353,7 +359,7 @@ class BusinessSiteArtifactStore(context: Context) {
     ): JSONObject = JSONObject()
         .put("site_id", siteId)
         .put("status", if (errors == 0) "PASS" else "FAIL")
-        .put("preview_ready", previewReady)
+        .put("quality_passed", previewReady)
         .put("published", false)
         .put("file_count", fileCount)
         .put("checked_text_files", checkedFiles)
