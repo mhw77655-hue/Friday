@@ -27,8 +27,9 @@ internal object RemoteTabletActionPolicy {
         val waitMs: Long? = null
     )
 
-    fun validate(steps: List<Step>) {
+    fun validate(steps: List<Step>, allowedPackages: Set<String> = emptySet()) {
         require(steps.isNotEmpty() && steps.size <= MAX_STEPS) { "remote_batch_size_invalid" }
+        val approvedPackages = allowedPackages.toSet()
         steps.forEachIndexed { index, step ->
             when (step.kind) {
                 Kind.SNAPSHOT, Kind.UI_TREE, Kind.SCREENSHOT, Kind.BACK ->
@@ -63,6 +64,9 @@ internal object RemoteTabletActionPolicy {
                 Kind.OPEN_APP -> {
                     require(step.packageName?.matches(PACKAGE_NAME) == true) {
                         "remote_package_invalid_$index"
+                    }
+                    require(step.packageName in approvedPackages) {
+                        "remote_package_not_owner_approved_$index"
                     }
                     require(step.x == null && step.y == null && step.endX == null &&
                         step.endY == null && step.text == null && step.waitMs == null) {
