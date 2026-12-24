@@ -169,8 +169,8 @@ internal class RemoteAdbKadbTransport(
             if (browserHost == null && resourceId?.let(ADDRESS_BAR_PATTERN::containsMatchIn) == true) {
                 browserHost = parseBrowserHost(rawText)
             }
-            val editable = className.contains("EditText", ignoreCase = true) ||
-                parser.getAttributeValue(null, "password") == "true"
+            val password = parser.getAttributeValue(null, "password") == "true"
+            val editable = className.contains("EditText", ignoreCase = true) || password
             val focused = parser.getAttributeValue(null, "focused") == "true"
             val bounds = parseBounds(parser.getAttributeValue(null, "bounds")) ?: continue
             if (packageName == "unknown") {
@@ -181,7 +181,7 @@ internal class RemoteAdbKadbTransport(
             if (editable && focused) focusedEditableTextLength = rawText.length
 
             val safeText = if (editable) null else redactSensitive(rawText)
-            val safeDescription = redactSensitive(rawDescription)
+            val safeDescription = if (password) null else redactSensitive(rawDescription)
             safeText?.takeIf { it.isNotBlank() }?.let(visibleText::add)
             safeDescription?.takeIf { it.isNotBlank() }?.let(visibleText::add)
 
@@ -199,7 +199,8 @@ internal class RemoteAdbKadbTransport(
                 editable = editable,
                 enabled = parser.getAttributeValue(null, "enabled") != "false",
                 scrollable = parser.getAttributeValue(null, "scrollable") == "true",
-                focused = focused
+                focused = focused,
+                password = password
             )
             index++
         }
