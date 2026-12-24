@@ -323,13 +323,18 @@ class LocalTaskInbox(
     }
 
     /** Fail a task with error */
-    suspend fun fail(taskId: String, error: String): Result<Unit> = withContext(Dispatchers.IO) {
+    suspend fun fail(
+        taskId: String,
+        error: String,
+        resultDetails: Map<String, Any>? = null
+    ): Result<Unit> = withContext(Dispatchers.IO) {
         val task = _tasks.value.find { it.id == taskId }
             ?: return@withContext Result.failure(IllegalArgumentException("Task not found"))
         val updated = task.copy(
             status = InboxTaskStatus.FAILED,
             completedAt = System.currentTimeMillis(),
-            error = error
+            error = error,
+            result = resultDetails
         )
         updateTask(updated)
         Result.success(Unit)
