@@ -261,7 +261,7 @@ test("routes Shizuku accessibility and isolated second-screen controls through t
 });
 
 
-test("Claude endpoint emits an actor-bound v6 command identity without changing the ChatGPT command contract", () => {
+test("Claude endpoint emits an actor-bound v7 command identity without changing the ChatGPT command contract", () => {
   const command = buildEngineeringCommand(
     "claude.github.read_file",
     { path: "CLAUDE.md", ref: "main" },
@@ -281,10 +281,17 @@ test("Claude endpoint emits an actor-bound v6 command identity without changing 
   assert.notEqual(command.command_id, chatgptCommand.command_id);
   assert.equal(command.manifest_hash, CLAUDE_MCP_MANIFEST_HASH);
   assert.equal(command.identity_sha256, createHash("sha256").update(identityPayload).digest("hex"));
-  assert.equal(CLAUDE_MCP_MANIFEST_HASH, "4cb026e06abff8907a8518feea0a25bb6d94a16437cc2b0f8fc22b17b1a5340d");
+  assert.equal(CLAUDE_MCP_MANIFEST_HASH, "cb3ebb4c15a3f435454546286a95a44e0de6c90af715769b57dcaf9a8fcf98af");
   assert.ok(CLAUDE_MCP_OPERATIONS.has("claude.friday.ui.act"));
   assert.ok(CLAUDE_MCP_OPERATIONS.has("claude.github.candidate.create"));
   assert.ok(CLAUDE_MCP_READ_ONLY_OPERATIONS.has("claude.github.read_file"));
+  assert.ok(CLAUDE_MCP_OPERATIONS.has("claude.business.projects.list"));
+  assert.ok(CLAUDE_MCP_OPERATIONS.has("claude.business.projects.create"));
+  assert.ok(CLAUDE_MCP_OPERATIONS.has("claude.business.projects.assets.write"));
+  assert.ok(CLAUDE_MCP_OPERATIONS.has("claude.business.projects.assets.read"));
+  assert.ok(CLAUDE_MCP_OPERATIONS.has("claude.business.projects.export"));
+  assert.ok(CLAUDE_MCP_READ_ONLY_OPERATIONS.has("claude.business.projects.list"));
+  assert.ok(CLAUDE_MCP_READ_ONLY_OPERATIONS.has("claude.business.projects.assets.read"));
   assert.ok(Object.keys(CLAUDE_MCP_ARGUMENT_CONTRACTS).every(operation => CLAUDE_MCP_OPERATIONS.has(operation)));
   assert.throws(() => buildEngineeringCommand(
     "claude.github.read_file", { path: "CLAUDE.md" }, "claude-github-read-0002", revision
@@ -293,6 +300,44 @@ test("Claude endpoint emits an actor-bound v6 command identity without changing 
     "claude.github.read_file", { path: "CLAUDE.md" }, "claude-github-read-0003", revision,
     1_800_000_000_000, "OTHER"
   ), /actor_invalid/);
+});
+
+test("Claude business client project commands are typed, bounded and manifest-authorized", () => {
+  const base = { project_id: "123e4567-e89b-42d3-a456-426614174000" };
+  const list = buildEngineeringCommand(
+    "claude.business.projects.list", { limit: 20 },
+    "claude-business-project-list-01", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  const create = buildEngineeringCommand(
+    "claude.business.projects.create", { lead_id: 9, title: "Client website" },
+    "claude-business-project-create-01", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  const write = buildEngineeringCommand(
+    "claude.business.projects.assets.write",
+    { ...base, path: "index.html", mime_type: "text/html", content: "<h1>Hi</h1>" },
+    "claude-business-project-write-01", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  const read = buildEngineeringCommand(
+    "claude.business.projects.assets.read", { ...base, path: "index.html" },
+    "claude-business-project-read-01", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  const archive = buildEngineeringCommand(
+    "claude.business.projects.export", base,
+    "claude-business-project-export-01", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  for (const command of [list, create, write, read, archive]) {
+    assert.equal(command.manifest_hash, CLAUDE_MCP_MANIFEST_HASH);
+  }
+  assert.throws(() => buildEngineeringCommand(
+    "claude.business.projects.assets.write",
+    { ...base, path: "../index.html", mime_type: "text/html", content: "<h1>Hi</h1>" },
+    "claude-business-project-traversal-01", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "claude.business.projects.assets.write",
+    { ...base, path: "index.html", mime_type: "text/html", content: "x".repeat(32 * 1024 + 1) },
+    "claude-business-project-too-large-01", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
 });
 
 test("Claude Friday wrappers retain the existing typed operation argument validation", () => {
