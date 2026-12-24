@@ -143,7 +143,7 @@ internal class RemoteAdbKadbTransport(
         throw IllegalStateException("remote_adb_screenshot_payload_too_large")
     }
 
-    private fun parseUiTree(
+    internal fun parseUiTree(
         xml: String,
         width: Int,
         height: Int
