@@ -67,38 +67,68 @@ internal class RemoteAdbConnectionManager(context: Context) {
             pinPolicy.completePairing(attempt)
             pairingCommitted = true
 
-            val connectionVerifier = AdbPeerCertificateVerifier { peerHost, peerPort, certificateDer ->
-                peerPort == connectPort &&
-                    normalizeHost(peerHost) in acceptedHosts &&
-                    pinPolicy.verifyPinnedPeer(DEVICE_ID, certificateDer)
-            }
-            val adb = Kadb.create(
-                host = host,
-                port = connectPort,
-                connectTimeout = CONNECT_TIMEOUT_MS,
-                socketTimeout = SOCKET_TIMEOUT_MS,
-                options = KadbOptions(peerCertificateVerifier = connectionVerifier)
-            )
-            try {
-                val dimensions = withContext(Dispatchers.IO) {
-                    val ready = adb.shell("echo friday_adb_ready")
-                    check(ready.exitCode == 0 && ready.output.trim() == READY_MARKER) {
-                        "remote_adb_transport_handshake_failed"
-                    }
-                    val sizeOutput = adb.shell("wm size")
-                    check(sizeOutput.exitCode == 0) { "remote_adb_screen_size_unavailable" }
-                    parseScreenSize(sizeOutput.allOutput)
-                }
-                val connected = RemoteAdbKadbTransport(adb, dimensions.first, dimensions.second)
-                transport = connected
-                batchExecutor = RemoteAdbBatchExecutor(connected)
-                RemoteAdbConnectionStatus(true, screenWidth = dimensions.first, screenHeight = dimensions.second)
-            } catch (failure: Throwable) {
-                withContext(Dispatchers.IO) { adb.close() }
-                throw failure
-            }
+            connectPinnedLocked(host, connectPort, acceptedHosts)
         } catch (failure: Throwable) {
             if (!pairingCommitted) runCatching { pinPolicy.abortPairing(attempt) }
+            throw failure
+        }
+    }
+
+    /**
+     * Reconnect to an already paired tablet without requiring its short-lived PAKE code.
+     * The persisted certificate pin remains mandatory and is checked inside the TLS handshake.
+     */
+    suspend fun connectPinned(
+        host: String,
+        connectPort: Int,
+        ownerApproved: Boolean
+    ): RemoteAdbConnectionStatus = connectionMutex.withLock {
+        require(ownerApproved) { "remote_adb_connect_owner_approval_required" }
+        require(connectPort in 1024..65535 && connectPort != LEGACY_ADB_PORT) {
+            "remote_adb_connect_port_invalid"
+        }
+        val acceptedHosts = resolvePrivateHosts(host)
+        disconnectLocked()
+        configureHostIdentity()
+        connectPinnedLocked(host, connectPort, acceptedHosts)
+    }
+
+    private suspend fun connectPinnedLocked(
+        host: String,
+        connectPort: Int,
+        acceptedHosts: Set<String>
+    ): RemoteAdbConnectionStatus {
+        require(pinPolicy.hasPin(DEVICE_ID)) {
+            "remote_adb_certificate_pin_missing_pair_first"
+        }
+        val connectionVerifier = AdbPeerCertificateVerifier { peerHost, peerPort, certificateDer ->
+            peerPort == connectPort &&
+                normalizeHost(peerHost) in acceptedHosts &&
+                pinPolicy.verifyPinnedPeer(DEVICE_ID, certificateDer)
+        }
+        val adb = Kadb.create(
+            host = host,
+            port = connectPort,
+            connectTimeout = CONNECT_TIMEOUT_MS,
+            socketTimeout = SOCKET_TIMEOUT_MS,
+            options = KadbOptions(peerCertificateVerifier = connectionVerifier)
+        )
+        try {
+            val dimensions = withContext(Dispatchers.IO) {
+                val ready = adb.shell("echo friday_adb_ready")
+                check(ready.exitCode == 0 && ready.output.trim() == READY_MARKER) {
+                    "remote_adb_transport_handshake_failed"
+                }
+                val sizeOutput = adb.shell("wm size")
+                check(sizeOutput.exitCode == 0) { "remote_adb_screen_size_unavailable" }
+                parseScreenSize(sizeOutput.allOutput)
+            }
+            val connected = RemoteAdbKadbTransport(adb, dimensions.first, dimensions.second)
+            transport = connected
+            batchExecutor = RemoteAdbBatchExecutor(connected)
+            return RemoteAdbConnectionStatus(true, screenWidth = dimensions.first, screenHeight = dimensions.second)
+        } catch (failure: Throwable) {
+            withContext(Dispatchers.IO) { adb.close() }
             throw failure
         }
     }
