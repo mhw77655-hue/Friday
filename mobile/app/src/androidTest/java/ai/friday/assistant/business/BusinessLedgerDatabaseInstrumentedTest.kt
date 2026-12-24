@@ -95,6 +95,12 @@ class BusinessLedgerDatabaseInstrumentedTest {
         assertEquals(1, restarted.listSites().size)
         assertEquals(2, restarted.listInbox().size)
         assertEquals("OPENED_IN_EXTERNAL_APP", restarted.listMessageDrafts().first().status)
+        assertTrue(restarted.listMessageDrafts().first().contactAllowed)
+        val authorization = restarted.getContactAuthorization(leadId)!!
+        assertTrue(authorization.ownerConfirmed)
+        assertEquals(setOf("WHATSAPP"), authorization.channels)
+        assertTrue(restarted.canContactLead(leadId, "WHATSAPP"))
+        assertFalse(restarted.canContactLead(leadId, "SMS"))
         assertEquals("CONFIRMED_BY_OWNER", restarted.listPayments().first().status)
         assertEquals(1, restarted.listSiteContentDrafts().count { it.id == siteDraftId })
         val storedMediaPath = restarted.listInbox().first { it.id == imageId }.mediaPath!!
