@@ -278,7 +278,12 @@ class BusinessSiteArtifactStore(context: Context) {
 
     private fun verifiedFile(siteId: Long, artifact: BusinessSiteArtifact): File? {
         val file = resolveFile(siteId, artifact.relativePath)
-        return file.takeIf { it.isFile && it.length() == artifact.bytes }
+        // Preview is an execution boundary even with JavaScript disabled:
+        // never serve bytes that no longer match the DB's authenticated digest.
+        return file.takeIf {
+            it.isFile && it.length() == artifact.bytes &&
+                sha256(it).equals(artifact.sha256, ignoreCase = true)
+        }
     }
 
     private fun resolveFile(siteId: Long, relativePath: String): File {
