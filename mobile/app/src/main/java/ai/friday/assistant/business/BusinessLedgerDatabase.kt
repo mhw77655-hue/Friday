@@ -466,7 +466,7 @@ class BusinessLedgerDatabase(context: Context) :
         require(consentRef.isNotEmpty() && consentRef.length <= 512) { "business_consent_evidence_required" }
         require(permitRef.isNotEmpty() && permitRef.length <= 512) { "business_permit_evidence_required" }
         val now = System.currentTimeMillis()
-        require(consentAtEpochMs in 1..now) { "business_consent_must_precede_contact" }
+        require(consentAtEpochMs > 0 && consentAtEpochMs < now) { "business_consent_must_precede_contact" }
         require(ownerConfirmed) { "business_contact_owner_confirmation_required" }
         val channelsJson = org.json.JSONArray(channels.sorted()).toString()
         writableDatabase.insertWithOnConflict(
@@ -521,7 +521,7 @@ class BusinessLedgerDatabase(context: Context) :
         return authorization.ownerConfirmed &&
             channel in authorization.channels &&
             authorization.consentEvidenceReference.isNotBlank() &&
-            authorization.consentAtEpochMs in 1..now &&
+            authorization.consentAtEpochMs > 0 && authorization.consentAtEpochMs < now &&
             authorization.permitEvidenceReference.isNotBlank() &&
             authorization.permitConfirmedAtEpochMs in 1..now
     }
