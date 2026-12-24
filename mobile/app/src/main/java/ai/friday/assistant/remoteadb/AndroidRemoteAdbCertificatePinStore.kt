@@ -75,12 +75,15 @@ internal class AndroidRemoteAdbCertificatePinStore(context: Context) :
             }
             json.put(id, fingerprint)
         }
-        val iv = ByteArray(IV_BYTES).also(java.security.SecureRandom()::nextBytes)
-        val ciphertext = Cipher.getInstance(TRANSFORMATION).run {
-            init(Cipher.ENCRYPT_MODE, getOrCreateKey(), GCMParameterSpec(TAG_BITS, iv))
-            updateAAD(AAD)
-            doFinal(json.toString().toByteArray(Charsets.UTF_8))
-        }
+        // Android Keystore enforces randomized encryption and must generate the
+        // GCM IV itself. Supplying a caller-created GCMParameterSpec is rejected
+        // by AndroidKeyStore ("Caller-provided IV not permitted").
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+        val iv = cipher.iv ?: throw IllegalStateException("remote_adb_pin_iv_unavailable")
+        require(iv.size == IV_BYTES) { "remote_adb_pin_iv_invalid" }
+        cipher.updateAAD(AAD)
+        val ciphertext = cipher.doFinal(json.toString().toByteArray(Charsets.UTF_8))
         val payload = Base64.encodeToString(iv + ciphertext, Base64.NO_WRAP)
         check(preferences.edit().putString(PAYLOAD_KEY, payload).commit()) {
             "remote_adb_pin_store_write_failed"
