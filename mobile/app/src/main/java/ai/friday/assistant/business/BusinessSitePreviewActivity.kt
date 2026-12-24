@@ -12,7 +12,6 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import java.io.ByteArrayInputStream
-import java.io.FileInputStream
 
 class BusinessSitePreviewActivity : Activity() {
     private var preview: WebView? = null
@@ -61,11 +60,12 @@ class BusinessSitePreviewActivity : Activity() {
                 val prefix = "/site/$siteId/"
                 val path = uri.path?.takeIf { it.startsWith(prefix) }?.removePrefix(prefix)
                     ?: return blocked(404, "Not Found")
-                val file = artifactStore.openFile(siteId, path) ?: return blocked(404, "Not Found")
                 val mime = BusinessSiteArtifactPathPolicy.mimeTypeFor(path)
                 if (mime.isBlank()) return blocked(415, "Unsupported media type")
                 val charset = if (BusinessSiteArtifactPathPolicy.isTextMimeType(mime)) "utf-8" else null
-                return WebResourceResponse(mime, charset, FileInputStream(file))
+                val verifiedStream = artifactStore.openVerifiedStream(siteId, path)
+                    ?: return blocked(404, "Not Found")
+                return WebResourceResponse(mime, charset, verifiedStream)
             }
 
             override fun shouldOverrideUrlLoading(
