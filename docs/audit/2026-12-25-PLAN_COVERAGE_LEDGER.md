@@ -512,3 +512,9 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [x] Investigated PR #586 full Android CI failure #51730794998: both APK and emulator jobs failed at `mergeDebugJavaResource` due to the same OSGi manifest and Kotlin test dependency conflicts fixed by PR #585; Node-only suite passed 76/76.
 - [x] Copied exact reviewed `mobile/app/build.gradle.kts` prerequisite from PR #585 onto PR #586 branch (commit bd1048af3216f88164e53097e5d14d8ab74b37d1) to unblock full CI without merging either PR.
 - [ ] Full Android CI rerun #51735128720 pending.
+
+
+- [x] Diagnosed PR #587 first QEMU-enabled CI failure #51734866391: Android build failed at duplicate OSGi manifest before QEMU script executed; no QEMU test conclusion can be drawn.
+- [x] Copied exact PR #585 `mobile/app/build.gradle.kts` packaging prerequisite onto PR #587 in commit a945d85ce7876fc88a8cb9aea3fd5fd295e7ca81; new run #51738704709 queued.
+- [x] PR #586 full Android run #51735128720: debug APK, source audit, runtime preparation, all six JVM shards and aggregation passed; emulator instrumentation still running at this snapshot.
+- [x] PR #586 Node-only run #51735128724 passed.
