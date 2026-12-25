@@ -543,3 +543,12 @@ The current main build run #51285500300 failed and produced no verified APK. The
 ### Consequence
 
 The delivery path is a hard objective: after mainline build blockers and candidate integration are resolved, produce a reproducible signed candidate, verify signer/package/version/checksum, compare installed signer before offering in-place update, then perform owner-authorized installation and post-update health/continuity checks. A green build alone is not delivery.
+
+## 21. Repository governance and evidence access limits
+
+- GitHub repository metadata confirms public visibility, default branch main and admin-level permission for the linked owner account.
+- The repository's GitHub rulesets endpoint returned an empty list. The classic main branch protection endpoint returned HTTP 403 "Resource not accessible by integration"; therefore classic branch protection status is **not examined**, not assumed disabled. The connector cannot currently verify required reviews, status checks, force-push restrictions or bypass permissions.
+- Root LICENSE and COPYING files are absent. The repository therefore has no root-level declared project licence in the checked paths. Third-party dependency licence/notice inventory is incomplete; this is a release-governance gap.
+- GitHub secrets and signing-key material were not read and are not exposed by the connected integration. The release signing workflow's secret presence and installed phone signer identity remain not examined.
+- The GitHub source archive could not be downloaded into the analysis container: outbound DNS/network access is unavailable. Repository-wide source inspection therefore relied on GitHub file/diff APIs and prior tree enumeration, not a local full clone. Full dependency/SBOM scanning and every-test static reachability analysis remain incomplete.
+- No connected Galaxy Tab A7 was visible in the live phone snapshot. Tablet transport candidate code/CI was examined, but physical tablet pairing and remote control remain not examined.
