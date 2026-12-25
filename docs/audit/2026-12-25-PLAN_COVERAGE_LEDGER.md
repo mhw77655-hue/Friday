@@ -608,3 +608,14 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 
 - [x] Inspected PR #556/#563/#564/#568 dependency chain; recorded stacked integration order and stale base snapshots in findings report.
 - [ ] Rebase/reconcile PR #563 onto current #556 head and PR #568 onto current #563 head; no merge performed.
+
+
+## 2026-12-25 — Production Live Control read-only inspection
+
+- [x] Inspected Railway production environment and service configuration; live/online 1/1, no pending changes, no recent failures/warnings.
+- [x] Confirmed `friday-inspection-state` 500 MB volume mounted at `/data`; separate OmniRoute volume unmounted.
+- [x] Confirmed latest deployment commit `1945e651...` (2026-12-23), not latest main.
+- [x] Listed service-volume backups: zero backups, zero schedules.
+- [x] Listed service variable names without reading values; legacy `CONTROL_PLANE_API_KEY` and `CONTROL_PLANE_TUNNEL_ID` names remain.
+- [ ] Actual `/data/state.json` bytes and marker state are inaccessible through the available connector; not examined.
+- [ ] Production deploy of PR #586 withheld until verified state recovery copy / owner-reviewed recovery procedure exists; no paid backup feature used.
