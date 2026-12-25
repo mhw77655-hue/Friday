@@ -28,6 +28,7 @@ internal data class RemoteAdbConnectionStatus(
  */
 internal class RemoteAdbConnectionManager(context: Context) {
     private val appContext = context.applicationContext
+    private val scopePreferences = appContext.getSharedPreferences("friday_remote_adb_scope", Context.MODE_PRIVATE)
     private val pinPolicy = RemoteAdbTlsPinPolicy(AndroidRemoteAdbCertificatePinStore(appContext))
     private val connectionMutex = Mutex()
     @Volatile private var transport: RemoteAdbKadbTransport? = null
@@ -128,12 +129,40 @@ internal class RemoteAdbConnectionManager(context: Context) {
             }
             val connected = RemoteAdbKadbTransport(adb, dimensions.first, dimensions.second)
             transport = connected
-            batchExecutor = RemoteAdbBatchExecutor(connected)
+            batchExecutor = RemoteAdbBatchExecutor(connected, approvedPackages())
             return RemoteAdbConnectionStatus(true, certificatePinned = true, screenWidth = dimensions.first, screenHeight = dimensions.second)
         } catch (failure: Throwable) {
             withContext(Dispatchers.IO) { adb.close() }
             throw failure
         }
+    }
+
+    /** Default scope is Chrome; every other foreground app needs explicit owner approval. */
+    fun approvedPackages(): Set<String> =
+        scopePreferences.getStringSet(APPROVED_PACKAGES_KEY, setOf(RemoteAdbAppScopePolicy.DEFAULT_PACKAGE))
+            ?.toSet()
+            .orEmpty()
+
+    fun approvePackage(packageName: String, ownerApproved: Boolean) {
+        require(ownerApproved) { "remote_adb_app_scope_owner_approval_required" }
+        val validated = RemoteAdbAppScopePolicy.validate(packageName)
+        val updated = approvedPackages() + validated
+        scopePreferences.edit().putStringSet(APPROVED_PACKAGES_KEY, updated).apply()
+        transport?.let { batchExecutor = RemoteAdbBatchExecutor(it, updated) }
+    }
+
+    fun revokePackage(packageName: String, ownerApproved: Boolean) {
+        require(ownerApproved) { "remote_adb_app_scope_owner_approval_required" }
+        val validated = RemoteAdbAppScopePolicy.validate(packageName)
+        val updated = approvedPackages() - validated
+        scopePreferences.edit().putStringSet(APPROVED_PACKAGES_KEY, updated).apply()
+        transport?.let { batchExecutor = RemoteAdbBatchExecutor(it, updated) }
+    }
+
+    suspend fun inspectCurrentPackage(): String = connectionMutex.withLock {
+        val current = transport ?: throw IllegalStateException("remote_adb_device_not_connected")
+        val snapshot = withContext(Dispatchers.IO) { current.snapshot() }
+        snapshot.packageName.also { RemoteAdbAppScopePolicy.validate(it) }
     }
 
     suspend fun executeBatch(steps: List<RemoteAdbStep>): RemoteAdbBatchResult = connectionMutex.withLock {
@@ -207,6 +236,7 @@ internal class RemoteAdbConnectionManager(context: Context) {
         const val SOCKET_TIMEOUT_MS = 15_000
         val PAIRING_CODE_PATTERN = Regex("^\\d{6}$")
         val SCREEN_SIZE_PATTERN = Regex("(?:Physical|Override) size: (\\d+)x(\\d+)")
+        const val APPROVED_PACKAGES_KEY = "approved_packages"
     }
 }
 
