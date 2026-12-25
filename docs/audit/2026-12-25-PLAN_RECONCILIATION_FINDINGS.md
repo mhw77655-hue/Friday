@@ -1199,3 +1199,6 @@ The physical phone reports versionName `1.0.1590`, versionCode `2590`, source re
 
 
 A GitHub commit comparison confirms current main is exactly nine commits ahead of the installed source revision, with no divergence. Those nine commits change the canonical vision/delivery plans, README, `docs/REMOTE_ANDROID_DEVICE.md`, the app manifest/build config, and the production `RemoteAndroidDeviceClient.kt` / `RemoteAndroidDeviceSettingsSection.kt` plus related tests. The phone therefore does not contain the current main's latest remote-ADB security/settings work either. This is another reason not to treat its updater status as source synchronization.
+
+
+The screenshot image-block validator was tightened after the first pass: it now also checks JPEG SOI/EOI markers before forwarding image bytes. The test-first commit `315718fa...` adds a non-JPEG payload regression; implementation commit `948819c3...` enforces the marker check. Exact-head Node CI #51748559409 passed 76/76 tests (0 failed, 0 skipped). Actual Claude client rendering remains unverified.
