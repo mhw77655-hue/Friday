@@ -465,3 +465,13 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [x] Parsed source-test-map.tsv for all 646 production Kotlin files: 232 filename candidates, 262 symbol-reference candidates, 152 unmapped.
 - [x] Flagged high-impact unmapped files for deep assertion review: ObjectiveExecutionWorker, RemoteAndroidDeviceClient, Aarch64AsmModelBackend, UniversalGgufImporter, FridayEngineeringInventoryStore and HumanCore pipeline/state components.
 - [ ] Verify each candidate test asserts observable failure/success, and obtain JaCoCo line/branch coverage; not completed. Mapping is heuristic, not proof of no tests or coverage.
+
+
+## 2026-12-25 — state corruption recovery repair advanced
+
+- [x] PR #586 test-first branch opened; tests initially exposed regex wording mismatch and an existing MCP integration child missing NODE_ENV=test.
+- [x] Captured exact failing logs; corrected test regex and set NODE_ENV=test only in the isolated integration child.
+- [x] Added initialization marker to distinguish first-run from deleted state; explicit production bootstrap flag; marker file and parent directory fsync.
+- [x] Added tests for missing-by-default, explicit first run, missing-after-initialization, malformed marker, marker write/fsync failures.
+- [ ] Latest exact-head Node CI run #51730499498 queued; not yet verified.
+- [ ] State-file persistence fsync/atomic failure injection not yet implemented.
