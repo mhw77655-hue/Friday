@@ -183,3 +183,22 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [x] Confirmed current Live Control read-only bridge is connected, enrolled, unrevoked and snapshot-fresh. The older issue #188's December 14 offline observation is stale relative to this fresh December 25 session.
 - [ ] Obtain authorized stack-trace evidence for the five native crashes; current process-exit summary contains no native tombstone/stack details.
 - [ ] Confirm whether the new remote ADB secure transport candidate is installed; current phone revision predates all unmerged PR #556/#563/#568 branches.
+
+## 2026-12-25 — expanded open-PR / issue / release audit
+
+- [x] Rechecked repository metadata: public repo, default branch main, repository size 239,055 KB, no root LICENSE or COPYING file found.
+- [x] Rechecked latest published release via GitHub API: Friday 1.0.1178, tag commit fae62552bdaca55cbbda3a2bf7c7e058fab1b8c8, published 2026-12-07, APK asset 54,902,194 bytes with SHA-256 dff660d95ccc15e2124068428da2b86386b957c526f5dcc467a1b0b3c1585771.
+- [x] Compared current main to latest release: main is 653 commits ahead. Compared installed phone source to latest release: device source is 644 commits ahead; current main is 9 commits ahead of the phone.
+- [x] Enumerated 48 open issue-only records. Deeply inspected 13 high-priority issue bodies/comments (business, model, voice, Builder, truth contract, live device, continuity, maintenance failure); remaining 35 open issue bodies/comments are not deeply examined.
+- [x] Rechecked open PR inventory: 39 open PRs from the all-state paginated inventory; the owner-recent PR query returned 36. Deep source/CI audit performed on primary business, tablet, brain, task-executor, supervisor, build, privacy and efficiency candidates; remaining open PRs are metadata/body-triaged only or not deeply examined.
+- [x] Inspected exact-head CI and relevant source diffs for PRs #556, #563, #564, #566, #567, #568, #577, #578, #579, #581, #542, #557, #559, #558, #561, #565, #540, #525, #524, #527, #502, #582, #562, #116, #115, #276 and #277.
+- [x] Inspected current main production source for Android backup rules, PlatformPorts/AndroidPlatformPorts forgetter wiring, TurnPathAssembly, OfflineModelCatalog, PinnedModelDownloader and ResidentModelBootstrapWorker.
+- [x] Inspected PR #525 patches for tombstone-store/MemoryForgetter production wiring and PR #524 manifest backup policy patch.
+- [x] Inspected PR #557 and #556 overlapping Gradle patches; flagged PR #557's broad license/notice resource exclusions as unsafe to copy.
+- [ ] Deep review of all 39 open PRs, all 485 closed PRs, every PR review/inline comment/commit comment and all PR diffs remains incomplete.
+- [ ] Deep review of all 48 open issue histories/comments and 11 closed issue histories/comments remains incomplete.
+- [ ] Full 588-branch classification and commit graph/orphan analysis remains incomplete.
+- [ ] Full 10,733 artifact content/retention/lineage inspection remains incomplete (only metadata count and first 100 sampled previously).
+- [ ] Full dependency/license inventory and transitive SBOM remain incomplete; no root license declaration exists.
+- [ ] Full source/test reachability audit across every package and every test remains incomplete.
+- [ ] Physical Tab A7 acceptance, current phone audio acceptance, native model generation, installed signer identity and update install/rollback acceptance remain incomplete.
