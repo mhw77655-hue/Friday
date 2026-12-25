@@ -20,9 +20,9 @@ The existing actor-bound `claude.friday.ui.act` command envelope carries two add
 - `remote_tablet_status`: no arguments; returns connection state, stable device ID and display dimensions.
 - `remote_tablet_batch`: carries a bounded `steps` array.
 
-The batch vocabulary is limited to `snapshot`, `screenshot`, `open_url`, `tap`, `type`, `swipe`, and `back`. Raw shell, arbitrary ADB service strings and generic code execution are not representable.
+The batch vocabulary is limited to `snapshot`, `screenshot`, `open_url`, `tap`, `tap_node`, `type`, `swipe`, `scroll`, and `back`. Scroll targets must be fresh, enabled, scrollable, non-password hierarchy nodes; the executor derives a bounded gesture inside the node bounds. Raw shell, arbitrary ADB service strings and generic code execution are not representable.
 
-The service validates exact object keys, step kinds, coordinates, SHA-256 tree preconditions, expected postconditions, URL origin, total text size, step count and screenshot count. The Android side parses the typed steps again and independently enforces the same action executor's policy.
+The service validates exact object keys, step kinds, coordinates, SHA-256 tree preconditions, expected postconditions, HTTPS navigation policy, total text size, step count and screenshot count. The Android side parses the typed steps again and independently enforces the same action executor's policy.
 
 ## Execution and evidence
 
