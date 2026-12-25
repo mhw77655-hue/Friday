@@ -15,7 +15,7 @@ internal sealed interface RemoteAdbStep {
     data object Screenshot : RemoteAdbStep
     data class OpenUrl(
         val url: String,
-        val expectedVisibleTextAfter: String = "Google AI Studio"
+        val expectedVisibleTextAfter: String
     ) : RemoteAdbStep
     data class Tap(
         val x: Int,
@@ -312,6 +312,7 @@ internal class RemoteAdbBatchExecutor(
     ): RemoteAdbUiSnapshot {
         repeat(24) {
             val after = transport.snapshot().also(::validateSnapshot)
+            requireApprovedContext(after)
             if (after.packageName == CHROME_PACKAGE &&
                 RemoteAdbAppScopePolicy.isAllowed(after.packageName, approvedPackages) &&
                 after.browserHost.equals(expectedHost, ignoreCase = true) &&
