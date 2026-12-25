@@ -45,7 +45,7 @@ class RemoteAdbInputTextEncoderTest {
     @Test
     fun unicodeIsPreservedWithoutSplittingSurrogatePairsIntoShellCalls() {
         assertEquals(
-            listOf("input text 'مرحبا 😀'"),
+            listOf("input text 'مرحبا%s😀'"),
             RemoteAdbInputTextEncoder.commands("مرحبا 😀")
         )
     }
