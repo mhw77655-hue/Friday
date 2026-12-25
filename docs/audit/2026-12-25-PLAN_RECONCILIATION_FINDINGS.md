@@ -891,3 +891,18 @@ PR #584 is draft and unmerged. Its exact-head workflow run #51700640912 is red:
 - Signing and APK publication checks were skipped.
 
 This is the same task family as main run #51285500300 and the minimal exclusion proposed in PR #556, but the current PR #584 run confirms the repository still cannot build at this base. Do not claim PR #584 passes CI or merge it until the build blocker is diagnosed and the relevant check rerun. File removal itself does not require app compilation, but repository branch protection may.
+
+
+## 41. Galaxy Tab control: security boundary is promising, but requested website workflow remains blocked
+
+Deep review of PRs #563/#564/#568 and their exact production path confirms substantial work: owner-only wireless ADB PAKE pairing, TLS certificate pinning inside the handshake trust callback, Android Keystore-backed encrypted identity/pin storage, typed actions (no raw shell in Claude's contract), bounded sequential batches, tree-hash preconditions, postconditions, timeouts, password-field redaction/blocking, screenshot size bounds, and compact hierarchy projection. #563 and #568 have historical green CI runs (runs #51602811675 and #51677529776); these are CI evidence only, not current-head or physical Tab A7 evidence. #564's run #51520331187 also passed its disposable checks.
+
+The critical scope mismatch is explicit in PR #563's own body and enforced by RemoteAdbBatchExecutor: browser operations are restricted to Chrome on aistudio.google.com. PR #563 further states no AI Studio prompt submission automation is enabled. Thus the current tablet candidate cannot yet execute a general website workflow or even complete an AI Studio prompt-to-output workflow. It provides a constrained device-control foundation, not the requested finished workflow. No physical pairing, certificate-mismatch handshake test, actual Claude call, or real end-to-end website workflow is verified.
+
+Branch topology is stacked and should not be merged as if each PR were independent:
+- #563 (remote ADB transport) is based on feature branch feat/business-site-artifacts-20261223.
+- #564 (policy layer) is based on the same feature branch.
+- #568 is based on #563 and integrates #564's policy layer; it is the candidate integrated runtime.
+- The common base commit is 27230e6e, not current main. It includes an earlier website-artifact fixture commit. Rebase/merge ordering must preserve the dependency chain and avoid importing #556's 190-commit-ahead branch history wholesale.
+
+The next engineering slice is not more abstraction: define the actual target website workflow, permit a narrowly allowlisted HTTPS origin set and required browser interactions, keep owner-controlled pairing/grants and typed safe actions, then add end-to-end workflow-specific success assertions and physically verify on the Tab A7. Until that is done, report the tablet feature as source/CI-only and workflow-incomplete.
