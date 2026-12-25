@@ -551,3 +551,7 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [x] Read diagnostics: one recent resource-exhaustion model-load failure; five process-exit NATIVE_CRASH records (one voice, four OmniRoute); no tombstone stack traces exposed by privacy-bounded tool.
 - [x] Read voice/resource telemetry: 13 STT failures, last PLATFORM_RECOGNIZER_ERROR; Shizuku telemetry unavailable; CPU /proc/stat status malformed/unreadable; no PSI sample.
 - [ ] Physical-device neural inference/voice quality tests and native-crash tombstone attribution remain unexamined because the current inspection API does not expose those details and no on-device diagnostic file export was available.
+
+- [x] Diagnosed PR #586 latest-head JVM shard 3 failure: Maven Central HTTP 429 while resolving JitPack-only `com.github.Flyfish233:spake2-java:1.0.5`.
+- [x] Added repository-routing contract test and filtered `com.github.Flyfish233` out of Maven Central mirror/Central, exclusively into JitPack on PR #586.
+- [ ] Exact-head full Android CI #51740917245 and Node CI #51740917228 queued; routing fix not yet verified.
