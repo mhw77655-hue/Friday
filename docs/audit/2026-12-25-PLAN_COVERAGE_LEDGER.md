@@ -631,3 +631,7 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [x] Read bounded diagnostics status: 10 crash records total; 13 STT failures, last `PLATFORM_RECOGNIZER_ERROR`; voice lifecycle 4 accepted/4 replies delivered.
 - [x] Read runtime status and queue integrity: no external provider runtime connection; engineering ledger VERIFIED, 2,125 completed, zero pending/quarantined.
 - [ ] No model was loaded; no device settings, memory reserves, app source, or production data were changed.
+
+
+- [x] Compared physical phone version/source (1.0.1590 / 2590 / 1945e651) with current main (e82e437) and latest published release (1.0.1178, 2026-12-07, target fae62552); recorded updater “up to date” semantics gap.
+- [ ] Trace installed 1.0.1590 artifact provenance/signature and reconcile updater channel against current main and published release.
