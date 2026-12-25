@@ -30,14 +30,14 @@ test("an explicitly authorized first run creates a durable initialization marker
       pairing: null,
       consumedPairingCodes: []
     });
-    assert.equal(await readFile(file + ".initialized", "utf8"), "initialized\\n");
+    assert.equal(await readFile(file + ".initialized", "utf8"), "initialized\n");
   });
 });
 
 test("a deleted state file cannot reset an already initialized service", async () => {
   await withTempDirectory(async directory => {
     const file = path.join(directory, "state.json");
-    await writeFile(file + ".initialized", "initialized\\n", "utf8");
+    await writeFile(file + ".initialized", "initialized\n", "utf8");
     await assert.rejects(
       loadState(file, { allowFirstRun: true }),
       /missing.*initialized.*refusing to reset/i
@@ -65,7 +65,7 @@ test("valid enrolled device and pairing state are preserved", async () => {
     };
     await writeFile(file, JSON.stringify(expected), "utf8");
     assert.deepEqual(await loadState(file), expected);
-    assert.equal(await readFile(file + ".initialized", "utf8"), "initialized\\n");
+    assert.equal(await readFile(file + ".initialized", "utf8"), "initialized\n");
   });
 });
 
