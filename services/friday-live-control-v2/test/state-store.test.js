@@ -76,6 +76,6 @@ test("non-ENOENT read errors propagate and never initialize empty enrollment", a
   const denied = Object.assign(new Error("permission denied"), { code: "EACCES" });
   await assert.rejects(
     loadState("/unreadable/state.json", { readFileImpl: async () => { throw denied; } }),
-    /cannot read.*EACCES.*refusing to reset/i
+    /cannot be read.*EACCES.*refusing to reset/i
   );
 });
