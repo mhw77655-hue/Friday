@@ -31,6 +31,17 @@ test("an explicitly authorized first run creates a durable initialization marker
       consumedPairingCodes: []
     });
     assert.equal(await readFile(file + ".initialized", "utf8"), "initialized\n");
+    assert.deepEqual(JSON.parse(await readFile(file, "utf8")), state);
+  });
+});
+
+test("a parseable state file without the devices registry fails closed", async () => {
+  await withTempDirectory(async directory => {
+    const file = path.join(directory, "state.json");
+    const original = JSON.stringify({ pairing: null, consumedPairingCodes: [] });
+    await writeFile(file, original, "utf8");
+    await assert.rejects(loadState(file), /invalid.*devices.*state shape.*refusing to reset/i);
+    assert.equal(await readFile(file, "utf8"), original);
   });
 });
 
