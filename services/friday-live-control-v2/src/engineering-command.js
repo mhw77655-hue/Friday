@@ -1033,6 +1033,12 @@ function validateRemoteTabletBatch(args, argumentKeys) {
             !integer(step.x) || !integer(step.y) || !hash(step.expected_tree_sha256) ||
             !text(step.expected_visible_text_after)) throw new Error("engineering_command_arguments_invalid");
         break;
+      case "tap_label":
+        if (!exact(["kind", "label", "expected_visible_text_after"]) ||
+            !text(step.label) || !text(step.expected_visible_text_after)) {
+          throw new Error("engineering_command_arguments_invalid");
+        }
+        break;
       case "type":
         if (!exact(["kind", "text", "expected_tree_sha256", "expected_focused_input_length_after"]) ||
             typeof step.text !== "string" || step.text.length < 1 || step.text.length > 20_000 ||
@@ -1052,6 +1058,16 @@ function validateRemoteTabletBatch(args, argumentKeys) {
             !hash(step.expected_tree_sha256) || !text(step.expected_visible_text_after)) {
           throw new Error("engineering_command_arguments_invalid");
         }
+        break;
+      case "type_focused":
+        if (!exact(["kind", "text", "expected_focused_input_length_after"]) ||
+            typeof step.text !== "string" || step.text.length < 1 || step.text.length > 20_000 ||
+            [...step.text].some(character => character.codePointAt(0) === 0 ||
+              (character.codePointAt(0) < 0x20 && character !== "\n" && character !== "\t")) ||
+            !integer(step.expected_focused_input_length_after, 0, 20_000)) {
+          throw new Error("engineering_command_arguments_invalid");
+        }
+        textBytes += Buffer.byteLength(step.text, "utf8");
         break;
       case "scroll":
         if (!exact(["kind", "index", "direction", "duration_ms", "expected_tree_sha256",
