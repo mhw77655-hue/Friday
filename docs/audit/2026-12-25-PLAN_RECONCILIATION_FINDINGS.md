@@ -1191,3 +1191,8 @@ The snapshot and read-only `models.status` command show:
 - Engineering command queue ledger integrity is VERIFIED, 2,125 completed entries, zero pending, zero quarantined, capacity 32.
 
 This is physical-device evidence, not CI inference. It establishes the current failure mode: Friday is not running a neural model; the safe admission policy refuses both installed candidates under current RAM headroom. Do not lower the protected reserve to force a load. The b12971 migration must be evaluated with a measured working-set model, correct backend reachability, and physical load/turn/restart/OOM acceptance. No model was loaded or changed during this inspection.
+
+
+## 67. Phone updater's “up to date” state is not equivalent to latest published release or current main
+
+The physical phone reports versionName `1.0.1590`, versionCode `2590`, source revision `1945e651...`, and updater status `Friday is up to date (version code 2590)`. However, the latest published GitHub release is still `friday-v1.0.1178`, published 2026-12-07, target commit `fae62552...`, with a 54,902,194-byte signed `app-release.apk`. Current main is `e82e437c...`; it is newer than the phone's source revision and newer than the latest published release. Therefore the updater's “up to date” status appears to mean no newer candidate is staged in its current update channel, not that the phone is on the latest main or latest published release. This is a delivery/provenance gap. Do not claim the phone has the latest GitHub main. Need trace the origin/signing/provenance of installed 1.0.1590 and reconcile the release metadata/version channel before issuing another update.
