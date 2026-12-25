@@ -635,3 +635,7 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 
 - [x] Compared physical phone version/source (1.0.1590 / 2590 / 1945e651) with current main (e82e437) and latest published release (1.0.1178, 2026-12-07, target fae62552); recorded updater “up to date” semantics gap.
 - [ ] Trace installed 1.0.1590 artifact provenance/signature and reconcile updater channel against current main and published release.
+
+
+- [x] Tightened screenshot MCP image validator with JPEG SOI/EOI signature checks; test-first non-JPEG regression added.
+- [x] Exact-head Node CI #51748559409 passed 76/76 tests, 0 failures, 0 skipped.
