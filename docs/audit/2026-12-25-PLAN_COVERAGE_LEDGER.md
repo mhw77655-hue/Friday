@@ -220,3 +220,12 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [x] Confirmed two Ollama model tests excluded from default unit-test sweep and only run by manual verifyLiveOllama task; default build workflow does not execute it.
 - [ ] Assertion-by-assertion review of all 422 unit and 53 instrumentation sources not complete.
 - [ ] Full runtime reachability and test effectiveness analysis for all source packages not complete.
+
+## 2026-12-25 — self-repair production reachability
+
+- [x] Inspected current main CloudVmSandboxExecutor.kt: retired, always-fail closed.
+- [x] Inspected current main SelfRepairLoop.kt: explicitly TEST-AND-TOOLING-ONLY.
+- [x] Inspected FridayEngine.kt: no SelfRepairLoop or CloudVmSandboxExecutor reference.
+- [x] Inspected ObjectiveExecutionWorker.kt and ObjectiveBuilderCandidateExecutor.kt: WorkManager reconciliation/CI polling exists, parent decomposition and source synthesis are cloud-only; no local synthesis fallback and no REA sandbox execution in the live worker.
+- [x] Correlated with fresh phone builder.status: zero eligible resources, local execution disabled, no active worker.
+- [ ] End-to-end Friday-owned GitHub Actions candidate sandbox and REA loop not implemented/verified.
