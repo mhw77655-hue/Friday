@@ -297,3 +297,44 @@ The retrieved workflow run for PR #583 head `83c33a162245b5ae0125e0364d69580d805
 This is a real candidate CI blocker, not a device/runtime defect. Source inventory, JVM tests and Python harness results do not substitute for APK assembly. The failure is observed on the audit branch head; it must not be attributed to current main or a particular feature PR until dependency graphs and commit history are compared. A safe repair must identify the source of each duplicate resource and the strict Kotlin constraint, preserve required cryptographic/runtime resources, add a regression check and rerun the exact head. Do not blindly exclude broad META-INF paths or force a dependency version without compatibility evidence.
 
 The audit PR remains draft and unmerged. No installable artifact was produced by this run. No physical-device acceptance is claimed.
+
+
+## 12. Critical candidate PRs — exact-head evidence and production reachability
+
+### Business workspace / Claude GitHub operator — PR #556
+
+- Head: `7e4e550f4284599212dc2f65c5559f85f89d2a26`, draft, based on main.
+- Exact-head build run `51685192445` passed. Its jobs show six JVM shards, aggregate JVM evidence, disposable Android instrumentation, debug APK assembly and verified debug test APK packaging all succeeded. Live Control v2 service run `51685192440` also passed.
+- The candidate includes the business workspace, Claude business read/write grants, static site artifact storage, same-open-file-descriptor SHA-256-verified preview stream, local preview and owner-controlled ZIP export, bounded GitHub candidate operations and isolated UI control.
+- The Android dependency/build failures observed on the audit branch are addressed in this candidate by excluding only the duplicated OSGi manifest path and excluding the legacy `kotlin-stdlib-jdk7` bridge from the two MockWebServer Android-test dependencies. This is an exact-head green candidate, not a merged-main fix.
+- Still draft/unmerged. No physical phone acceptance, public site deployment, customer delivery, verified revenue or full end-to-end business operation is established.
+
+### Tablet transport and runtime — PRs #563 → #568, with #564 policy work
+
+- PR #563 head `77ffa8f27b648b2e17dc4848bd1cc1f73a919b53` is based on #556's feature branch. It vendors/forks the Kadb host transport and adds TLS peer pin validation inside the trust-manager handshake callback, owner-only PAKE pairing/pin enrollment, Keystore-backed host key and peer-pin storage, typed tablet actions and a separate default-off Claude remote-tablet grant. Exact-head build run `51602811675` and Live Control service run `51602811702` passed.
+- PR #564 head `a0a276e60853dbb1b066d70714da0f4c0ea58957` is also based on #556. Its policy/perception code is useful but explicitly transport-independent; its own docs say it does not provide the live ADB transport, parser, executor, Claude operation or pairing UI. Exact-head build run `51520331187` passed.
+- PR #568 head `a6394d762c694958ae3cceb153d85a34fb1ff71c` is stacked on #563's remote ADB branch. It integrates compact actionable/scrollable hierarchy projection and a bounded verified batch runtime into the existing `RemoteAdbClaudeOperations → RemoteAdbRuntime → RemoteAdbConnectionManager → RemoteAdbBatchExecutor → RemoteAdbKadbTransport` production path. It fixes blank content-description fallback by choosing the first nonblank label. Exact-head build run `51677529776` passed, including emulator instrumentation and debug APK packaging.
+- The 60-node compact JSON test's under-70% threshold is a fixture byte-size comparison, not a measured Claude token reduction. Do not report a quantified token saving from it.
+- The chain remains draft and stacked; no Tab A7 physical pairing, TLS mismatch/reconnect proof, screenshot/hierarchy on the actual tablet, real Chrome/AI Studio workflow or owner-approved external task is evidenced. This is source + CI/emulator, not physical-device acceptance.
+
+### Native inference — PR #566
+
+- Head `ee037ea6dd92133561909e099fb181a2102e5ac2`; exact-head build run `51572314543` passed, including emulator instrumentation and debug APK packaging.
+- The plan/source audit still says the production `InferenceService.onCreate` constructs `NanoAwareAarch64AsmBackend`; b12971 `LlamaCppNative` is not on that production construction path. Its current JNI API does not yet preserve streaming/cancellation, POINT embeddings and typed message/sampler behavior. A green candidate build proves the library compiles/tests, not that Friday uses it for conversation.
+- PR #523 remains protected from merge while its memory accounting undercounts. No attempt was made to merge it.
+
+### Evidence-backed task completion — PR #567
+
+- Head `d69bab20e05b005a7624f3ef4384add3aca3e586`; exact-head build run `51614946211` passed, including emulator instrumentation and debug APK packaging.
+- The PR adds a model-independent outcome assessor and preserves structured failure assessments across inbox restart. However, a review comment identifies four production blockers: no real capability adapter emits acceptance requirements/evidence; no trusted verifier is registered (default verifier rejects); no production entry point is shown invoking `TaskExecutor.runTask`; and the original failure details were discarded (later fixed in the candidate).
+- Therefore this is a tested framework/prototype, not a shipped autonomous task-completion path. Next work must trace the actual existing `CapabilityExecutor` authority and integrate there rather than creating a parallel executor.
+
+### Supervisor consultation — PR #581
+
+- Head `adb82b227ec3791f858c7e7e0d1fc38eb06b6684`; exact-head build run `51687609063` and Live Control service run `51687609041` passed, including disposable Android instrumentation and debug APK packaging.
+- It reuses the existing objective ledger/worker/repair pipeline and restricts consultation retrieval to queued, low-risk, reversible tasks that do not require owner approval. Advice is pinned to candidate SHA and treated as untrusted.
+- The MCP mailbox is a request/response surface, not proof that the phone can autonomously wake an already-open consumer ChatGPT or Claude conversation. Actual provider round-trip, Claude parity, worker wake after response and phone installation remain unverified. PR is draft and stacked on #556.
+
+### Audit PR #583 CI status
+
+The prior head run `51690044381` failed due dependency conflicts documented in section 11. After adding the evidence to the audit branch, a new exact-head run `51693876008` started for head `f80d892270540fe3f7e69729633781134fb33a5c`; it was still in progress when this section was written. The previous failure remains part of the evidence history and must not be hidden if the new run passes.
