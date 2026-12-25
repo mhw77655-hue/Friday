@@ -271,7 +271,9 @@ test("Claude remote tablet actions are bounded typed ui.act commands with no she
     { action: "remote_tablet_batch", steps: [
       { kind: "snapshot" },
       { kind: "tap", x: 120, y: 240, expected_tree_sha256: "a".repeat(64),
-        expected_visible_text_after: "Prompt" }
+        expected_visible_text_after: "Prompt" },
+      { kind: "scroll", index: 7, direction: "down", duration_ms: 350,
+        expected_tree_sha256: "b".repeat(64), expected_visible_text_after: "Next section" }
     ] },
     "claude-tablet-batch-001", revision, 1_800_000_000_000, "CLAUDE"
   );
