@@ -619,3 +619,15 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [x] Listed service variable names without reading values; legacy `CONTROL_PLANE_API_KEY` and `CONTROL_PLANE_TUNNEL_ID` names remain.
 - [ ] Actual `/data/state.json` bytes and marker state are inaccessible through the available connector; not examined.
 - [ ] Production deploy of PR #586 withheld until verified state recovery copy / owner-reviewed recovery procedure exists; no paid backup feature used.
+
+
+## 2026-12-25 — Physical phone inspection via Live Control v2
+
+- [x] Read live phone status: enrolled/connected, fresh snapshot, app 1.0.1590 / versionCode 2590 / Android API 34 / source revision 1945e651.
+- [x] Read privacy-minimised inspection snapshot: backend `aarch64.asm.nano`, model runtime service-ready but no model loaded, active provider heuristic fallback.
+- [x] Read `models.status`: Qwen3.5-2B preflight blocked at 3,526 MB required vs 2,228 MB available; Qwen3-0.6B blocked at 2,507 MB vs 2,225 MB available; effective headroom after reserves 170 MB.
+- [x] Read classified `diagnostics.failures`: one recent ModelManager `RESOURCE_EXHAUSTION` model-load failure, retryable.
+- [x] Read process-exit summary: five retained `NATIVE_CRASH` exits (one voice, four OmniRoute); no low-memory classification in those five.
+- [x] Read bounded diagnostics status: 10 crash records total; 13 STT failures, last `PLATFORM_RECOGNIZER_ERROR`; voice lifecycle 4 accepted/4 replies delivered.
+- [x] Read runtime status and queue integrity: no external provider runtime connection; engineering ledger VERIFIED, 2,125 completed, zero pending/quarantined.
+- [ ] No model was loaded; no device settings, memory reserves, app source, or production data were changed.
