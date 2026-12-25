@@ -618,3 +618,29 @@ A more detailed read of the two relevant workflows refines section 24:
 - The agent patch workflow, candidate sandbox and phone objective worker are separate pieces. They are not yet a closed observe→diagnose→patch→isolated verify→repair→reverify→owner review loop.
 
 The zero-budget path should retain the strong task/SHA/publish boundaries, remove the OVH dependency, and connect the live worker to an allowlisted GitHub Actions verifier. For model synthesis, use a local runner model or explicit user-driven ChatGPT/Claude subscription collaboration; do not silently substitute another vendor cloud endpoint.
+
+## 26. Live Railway/Supabase deployment and zero-budget sustainability
+
+### Railway production service
+
+The connected Railway workspace has one project, Friday Live Inspection, production environment. Service friday-live-control-v2 is online with one running replica, zero crashed replicas, zero recent failures, zero warning/critical issues and no staged changes. Its latest successful deployment is e8b01e27, created 2026-12-23 01:13 UTC, source commit 1945e651b43ad4313b62819d86d6bab6286af1b9. This exactly matches the installed phone source revision. The service watches only services/friday-live-control-v2/**, so the nine later main commits do not require a service redeploy. The attached friday-inspection-state volume is live and mounted at /data (500 MB).
+
+The environment also contains an unmounted 500 MB volume named friday-omniroute-data. It is not mounted on any current service. Do not delete it until its contents/retention purpose are confirmed; it is a potential orphaned storage cost and data-retention surface.
+
+### Railway cost reality
+
+The Railway workspace is on the **trial** plan, not a permanent free plan. Current bill is $0, projected bill $0, credits remaining $4.49. This billing period's pre-credit list-price usage is $0.4667: about $0.4627 service container/memory, $0.00393 unassigned disk, $0.00166 egress and $0.00087 CPU. No invoice was issued. The unassigned disk cost is consistent with the unmounted volume, but exact per-volume attribution was not available. This is currently covered by trial credits, not a guaranteed indefinitely zero-cost service. It conflicts with the strict zero-budget requirement as a long-term dependency unless replaced or a sustainable no-cost hosting arrangement is explicitly accepted.
+
+### Supabase DCR project
+
+The Friday-auth Supabase project dtvhwuhmcynpbqfehlvs is ACTIVE_HEALTHY in eu-central-1 and belongs to a Free-plan organization. It has two committed migrations (friday_mcp_audience_hook and claude_mcp_resource_audience). The auth schema has one user, six non-deleted OAuth clients, two authorization records (zero unexpired authorizations), four non-revoked consent records, five active/not-expired sessions and 439 refresh-token records (434 revoked, five unrevoked). These are aggregate counts only; client IDs, redirect URIs, scopes, emails, refresh-token values and user data were not read. No custom public-schema tables or Storage buckets/objects were found in the project inventory. The service environment uses SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY; no service-role key is listed in the service variable names.
+
+Supabase security checks are complete and report one warning: leaked-password protection is disabled. Because this is an OAuth/DCR service with one user, this does not establish an active password attack or DCR failure; it is still a hardening item if password-based sign-in is enabled. No Auth settings were changed.
+
+### Claude GitHub connection: source present, live Claude acceptance still not examined
+
+Current main source includes CLAUDE_MCP_MANIFEST_V5_OPERATIONS and ClaudeGitHubOperations for bounded GitHub repository inventory, tree/file reads, issue/PR bodies, issue comments, reviews, inline review comments, commit comments, releases, workflows, runs, artifacts metadata, PR files/commits and workflow job logs. FridayEngineeringCommandBridge routes Claude's github operations through the phone-side GitHub credential store and permission checks. The GitHub inventory is paginated and redacts secrets. The exact installed phone source revision 1945e651 is also the latest successful Railway service deployment, so the app/service source pair is aligned.
+
+The implementation is not unlimited: issue/PR/comment bodies are truncated in inventory summaries (for example 1,000 characters for comments and 2,000 for inventory bodies), workflow jobs are capped at eight with 12 steps each, and extracted job logs are capped at 48 KiB (512 KiB extraction); artifact contents are not downloaded. The full repository audit therefore requires paging, full file reads and explicit truncation tracking.
+
+The ChatGPT connector currently exposes the ChatGPT actor's v4 phone-operation manifest, not the separate Claude v5 OAuth/DCR endpoint. Source and deployment are present, but an actual Claude client DCR handshake, live GitHub inventory call, OAuth consent/refresh and post-consent task round trip were not executed from this session. Do not claim live Claude acceptance solely from passing source tests or Supabase DCR row counts.
