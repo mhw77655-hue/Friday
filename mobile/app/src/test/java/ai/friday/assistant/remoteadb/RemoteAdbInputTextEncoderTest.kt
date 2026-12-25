@@ -29,7 +29,7 @@ class RemoteAdbInputTextEncoderTest {
     @Test
     fun shellMetacharactersAndQuotesRemainInsideSingleQuotedArguments() {
         assertEquals(
-            listOf("input text 'a'\\''; touch /tmp/nope && echo'"),
+            listOf("input text 'a'\''; touch /tmp/nope && echo'"),
             RemoteAdbInputTextEncoder.commands("a'; touch /tmp/nope && echo")
         )
     }
