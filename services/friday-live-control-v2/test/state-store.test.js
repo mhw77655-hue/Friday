@@ -32,6 +32,7 @@ test("an explicitly authorized first run creates a durable initialization marker
     });
     assert.equal(await readFile(file + ".initialized", "utf8"), "initialized\n");
     assert.deepEqual(JSON.parse(await readFile(file, "utf8")), state);
+    assert.deepEqual(await loadState(file), state);
   });
 });
 
