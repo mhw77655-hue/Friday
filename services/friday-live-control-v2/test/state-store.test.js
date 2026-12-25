@@ -1,0 +1,81 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { loadState } from "../src/state-store.js";
+
+async function withTempDirectory(run) {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "friday-state-store-"));
+  try {
+    await run(directory);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
+test("a genuinely missing first-run state file initializes an empty state", async () => {
+  await withTempDirectory(async directory => {
+    const state = await loadState(path.join(directory, "state.json"));
+    assert.deepEqual(state, {
+      devices: {},
+      pairing: null,
+      consumedPairingCodes: []
+    });
+  });
+});
+
+test("valid enrolled device and pairing state are preserved", async () => {
+  await withTempDirectory(async directory => {
+    const file = path.join(directory, "state.json");
+    const expected = {
+      devices: {
+        "device-1": {
+          publicKeyDerBase64: "AQID",
+          enrolledAt: 1800000000000,
+          revoked: false
+        }
+      },
+      pairing: {
+        code: "123456",
+        expiresAt: 1800000600000,
+        consumed: false
+      },
+      consumedPairingCodes: ["old-code"]
+    };
+    await writeFile(file, JSON.stringify(expected), "utf8");
+    assert.deepEqual(await loadState(file), expected);
+  });
+});
+
+test("malformed JSON fails closed and preserves the original bytes", async () => {
+  await withTempDirectory(async directory => {
+    const file = path.join(directory, "state.json");
+    const original = "{ definitely not valid JSON";
+    await writeFile(file, original, "utf8");
+    await assert.rejects(loadState(file), /malformed.*refusing to reset/i);
+    assert.equal(await readFile(file, "utf8"), original);
+  });
+});
+
+test("invalid top-level state shape fails closed instead of replacing enrollment", async () => {
+  await withTempDirectory(async directory => {
+    const file = path.join(directory, "state.json");
+    const original = JSON.stringify({
+      devices: [],
+      pairing: null,
+      consumedPairingCodes: []
+    });
+    await writeFile(file, original, "utf8");
+    await assert.rejects(loadState(file), /invalid.*state shape.*refusing to reset/i);
+    assert.equal(await readFile(file, "utf8"), original);
+  });
+});
+
+test("non-ENOENT read errors propagate and never initialize empty enrollment", async () => {
+  const denied = Object.assign(new Error("permission denied"), { code: "EACCES" });
+  await assert.rejects(
+    loadState("/unreadable/state.json", { readFileImpl: async () => { throw denied; } }),
+    /cannot read.*EACCES.*refusing to reset/i
+  );
+});
