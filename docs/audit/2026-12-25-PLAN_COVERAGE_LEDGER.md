@@ -604,3 +604,7 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [ ] Physical Galaxy Tab A7 screenshot/action workflow remains unverified.
 - [x] Confirmed PR #568 is stacked on PR #563 branch, not main; its recorded base SHA is six commits behind PR #563 head. PR #563 is based on `feat/business-site-artifacts-20261223` and reports mergeable=false/dirty.
 - [ ] Reconcile the business-artifact → remote-ADB → perception/action stack onto current main before integration; do not merge #568 independently.
+
+
+- [x] Inspected PR #556/#563/#564/#568 dependency chain; recorded stacked integration order and stale base snapshots in findings report.
+- [ ] Rebase/reconcile PR #563 onto current #556 head and PR #568 onto current #563 head; no merge performed.
