@@ -440,3 +440,31 @@ The current PR #556 branch's main delta touches the same three files listed abov
 - #566 and #567 are independent current-main candidates, but each needs its production integration gap closed before calling the objective done.
 - #523 and #526 are old divergent branches. Their green or historical tests cannot certify current main. #523 retains the explicit memory accounting no-merge gate.
 - #583 audit PR itself remains a docs-only branch. Its earlier exact-head run failed due missing build fixes; the next run was cancelled after subsequent documentation commits, and no exact-head run has yet been observed for its current head. This is not evidence that its latest head passed or failed.
+
+## 17. Privacy, memory-forget and model-provisioning production gaps
+
+### Forget propagation is not wired in current main
+
+The current production composition calls ports.memoryForgetter() from TurnPathAssembly. PlatformPorts provides a default implementation returning null, and the current AndroidPlatformPorts implementation does not override it. Therefore the shipped Android cognitive engine currently receives no production MemoryForgetter. The existence of ForgetTombstone/MemoryForgetter classes or JVM tests does not mean the user's forget request propagates to all durable carriers.
+
+PR #525 contains the missing production integration: AndroidPlatformPorts creates a private JsonlTombstoneStore; TurnPathAssembly shares it with FridayIndividual, attaches it to MemoryStore, and constructs MemoryForgetter with graph, body-memory, individual-experience and provenance/trace adapters. Its historical build run #50445273912 passed, but the branch is based on old main 35e6cd8 and has 45 commits; it must be rebased/revalidated before any integration. This is a privacy/continuity priority, not a cosmetic feature.
+
+### Android platform backup currently includes more than the business exclusions
+
+Current main AndroidManifest.xml declares fullBackupContent and dataExtractionRules but omits android:allowBackup="false". The referenced friday_backup_rules.xml and friday_data_extraction_rules.xml exclude only the business ledger database/WAL/SHM and business-media directory. They do not exclude the Friday identity, experience/memory graph, local turn journal, model vault, or other private continuity state. Android's default allowBackup is true unless overridden. This leaves a privacy and continuity-policy gap: private individual state may be included in OS cloud backup/device transfer under the current rules.
+
+PR #524 adds android:allowBackup="false" and a regression test; its old exact-head run #50440628835 passed, but the branch is based on old main 35e6cd8 and remains draft. The safe direction is explicit owner-controlled encrypted/versioned backup/restore, not silently relying on OS backup. Rebase and verify the current package/restore behavior before integration.
+
+### Pinned model acquisition still uses a non-GitHub host
+
+Current OfflineModelCatalog pins Qwen3 0.6B Q4_K_M at Hugging Face repository/revision. PinnedModelDownloader constructs a huggingface.co URL and explicitly permits redirects only within Hugging Face domains. The download path does enforce owner confirmation, unmetered validated Wi-Fi, immutable revision, exact byte count, SHA-256, GGUF header and atomic promotion. However, this does not satisfy the recorded owner boundary that model acquisition should use GitHub-hosted/bundled verified assets rather than a Hugging Face host. No verified GitHub-hosted copy was found in the examined material. The phone already has a verified catalog file, so no download was attempted. New provisioning remains blocked until an independently byte-verified GitHub asset (or bundled asset) is available.
+
+### Possible duplicate model storage
+
+The live phone reports one verified catalog GGUF plus two imported size-matched GGUFs. The imported Qwen3 0.6B file has the same byte count and SHA-256 prefix as the catalog file, but current models.status explicitly says imported-file state is not full-checksum verified. Treat it as a possible duplicate, not a proven duplicate. The 1.27 GB Qwen3.5 import remains present but fails admission and is unsupported by the worker's template fingerprint. PR #540 adds safe digest-verified duplicate prevention and storage accounting, but its physical before/after state is unverified and the PR is based on an old main revision. No file was deleted or altered.
+
+### Candidate engine alternatives are not yet production choices
+
+- PR #542 modifies the existing ASM path and has a historical run with Python-reference Q8_0/QEMU golden evidence, but current exact-head CI #51267300719 does not execute that real-model golden; the Kotlin converter's byte parity and app-private conversion/bootstrap selection are still unverified. The current PR head is 49 commits ahead and 13 behind main.
+- PR #566 adds b12971 llama.cpp JNI with a minimal load/generate/unload string API; it is not wired into the production InferenceService and does not expose the existing streaming/cancellation/POINT embedding contract. Its exact-head CI passed compilation/emulator tests, not production model generation.
+- Building two competing native engines before either is connected to the production entry point increases maintenance and ABI/memory-policy complexity. Pick one production migration path only after a measured, exact-device benchmark and full interface parity; do not count library presence as brain improvement.
