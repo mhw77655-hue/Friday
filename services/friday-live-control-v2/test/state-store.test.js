@@ -251,3 +251,20 @@ test("state persistence writes a real JSON file and leaves no temporary file", a
     assert.deepEqual(await readdir(directory), ["state.json"]);
   });
 });
+
+
+test("a failed state save does not poison later queued persistence operations", async () => {
+  const { createSerialPersistenceQueue } = await import("../src/state-store.js");
+  const events = [];
+  const queue = createSerialPersistenceQueue(async label => {
+    events.push("start:" + label);
+    if (label === "first") throw new Error("disk unavailable");
+    events.push("saved:" + label);
+  });
+
+  const first = queue("first");
+  const second = queue("second");
+  await assert.rejects(first, /disk unavailable/);
+  await assert.doesNotReject(second);
+  assert.deepEqual(events, ["start:first", "start:second", "saved:second"]);
+});
