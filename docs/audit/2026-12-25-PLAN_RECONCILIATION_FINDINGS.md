@@ -515,3 +515,19 @@ Both candidates contain concrete privacy improvements and old green CI runs, but
 - #502 Shizuku stale UserService cleanup has a historical failing build and no physical PID/rebind proof; keep it separate from the fresh phone bridge state.
 - #116/#115 describe a zero-bill AI pool and Objective 1 Builder contract, but are old exploratory architecture proposals. The live phone has zero eligible Builder resources; do not build a second "AI pool" abstraction without proving a no-additional-payment provider or local synthesis path.
 - #276/#277 are old Sentinel/one-shot approval candidates and need current-main rebase and exact-head verification before integration.
+
+## 19. Mainline build reproducibility — separate failures and safe consolidation
+
+The exact main push run #51285500300 on e82e437 is **failed**, not a clean baseline. It shows:
+- Source inventory, all six JVM shards and aggregate JVM evidence passed.
+- debug APK and disposable Android instrumentation failed.
+- Gradle dependency resolution hit Maven Central HTTP 429 for com.github.Flyfish233:spake2-java:1.0.5, which is required by com.flyfishxu:kadb:1.3.0. The artifact's declared origin is JitPack, so repository ordering is wrong for that group.
+- APK assembly failed because four libraries contribute META-INF/versions/9/OSGI-INF/MANIFEST.MF: jspecify 1.0.0 and BouncyCastle bcpkix/bcutil/bcprov 1.82.
+- Android Lint's AGP model also produced a configuration-cache serialization failure; the dependency graph failure was the explicit nested task failure.
+
+Three candidate PRs address overlapping pieces:
+- #556 uses an exact OSGi metadata path exclusion and excludes kotlin-stdlib-jdk7 from MockWebServer/OkHttp TLS Android-test dependencies. Exact-head full Android run #51685192445 passed, including all six JVM shards, APK build, 141+ Android instrumentation (run summary indicates complete instrumentation) and test APK packaging.
+- #557 adds the same dependency exclusions plus a no-configuration-cache Lint invocation; exact-head service run #51614213770 and Android run #51614213879 passed. However, its Gradle patch also excludes META-INF/DEPENDENCIES, META-INF/LICENSE* and META-INF/NOTICE* across all dependencies. That broad exclusion is not acceptable without a complete replacement attribution inventory; it can strip required third-party notices from the distributed APK. Do not copy those broad exclusions.
+- #559 routes only the com.github.Flyfish233 group through JitPack before Maven Central and adds a repository policy test. Its exact-head run #51288520406 still fails the other resource/Kotlin blockers. It has not proven a clean integrated build.
+
+Correct integration is a deliberate merge of the narrow exact duplicate-resource exclusion, scoped Kotlin jdk7 exclusions, lint no-configuration-cache workaround where needed, and filtered JitPack origin routing—while preserving license/notice resources. Then run from a cold Gradle cache to prove the dependency origin and build are reproducible. PR #556's green run alone does not prove the JitPack 429 cannot recur; its patch does not change settings.gradle.kts. PR #557's green run is not a reason to discard all license metadata.
