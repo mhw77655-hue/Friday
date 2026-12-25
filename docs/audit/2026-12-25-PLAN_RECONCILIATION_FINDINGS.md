@@ -753,3 +753,28 @@ The 0.6B model is not rejected because the file is absent. It is blocked by the 
 - CPU load is not measured: proc-stat read is malformed/unreadable and admission uses an unknown-load substitute. No recent OOM kill was recorded.
 
 This is the actual brain bottleneck: the app has the correct small model file but the current resident-weight backend keeps matrices resident and the conservative worker/Android reserves prevent loading it. Do not lower reserves blindly or force-load the model at 10% battery. The right comparison is a measured demand-paged/file-backed path with correct accounting (PR #542) versus the b12971 mmap backend (PR #566), with exact physical-device peak RSS, p95 latency, token throughput, battery/thermal and memory-pressure measurements. The chosen backend must preserve streaming, cancellation, chat template, tokenizer, context accounting and POINT embeddings before production selection. Until then, Friday's "brain" is the deterministic heuristic fallback; no neural inference is active.
+
+
+## 33. Git branch governance and unassociated branch inventory
+
+The live GitHub API reports 588 branches and 524 pull requests (39 open, 485 closed; 315 merged and 170 closed-unmerged). The all-state PR inventory contains 125 drafts. Mapping PR head refs to branches gives 39 branches with open PRs, 314 unique branches associated with merged PRs, 164 associated with closed-unmerged PRs and 71 branches with no PR head. The mismatch between PR counts and branch counts is expected because some PRs reused branch refs.
+
+A live paginated branch query shows 0 of 588 branches are marked protected. The repository rulesets endpoint is empty. The classic main branch protection endpoint returns 403 to this integration, but branch metadata explicitly reports main.protected=false. There is no evidence of required review/status-check enforcement. Main is currently unprotected. The latest main commit e82e437c is also not GitHub-verified/signed. This is a high-severity authority and supply-chain control gap: any write-capable path or compromised account can push directly to main, and release signing workflows are downstream of an unprotected source branch. Add a repository ruleset requiring PR review and exact required checks, disallow force-push/deletion, restrict bypass to the owner, and protect workflow/signing changes with explicit review. Do not enable bypass for automation.
+
+The 71 unassociated branches are not all abandoned. A first-pass compare of 20 high-priority branches against main found:
+- Three are already ancestors of main despite no current PR head; these are stale refs, not pending changes.
+- Recent audit continuations audit/friday-coverage-20261224-continuation (6 commits ahead, no behind) and audit/friday-coverage-20261223-v2 (3 ahead) contain raw audit inventory artifacts. The Dec24 continuation's six JSON files were independently parsed and cross-checked against the live API; its counts are one day stale (585 branches/521 PRs versus live 588/524), but its issue/release counts match.
+- fix/github-only-model-provisioning is 11 commits ahead and 287 behind; it contains a candidate but is too divergent for direct integration.
+- feat/closed-loop-rea-builder-repair is 90 commits ahead and 1,854 behind; feat/builder-local-model-fallback is 4 ahead/2,785 behind; feat/builder-free-ovh-olala is 11 ahead/536 behind. These are historical divergent candidates, not safe merge targets.
+- The remaining 51 unassociated branches have not been individually diff-classified. The full 588-branch list is inventoried, but classification remains partial.
+
+### CI history: 1,000-run raw inventory independently checked
+
+The Dec24 audit branch contains two non-overlapping files with 1,000 unique workflow-run records covering 2026-12-21 09:09 UTC through 2026-12-24 15:44 UTC. These are raw API records, not a summary claim. Recomputed totals:
+- 318 success, 124 failure, 541 cancelled, 11 skipped, 5 in progress, 1 queued.
+- Build workflow: 641 runs; 49 success, 47 failure, 539 cancelled, 5 in progress, 1 queued. Successful build median 1,661 seconds (27.7 min), p90 1,918 seconds; failed build median 1,112 seconds (18.5 min).
+- Friday Live Control v2: 320 runs; 244 success, 74 failure, 2 cancelled. Success median 23 seconds; failure median 22 seconds. Sampled recent failure #51566521547 on an earlier tablet branch commit failed two Claude v5 manifest-hash parity tests (expected 4c7bd8... but actual 941c74...). The later exact #563 head 77ffa8f has successful build #51602811675 and service #51602811702, so this particular drift was repaired before the current head; the 74 failures as a whole have not been root-caused.
+- Extract Arabic textbook: 18/18 successful, median 208 seconds; this workflow runs on every main push and is a candidate for path filtering.
+- Friday signed release: 14 runs; 3 success, 2 failure, 9 skipped. The latest main build run failed and its release workflow run was skipped. The most recent successful signed candidate is run #51220180431 at source commit 1945e651 (424 seconds); it is not a published GitHub release.
+
+The 539 build cancellations are largely explained by per-ref concurrency cancellation during repeated pushes, but the raw run set does not prove how much compute was saved or wasted. Preserve concurrency cancellation for obsolete runs, but reduce branch push churn, avoid triggering unrelated textbook extraction on every push, and use a single exact-head candidate verification run rather than stacking repeated commits that cancel prior runs.
