@@ -555,3 +555,5 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [x] Diagnosed PR #586 latest-head JVM shard 3 failure: Maven Central HTTP 429 while resolving JitPack-only `com.github.Flyfish233:spake2-java:1.0.5`.
 - [x] Added repository-routing contract test and filtered `com.github.Flyfish233` out of Maven Central mirror/Central, exclusively into JitPack on PR #586.
 - [ ] Exact-head full Android CI #51740917245 and Node CI #51740917228 queued; routing fix not yet verified.
+
+- [x] Compared physical phone source revision to main: main is 9 commits ahead and 0 behind; diff includes canonical and APK-bundled delivery plan changes, consistent with live ledger phase tasks marked STALE_PLAN_CHANGED.
