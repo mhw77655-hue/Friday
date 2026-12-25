@@ -26,7 +26,7 @@ class RemoteAdbBatchExecutorTest {
 
         override suspend fun openUrl(url: String) {
             events += "open:$url"
-            current = snapshot("opened", setOf("Google AI Studio"))
+            current = snapshot("opened", setOf("Ready"), browserHost = java.net.URI(url).host)
         }
 
         override suspend fun tap(x: Int, y: Int) {
@@ -251,13 +251,56 @@ class RemoteAdbBatchExecutorTest {
         assertEquals(0, transport.events.count { it.startsWith("tap:") })
     }
 
+
+    @Test fun arbitraryHttpsWebsiteCanBeOpenedWhenChromeIsOwnerApproved() = runBlocking {
+        val transport = FakeTransport()
+        val result = RemoteAdbBatchExecutor(transport).execute(listOf(
+            RemoteAdbStep.OpenUrl("https://example.org/workflow", "Ready")
+        ))
+        assertEquals("completed", result.status)
+        assertEquals("open:https://example.org/workflow", transport.events.first())
+    }
+
+    @Test fun nonChromeAppRequiresExplicitOwnerScopeBeforeAnyAction() = runBlocking {
+        val transport = FakeTransport().apply {
+            current = current.copy(packageName = "com.example.notes")
+        }
+        val result = RemoteAdbBatchExecutor(transport).execute(listOf(
+            RemoteAdbStep.Tap(20, 30, hash("a"), "Prompt")
+        ))
+        assertEquals("failed", result.status)
+        assertEquals("remote_adb_app_not_owner_approved", result.receipts.single().failureCode)
+        assertEquals(0, transport.events.count { it.startsWith("tap:") })
+    }
+
+    @Test fun ownerApprovedNonChromeAppCanReceiveBoundedActions() = runBlocking {
+        val transport = FakeTransport().apply {
+            current = current.copy(packageName = "com.example.notes")
+            nextAfterTap = snapshot("b", setOf("Saved")).copy(packageName = "com.example.notes")
+        }
+        val result = RemoteAdbBatchExecutor(
+            transport,
+            approvedPackages = setOf("com.android.chrome", "com.example.notes")
+        ).execute(listOf(RemoteAdbStep.Tap(20, 30, hash("a"), "Saved")))
+        assertEquals("completed", result.status)
+        assertEquals(1, transport.events.count { it.startsWith("tap:") })
+    }
+
+    @Test fun nonHttpsNavigationIsRejected() = runBlocking {
+        val result = RemoteAdbBatchExecutor(FakeTransport()).execute(listOf(
+            RemoteAdbStep.OpenUrl("http://example.org", "Ready")
+        ))
+        assertEquals("remote_adb_url_not_approved", result.receipts.single().failureCode)
+    }
+
     private companion object {
         fun hash(value: String): String = value.padEnd(64, '0')
         fun snapshot(
             value: String,
             text: Set<String>,
             focusedLength: Int? = null,
-            nodes: List<RemoteAdbUiNode> = emptyList()
+            nodes: List<RemoteAdbUiNode> = emptyList(),
+            browserHost: String = "aistudio.google.com"
         ) = RemoteAdbUiSnapshot(
             packageName = "com.android.chrome",
             treeSha256 = hash(value),
@@ -275,7 +318,7 @@ class RemoteAdbBatchExecutorTest {
                     editable = true, focused = true
                 )
             ),
-            browserHost = "aistudio.google.com",
+            browserHost = browserHost,
             screenWidth = 500,
             screenHeight = 900
         )
