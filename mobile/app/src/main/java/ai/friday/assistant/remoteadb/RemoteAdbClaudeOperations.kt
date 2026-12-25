@@ -118,10 +118,18 @@ internal object RemoteAdbClaudeOperations {
                 RemoteAdbStep.TapNode(integer("index"), string("expected_tree_sha256"),
                     string("expected_visible_text_after"))
             }
+            "tap_label" -> {
+                exactKeys("kind", "label", "expected_visible_text_after")
+                RemoteAdbStep.TapLabel(string("label"), string("expected_visible_text_after"))
+            }
             "type" -> {
                 exactKeys("kind", "text", "expected_tree_sha256", "expected_focused_input_length_after")
                 RemoteAdbStep.Type(string("text"), string("expected_tree_sha256"),
                     integer("expected_focused_input_length_after"))
+            }
+            "type_focused" -> {
+                exactKeys("kind", "text", "expected_focused_input_length_after")
+                RemoteAdbStep.TypeFocused(string("text"), integer("expected_focused_input_length_after"))
             }
             "scroll" -> {
                 exactKeys("kind", "index", "direction", "duration_ms", "expected_tree_sha256",
