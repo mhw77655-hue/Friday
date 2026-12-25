@@ -126,3 +126,17 @@ test("failure to persist the first-run marker prevents startup", async () => {
     );
   });
 });
+
+test("failure to durably sync the initialization marker prevents startup", async () => {
+  const failed = Object.assign(new Error("disk sync failed"), { code: "EIO" });
+  await withTempDirectory(async directory => {
+    const file = path.join(directory, "state.json");
+    await assert.rejects(
+      loadState(file, {
+        allowFirstRun: true,
+        syncMarkerImpl: async () => { throw failed; }
+      }),
+      /initialization marker cannot be made durable.*EIO.*refusing to reset/i
+    );
+  });
+});
