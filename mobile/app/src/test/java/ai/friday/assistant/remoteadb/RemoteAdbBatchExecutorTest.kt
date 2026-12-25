@@ -65,6 +65,7 @@ class RemoteAdbBatchExecutorTest {
         assertEquals("completed", result.status)
         assertEquals(3, result.completedSteps)
         assertNull(result.failedStepIndex)
+        assertEquals(true, result.receipts.all { it.elapsedMs >= 0 })
         assertEquals(listOf(
             "snapshot", "snapshot", "tap:20,30", "snapshot", "snapshot", "type:hello", "snapshot"
         ), transport.events)
