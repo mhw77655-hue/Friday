@@ -518,3 +518,6 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [x] Copied exact PR #585 `mobile/app/build.gradle.kts` packaging prerequisite onto PR #587 in commit a945d85ce7876fc88a8cb9aea3fd5fd295e7ca81; new run #51738704709 queued.
 - [x] PR #586 full Android run #51735128720: debug APK, source audit, runtime preparation, all six JVM shards and aggregation passed; emulator instrumentation still running at this snapshot.
 - [x] PR #586 Node-only run #51735128724 passed.
+
+- [x] Added a build-workflow contract regression test on PR #587 to assert QEMU runtime testing is enabled and the skip flag cannot silently return.
+- [ ] Exact-head result for new PR #587 regression test and QEMU execution remains pending.
