@@ -13,7 +13,7 @@ import {
   ENGINEERING_ARGUMENT_CONTRACTS_V4, buildEngineeringCommand, validateEngineeringCommandResult
 } from "./engineering-command.js";
 import { validateCapabilityManifestEnvelope } from "./capability-manifest.js";
-import { loadState, persistStateFile } from "./state-store.js";
+import { createSerialPersistenceQueue, loadState, persistStateFile } from "./state-store.js";
 import { collectDeviceIntelligence, legacyDevicePackageRequest } from "./device-intelligence-workflow.js";
 import {
   constantTimeEqual,
@@ -151,11 +151,9 @@ function rejectPendingSnapshots(deviceId, reason) {
   }
 }
 
-let persistChain = Promise.resolve();
-function persistState() {
-  persistChain = persistChain.then(() => persistStateFile(STATE_PATH, state));
-  return persistChain;
-}
+const persistState = createSerialPersistenceQueue(
+  () => persistStateFile(STATE_PATH, state)
+);
 
 function bearerToken(request) {
   const match = /^Bearer ([A-Za-z0-9._~-]{32,8192})$/.exec(request.headers.authorization || "");
