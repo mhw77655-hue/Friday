@@ -643,3 +643,9 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 
 - [x] Inspected physical phone v4 engineering capability manifest: no `remote_tablet.status` or `remote_tablet.batch` operations are exposed by installed app; `runtime_availability_verified=false`.
 - [ ] Ship and verify remote-tablet operation manifest + phone runtime only after stack rebase, physical Tab A7 pairing and action acceptance.
+
+
+- [x] Read physical phone `objectives.status`: 7 objectives, 9 phases, 69 tasks; all 9 phases reassessment required, zero evidence refs/verified timestamps; B–E blocked after six free Builder resource retries; task listing truncated.
+- [x] Read physical phone `builder.status`: no cloud resources, no local execution, no active worker, periodic work merely enqueued, execution BLOCKED by `no_cloud_builder_resource_available`.
+- [ ] Inspect all 69 phone-side tasks individually; status result was truncated.
+- [ ] Reconcile the stale phone plan/source revision and recover stale tasks after approved Builder resource path exists.
