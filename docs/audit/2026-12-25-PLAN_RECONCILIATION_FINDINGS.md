@@ -711,3 +711,15 @@ Issue #76 and its owner comment explicitly identify New Folder chats.zip as priv
 Therefore the old private conversation archive blob is still reachable from public Git history even though the current tree no longer lists that filename. The issue itself says history purge is outstanding. Do not claim the privacy incident is resolved. A coordinated history rewrite plus force-update of all refs/forks and invalidation/rotation of any exposed credentials is required if the archives contain secrets; the user must be warned that public forks/caches may retain copies.
 
 The four Dec 11 ZIPs are distinct later uploads. Their contents remain unclassified and must not be labelled private or safe until inspected. The 476 KB forensic report ZIP is also not classified.
+
+## 31. Actual shipped tablet capability versus the requested Claude hands
+
+Current main's RemoteAndroidDeviceClient.kt is a limited ADB utility:
+- It validates a private/link-local IP, pairing port and six-digit Wireless Debugging code.
+- It performs Kadb PAKE pairing, creates a TLS ADB connection, encrypts the host certificate/private key at rest using Android Keystore AES-GCM, and reads model/release/SDK/screen size/density.
+- Its only action is a fixed app launch request using monkey plus dumpsys confirmation. It has no screenshot capture, UI hierarchy extraction, tap/type/swipe actions, action batch executor or Claude tool surface.
+- It does not persist or validate a peer/tablet TLS certificate pin; the stored certificate fingerprint is the Friday host identity, not proof of the tablet peer identity.
+
+Therefore the installed/current-main app does not yet deliver the requested "Claude is the brain, Galaxy Tab A7 is the hands" capability. It can pair/connect/inspect/launch only. The full candidate path is in unmerged PRs #563 and #568: owner-only PAKE pairing, peer TLS pin verification, bounded screenshot/hierarchy projection, typed tap/type/swipe/scroll actions and bounded Claude-controlled action batches. PR #564 adds policy/perception contracts but no transport or executor. These candidates are source + CI/emulator only; the actual Tab A7 has not been paired or tested.
+
+The current Claude v5 manifest on main does not include tablet action operations; the candidate tablet branch adds them. Do not advertise screenshot/UI control or remote gestures as available in the installed app until the stack is integrated, deployed, installed and physically accepted on the Tab A7. The current phone snapshot did not show a connected tablet.
