@@ -736,3 +736,20 @@ Source inspection of PR #563's RemoteAdbKadbTransport, RemoteAdbTlsPinPolicy and
 Two limitations remain:
 - Screenshot pixels are not redacted for email/phone/other private text. The hierarchy redaction does not redact pixels. Remote screenshot access therefore needs an explicit owner grant and clear disclosure; avoid capturing unrelated private screens.
 - High-impact actions whose visible label matches send/pay/delete/remove/purchase/buy/publish/submit/generate/run/install/merge/confirm are rejected with remote_adb_owner_approval_required. The batch schema has no one-shot owner approval token, so Claude cannot remotely complete these steps. This is safe by default, but it means the requested workflow may stop at a consequential button until the owner physically acts. If remote one-shot approval is added later, it must be task-scoped, action-specific, time-limited, bound to the current UI-tree digest and issued only by a local owner interaction; never weaken the block with a generic global grant.
+
+## 32. Fresh phone model preflight — exact reason the neural brain is not running
+
+A read-only models.status command completed on the live phone at 2026-12-25 14:54 UTC. It confirms:
+- Active provider is HEURISTIC; it is explicitly a deterministic heuristic fallback, not neural generation. The reported active_health.model_loaded=true refers to the heuristic-fallback model only.
+- Available providers are exactly [HEURISTIC]. Resident, reasoning, voice and vision tiers are all unloaded; resident/reasoning handles are not cached.
+- The catalog Qwen3 0.6B Q4_K_M GGUF is present and marked verified_installed=true: 396,704,416 bytes, SHA-256 prefix b0638f08417a.
+- A second imported Qwen3 0.6B file has identical byte count and SHA prefix but is only PRESENT_SIZE_MATCHED_NOT_CHECKSUM_VERIFIED. It is a possible duplicate, not a verified duplicate.
+- The imported Qwen3.5 2B file is 1,270,808,032 bytes and only size-matched, not checksum verified.
+
+The 0.6B model is not rejected because the file is absent. It is blocked by the current full-load working-set admission:
+- Qwen3 0.6B: estimated resident 428 MB (205 MB direct weights + 218 MB converted Q8_0 weights + 6 MB auxiliary), required total 2,507 MB including 512 MB worker allowance and 1,536 MB Android reserve; host available 2,222 MB. It is short by 285 MB; admitted context is zero.
+- Qwen3.5 2B: estimated resident 1,447 MB, required 3,526 MB, host available 2,193 MB; short by 1,333 MB.
+- Effective admission headroom is only 89 MB against a 432 MB memory threshold. Total RAM is 7,397 MB, system-available RAM 2,136 MB, battery 10% and not charging, thermal level 0.
+- CPU load is not measured: proc-stat read is malformed/unreadable and admission uses an unknown-load substitute. No recent OOM kill was recorded.
+
+This is the actual brain bottleneck: the app has the correct small model file but the current resident-weight backend keeps matrices resident and the conservative worker/Android reserves prevent loading it. Do not lower reserves blindly or force-load the model at 10% battery. The right comparison is a measured demand-paged/file-backed path with correct accounting (PR #542) versus the b12971 mmap backend (PR #566), with exact physical-device peak RSS, p95 latency, token throughput, battery/thermal and memory-pressure measurements. The chosen backend must preserve streaming, cancellation, chat template, tokenizer, context accounting and POINT embeddings before production selection. Until then, Friday's "brain" is the deterministic heuristic fallback; no neural inference is active.
