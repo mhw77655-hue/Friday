@@ -209,3 +209,14 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [x] Confirmed issue #76 remains open and its only comment documents earlier removal of a different 16.2 MB device-evidence archive and log.zip.
 - [ ] Binary contents and exact classification of the four ZIPs plus the 476 KB forensic-report ZIP are not examined; connector does not support binary archive extraction and container has no outbound network.
 - [ ] Do not delete until contents are classified; remove private/secret-bearing content from all refs and complete history purge only after verified classification.
+
+## 2026-12-25 — source and test tree counts
+
+- [x] Current main recursive Git tree: 1,845 entries, 1,505 files, 340 directories, not truncated.
+- [x] App source inventory: 646 production Kotlin files, 422 Kotlin/Java unit-test source files, 53 Android instrumentation source files.
+- [x] Other test source inventory: 24 Python test files, 10 JavaScript/MJS test files, one C++ test source.
+- [x] Top-level source package counts and module layout recorded in findings section 23.
+- [x] Exact PR #556 emulator run 51685192445 logs inspected: 141 instrumentation tests, 0 failed, 1 skipped (ARM64 ASM worker launch test on x86_64 emulator); emulator setup had SDK/ADB retry noise before recovery.
+- [x] Confirmed two Ollama model tests excluded from default unit-test sweep and only run by manual verifyLiveOllama task; default build workflow does not execute it.
+- [ ] Assertion-by-assertion review of all 422 unit and 53 instrumentation sources not complete.
+- [ ] Full runtime reachability and test effectiveness analysis for all source packages not complete.
