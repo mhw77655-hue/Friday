@@ -778,3 +778,29 @@ The Dec24 audit branch contains two non-overlapping files with 1,000 unique work
 - Friday signed release: 14 runs; 3 success, 2 failure, 9 skipped. The latest main build run failed and its release workflow run was skipped. The most recent successful signed candidate is run #51220180431 at source commit 1945e651 (424 seconds); it is not a published GitHub release.
 
 The 539 build cancellations are largely explained by per-ref concurrency cancellation during repeated pushes, but the raw run set does not prove how much compute was saved or wasted. Preserve concurrency cancellation for obsolete runs, but reduce branch push churn, avoid triggering unrelated textbook extraction on every push, and use a single exact-head candidate verification run rather than stacking repeated commits that cancel prior runs.
+
+
+## 34. Signed candidate artifact verification and measured APK-size regression
+
+The most recent successful signed-candidate workflow run is #51220180431 at main source commit 1945e651b43ad4313b62819d86d6bab6286af1b9. Its unexpired artifact is friday-signed-release-1590 (artifact ID 17616825122), 193,437,342 bytes, GitHub artifact digest SHA-256 30a3d8c355753244963b286cdc9caf5410ce3bdb4b80a5e813592096c4401919. The artifact was downloaded and inspected:
+- It contains app-release.apk (201,822,121 bytes), release metadata and APK checksum.
+- Metadata says applicationId ai.friday.assistant, versionName 1.0.1590, versionCode 2590, commit 1945e651..., certificate SHA-256 FD84811F911585D8152DC2BFFF700D8FCE36D5A07DF392BE89F91D5646A6D1B8, APK SHA-256 2a26aa8593501e2609720f447d86af913c945de7086af0d10ffc3ff355e8da72, update_mode same-signature-in-place.
+- Independently computed SHA-256 of the APK matches the embedded metadata. Independently computed ZIP SHA-256 matches the GitHub artifact digest.
+- The live phone reports the same versionName, versionCode and source commit. Thus the installed package metadata exactly matches this signed candidate artifact. The installed package signer itself is not exposed by the phone snapshot, and apksigner is not installed in the analysis container, so signer equality between the installed package and candidate certificate remains not independently verified.
+- This candidate is not a published GitHub Release. Latest published release remains 1.0.1178; current main e82e437 is 9 commits ahead of the phone/candidate and its build failed, so no newer signed candidate exists.
+
+### APK size regression and local-only candidate measurement
+
+The 1.0.1590 release APK is 201,822,121 bytes (about 192.5 MiB), versus the latest published 1.0.1178 APK asset at 54,902,194 bytes (about 52.4 MiB): the candidate is about 3.7× larger. Inspection of its ZIP entries shows the largest contributors:
+- assets/omniroute-runtime.zip: 124.93 MiB stored inside the APK.
+- lib/arm64-v8a/libnode.so: 90.43 MiB uncompressed / 32.29 MiB compressed.
+- lib/arm64-v8a/libonnxruntime.so: 24.63 MiB / 9.01 MiB compressed.
+- DEX files: approximately 39.8 MiB uncompressed.
+- ML Kit face detector JNI: 8.13 MiB / 3.22 MiB compressed.
+- Sherpa ONNX JNI/C API: approximately 8.5 MiB / 3.5 MiB compressed.
+
+The 1.0.1590 APK therefore carries a 125 MiB embedded OmniRoute runtime archive plus Node runtime and native integration, despite the live phone reporting only HEURISTIC as an available provider and zero eligible Builder resources.
+
+PR #561's exact-head CI run #51300516538 uploaded an unverified debug APK candidate (artifact 17650285306). Its app-debug.apk is 76,252,903 bytes and contains neither assets/omniroute-runtime.zip nor libnode.so nor libfriday_omniroute_runtime.so. It is 125,569,218 bytes (62.2%) smaller than the 1.0.1590 release APK **despite the debug APK including both arm64-v8a and x86_64 libraries**. This is not an apples-to-apples release comparison: build type and ABI set differ, and the PR's instrumentation suite has four failures. It is nevertheless direct evidence that removing the unused embedded runtime materially shrinks the package. A release-variant rebuild after fixing PR #561's four instrumentation failures is required before claiming a production APK-size improvement.
+
+This is a high-leverage cleanup candidate: keep the local neural model and offline voice runtime; remove the unused embedded Node/OmniRoute payload only after confirming no accepted consumer-subscription workflow depends on it. The current local-only PR is not merge-ready because its instrumentation tests fail and its removal of provider paths must be reconciled with the owner's explicit future ChatGPT/Claude subscription-collaboration boundary.
