@@ -272,6 +272,8 @@ test("Claude remote tablet actions are bounded typed ui.act commands with no she
       { kind: "snapshot" },
       { kind: "tap", x: 120, y: 240, expected_tree_sha256: "a".repeat(64),
         expected_visible_text_after: "Prompt" },
+      { kind: "tap_label", label: "Continue", expected_visible_text_after: "Form" },
+      { kind: "type_focused", text: "hello", expected_focused_input_length_after: 5 },
       { kind: "scroll", index: 7, direction: "down", duration_ms: 350,
         expected_tree_sha256: "b".repeat(64), expected_visible_text_after: "Next section" }
     ] },
