@@ -492,3 +492,6 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [x] npm test: 76 tests, 76 passed, 0 failed, 0 skipped.
 - [ ] Production Railway deployment and persistent-volume verification remain unperformed (owner approval boundary).
 - [ ] Atomic state-file persistState fsync/fault-injection remains open.
+
+
+- [x] Inspected debug APK aapt badging: package ai.friday.assistant, versionCode 1, versionName 1.0.0-seed, minSdk 26, targetSdk 36, MainActivity launcher, arm64-v8a + x86_64. This is not update-compatible with installed phone versionCode 2590 and is not a release build.
