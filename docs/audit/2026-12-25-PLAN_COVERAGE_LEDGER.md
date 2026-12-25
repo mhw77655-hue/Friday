@@ -718,3 +718,9 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [x] Extracted only hosted Builder shutdown into focused draft PR #590: workflow hard-disable, policy notice, removal of OVH proxy/tests, CI policy regression test.
 - [ ] PR #590 exact-head CI run #51769878205 pending.
 - [ ] In-app Builder still cloud-only; separate safe local decomposition/synthesis design and execution proof remains outstanding.
+
+
+- [x] Inspected Kadb 1.3.0 published POM: runtime dependency `com.github.Flyfish233:spake2-java:1.0.5` is pulled into app via `implementation("com.flyfishxu:kadb:1.3.0")`.
+- [x] Inspected exact upstream `Flyfish233/spake2-java` tag 1.0.5 LICENSE and README: GPL-3.0; README credits GPL-3.0-derived Curve25519-java methods. Current master has changed license text to LGPL-3.0, but pinned artifact tag remains GPL-3.0.
+- [x] Confirmed Friday GitHub repository metadata reports `license: null`.
+- [ ] Full dependency graph/license/SBOM inventory and distribution compatibility review remain outstanding; do not claim legal conclusions.
