@@ -382,3 +382,12 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [x] Calculated Qwen3 0.6B Q8_0 extra allocation: 1,088 bytes/row × 64 = 69,632 bytes (68 KiB).
 - [x] Confirmed #542 inherits the same omission; owner no-merge gate remains in force.
 - [ ] Add worker/layout golden test and restore/account the extra rows or prove the worker no longer reserves them before any merge.
+
+
+## 2026-12-25 — GitHub-only model provisioning branch
+
+- [x] Inspected unassociated fix/github-only-model-provisioning branch diff (11 ahead/287 behind) and downloader, catalog and policy tests.
+- [x] Confirmed GitHub-only HTTPS host allowlist, pinned tag commit/release asset ID/filename/size/digest, bounded redirects and unmetered Wi-Fi network binding.
+- [x] Confirmed branch uses third-party wuliao00/PriceLens mirror, not owner-controlled/Qwen-maintained asset; provenance/license chain not independently verified.
+- [x] Compared its 396,705,472-byte / ac2d9771... model artifact with current phone's 396,704,416-byte / b0638f08... verified catalog artifact; they are not byte-identical.
+- [ ] Rebase downloader-only slice, verify provenance/license and pin owner-controlled GitHub release asset not done.
