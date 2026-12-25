@@ -1094,3 +1094,20 @@ PR #586 latest-head full Android run #51739596207 encountered a real infrastruct
 
 
 The physical phone's embedded plan is also behind current main: comparing installed source revision `1945e651b43ad4313b62819d86d6bab6286af1b9` to main `e82e437c7867b479433be587840aa7b950c5c8cd` yields 9 commits ahead and 0 behind, and the changed-file list explicitly includes both `.ralph/FRIDAY_DELIVERY_PLAN.md` and `mobile/app/src/main/assets/friday/FRIDAY_DELIVERY_PLAN.md`. The live objective ledger's phase tasks are `STALE_PLAN_CHANGED` and its objective ledger plan hash is `507df873...`; this is consistent with the app correctly refusing to treat old decompositions as current. The phone needs a new verified APK carrying the synchronized plan before its ledger can be reassessed against current objectives. No plan migration was forced remotely.
+
+
+## 66. Correction: PR #542 current head now wires the native ASMBIN path into production bootstrap
+
+Re-inspection of the live PR #542 branch `work/brain-demand-paged-dense-weights-rebased` found that its older PR description is stale. The current code has progressed beyond the earlier “not production-wired” state:
+- `FridayEngine` enqueues `ResidentModelBootstrapWorker` after the composition root is ready.
+- The worker verifies the installed Qwen3 Q8_0 source, invokes `OfflineModelLibrary.ensureNativeArtifact`, verifies the native SHA/length/marker, constructs the proof-backed memory profile, calls Nano admission, then requests the shared resident model through `ModelManager`.
+- `NanoAwareAarch64AsmBackend` independently obtains/verifies the native artifact and selects its exact path; `Aarch64AsmModelBackend` passes that path to the isolated worker process.
+- The pinned build script applies the native `.asmbin` patch; raw GGUF Q8_0 rows are not accepted by this mmap path.
+
+Thus production-source reachability is present on the PR #542 branch. It is not present on main until merged, and it is not physical-phone proof. The earlier claim that the converter is not invoked by the real production entry point is superseded by this inspection.
+
+Memory accounting still requires physical acceptance. The proof-backed path subtracts the exact mapped tensor range from anonymous resident-weight charge while retaining auxiliary weights, context/KV, the 512 MiB worker allowance and 1,536 MiB Android reserve. The mapped file pages remain real, reclaimable file-backed RAM and must be observed under sustained generation; they are not zero RAM. The phone currently has only the older Q4_K_M source model and no `.asmbin` candidate installed.
+
+Added a new policy regression test on PR #542 head `a353753f82bc28964dbf464cc1d2c4d8858f58c0`: with a sparse exact-length pinned artifact proof, the 600 MiB native mapped range is separately classified, only 12 MiB auxiliary anonymous weight remains, required memory is 2,172 MiB and admission fits the observed 2,326 MiB host snapshot; the identical working set without proof receives no mapped credit and is denied at 2,772 MiB. This preserves the 1,536 MiB reserve. Full exact-head CI run #51741632645 is in progress.
+
+PR #542 is still 13 commits behind current main and 49 commits ahead. It remains draft; reconcile/rebase and full diff review are required before merge. Physical ARM64 inference, mapped-page RSS/PSS/fault/pressure/latency, and OOM/ANR acceptance remain not examined.
