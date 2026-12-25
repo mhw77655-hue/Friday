@@ -1202,3 +1202,8 @@ A GitHub commit comparison confirms current main is exactly nine commits ahead o
 
 
 The screenshot image-block validator was tightened after the first pass: it now also checks JPEG SOI/EOI markers before forwarding image bytes. The test-first commit `315718fa...` adds a non-JPEG payload regression; implementation commit `948819c3...` enforces the marker check. Exact-head Node CI #51748559409 passed 76/76 tests (0 failed, 0 skipped). Actual Claude client rendering remains unverified.
+
+
+## 68. Installed phone's live capability manifest does not expose remote-tablet operations
+
+A fresh `friday_engineering_capabilities` call from the physical phone reports manifest v4 hash `663441ad...`, source revision `1945e651...`, and operations for memory, models, runtime, diagnostics, UI, Builder, device inventory, Obsidian and skills. It contains **no** `remote_tablet.status` / `remote_tablet.batch` operation and no tablet-control authorization class. `runtime_availability_verified=false` is also explicit. Therefore the remote ADB tablet implementation in draft PRs #563/#568 is not exposed by the installed app. Current phone cannot yet receive Claude tablet commands through the deployed MCP bridge. The branch-level CI pass does not change that. This is a hard ship/integration blocker in addition to physical Tab A7 pairing and workflow tests.
