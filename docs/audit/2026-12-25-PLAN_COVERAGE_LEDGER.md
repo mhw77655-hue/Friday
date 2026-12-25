@@ -229,3 +229,14 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [x] Inspected ObjectiveExecutionWorker.kt and ObjectiveBuilderCandidateExecutor.kt: WorkManager reconciliation/CI polling exists, parent decomposition and source synthesis are cloud-only; no local synthesis fallback and no REA sandbox execution in the live worker.
 - [x] Correlated with fresh phone builder.status: zero eligible resources, local execution disabled, no active worker.
 - [ ] End-to-end Friday-owned GitHub Actions candidate sandbox and REA loop not implemented/verified.
+
+## 2026-12-25 — workflow worker reachability and policy audit
+
+- [x] Read full opencode-builder.yml (557 lines) and candidate-sandbox.yml (645 lines).
+- [x] Confirmed OpenCode agent job has no persisted write credential; separate publisher has scoped contents/PR write, path/size/secret checks and no merge/release.
+- [x] Confirmed OpenCode default model endpoint is OVH hosted API, not on-device or ChatGPT/Claude subscription; noncompliant with zero-vendor-cloud-API constraint.
+- [x] Confirmed OpenCode agent does not run tests; publish job only syntax/patch checks and records PR CI/sandbox as pending.
+- [x] Confirmed candidate sandbox builds/lints exact SHA, runs failure-only REA/JADX analysis when a failed candidate APK can be assembled, and uploads provenance evidence.
+- [x] Confirmed candidate-sandbox manual/test_profile validation only accepts android-debug; later android-instrumented code is unreachable through current advertised schema/validation.
+- [ ] Connect Friday live ObjectiveExecutionWorker to allowlisted GitHub Actions candidate verification and exact task/run polling.
+- [ ] Replace OVH hosted inference with a compliant local or explicitly owner-authorized subscription collaboration route.
