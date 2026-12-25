@@ -1031,3 +1031,10 @@ Latest PR #586 exact-head workflow run #51730794997 completed successfully. `npm
 
 
 The same debug artifact's `aapt dump badging` output reports package `ai.friday.assistant`, versionCode `1`, versionName `1.0.0-seed`, min SDK 26, target SDK 36, launcher activity MainActivity, and native ABIs arm64-v8a plus x86_64. It cannot update the installed phone app (versionCode 2590) and is signed as a debug build. It is a CI debug artifact only, not a candidate to install over the existing release.
+
+
+## 59. Disposable Android emulator job has completed successfully; one ARM64-only path is still unverified on emulator
+
+PR #585 run #51727944042 is completed with overall success. The debug APK job and Android Lint passed. The disposable x86_64 Android 15 emulator job completed successfully; Gradle reports `OK (137 tests)`. JUnit HTML/textproto evidence shows 136 passed, 0 failed and 1 ignored. The ignored test is exactly `Aarch64AsmWorkerLaunchInstrumentedTest.packagedWorkerSelectionExecutesInsideFridayAppSandbox`; its explicit assumption requires `Build.SUPPORTED_ABIS.firstOrNull() == arm64-v8a`, false on the x86_64 emulator. The companion package test passed and verifies both ARM64 worker ELF headers in the APK. This is an expected architecture gate, not a hidden test failure. Emulator logs also contain an intentional `VOICE_SUBSTRATE_DEMO_CRASH` from the voice isolation/recovery test, followed by service restart; it is not an unexpected crash. Initial ADB `device offline` and emulator console startup warnings were transient; the test suite subsequently completed. Emulator instrumentation is CI-only and does not replace physical Galaxy Tab A7 acceptance.
+
+The current build workflow sets `FRIDAY_SKIP_WORKER_RUNTIME_TESTS=true` in `scripts/build_friday_asm_worker.sh`, leaving QEMU runtime/POINT protocol checks disabled even though the script implements them. PR #587 restores those checks by installing `qemu-user` and `python3-venv` while retaining the narrow Microsoft apt-feed workaround. It is draft and its CI is queued; do not claim QEMU verification until the exact-head workflow passes.
