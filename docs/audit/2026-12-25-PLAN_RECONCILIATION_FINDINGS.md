@@ -1086,3 +1086,8 @@ Live Control read-only inspection on 25 Dec 2026 returned the enrolled physical 
 - The app update channel reports phone up to date at versionCode 2590, no staged/pending candidate and no failed update artifacts.
 
 This changes the leverage ranking: the largest current product blocker is not another model backend compile; it is Builder resource availability and safe model admission on the physical host. A smaller compatible model or measured runtime-footprint reduction is needed before neural inference can be truthfully claimed on this phone. Do not lower the Android reserve or bypass NAE without measured peak memory, system stability evidence and regression tests.
+
+
+## 65. Latest-head Android CI exposed a Maven Central 429; repository routing corrected with a contract test
+
+PR #586 latest-head full Android run #51739596207 encountered a real infrastructure failure in JVM shard 3 while resolving `com.github.Flyfish233:spake2-java:1.0.5`, a transitive dependency of `com.flyfishxu:kadb-android-debug:1.3.0`. Maven Central returned HTTP 429 Too Many Requests. This is a GitHub-hosted/JitPack artifact, not a Maven Central coordinate; the broad repository list caused Gradle to probe the wrong repository and treat the Central 429 as a resolution failure. I added a build-contract regression test requiring this group to be excluded from the Google Maven Central mirror and Maven Central and included only in JitPack. `settings.gradle.kts` now applies exactly those content filters. Changes are on PR #586 head `ad3e621e029997b59db15e7bf0485703e59cf604`; exact-head build run #51740917245 and Node run #51740917228 are queued. This is a narrowly scoped repository routing fix; no dependency versions or runtime code changed.
