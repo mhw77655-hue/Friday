@@ -688,3 +688,11 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [x] Traced Shizuku application-context lifecycle: `FridayApplication` called `ShizukuBridge.init()` without context; `scheduleUserServiceBind()` refuses to bind when its stored application context is null; Activity resume binds separately.
 - [x] Opened PR #589 to pass `this@FridayApplication` into `ShizukuBridge.init` and add a source-contract regression test first.
 - [ ] PR #589 CI pending; no claim that the live phone telemetry is repaired until candidate installation and fresh snapshot.
+
+
+- [x] Rechecked active tablet/native/NOCA PRs #564, #566, #567 and #568: exact-head full workflow checks all passed; all remain draft/unmerged.
+- [x] Rechecked supervisor PR #581: exact-head full Android and Node checks passed; remains draft/unmerged.
+- [x] Rechecked collaboration PR #582: initial run #51686801609 passed JVM/source audit but failed APK/emulator on the known OSGi/Kotlin packaging conflicts; copied exact PR #585 Gradle prerequisite onto its branch.
+- [ ] PR #582 full rerun #51765500149 pending.
+- [ ] PR #589 full workflow #51765187463 pending.
+- [ ] PR #586 full Android/build #51764216805 pending.
