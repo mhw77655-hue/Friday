@@ -873,3 +873,21 @@ The latest main build run in the Dec24 raw run inventory is #51285500300 for exa
 PR #556's exact patch to mobile/app/build.gradle.kts adds:
 resources.excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
 and excludes the conflicting kotlin-stdlib-jdk7 bridge from two test dependencies. Its exact-head build run #51685192445 passed, so this is a credible candidate fix for the deterministic duplicate-resource failure. But PR #556 is draft and currently compares as 190 commits ahead / 8 behind main; its content diff is 30 files, and its history is not safe to merge wholesale. Extract the minimal packaging/dependency fix into a small rebased PR or rebase the full PR, then rerun exact-head build + instrumentation. Do not assume the successful older branch run proves the current main head.
+
+
+## 40. Public raw device-evidence archives — removal candidate opened, checks red
+
+PR #584 (security/remove-public-device-evidence-2026-12-25) removes exactly five binary files from the current main tree:
+- Four ZIPs containing 239 raw screenshots, 74,676,569 bytes uncompressed according to their central directories.
+- Friday_1_0_1463_Forensic_Report.zip, containing a report plus two screenshots and UI-hierarchy XML.
+
+Only archive manifests and entry names were inspected, not screenshot pixels or extracted hierarchy content. The deletion is therefore a conservative exposure reduction, not a finding that specific secrets or personal data are present. The Git blobs remain in history; a coordinated history rewrite, fork/cache review and possible credential rotation require content inspection and owner-approved incident handling.
+
+PR #584 is draft and unmerged. Its exact-head workflow run #51700640912 is red:
+- JVM test shards, aggregate JVM evidence, source inventory and OmniRoute runtime preparation passed.
+- debug-apk failed at :mobile:app:mergeDebugJavaResource.
+- Disposable Android phone twin failed at the same task.
+- The detailed conflict is not present in the filtered log excerpt captured; inspect the complete Gradle exception before calling the cause confirmed.
+- Signing and APK publication checks were skipped.
+
+This is the same task family as main run #51285500300 and the minimal exclusion proposed in PR #556, but the current PR #584 run confirms the repository still cannot build at this base. Do not claim PR #584 passes CI or merge it until the build blocker is diagnosed and the relevant check rerun. File removal itself does not require app compilation, but repository branch protection may.
