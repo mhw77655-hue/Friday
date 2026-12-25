@@ -8,7 +8,7 @@ This is the sole production command-and-inspection server for the Friday Android
 - Keep `FRIDAY_STATE_PATH` pointed at the existing persisted state file. This preserves the enrolled device public key and pairing record; never reset pairing as a connection-repair shortcut.
 - Keep the Android `/device` WebSocket path and signed challenge format compatible with the installed client.
 - Keep the existing MCP endpoint at `/mcp` so the authenticated ChatGPT connector does not need a new URL. The separate `/claude/mcp` resource must not change its resource audience or command actor.
-- Preserve only variables used by this service: `PUBLIC_HOST`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `FRIDAY_OWNER_EMAIL`, `FRIDAY_STATE_PATH`, `PORT`, and `NODE_ENV`.
+- Preserve only variables used by this service: `PUBLIC_HOST`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `FRIDAY_OWNER_EMAIL`, `FRIDAY_STATE_PATH`, `PORT`, `NODE_ENV`, and the one-time `FRIDAY_ALLOW_EMPTY_STATE_ON_FIRST_RUN` bootstrap flag.
 - Do not copy or restore the retired bridge's `CONTROL_PLANE_API_KEY` or `CONTROL_PLANE_TUNNEL_ID`. The v2 server has no references to either variable.
 - Do not recreate `friday-openai-tunnel`, its tunnel client, or its command relay.
 
@@ -41,3 +41,8 @@ npm test
 ## Deployment
 
 The existing Railway service is `friday-live-control-v2`, with root directory `/services/friday-live-control-v2`, start command `npm start`, health check `/health`, and the existing `/data` volume. Deploy only after the service checks pass. Preserve the existing state volume and OAuth resource URL; do not create a second service or reset pairing.
+
+
+### Persisted enrollment recovery
+
+The production server fails closed if `/data/state.json` is missing, unreadable, malformed or structurally invalid. A valid state file is accompanied by `/data/state.json.initialized`; the marker prevents a later missing state file from being mistaken for a fresh install. For a genuinely new production volume only, set `FRIDAY_ALLOW_EMPTY_STATE_ON_FIRST_RUN=true` for the first successful initialization, then remove the flag. Never remove the state file or marker as a connection-repair shortcut. If either is damaged, preserve both and perform an owner-reviewed recovery from a known-good volume backup.
