@@ -26,7 +26,7 @@ class RemoteAdbBatchExecutorTest {
 
         override suspend fun openUrl(url: String) {
             events += "open:$url"
-            current = snapshot("opened", setOf("Ready"), browserHost = java.net.URI(url).host)
+            current = snapshot("0", setOf("Ready"), browserHost = java.net.URI(url).host)
         }
 
         override suspend fun tap(x: Int, y: Int) {
