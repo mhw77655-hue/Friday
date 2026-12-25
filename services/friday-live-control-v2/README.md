@@ -46,3 +46,6 @@ The existing Railway service is `friday-live-control-v2`, with root directory `/
 ### Persisted enrollment recovery
 
 The production server fails closed if `/data/state.json` is missing, unreadable, malformed or structurally invalid. A valid state file is accompanied by `/data/state.json.initialized`; the marker prevents a later missing state file from being mistaken for a fresh install. For a genuinely new production volume only, set `FRIDAY_ALLOW_EMPTY_STATE_ON_FIRST_RUN=true` for the first successful initialization, then remove the flag. Never remove the state file or marker as a connection-repair shortcut. If either is damaged, preserve both and perform an owner-reviewed recovery from a known-good volume backup.
+
+
+State updates are persisted through a unique, exclusive temporary file. Friday fsyncs the temporary file before atomically renaming it over `state.json`, then fsyncs the parent directory before reporting the save as durable. A write/fsync/rename failure is surfaced; a directory-fsync failure after rename is reported as durability-uncertain rather than silently treated as success.
