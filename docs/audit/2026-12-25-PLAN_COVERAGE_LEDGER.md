@@ -531,3 +531,9 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [x] PR #586 full Android run #51735128720 completed successfully; 137 emulator tests, 136 passed, 0 failed, 1 ARM64-only test ignored. All JVM shards, source audit, debug APK and Android Lint passed.
 - [x] PR #586 Node run #51735128724: 76/76 tests passed.
 - [ ] Physical ARM64 Galaxy Tab A7 inference/sandbox acceptance remains unverified.
+
+
+- [x] Extended PR #586 state persistence: unique exclusive temp file, mode 0600, temp-file fsync, atomic rename, parent-directory fsync, cleanup and durability-uncertain error reporting.
+- [x] Added fault-injection tests for fsync/rename order, pre-rename temp cleanup, post-rename directory-fsync failure and real filesystem output.
+- [ ] Latest Node CI for persistence extension (head 16d28b5c1fb586cb5d8341679066eee6fce3b246, run #51739596220) queued; not yet verified.
+- [ ] Full Android CI rerun after persistence extension not yet started/verified.
