@@ -475,3 +475,11 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [x] Added tests for missing-by-default, explicit first run, missing-after-initialization, malformed marker, marker write/fsync failures.
 - [ ] Latest exact-head Node CI run #51730499498 queued; not yet verified.
 - [ ] State-file persistence fsync/atomic failure injection not yet implemented.
+
+
+## 2026-12-25 — PR #585 debug APK artifact inspection
+
+- [x] Inspected exact PR #585 debug job steps: debug APK built, Android lint passed, focused regression suites passed, launcher icon check passed, debug APK artifact uploaded; release signing/build step explicitly skipped.
+- [x] Downloaded artifact 17827091338 and inspected APK contents: 284,634,948-byte universal debug APK; embedded runtime ZIP 124.93 MiB / 13,135 entries; arm64 libnode 90.43 MiB; x86_64 libnode 92.48 MiB; ONNX runtime 24.63/29.87 MiB; multiple dex files.
+- [x] Confirmed artifact is debug/unverified candidate, not signed release; no phone install.
+- [ ] Trace actual runtime dependency closure and reduce APK footprint with optional on-demand runtime/ABI splits; not done.
