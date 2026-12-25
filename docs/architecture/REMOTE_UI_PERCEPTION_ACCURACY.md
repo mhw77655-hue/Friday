@@ -60,3 +60,16 @@ The follow-on branch `feat/tablet-agent-runtime-accuracy-token-efficiency` adds:
 - JVM regression tests for XML parsing, hostile XML, redaction, out-of-bounds nodes, compact budget and deltas.
 
 This is still a parser and policy implementation, not a live tablet adapter. It does not acquire XML, take screenshots, or send any action over ADB. CI and actual Android runtime compatibility remain to be verified.
+
+
+## 2026-12-25 production-path correction
+
+The preceding 2026-12-24 status is historical and was superseded by the follow-on implementation on this branch. The branch now contains a real, source-connected remote ADB path:
+
+`Claude Live Control → RemoteAdbClaudeOperations → RemoteAdbRuntime → RemoteAdbConnectionManager → RemoteAdbBatchExecutor → RemoteAdbKadbTransport`.
+
+The transport acquires UIAutomator XML over pinned ADB, captures bounded JPEG screenshots, and supports typed URL open, tap, semantic `tap_node`, text input, swipe and back. The batch executor serializes commands, requires a fresh tree hash before mutations, checks postconditions, stops on first failure, limits screenshots to one per batch, and blocks screenshot capture if password fields are present or the hierarchy changes during capture. The parser rejects DOCTYPE, bounds node count/fields/dimensions, and redacts editable/password content. Claude receives a compact actionable control projection.
+
+A further integration defect was found: the Android side returned screenshot bytes as Base64 in the JSON receipt, while the MCP server wrapped all results in one text block. The model could not view that as an image. The current branch now emits a native MCP image content block, removes Base64 from the text summary, and validates JPEG MIME type, canonical Base64, dimensions and the 20 KiB cap. Service CI #51747590220 passed 76/76 tests for this transform.
+
+**Evidence boundary:** Android source and CI are not proof of physical operation. The previous exact-head full Android run #51677529776 passed build, lint, JVM and disposable emulator instrumentation; both AArch64 QEMU worker suites passed. No physical Galaxy Tab A7 PAKE pairing, certificate pinning, screenshot render in Claude, or end-to-end Google AI Studio workflow has been performed. The branch remains stacked on PR #563, not main, and must be rebased/reconciled before integration.
