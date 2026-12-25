@@ -41,12 +41,7 @@ internal class RemoteAdbKadbTransport(
     }
 
     override suspend fun openUrl(url: String) = withContext(Dispatchers.IO) {
-        val uri = runCatching { URI(url) }.getOrNull()
-            ?: throw IllegalArgumentException("remote_adb_url_invalid")
-        require(uri.scheme.equals("https", true) && !uri.host.isNullOrBlank() &&
-            uri.userInfo == null && (uri.port == -1 || uri.port == 443)) {
-            "remote_adb_url_not_approved"
-        }
+        RemoteAdbUrlPolicy.validateHttps(url)
         runShell("am start -a android.intent.action.VIEW -d ${shellQuote(url)} -p com.android.chrome")
         Unit
     }
