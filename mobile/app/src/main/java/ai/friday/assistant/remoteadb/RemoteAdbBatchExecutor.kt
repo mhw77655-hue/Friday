@@ -122,7 +122,8 @@ internal data class RemoteAdbBatchResult(
  * high-impact owner taps, and stops on the first failure.
  */
 internal class RemoteAdbBatchExecutor(
-    private val transport: RemoteAdbTransport
+    private val transport: RemoteAdbTransport,
+    private val approvedPackages: Set<String> = setOf(RemoteAdbAppScopePolicy.DEFAULT_PACKAGE)
 ) {
     private val mutex = Mutex()
 
@@ -148,14 +149,14 @@ internal class RemoteAdbBatchExecutor(
                     when (step) {
                         RemoteAdbStep.Snapshot -> {
                             val observed = transport.snapshot().also(::validateSnapshot)
-                            requireAiStudioContext(observed)
+                            requireApprovedContext(observed)
                             current = observed
                             RemoteAdbStepReceipt(index, "snapshot", "completed",
                                 observed.packageName, observed.treeSha256, uiTree = observed.nodes)
                         }
                         RemoteAdbStep.Screenshot -> {
                             val before = transport.snapshot().also(::validateSnapshot)
-                            requireAiStudioContext(before)
+                            requireApprovedContext(before)
                             require(!before.passwordFieldPresent && before.nodes.none { it.password }) {
                                 "remote_adb_sensitive_screen_screenshot_blocked"
                             }
@@ -178,9 +179,9 @@ internal class RemoteAdbBatchExecutor(
                             )
                         }
                         is RemoteAdbStep.OpenUrl -> {
-                            validateAiStudioUrl(step.url)
+                            val uri = validateHttpsUrl(step.url)
                             transport.openUrl(step.url)
-                            val observed = waitForAiStudioPage(step.expectedVisibleTextAfter)
+                            val observed = waitForBrowserPage(uri.host.lowercase(), step.expectedVisibleTextAfter)
                             current = observed
                             RemoteAdbStepReceipt(index, "open_url", "completed",
                                 observed.packageName, observed.treeSha256)
@@ -216,7 +217,7 @@ internal class RemoteAdbBatchExecutor(
                             }
                             transport.type(step.text)
                             val after = transport.snapshot().also(::validateSnapshot)
-                            requireAiStudioContext(after)
+                            requireApprovedContext(after)
                             require(after.focusedEditableTextLength == step.expectedFocusedInputLengthAfter &&
                                 after.focusedEditableTextLength != before.focusedEditableTextLength) {
                                 "remote_adb_type_postcondition_failed"
@@ -304,20 +305,23 @@ internal class RemoteAdbBatchExecutor(
         throw IllegalStateException("remote_adb_visible_text_postcondition_failed")
     }
 
-    private suspend fun waitForAiStudioPage(expectedVisibleText: String): RemoteAdbUiSnapshot {
+    private suspend fun waitForBrowserPage(
+        expectedHost: String,
+        expectedVisibleText: String
+    ): RemoteAdbUiSnapshot {
         repeat(24) {
             val after = transport.snapshot().also(::validateSnapshot)
             if (after.packageName == CHROME_PACKAGE &&
-                after.browserHost == AI_STUDIO_HOST &&
+                after.browserHost.equals(expectedHost, ignoreCase = true) &&
                 after.visibleText.any { it.equals(expectedVisibleText, ignoreCase = true) }) return after
             delay(250)
         }
-        throw IllegalStateException("remote_adb_ai_studio_page_not_verified")
+        throw IllegalStateException("remote_adb_browser_page_not_verified")
     }
 
-    private fun requireAiStudioContext(snapshot: RemoteAdbUiSnapshot) {
-        require(snapshot.packageName == CHROME_PACKAGE && snapshot.browserHost == AI_STUDIO_HOST) {
-            "remote_adb_outside_approved_ai_studio_origin"
+    private fun requireApprovedContext(snapshot: RemoteAdbUiSnapshot) {
+        require(RemoteAdbAppScopePolicy.isAllowed(snapshot.packageName, approvedPackages)) {
+            "remote_adb_app_not_owner_approved"
         }
     }
 
@@ -361,14 +365,15 @@ internal class RemoteAdbBatchExecutor(
         }
     }
 
-    private fun validateAiStudioUrl(value: String) {
+    private fun validateHttpsUrl(value: String): URI {
         val uri = runCatching { URI(value) }.getOrNull()
             ?: throw IllegalArgumentException("remote_adb_url_invalid")
         require(uri.scheme.equals("https", ignoreCase = true) &&
-            uri.host.equals(AI_STUDIO_HOST, ignoreCase = true) &&
-            uri.userInfo == null && (uri.port == -1 || uri.port == 443)) {
+            !uri.host.isNullOrBlank() && uri.userInfo == null &&
+            (uri.port == -1 || uri.port == 443)) {
             "remote_adb_url_not_approved"
         }
+        return uri
     }
 
     private fun validateSnapshot(snapshot: RemoteAdbUiSnapshot) {
@@ -407,7 +412,7 @@ internal class RemoteAdbBatchExecutor(
             when (step) {
                 RemoteAdbStep.Snapshot, RemoteAdbStep.Screenshot -> Unit
                 is RemoteAdbStep.OpenUrl -> {
-                    validateAiStudioUrl(step.url)
+                    validateHttpsUrl(step.url)
                     require(step.expectedVisibleTextAfter.isNotBlank() &&
                         step.expectedVisibleTextAfter.length <= 96) {
                         "remote_adb_open_url_arguments_invalid"
@@ -468,7 +473,6 @@ internal class RemoteAdbBatchExecutor(
         const val MAX_UI_NODES = 80
         const val STEP_TIMEOUT_MS = 10_000L
         const val CHROME_PACKAGE = "com.android.chrome"
-        const val AI_STUDIO_HOST = "aistudio.google.com"
         val HASH_PATTERN = Regex("^[0-9a-f]{64}$")
         val HOST_PATTERN = Regex("^[A-Za-z0-9.-]{1,253}$")
         val FAILURE_CODE_PATTERN = Regex("^[a-z][a-z0-9_]{1,63}$")
