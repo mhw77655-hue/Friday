@@ -1,7 +1,6 @@
 import http from "node:http";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { readFile, writeFile, mkdir } from "node:fs/promises";
-import { dirname } from "node:path";
+import { readFile } from "node:fs/promises";
 import { WebSocketServer } from "ws";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
@@ -14,7 +13,7 @@ import {
   ENGINEERING_ARGUMENT_CONTRACTS_V4, buildEngineeringCommand, validateEngineeringCommandResult
 } from "./engineering-command.js";
 import { validateCapabilityManifestEnvelope } from "./capability-manifest.js";
-import { loadState } from "./state-store.js";
+import { loadState, persistStateFile } from "./state-store.js";
 import { collectDeviceIntelligence, legacyDevicePackageRequest } from "./device-intelligence-workflow.js";
 import {
   constantTimeEqual,
@@ -154,13 +153,7 @@ function rejectPendingSnapshots(deviceId, reason) {
 
 let persistChain = Promise.resolve();
 function persistState() {
-  persistChain = persistChain.then(async () => {
-    await mkdir(dirname(STATE_PATH), { recursive: true });
-    const temp = STATE_PATH + ".tmp";
-    await writeFile(temp, JSON.stringify(state), { mode: 0o600 });
-    const { rename } = await import("node:fs/promises");
-    await rename(temp, STATE_PATH);
-  });
+  persistChain = persistChain.then(() => persistStateFile(STATE_PATH, state));
   return persistChain;
 }
 
