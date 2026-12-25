@@ -696,3 +696,7 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [ ] PR #582 full rerun #51765500149 pending.
 - [ ] PR #589 full workflow #51765187463 pending.
 - [ ] PR #586 full Android/build #51764216805 pending.
+
+
+- [x] PR #586 latest full workflow #51764216805: whole-repository source inventory/Kotlin vision audit passed; all six JVM shards passed; aggregate JVM evidence job passed. Android runtime preparation remains in progress, so debug APK/emulator/signing gates have not started.
+- [ ] Await remaining runtime preparation and dependent Android jobs before marking exact-head full verification complete.
