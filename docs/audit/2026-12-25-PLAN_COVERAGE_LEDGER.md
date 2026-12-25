@@ -683,3 +683,8 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [x] Fresh diagnostics: Shizuku app readiness true but kernel telemetry unavailable, CPU `/proc/stat` unreadable/malformed, PSI unavailable; 13 STT failures, 5 historical native process exits. No device mutations performed.
 - [ ] Diagnose why Shizuku kernel telemetry does not reach the current model admission snapshot; inspect binding, UserService read result and persisted snapshot lifecycle before changing code.
 - [ ] Establish a zero-additional-cost Builder execution resource or safe local task decomposition path; do not enable unauthorized local Builder inference or assume external subscription/API access.
+
+
+- [x] Traced Shizuku application-context lifecycle: `FridayApplication` called `ShizukuBridge.init()` without context; `scheduleUserServiceBind()` refuses to bind when its stored application context is null; Activity resume binds separately.
+- [x] Opened PR #589 to pass `this@FridayApplication` into `ShizukuBridge.init` and add a source-contract regression test first.
+- [ ] PR #589 CI pending; no claim that the live phone telemetry is repaired until candidate installation and fresh snapshot.
