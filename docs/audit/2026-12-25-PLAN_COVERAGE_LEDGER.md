@@ -263,3 +263,10 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [x] Recorded later GitHub-only model acquisition boundary supersedes historical Hugging Face URL in plan section 48.24.
 - [x] Recorded JARVIS/legacy architecture and Continuity-First Task Fabric as historical/research, not alternate identity or second memory/task substrate.
 - [ ] Canonical plan and Brain Outcome Brief edits to synchronize these reconciliations are deferred until Phase 4 consolidated report and owner approval.
+
+## 2026-12-25 — capability manifest drift
+
+- [x] Read current main capability_manifest.json in full; updated 2026-12-06, schema v2.
+- [x] Compared it with current main ClaudeGitHubOperations, FridayEngineeringCommandBridge, service Claude MCP v5 manifest, and fresh phone status.
+- [x] Recorded stale/ambiguous claims for Claude GitHub tools, ChatGPT task ingress/status, physical-device install and runtime availability; correctly matching model/voice/learning limitations preserved.
+- [ ] Update capability manifest after owner-approved distinction between source path, runtime availability, physical device acceptance and current-release installation.
