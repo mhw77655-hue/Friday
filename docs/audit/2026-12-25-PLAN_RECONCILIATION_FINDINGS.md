@@ -832,3 +832,14 @@ Source inspection shows:
 - C++ compilation emits deprecated API warnings for llama_batch_init, llama_decode and llama_batch_free. No test actually loads the owner's Qwen3 model through LlamaCppNative or produces a neural response.
 
 The green CI proves the JNI source compiles and the APK assembles. It does not prove a usable inference backend, physical-device model load, streaming/cancellation, memory accounting, or production reachability. Do not merge #566 as a model fix until it has an adapter preserving the existing StreamingModelBackend/PointEmbeddingModelBackend contract, is selected by InferenceService, and passes a real model generation test on the physical phone under measured memory/thermal limits.
+
+
+## 37. Exact reason the Q8_0 memory-accounting no-merge gate remains
+
+A direct comparison of current main GgufInspector.kt with PR #523 head e123e0fc confirms a concrete accounting regression:
+- Current main defines EMBEDDING_EXTRA_ROWS = 64 and explicitly documents the pinned llm.asm loader's LD_EMB_EXTRA reservation: up to 64 rows beyond vocabulary are copied into a separate resident matrix allocation even though those bytes overlap following file data. Main counts those rows a second time in the working-set estimate.
+- PR #523 removes EMBEDDING_EXTRA_ROWS and the entire extra-row accounting block. Its assembly patch modifies aarch64/loader.s for demand paging but does not modify the upstream model-init LD_EMB_EXTRA allocation. Its GgufToAsmbinConverter writes the embedding matrix using source.tokens.size rows and does not emit/pad the extra 64 rows.
+- The new estimator therefore omits memory that the pinned worker still reserves. For the Qwen3 0.6B Q8_0 embedding width of 1,024, one Q8_0 row is 1,088 bytes; 64 rows are 69,632 bytes (68 KiB). The byte count is small, but it is a proven undercount and the converter/worker layout contract is also inconsistent until the padding behavior is resolved.
+- PR #542 carries the same removal. Its stronger KV-cache and file-backed proof accounting does not fix this omitted LD_EMB_EXTRA allocation.
+
+This exactly supports the owner's no-merge rule for #523. Do not merge #523 or treat #542 as a safe successor until one of these is implemented and proven: (a) restore and account the 64 extra rows in the native artifact and estimator, or (b) change the pinned worker/model-init contract so it no longer reserves them, then add a golden test proving tensor offsets, allocation sizes and model output remain correct. The test must assert the full memory total against the worker's actual allocation, not merely test the row converter in isolation.
