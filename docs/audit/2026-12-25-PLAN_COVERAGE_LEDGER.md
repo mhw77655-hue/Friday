@@ -592,3 +592,15 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [x] PR #587 closed without merge as redundant; QEMU suite already executes in emulator job; no workflow modification needed.
 - [ ] Physical Galaxy Tab A7 AArch64 runtime proof remains unverified.
 - [ ] Production Railway deployment and real persistent-volume state acceptance remain unperformed (owner approval boundary).
+
+
+## 2026-12-25 — Tablet screenshot MCP delivery and PR stack audit
+
+- [x] Inspected PR #568 Android ADB screenshot capture, batch executor privacy/stability gates, and MCP server response path.
+- [x] Found screenshot was serialized as Base64 inside JSON text, not returned as native MCP image content.
+- [x] Added native MCP image-block transform + strict 20 KiB/JPEG/Base64/dimension validation + three Node regression tests on PR #568 branch.
+- [x] Exact-head service CI #51747590220 passed: 76/76 tests, 0 failed, 0 skipped.
+- [ ] Actual Claude client rendering of image block remains unverified.
+- [ ] Physical Galaxy Tab A7 screenshot/action workflow remains unverified.
+- [x] Confirmed PR #568 is stacked on PR #563 branch, not main; its recorded base SHA is six commits behind PR #563 head. PR #563 is based on `feat/business-site-artifacts-20261223` and reports mergeable=false/dirty.
+- [ ] Reconcile the business-artifact → remote-ADB → perception/action stack onto current main before integration; do not merge #568 independently.
