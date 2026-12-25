@@ -674,3 +674,14 @@ Current main's mobile/app/src/main/assets/capability_manifest.json says updated=
 - permanent_production_signing_configured=true is a source-level flag, not proof that all five release secrets are currently available or that the installed 1.0.1590 signer matches the published release. Secrets were not read.
 
 The manifest's own evidence_semantics says true only proves a source-level production path and false means not currently verified. The Dec 6 date makes it stale relative to the Dec 23 phone/service source. Regenerate/update it only after the owner-approved source/CI/live acceptance distinctions are encoded. Keep the static manifest separate from runtime health telemetry; do not make one boolean carry both meanings.
+
+## 29. Claude GitHub owner-reviewed patch flow — merged and deployed source
+
+PR #548 ("feat(claude): add bounded owner-reviewed GitHub patch workflow") is closed/merged into main at 2026-12-23 01:13 UTC. Its exact-head build run #51210949288 and Live Control service run #51210949248 both passed. It adds:
+- Claude GitHub candidate creation via a fixed workflow_dispatch action, with a task ID, title/body, existing base ref, claude-patch/* target branch and base64 unified patch capped at 32 KiB.
+- Separate githubWorkflowWrite consent for patch dispatch; workflow files are excluded from the normal patch path and require a distinct workflow grant.
+- No direct push to main: the workflow checks out a base, creates a separate claude-patch branch and opens a PR.
+- Scoped GitHub token permissions, patch path/size/secret validation and owner-reviewed PR handoff.
+- Safe Claude MCP connection diagnostics with bounded fields and no request secrets.
+
+The live Railway deployment commit 1945e651 includes this merged source and matches the phone's installed source revision. Therefore the bounded Claude patch path is implemented and deployed at source level. It is not proof that a live Claude account completed OAuth/DCR, that the owner enabled the required GitHub write/workflow grants, or that a full task was created and resumed. The actual Claude endpoint was not exercised from this ChatGPT session. It also does not automatically connect to the ObjectiveExecutionWorker or dispatch candidate-sandbox after PR creation.
