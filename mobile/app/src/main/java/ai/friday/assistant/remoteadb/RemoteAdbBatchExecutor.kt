@@ -262,7 +262,7 @@ internal class RemoteAdbBatchExecutor(
                 }
                 receipts += receipt
             } catch (failure: TimeoutCancellationException) {
-                            receipts += RemoteAdbStepReceipt(index, actionName(step), "failed",
+                receipts += RemoteAdbStepReceipt(index, actionName(step), "failed",
                     current?.packageName, current?.treeSha256, failureCode = "remote_adb_step_timeout",
                     elapsedMs = elapsedMillisSince(stepStartedNanos))
                 return@withLock RemoteAdbBatchResult("failed", receipts.count { it.status == "completed" }, index, receipts)
@@ -271,7 +271,7 @@ internal class RemoteAdbBatchExecutor(
             } catch (failure: Exception) {
                 val code = failure.message?.takeIf { it.matches(FAILURE_CODE_PATTERN) }
                     ?: "remote_adb_step_failed"
-                            receipts += RemoteAdbStepReceipt(index, actionName(step), "failed",
+                receipts += RemoteAdbStepReceipt(index, actionName(step), "failed",
                     current?.packageName, current?.treeSha256, failureCode = code,
                     elapsedMs = elapsedMillisSince(stepStartedNanos))
                 return@withLock RemoteAdbBatchResult("failed", receipts.count { it.status == "completed" }, index, receipts)
