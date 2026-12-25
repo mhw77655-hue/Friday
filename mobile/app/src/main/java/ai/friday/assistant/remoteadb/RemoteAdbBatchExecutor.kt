@@ -325,6 +325,11 @@ internal class RemoteAdbBatchExecutor(
         require(RemoteAdbAppScopePolicy.isAllowed(snapshot.packageName, approvedPackages)) {
             "remote_adb_app_not_owner_approved"
         }
+        if (snapshot.packageName == CHROME_PACKAGE && !snapshot.browserHost.isNullOrBlank()) {
+            require(!RemoteAdbUrlPolicy.isBlockedHost(snapshot.browserHost)) {
+                "remote_adb_site_automation_not_authorized"
+            }
+        }
     }
 
     private fun resolveSafeTapNode(snapshot: RemoteAdbUiSnapshot, index: Int): Pair<Int, Int> {
@@ -367,16 +372,8 @@ internal class RemoteAdbBatchExecutor(
         }
     }
 
-    private fun validateHttpsUrl(value: String): URI {
-        val uri = runCatching { URI(value) }.getOrNull()
-            ?: throw IllegalArgumentException("remote_adb_url_invalid")
-        require(uri.scheme.equals("https", ignoreCase = true) &&
-            !uri.host.isNullOrBlank() && uri.userInfo == null &&
-            (uri.port == -1 || uri.port == 443)) {
-            "remote_adb_url_not_approved"
-        }
-        return uri
-    }
+    private fun validateHttpsUrl(value: String): URI =
+        RemoteAdbUrlPolicy.validateHttps(value)
 
     private fun validateSnapshot(snapshot: RemoteAdbUiSnapshot) {
         require(snapshot.packageName.length in 1..255 && HASH_PATTERN.matches(snapshot.treeSha256) &&
