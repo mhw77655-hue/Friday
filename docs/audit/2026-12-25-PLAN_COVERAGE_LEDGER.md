@@ -278,3 +278,12 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [x] Confirmed owner-reviewed patch dispatch is bounded to 32 KiB, claude-patch/* branch, explicit base ref, separate workflow-write grant, no direct main push, draft PR creation.
 - [x] Confirmed merged source is deployed to Railway at commit 1945e651, matching installed phone source.
 - [ ] Live Claude DCR/OAuth and actual task/patch/PR round trip not verified from this ChatGPT session.
+
+## 2026-12-25 — Claude full-inspection acceptance
+
+- [x] Inspected merged PR #530 and #533 source patches, objective file, reviews/comments and exact-head CI; both build and Live Control service runs passed.
+- [x] Confirmed merged PR #548 owner-reviewed patch workflow and live Railway deployment source parity with installed phone revision 1945e651.
+- [x] Confirmed current app/service source includes Claude v5 GitHub inventory and patch workflow.
+- [x] Confirmed .ralph/CLAUDE_FULL_INSPECTION_OBJECTIVE.md remains explicitly In progress.
+- [ ] Production signer identity, live Claude OAuth/DCR handshake, actual Claude GitHub tool call and task/patch round-trip remain not examined.
+- [ ] Full repository/PR/comment/artifact audit remains incomplete; Claude full-inspection objective is not accepted/complete.
