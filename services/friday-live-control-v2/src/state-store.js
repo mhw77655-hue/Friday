@@ -1,4 +1,5 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { open, readFile, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
 
 function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -30,16 +31,42 @@ async function hasInitializationMarker(markerPath, readFileImpl) {
   return true;
 }
 
-async function createInitializationMarker(markerPath, writeFileImpl) {
+async function syncMarkerToDisk(markerPath) {
+  const fileHandle = await open(markerPath, "r");
+  try {
+    await fileHandle.sync();
+  } finally {
+    await fileHandle.close();
+  }
+
+  const directoryHandle = await open(dirname(markerPath), "r");
+  try {
+    await directoryHandle.sync();
+  } finally {
+    await directoryHandle.close();
+  }
+}
+
+async function createInitializationMarker(markerPath, writeFileImpl, syncMarkerImpl) {
   try {
     await writeFileImpl(markerPath, "initialized\\n", {
       encoding: "utf8",
       flag: "wx",
       mode: 0o600
     });
+    try {
+      await syncMarkerImpl(markerPath);
+    } catch (error) {
+      const code = typeof error?.code === "string" ? error.code : "UNKNOWN";
+      throw new Error(
+        `Live Control initialization marker cannot be made durable (${code}); refusing to reset enrolled identity.`,
+        { cause: error }
+      );
+    }
     return true;
   } catch (error) {
     if (error?.code === "EEXIST") return false;
+    if (String(error?.message || "").includes("cannot be made durable")) throw error;
     const code = typeof error?.code === "string" ? error.code : "UNKNOWN";
     throw new Error(
       `Live Control initialization marker cannot be written (${code}); refusing to reset enrolled identity.`,
@@ -61,7 +88,8 @@ export async function loadState(
   {
     allowFirstRun = false,
     readFileImpl = readFile,
-    writeFileImpl = writeFile
+    writeFileImpl = writeFile,
+    syncMarkerImpl = syncMarkerToDisk
   } = {}
 ) {
   const markerPath = statePath + ".initialized";
@@ -83,7 +111,7 @@ export async function loadState(
     if (!allowFirstRun) {
       throw new Error("Live Control state file is missing and first-run initialization is not explicitly allowed; refusing to reset enrolled identity.");
     }
-    if (!await createInitializationMarker(markerPath, writeFileImpl)) {
+    if (!await createInitializationMarker(markerPath, writeFileImpl, syncMarkerImpl)) {
       throw new Error("Live Control initialization marker already exists; refusing to reset enrolled identity.");
     }
     return emptyState();
