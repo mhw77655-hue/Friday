@@ -711,3 +711,10 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [x] Updated PR descriptions and audit findings with the precise failures and corrections; no merge/release.
 - [ ] Await PR #589 and #582 reruns; ensure all six shards execute (not just pass aggregate from five).
 - [ ] Physical device installation and telemetry validation remain unperformed.
+
+
+- [x] Confirmed main's OpenCode Builder workflow sends prompts/source to OVH hosted inference through a local proxy; identified policy violation under current zero-cloud constraint.
+- [x] Reviewed PR #526 and found it bundles the Builder security change with 60+ unrelated business, Claude companion, MCP, updater, textbook/OCR and plan changes; not mergeable. Did not merge or cherry-pick the broad branch.
+- [x] Extracted only hosted Builder shutdown into focused draft PR #590: workflow hard-disable, policy notice, removal of OVH proxy/tests, CI policy regression test.
+- [ ] PR #590 exact-head CI run #51769878205 pending.
+- [ ] In-app Builder still cloud-only; separate safe local decomposition/synthesis design and execution proof remains outstanding.
