@@ -156,3 +156,21 @@ Important: this failed run is evidence about the exact audit-branch head. It doe
 - [ ] Audit complete commit histories and all changed-file diffs for these PRs, including transitive stacked-base dependencies.
 - [ ] Verify physical phone and Tab A7 behavior; no owner-device evidence was attached to these CI runs.
 - [ ] Verify the latest audit PR #583 run 51693876008 after completion; it was in progress at this checkpoint.
+
+
+## 2026-12-25 — fresh physical-phone read-only inspection
+
+- [x] Authenticated Live Control status and fresh privacy-minimised inspection snapshot retrieved.
+- [x] Installed Friday: versionName `1.0.1590`, versionCode `2590`, source revision `1945e651b43ad4313b62819d86d6bab6286af1b9`, Android API 34. Source revision is exactly 9 commits behind current main `e82e437c7867b479433be587840aa7b950c5c8cd`, with no ahead commits.
+- [x] Phone reports network/battery/Shizuku/microphone permission/speech runtime ready; voice host/state BOUND/READY; voice restart count 0 and ping latency 6 ms.
+- [x] Phone reports model runtime degraded; active provider HEURISTIC; inference backend `aarch64.asm.nano`; inference service ready but active model count 0. Qwen3 0.6B catalog GGUF is verified present (396,704,416 bytes), but no model is loaded.
+- [x] Current admission snapshot: Android system available memory ~2,520 MiB, effective post-reserve admission headroom 474 MiB, battery 16%, not charging, thermal level 2/status available, CPU load unavailable/unmeasured, PSI unavailable. Model preflight denied both imported candidates; Qwen3 0.6B AWQ estimated resident 428 MiB but required load memory 2,507 MiB; Qwen3.5 2B estimated resident 1,447 MiB but required 3,526 MiB. No model load attempted during audit.
+- [x] Builder status: BLOCKED / WAITING_FOR_CLOUD_RESOURCE; zero registered eligible resources; local execution disabled; no worker active (periodic work scheduled only); six queued parent assessments, zero eligible child tasks; objectives B–E blocked after six decomposition attempts; phases reassessment-required; multiple old tasks stale after plan changes.
+- [x] Diagnostics: 10 crash records; one recent classified model-load failure RESOURCE_EXHAUSTION (retryable). Shizuku telemetry unavailable. Voice lifecycle retains 115 content-free events; 5 final transcripts, 4 accepted turns, 4 replies delivered, 13 STT failures; locale status for en-US and ar-EG currently CHECK_ERROR.
+- [x] Update channel reports app up to date at versionCode 2590, no staged/pending candidate.
+- [ ] Correlate crash records to stack traces/build revision; snapshot intentionally does not expose raw crash text. Obtain authorized redacted stack-trace artifact if available.
+- [ ] Verify actual microphone recognition in English and Egyptian Arabic and complete end-to-end audible turn on the physical phone.
+- [ ] Verify neural model installation/load/real token output; none is active.
+- [ ] Verify live tablet pairing, TLS pin mismatch, screenshot/hierarchy and real workflow; not established by this phone snapshot.
+
+No model load, settings mutation, memory mutation, task submission, Builder kick, update or device control was performed during this inspection.
