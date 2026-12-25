@@ -920,3 +920,33 @@ The #566 Gradle packaging patch also uses a broad META-INF/versions/**/OSGI-INF/
 ## 43. NOCA evidence assessor remains a source prototype, not an active acceptance gate
 
 PR #567 adds TaskOutcomeAssessor, a verifier interface and tests, but its own new architecture document explicitly marks it source-level prototype only: production reachability, capability opt-in and trusted verifier registration are not demonstrated. The diff adds TaskExecutor.verifyTaskEvidence as a mutable callback but does not add an app-side registration path for the trusted verifier set. Its tests inject a verifier directly, which validates the assessor contract but not that the real production capability path invokes it. The task runtime therefore cannot yet be described as independently evidence-verified in shipped Friday. Required next step: register trusted verifiers from production-owned capability adapters, make evidence references resolve to immutable local artifacts or trusted observations, and add an end-to-end test through the real task dispatch entry point proving missing/stale/forged evidence fails closed.
+
+
+## 44. Fresh physical-phone evidence overturns several CI-only assumptions
+
+A live, privacy-minimised inspection was obtained from the enrolled phone at 2026-12-25 (app 1.0.1590, versionCode 2590, Android API 34, source revision 1945e651b43ad4313b62819d86d6bab6286af1b9). The device was connected and snapshot-fresh. The snapshot source revision is not the inspected main SHA e82e437c; source/release provenance must be reconciled before attributing this device state to main.
+
+### Model / brain
+- Production backend reports aarch64.asm.nano, not b12971 JNI. This matches the source reachability finding above.
+- Only provider available/active is HEURISTIC fallback; no resident or reasoning model is loaded; no active generation or point embeddings.
+- One catalog Qwen3 0.6B file is checksum-verified in the pinned catalog (396,704,416 bytes, SHA prefix b0638f08417a). Two imported model files are present/size-matched but explicitly not checksum-verified in the runtime status.
+- Qwen3 0.6B preflight is blocked: estimated resident 428 MiB, 512 MiB worker allowance and 1,536 MiB Android reserve; required 2,507 MiB versus 2,242 MiB system available. Qwen3.5-2B preflight is blocked: estimated resident 1,447 MiB, same worker/Android reserves; required 3,526 MiB versus 2,239 MiB system available.
+- The phone reports 7,397 MiB total RAM, 2,170 MiB system available, but only 123 MiB effective model-admission headroom after Nano/learned reserves. No OOM kill in the last 15 minutes. This means the shipped Friday is currently operating on a heuristic, not its neural model. The correct fix is a measured admission/working-set improvement or smaller compatible model, never deleting the protected Android reserve by assumption.
+
+### Voice
+- Voice host/state READY and ping latency 6 ms; this is service readiness, not voice quality.
+- Voice events: 115 total; 26 recognizer-created/session-started, 28 cancelled, 8 empty recognition, 5 final transcripts, 4 accepted turns, 7 TTS started/completed, 4 replies delivered.
+- 13 STT failures; latest code PLATFORM_RECOGNIZER_ERROR. Speech recognition locale checks for en-US and ar-EG are still CHECK_PENDING. No Egyptian Arabic device-quality acceptance is proven.
+
+### Builder / objectives
+- Builder status: BLOCKED / WAITING_FOR_CLOUD_RESOURCE; no registered cloud resources, no local execution authorized, no local investigation/source synthesis. Worker scheduled is only a WorkManager schedule, not active work.
+- Objective ledger has 7 objectives, 9 phases and 69 tasks. Objectives A–E are UNASSESSED; F and G are REASSESSMENT_REQUIRED. Phases 0–8 are REASSESSMENT_REQUIRED with zero evidence refs. Six objective parent assessments remain queued, no bounded child tasks exist. Earlier B/C/D/E decomposition attempts exhausted six retries under free Builder rate limits and now require owner action. Task history is stale because canonical plan changed.
+- The ledger exists on-device and is integrity-verified, but this is not a GitHub-versioned objective ledger. The on-device source revision and plan SHA must be reconciled with the repository before treating its state as current.
+- Packaged capability manifest explicitly says ChatGPT MCP task-proposal ingress and owner-gated external task intake are false/retired; cloud reasoning provider is not configured. Do not claim a ChatGPT-to-Friday task handoff is active.
+
+### Failures / process exits
+- `diagnostics.failures` returned one classified model-load RESOURCE_EXHAUSTION event, retryable, with retry action.
+- Process-exit ledger returned five NATIVE_CRASH exits: one voice process and four OmniRoute process exits. This does not establish current crash loops, but it is a concrete historical native-crash surface needing stack-trace correlation.
+- Shizuku, network, microphone permission, speech recognition and voice runtime reported ready in the snapshot; no claims about internet reachability or voice quality follow from those states.
+
+This live evidence is more authoritative than green CI for actual user experience. It makes the first practical bottleneck clear: a neural model is not active because resource admission blocks every available candidate; Builder is simultaneously unable to decompose work because no permitted resource exists.
