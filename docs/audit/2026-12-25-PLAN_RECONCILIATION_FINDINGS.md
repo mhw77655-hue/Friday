@@ -1053,3 +1053,6 @@ PR #586 full Android run #51735128720 has improved: debug APK job, source audit,
 
 
 A regression test was added to PR #587's `tools/friday-builder/test_build_workflow_contract.py` to prevent recurrence: it asserts that the AArch64 CI step installs `qemu-user` and `python3-venv`, checks `qemu-aarch64`, invokes the worker build script, and does not set `FRIDAY_SKIP_WORKER_RUNTIME_TESTS=true`. The new test is on exact head `8d5e9aa0a4c1340fbebf388da6fbd38d4dc92f5b`; its workflow has not yet reported a completed result. The previous full run #51738704709 was running at the time of this update.
+
+
+After adding the regression test, GitHub cancelled superseded PR #587 run #51738704709 (expected latest-ref cancellation) and started exact-head run #51739016892 for commit `8d5e9aa0a4c1340fbebf388da6fbd38d4dc92f5b`. Its preparation, source audit and JVM shards were running; the debug/QEMU job had not started at the time of this observation. This new run, not the cancelled predecessor, is the authoritative validation attempt.
