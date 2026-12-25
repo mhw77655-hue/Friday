@@ -531,3 +531,15 @@ Three candidate PRs address overlapping pieces:
 - #559 routes only the com.github.Flyfish233 group through JitPack before Maven Central and adds a repository policy test. Its exact-head run #51288520406 still fails the other resource/Kotlin blockers. It has not proven a clean integrated build.
 
 Correct integration is a deliberate merge of the narrow exact duplicate-resource exclusion, scoped Kotlin jdk7 exclusions, lint no-configuration-cache workaround where needed, and filtered JitPack origin routing—while preserving license/notice resources. Then run from a cold Gradle cache to prove the dependency origin and build are reproducible. PR #556's green run alone does not prove the JitPack 429 cannot recur; its patch does not change settings.gradle.kts. PR #557's green run is not a reason to discard all license metadata.
+
+## 20. Published release versus installed phone and current main
+
+The GitHub API reports the latest published release as Friday 1.0.1178, tag friday-v1.0.1178, published 2026-12-07. It contains a signed app-release.apk of 54,902,194 bytes, SHA-256 dff660d95ccc15e2124068428da2b86386b957c526f5dcc467a1b0b3c1585771, plus release metadata and checksum assets. Its tag points to commit fae62552bdaca55cbbda3a2bf7c7e058fab1b8c8.
+
+Current main e82e437c is 653 commits ahead of that release tag. The installed phone reports versionName 1.0.1590, versionCode 2590 and source revision 1945e651b43ad4313b62819d86d6bab6286af1b9, which is 644 commits ahead of the release tag and 9 behind current main. This is a later development/source build than the latest published release; do not assume it is the latest signed release or that its signing certificate is compatible with the published APK. The installed package's signing certificate and release-to-device in-place update compatibility were not exposed by the current read-only snapshot.
+
+The current main build run #51285500300 failed and produced no verified APK. The audit PR #583 has no successful exact-head build after its latest documentation commits. The latest published release is therefore not an installable delivery of the current main candidate. Release workflow inspection confirms publication is owner-dispatched (publish_release defaults false); automatic signed-candidate creation after main CI is not the same as publication. No release was created or installed in this audit.
+
+### Consequence
+
+The delivery path is a hard objective: after mainline build blockers and candidate integration are resolved, produce a reproducible signed candidate, verify signer/package/version/checksum, compare installed signer before offering in-place update, then perform owner-authorized installation and post-update health/continuity checks. A green build alone is not delivery.
