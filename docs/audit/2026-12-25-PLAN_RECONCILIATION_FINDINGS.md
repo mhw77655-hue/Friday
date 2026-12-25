@@ -950,3 +950,8 @@ A live, privacy-minimised inspection was obtained from the enrolled phone at 202
 - Shizuku, network, microphone permission, speech recognition and voice runtime reported ready in the snapshot; no claims about internet reachability or voice quality follow from those states.
 
 This live evidence is more authoritative than green CI for actual user experience. It makes the first practical bottleneck clear: a neural model is not active because resource admission blocks every available candidate; Builder is simultaneously unable to decompose work because no permitted resource exists.
+
+
+## 45. Physical phone is nine commits behind current main
+
+The live phone reports source revision 1945e651b43ad4313b62819d86d6bab6286af1b9 (PR #548's merged commit). Comparing that exact revision to inspected main e82e437c7867b479433be587840aa7b950c5c8cd shows main is nine commits ahead and the phone revision is not behind main. Those nine main commits include the human-world/machine-world definition and delivery-plan updates, plus remote ADB implementation/security changes and related documentation. Therefore the physical phone does not yet contain those nine changes, including the newer remote tablet code path. App version 1.0.1590 / code 2590 is not proof that it runs the current main source. This is an update/provenance gap, not evidence of a broken installation. A new signed build and actual install/health verification are required before physical acceptance of the latest work.
