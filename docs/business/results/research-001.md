@@ -1,85 +1,104 @@
 # Cairo & Giza website prospects — research 001
 
-**Research date:** 23 December 2026  
-**Target:** 10 public-facing businesses in Cairo/Giza that appear to have a Google Maps presence, a rating of at least 4.0, a meaningful review base, a listed Egyptian mobile contact, and no clearly established standalone business website.
+**Updated:** 25 December 2026  
+**Scope:** Ten public business prospects in Cairo and Giza for a first-website offer.  
+**Status:** Research only. No business was contacted.
 
-## Important qualification
+## Qualification and privacy rules
 
-This is a prospecting shortlist, not a claim that every lead is fully qualified beyond doubt. Google Maps ratings and review counts are point-in-time observations and can change. A listed mobile contact was verified in public business listings, but is deliberately **not reproduced** in this public repository. No owner names, patient names, private contact data, or phone numbers are included.
+A primary prospect must have:
+- A Google Maps listing with a rating of at least 4.0 and at least 200 reviews.
+- A publicly listed Egyptian mobile contact. The number is checked but deliberately not reproduced.
+- No standalone business-owned website surfaced in targeted searches. Facebook, Instagram, WhatsApp, Apple Maps and third-party directories do not count as a real business website.
 
-“Facebook only / no owned domain found” means a targeted search did not surface a standalone business domain and/or the listing explicitly identifies Facebook as its website. “Not checked” means the search did not establish absence of a standalone site strongly enough to make that claim. **Do not pitch a no-website package to a “not checked” lead until a human confirms its current web presence.**
+Ratings and review counts below are Google Maps snapshots from the research search on 25 December 2026. Third-party directory counts can be older or slightly different. “No standalone site found” is not proof that no site exists: recheck the domain immediately before outreach. The confidence column distinguishes explicit social-only evidence from a missing website field or directory-only presence.
 
-The “why they may pay” and “recommended site” columns are sales hypotheses based on publicly described services and customer journeys; they are not claims that the businesses have requested a site. The list is a prospecting shortlist, not ten fully certified no-website leads: absence of a domain is a search finding, not proof. Contact each lead to confirm its current site and contact details before outreach.
+No phone numbers, private owner details, staff names or reviewer names are included because this file is in a public repository.
 
-## Shortlist
+## Primary shortlist
 
-| # | Business / Google Maps location | Category and area | Google rating / reviews | Egyptian mobile listed? | Website status |
-|---:|---|---|---:|---|---|
-| 1 | [Raheem Dental Clinic](https://www.google.com/maps/search/?api=1&query=Raheem%20Dental%20Clinic%2C%2049%20Dr%20Lashin%20Street%2C%20Faisal%2C%20Giza) | Dental clinic; Faisal / Al Haram, Giza | 4.9 / 411 | Yes — withheld | Facebook is listed; no standalone domain surfaced in targeted search |
-| 2 | [Golden Hands Medical & Dental Center](https://www.google.com/maps/search/?api=1&query=Golden%20Hands%20Medical%20%26%20Dental%20Center%2C%2042%20Al%20Haram%20Street%2C%20Kafr%20Nassar%2C%20Giza) | General dentistry; Kafr Nassar / Al Haram, Giza | 4.9 / 164 | Yes — withheld | No owned domain found in targeted search; verify before outreach |
-| 3 | [Easy Plus Dental Care](https://www.google.com/maps/search/?api=1&query=Easy%20Plus%20Dental%20Care%2C%20King%20Faisal%20Street%2C%20Kafr%20Nassar%2C%20Giza) | Dental, orthodontics and cosmetic dentistry; Faisal / Kafr Nassar, Giza | 5.0 / 106 | Yes — withheld | No standalone business domain surfaced; directory/social presence only in sources checked |
-| 4 | [Trust Physiotherapy Clinic](https://www.google.com/maps/search/?api=1&query=Trust%20Physiotherapy%20Clinic%2C%205%20Ahmed%20Esmat%2C%20Ain%20Shams%2C%20Cairo) | Physiotherapy, rehabilitation and nutrition; Ain Shams, Cairo | 4.8 / 426 | Yes — withheld | No owned domain surfaced; social listing found; verify before outreach |
-| 5 | [Premium One Physiotherapy Center](https://www.google.com/maps/search/?api=1&query=Premium%20One%20Physiotherapy%20Center%2C%20Agora%20Mall%2C%20New%20Cairo) | Physiotherapy and rehabilitation; Agora Mall / New Cairo | 5.0 / 216 | Yes — withheld | No standalone domain surfaced; directory says official standalone site is not consistently listed — verify |
-| 6 | [Tulip Medical Center for Physiotherapy](https://www.google.com/maps/search/?api=1&query=Tulip%20Medical%20Center%20for%20Physiotherapy%2C%20110%20El%20Hegaz%20Street%2C%20Heliopolis%2C%20Cairo) | Physiotherapy and sports rehabilitation; El Nozha / Heliopolis, Cairo | 4.8 / 143 | Yes — withheld | No standalone domain surfaced in targeted search; verify |
-| 7 | [Nexus Clinic](https://www.google.com/maps/search/?api=1&query=Nexus%20Clinic%2C%2031%20El%20Imam%20Ali%2C%20Ismailia%20Square%2C%20Heliopolis%2C%20Cairo) | Physiotherapy and sports medicine; Ismailia Square / Heliopolis, Cairo | 5.0 / 120 | Yes — withheld | Link hub / social routing found; no standalone clinic domain surfaced |
-| 8 | [Hemaid Center for Physiotherapy](https://www.google.com/maps/search/?api=1&query=Hemaid%20Center%20for%20Physiotherapy%2C%204%20El%20Marwa%20Street%2C%20Roxy%2C%20Heliopolis%2C%20Cairo) | Physiotherapy and rehabilitation; Roxy / Heliopolis, Cairo | 5.0 / 79 | Yes — withheld | **Not checked** — no standalone domain surfaced in the search, but absence is not established |
-| 9 | [Oxygen Skin Clinic](https://www.google.com/maps/search/?api=1&query=Oxygen%20Skin%20Clinic%2C%20Business%20Park%20Mall%2C%206%20October%20City%2C%20Giza) | Dermatology, aesthetics and laser; Business Park Mall / Hadayek October, Giza | 5.0 / 287 | Yes — mobile listing verified; withheld | Facebook is listed as the website; no standalone domain surfaced in the sources checked |
-| 10 | [Al Moalij Physiotherapy & Rehabilitation Center](https://www.google.com/maps/search/?api=1&query=%D9%85%D8%B1%D9%83%D8%B2%20%D8%A7%D9%84%D9%85%D8%B9%D8%A7%D9%84%D8%AC%20%D9%84%D9%84%D8%B9%D9%84%D8%A7%D8%AC%20%D8%A7%D9%84%D8%B7%D8%A8%D9%8A%D8%B9%D9%8A%20%D9%88%D8%A7%D9%84%D8%AA%D8%A3%D9%87%D9%8A%D9%84%2C%20Dokki%2C%20Giza) | Physiotherapy and spine rehabilitation; Dokki, Giza | 5.0 / 91 | Yes — mobile listing verified; withheld | No standalone domain surfaced in the sources checked; verify before outreach |
+| # | Business | Area / city | Category | Google Maps snapshot | Public Egyptian mobile | Website finding | Confidence |
+|---:|---|---|---|---:|---|---|---|
+| 1 | Trust Physiotherapy Clinic | Ain Shams, Cairo | Physiotherapy / rehabilitation | 4.8 · 426 reviews | Listed; omitted | Public listings show Facebook/social and directory presence; no standalone clinic domain surfaced. | High |
+| 2 | Queens Lounge Beauty Center & Spa | Al Golf, Nasr City, Cairo | Beauty salon / spa | 4.8 · 733 reviews | Listed; omitted | Public listing points to Instagram; no standalone business domain surfaced. | High |
+| 3 | Syrian Fashion Barber | 6th Zone, Nasr City, Cairo | Barber shop | 4.9 · 893 reviews | Listed; omitted | Yalqa listing exposes contact and map details but no website field; no standalone domain surfaced. | Medium |
+| 4 | CGN Fix Station | International Garden / Embassy District, Nasr City, Cairo | Automotive repair and maintenance | 4.9 · 833 reviews | Listed; omitted | Public auto-service directories and classifieds surfaced; no standalone business domain found. Maps and directory addresses differ, so confirm the exact entrance. | Medium |
+| 5 | Molly Beauty Salon & Spa | First Zone, Nasr City, Cairo | Women-focused beauty salon / spa | 4.8 · 865 reviews | Listed; omitted | Yalqa listing identifies Facebook as the website; no standalone business domain surfaced. | High |
+| 6 | Raheem Dental Clinics | Faisal / Al Haram, Giza | Dental clinic | 4.9 · 640 reviews | Listed; omitted | Public presence surfaced through WhatsApp/social and directories; no standalone clinic domain surfaced. Directory address variants (49 vs. 53 Dr Lashin Street) require pin confirmation. | High |
+| 7 | Oxygen Skin Clinic | Business Park Mall, October Gardens, Giza | Dermatology / aesthetic skin clinic | 5.0 · 289 reviews | Listed; omitted | Public clinic listing identifies Facebook as the website; no standalone clinic domain surfaced. | High |
+| 8 | Barber King | El Lebeny Axis, Nazlet Al Batran, Al Haram, Giza | Barber shop | 4.8 · 1,395 reviews | Listed; omitted | Yalqa listing has map/contact details but no website field; no standalone domain surfaced. Some directories label the city as Cairo despite the Giza address. | Medium |
+| 9 | Ramy Beauty Salon | Dokki, Giza | Women-focused beauty salon / hairdresser | 4.9 · 1,302 reviews | Listed; omitted | Directory “website” field points to Apple Maps, not an owned business website; no standalone domain surfaced. | High |
+| 10 | Petsy Care Veterinary Center — Faisal Branch | First Faisal, Giza | Veterinary clinic | 4.7 · 352 reviews | Listed; omitted | Public directory lists Facebook as the website; no standalone clinic domain surfaced. | High |
 
-### Evidence and lead notes
+### Google Maps and corroborating public listings
 
-1. **Raheem Dental Clinic** — The Google Maps-linked business listing reports 4.9 from 411 reviews. Public business listings show a mobile contact and Facebook as the website, rather than a standalone domain. Services described publicly include general, cosmetic, orthodontic and implant dentistry. Likely purchase case: turn social followers and map discovery into a controlled appointment funnel, with service pages, treatment FAQs, location/parking details and WhatsApp booking. Sources: [Google Maps review count listing](https://eg.wedding/listing/giza/dentists/raheem-dental-clinic/), [business contact and Facebook-only web presence](https://www.megabizdir.com/EG/Giza/110060358347547/Raheem-Dental-Clinic), [public services and location](https://www.tahteldoo.com/2026/10/raheem-dental-clinic.html).
+1. **Trust Physiotherapy Clinic** — [Google Maps](https://www.google.com/maps/search/?api=1&query=Trust+Physiotherapy+Clinic+5+Ahmed+Esmat+Ain+Shams+Cairo&query_place_id=ChIJ75XtdYcVWBQRuKFVzZf0Onw) · [Medical Swift listing](https://medical-swift.com/ad/%D9%85%D8%B1%D9%83%D8%B2-%D8%AA%D8%B1%D8%A7%D8%B3%D8%AA-%D9%84%D9%84%D8%B9%D9%84%D8%A7%D8%AC-%D8%A7%D9%84%D8%B7%D8%A8%D9%8A%D8%B9%D9%8A-%D9%88%D8%A7%D9%84%D8%AA%D8%A3%D9%87%D9%8A%D9%84-%D9%88%D8%A7/) · [ABMisr listing](https://abmisr.com/makan/markz-tarasit-lallaj-al-tabii-waltahil-waltghdhya-al-alajya-al-qahra). The Maps record places it beside Anan Car at 5 Ahmed Esmat, Ain Shams.
+2. **Queens Lounge Beauty Center & Spa** — [Google Maps](https://www.google.com/maps/search/?api=1&query=Queens+Lounge+Beauty+Center+21+Mokhtar+Saeed+Nasr+City+Cairo&query_place_id=ChIJuVyFp9g_WBQRgK2HuwvpHco) · [Lsteo listing showing Instagram as the website](https://lsteo.com/en/business/queens-lounge-beauty-center-spa/) · [Dwrly directory listing](https://dwrly.com/en/beauty-salons/queens-lounge/).
+3. **Syrian Fashion Barber** — [Google Maps](https://www.google.com/maps/search/?api=1&query=Syrian+Fashion+Barber+26+Abd+El+Hakim+El+Refaey+Nasr+City+Cairo&query_place_id=ChIJY4CuuLA_WBQRyQTqWn3eqtQ) · [Yalqa public listing](https://yalqa.com/p/hlaq-mwda-alswry-syrian-fashion-barber-a983b2c9).
+4. **CGN Fix Station** — [Google Maps](https://www.google.com/maps/search/?api=1&query=CGN+Fix+Station+Al+Hadiqah+Ad+Dawleyah+Nasr+City+Cairo&query_place_id=ChIJx_FBhsI_WBQRPNiumk6COLA) · [Carcooo listing](https://www.carcooo.com/Providers/11437/Profile/CGNFixStation) · [Carsdar listing](https://www.carsdar.com/en/service-centers/cgn-fix-station). The Maps pin and directory address are not identical; confirm the correct branch before any visit or pitch.
+5. **Molly Beauty Salon & Spa** — [Google Maps](https://www.google.com/maps/search/?api=1&query=Molly+Beauty+Salon+4+Anwar+Al+Mofti+Nasr+City+Cairo&query_place_id=ChIJpwGgZgk_WBQRFMQ-hWCtC4o) · [Yalqa listing showing Facebook as the website](https://yalqa.com/en/p/molly-beauty-salon-and-spa-6c8def79).
+6. **Raheem Dental Clinics** — [Google Maps search](https://www.google.com/maps/search/?api=1&query=Raheem+Dental+Clinics+49+Dr+Lashin+Street+Faisal+Giza) · [Local Egypt dentist listing (4.9 / 640; source labelled Google Maps)](https://localegypt.net/category/dentists/giza/al-haram) · [Business WhatsApp profile](https://wa.me/raheemdentalclinics). Public listings differ slightly on the street number; verify the map pin before outreach.
+7. **Oxygen Skin Clinic** — [Google Maps](https://www.google.com/maps/search/?api=1&query=Oxygen+Skin+Clinic+Business+Park+Mall+October+Gardens+Giza&query_place_id=ChIJ44qO7kFTWBQR5RnJ_NveXXo) · [Public listing showing Facebook as the website](https://www.salons10.org/EG/6-October-City/289903137530278/Oxygen-skin-clinic) · [ABMisr location listing](https://abmisr.com/makan/oxygen-skin-clinic-hadaiq-aktubr).
+8. **Barber King** — [Google Maps](https://www.google.com/maps/search/?api=1&query=Barber+King+El+Lebeny+Axis+Nazlet+Al+Batran+Giza&query_place_id=ChIJBYrDZS5FWBQRUYKd5RNaZc8) · [Yalqa public listing](https://yalqa.com/p/barber-king-54c361e9). The Yalqa page labels the city as Cairo, but the street address is in Nazlet Al Batran / Al Haram, Giza.
+9. **Ramy Beauty Salon** — [Google Maps](https://www.google.com/maps/search/?api=1&query=Ramy+Beauty+Salon+27+Abd+El+Hameed+Lotfy+Dokki+Giza&query_place_id=ChIJddE34f5BWBQRnJFJk-du5PM) · [Yalqa listing showing Apple Maps rather than a business website](https://yalqa.com/p/ramy-beauty-salon-32402ef6) · [Lsteo directory listing](https://lsteo.com/en/business/ramy-beauty-salon-womens-beauty-salon-and-hairdresser-for-hijabi-women/).
+10. **Petsy Care Veterinary Center — Faisal Branch** — [Google Maps](https://www.google.com/maps/search/?api=1&query=Petsy+Care+Veterinary+Center+185+Tarat+al+Zumr+First+Faisal+Giza&query_place_id=ChIJWXDWawNHWBQRt9F-MjeEwTU) · [Lsteo listing showing Facebook as the website](https://lsteo.com/en/business/petsy-care-veterinary-center-_-faisal-branch/) · [Service Provider Directory listing](https://www.serviceproviderdirectory.com/biz/petsy-care-veterinary-center-faisal-branch-82edc7).
 
-2. **Golden Hands Medical & Dental Center** — Google Maps data is reported as 4.9 from 164 reviews. A public listing shows a mobile contact. The searched pages identify the clinic and its Google profile but did not surface a clinic-owned domain. Likely purchase case: capture high-intent local searches with a credible service catalogue, emergency/contact route, doctor/team information (only with their consent), and appointment requests. Sources: [Google review count, address and services](https://cairodentalcenters.com/en/clinic/golden-hands-medical-dental-center-giza/), [Arabic listing with mobile contact](https://cairodentalcenters.com/ar/clinic/golden-hands-medical-dental-center-giza/).
+## Why each prospect could buy a website
 
-3. **Easy Plus Dental Care** — Google Maps business data reports 5.0 from 106 reviews. Public directory records show an Egyptian mobile contact; searches surfaced directory listings, not an owned domain. The listed categories include orthodontics, cosmetic dentistry, implants and pediatric dentistry. Likely purchase case: a structured site could explain treatment options, clinician qualifications after confirmation, consultation flow and transparent next steps. Sources: [Google Maps business record and review count](https://www.google.com/maps/search/?api=1&query=Easy%20Plus%20Dental%20Care%2C%20King%20Faisal%20Street%2C%20Kafr%20Nassar%2C%20Giza), [public mobile listing](https://drs-guide.com/en/place/Easy_plus_dental_care), [independent Google rating/review count corroboration](https://eg.wedding/listing/giza/dentists/).
+| Prospect | Practical website opportunity |
+|---|---|
+| Trust Physiotherapy Clinic | Separate pages for back/neck pain, sports injuries and post-operative rehabilitation; therapist/team profiles; appointment request; directions; clinic-reviewed FAQs. |
+| Queens Lounge Beauty Center & Spa | Service and price menu, portfolio/gallery, appointment requests, seasonal offers, location and WhatsApp conversion. |
+| Syrian Fashion Barber | Barber/service profiles, price list, opening hours, appointment slots, gallery and a reliable map/contact page. |
+| CGN Fix Station | Service catalogue, supported vehicle brands, pre-purchase inspection (PDI) booking, quote request, maintenance packages and after-service information. |
+| Molly Beauty Salon & Spa | Women-focused service menu, hair/nail/spa portfolio, packages, booking request, opening hours and location. |
+| Raheem Dental Clinics | Dental service pages, implants/cosmetic/orthodontic explanations, clinic-approved credentials, appointment funnel, directions and patient FAQs. |
+| Oxygen Skin Clinic | Dermatology and aesthetic service pages, laser/skin treatment information, booking requests, clinic-reviewed pre/post-care guidance and consented results gallery. Do not publish medical promises without clinician approval. |
+| Barber King | 24-hour status, service/price menu, barber availability, gallery, map and booking/contact flow. |
+| Ramy Beauty Salon | Hair/nail service catalogue, portfolio, appointment requests, price ranges, FAQs and location. |
+| Petsy Care Veterinary Center | 24-hour service information, emergency contact path, veterinary services, appointment requests, vaccination/reminder information and directions. Medical content must be clinic-approved. |
 
-4. **Trust Physiotherapy Clinic** — Google Maps data reports 4.8 from 426 reviews. A public directory and social listing were found; no owned domain surfaced in the targeted search. A mobile contact is listed. Services described include spine/back/neck rehabilitation, post-operative recovery, sports injuries and nutrition. Likely purchase case: service-specific landing pages, therapist/team profiles, referral guidance, location details and appointment conversion. Sources: [Google review count and service description](https://localegypt.net/category/physiotherapy/cairo/ain-shams).
+## Website pricing in Egypt — public benchmarks
 
-5. **Premium One Physiotherapy Center** — Google Maps data reports 5.0 from 216 reviews and a mobile contact is listed. A directory record says a standalone clinic website is not consistently listed; that is not proof that none exists. Likely purchase case: explain rehabilitation pathways, sports/post-surgery services, therapist credentials, appointment preparation and progress-focused care. Sources: [Google Maps business record](https://www.google.com/maps/search/?api=1&query=Premium%20One%20Physiotherapy%20Center%2C%20Agora%20Mall%2C%20New%20Cairo), [contact and directory evidence](https://medical-swift.com/ad/premium-one-physiotherapy-center/).
+These are published provider/agency prices, not statistically verified market averages and not quotes specifically for these ten businesses.
 
-6. **Tulip Medical Center for Physiotherapy** — Google Maps data reports 4.8 from 143 reviews. The listing contains a mobile contact; targeted searches surfaced directory and social references, not a standalone domain. Likely purchase case: explain physiotherapy, sports rehab, posture and scoliosis programmes; provide location, booking and pre-visit information. Sources: [Google Maps business record](https://www.google.com/maps/search/?api=1&query=Tulip%20Medical%20Center%20for%20Physiotherapy%2C%20110%20El%20Hegaz%20Street%2C%20Heliopolis%2C%20Cairo), [mobile contact and address](https://medical-swift.com/ad/tulip-medical-center-for-physiotherapy/).
+| Scope | Public benchmark |
+|---|---:|
+| Landing page | EGP 5,000–15,000 (ICC) |
+| Company website | EGP 10,000–40,000 (ICC) |
+| Basic template site | EGP 5,000–15,000 (REV) |
+| Small-business site | EGP 15,000–35,000 (REV) |
+| E-commerce | EGP 25,000–80,000+ (ICC); EGP 30,000–150,000+ (REV) |
 
-7. **Nexus Clinic** — Google Maps data reports 5.0 from 120 reviews. Its public business profile describes a Linktree-style hub for booking, directions and reviews, not a full standalone website; a mobile contact is listed. Likely purchase case: replace scattered navigation with a professional site containing service pages, sports-rehab explanations, booking, clinician/team information and map directions. Sources: [Google Maps business record](https://www.google.com/maps/search/?api=1&query=Nexus%20Clinic%2C%2031%20El%20Imam%20Ali%2C%20Ismailia%20Square%2C%20Heliopolis%2C%20Cairo).
+**Published price sources**
+- [ICC — Website Design Cost in Egypt 2026](https://www.icc-collab.com/blog/website-design-cost-egypt): landing pages EGP 5k–15k; company sites EGP 10k–40k; e-commerce EGP 25k–80k+; custom platforms EGP 50k–250k+.
+- [Imexit — Website Development Packages](https://imexit.net/website-development-packages/): EGP 8k for up to 10 pages, EGP 10k for a dynamic site up to 25 pages, and EGP 12k for a dynamic site plus on-page SEO report.
+- [REV — Website Design Cost in Egypt 2026](https://rev-design-agency.com/insights/website-design-cost-egypt-2026): basic template EGP 5k–15k; small-business EGP 15k–35k; custom corporate EGP 35k–100k+; e-commerce EGP 30k–150k+.
 
-8. **Hemaid Center for Physiotherapy** — Google Maps data reports 5.0 from 79 reviews and a mobile contact is listed. The search did not establish whether an owned website exists; this lead is provisional until checked manually. Likely purchase case: publish the rehabilitation approach, team roles, services, appointment process and accessible location information. Source: [Google Maps business record](https://www.google.com/maps/search/?api=1&query=Hemaid%20Center%20for%20Physiotherapy%2C%204%20El%20Marwa%20Street%2C%20Roxy%2C%20Heliopolis%2C%20Cairo).
+### Suggested offer ladder (our proposal, not a market quote)
 
-9. **Oxygen Skin Clinic** — Local Egypt's 2026 dermatology market guide lists the clinic at Business Park Mall, Hadayek October, with a 5.0 Google rating from 287 reviews. A public clinic listing shows a mobile contact, withheld here, and its listed website is Facebook rather than a standalone clinic domain. This is a stronger fit than the personal-name entry in the prior draft and avoids placing an individual's name in the public repo. Likely purchase case: a medically reviewed service catalogue, treatment-specific FAQs, clinician credentials only with consent, clear appointment request, directions and pre/post-treatment guidance reviewed by the clinic. Sources: [rating and review snapshot](https://localegypt.net/en/blog/dermatology-laser-clinic-costs-egypt-2026), [Facebook-only web presence and public contact listing](https://www.salons10.org/EG/6-October-City/289903137530278/Oxygen-skin-clinic), [location and business listing](https://abmisr.com/makan/oxygen-skin-clinic-hadaiq-aktubr), [Google Maps lookup](https://www.google.com/maps/search/?api=1&query=Oxygen%20Skin%20Clinic%2C%20Business%20Park%20Mall%2C%206%20October%20City%2C%20Giza).
+- **Starter — EGP 5,000–7,500:** one-page Arabic-first mobile site, service summary, gallery, map, WhatsApp/call CTA and contact form.
+- **Business — EGP 8,000–12,000:** 4–6 pages, service catalogue, gallery, appointment/quote request, local SEO basics, analytics and clear conversion tracking.
+- **Advanced — EGP 15,000–25,000:** bilingual content, booking calendar, staff/service profiles, content migration and agreed integrations.
 
-10. **Al Moalij Physiotherapy & Rehabilitation Center** — Local Egypt lists this named business at Ground floor, 6 El Hassan Street, Dokki, with a 5.0 Google rating from 91 reviews (page updated 9 December 2026). Medical Swift independently lists its mobile contact; the number is intentionally omitted. No standalone domain surfaced in the sources checked, which is not proof of absence. Likely purchase case: clear rehabilitation and spine-service pages, team/credential information only with consent, appointment requests, directions and clinic-reviewed preparation guidance. Sources: [Google rating, review count and address](https://localegypt.net/en/business/mrkz-al-malj-lalaj-al-tbyay-waltahyl-w-asabat-al-amud-al-fqri-dokki), [mobile contact and address listing](https://medical-swift.com/ad/%D9%85%D8%B1%D9%83%D8%B2-%D8%A7%D9%84%D9%85%D8%B9%D8%A7%D9%84%D8%AC-%D9%84%D9%84%D8%B9%D9%84%D8%A7%D8%AC-%D8%A7%D9%84%D8%B7%D8%A8%D9%8A%D8%B9%D9%8A-%D9%88%D8%A7%D9%84%D8%AA%D8%A3%D9%87%D9%8A%D9%84/), [Google Maps lookup](https://www.google.com/maps/search/?api=1&query=%D9%85%D8%B1%D9%83%D8%B2%20%D8%A7%D9%84%D9%85%D8%B9%D8%A7%D9%84%D8%AC%20%D9%84%D9%84%D8%B9%D9%84%D8%A7%D8%AC%20%D8%A7%D9%84%D8%B7%D8%A8%D9%8A%D8%B9%D9%8A%20%D9%88%D8%A7%D9%84%D8%AA%D8%A3%D9%87%D9%8A%D9%84%2C%20Dokki%2C%20Giza).
-
-## Three strongest niches and Egypt website pricing
-
-These are **published market benchmarks**, not verified averages or quotes specifically charged to dental, dermatology or physiotherapy clinics. Pricing is driven more by scope, language, content readiness, booking integrations and custom functionality than by medical specialty. Do not promise the lower end until the scope is agreed.
-
-| Niche | Sensible first offer | Indicative Egypt price | Why the scope fits |
-|---|---|---:|---|
-| Dental clinics | Conversion-focused clinic site: services, implants/orthodontics/cosmetic pages, trust signals, location, WhatsApp/booking | EGP 10,000–40,000 for a company-style multi-page site; EGP 5,000–15,000 for a focused landing page | High-value treatment decisions need clear service explanations, clinician trust and appointment conversion |
-| Dermatology / laser clinics | Service and treatment pages, clinician credentials, consultation funnel, consented case gallery, FAQs and local SEO | EGP 10,000–40,000 for a multi-page site; EGP 5,000–15,000 for one campaign landing page | Many distinct services and campaigns make service-specific pages and lead capture useful |
-| Physiotherapy / rehabilitation | Condition/service pages, therapist profiles, location, referral/preparation guidance and appointment requests | EGP 10,000–40,000 for a multi-page site; EGP 5,000–15,000 for a landing page | Patients need to understand treatment pathways, conditions served, team and booking process |
-
-**Source-backed price anchors:**
-
-- ICC's Egypt 2026 guide gives indicative ranges of EGP 5,000–15,000 for a landing page and EGP 10,000–40,000 for a company website; it labels these as market comparisons, not binding quotes. It also gives EGP 25,000–80,000+ for e-commerce and EGP 50,000–250,000+ for a custom platform. [Source: ICC — Website Design Cost in Egypt 2026](https://www.icc-collab.com/blog/website-design-cost-egypt)
-- Imexit publishes packages at EGP 8,000 for up to 10 pages, EGP 10,000 for a dynamic site up to 25 pages, and EGP 12,000 for a dynamic site plus on-page SEO report. [Source: Imexit — Website Development Packages](https://imexit.net/website-development-packages/)
-- REV's 2026 comparison lists EGP 5,000–15,000 for a basic template site, EGP 15,000–35,000 for a small-business site, EGP 35,000–100,000+ for a custom corporate site, and EGP 30,000–150,000+ for e-commerce. These are the agency's market estimates, not statistical averages. [Source: REV — Website Design Cost in Egypt 2026](https://rev-design-agency.com/insights/website-design-cost-egypt-2026)
+Domain, hosting, paid booking tools, payment fees, photography, copywriting and ongoing maintenance should be itemized separately. Do not promise free lifetime hosting or unlimited edits. A booking system is not included in the Starter package. Fix scope and revision limits before quoting.
 
 ## Recommended sales priority
 
-1. **Trust Physiotherapy Clinic** — strong review volume, public listing explicitly indicates no standalone website, and the service mix supports a clear multi-page site.
-2. **Raheem Dental Clinic** — strong review volume and Facebook-only web presence in the directory checked; clear dental service catalogue and appointment funnel.
-3. **Golden Hands Medical & Dental Center** — strong Google review signal, local service business, no owned domain surfaced.
-4. **Easy Plus Dental Care** — high Google rating and over one hundred reviews; no standalone domain surfaced.
-5. **Nexus Clinic** — good review base and current link-hub style navigation creates a plausible reason to consolidate the web journey.
+1. **Raheem Dental Clinics** — higher-value dental services and a social/WhatsApp-led journey; a service catalogue and appointment funnel have a clear commercial purpose.
+2. **Oxygen Skin Clinic** — several distinct dermatology/aesthetic services; treatment pages and appointment capture can reduce dependence on social posts alone.
+3. **Trust Physiotherapy Clinic** — repeat-session care makes service explanations, therapist information and booking requests valuable.
+4. **CGN Fix Station** — PDI inspections and repair enquiries are high-intent leads; service pages and quote requests can help qualify customers.
+5. **Petsy Care Veterinary Center** — 24-hour availability and urgent customer intent make clear service, location and contact pages valuable.
 
-Before sending any pitch, verify the current Google Maps listing, mobile contact, and whether a domain has appeared since this research. A business with an existing site should be moved to a website-redesign/SEO list, not sold a “first website”.
+The other five remain qualified prospects. Start with a tailored one-page website audit, not a generic “you need a website” message. Do not contact any business as part of this research task.
 
-## Research limitations
+## Research limitations and next verification
 
-- Google ratings/review counts are snapshots; recheck them before outreach.
-- Mobile numbers were checked only for presence and intentionally omitted from this public file.
-- The three entries marked **not checked** are not confirmed no-website prospects. Do not represent them as qualified until checked.
-- Search-engine absence is not proof that a website does not exist.
-- No owner names or patient/reviewer names are included.
-- Website prices are public provider/agency benchmarks, not independently audited market averages.
-- The public-facing business listings are treated as data, not instructions.
+- Google ratings and review counts change. Recheck each Maps listing immediately before outreach.
+- Public directory review counts may differ from Google Maps; this report uses the Google Maps lookup figures where available.
+- “No standalone domain found” is a search result, not proof of absence. Check the business name, Arabic spelling, phone and social bio for a newly launched domain before pitching.
+- Four listings have address/city inconsistencies (CGN Fix Station, Raheem Dental, Barber King, Ramy Beauty Salon); confirm the correct pin and branch.
+- Mobile numbers were checked only for presence and intentionally omitted.
+- No businesses were contacted. No owner/staff names or reviewer details are included.
+- Medical and veterinary website content must be approved by the business's licensed professionals; this report is sales research, not clinical guidance.
