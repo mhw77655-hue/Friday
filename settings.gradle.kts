@@ -14,10 +14,24 @@ dependencyResolutionManagement {
         google()
         // Google-hosted Maven Central mirror prevents a single Central edge failure
         // from blocking clean test shards that do not have every artifact cached.
-        maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
-        mavenCentral()
+        maven {
+            url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+            content {
+                // This GitHub-hosted artifact is published by JitPack, not Maven Central.
+                // Avoid probing Central for it; a Central edge 429 must not mask JitPack.
+                excludeGroup("com.github.Flyfish233")
+            }
+        }
+        mavenCentral {
+            content {
+                excludeGroup("com.github.Flyfish233")
+            }
+        }
         maven {
             url = uri("https://jitpack.io")
+            content {
+                includeGroup("com.github.Flyfish233")
+            }
         }
     }
 }

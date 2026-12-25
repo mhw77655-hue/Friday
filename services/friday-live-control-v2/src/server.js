@@ -1,7 +1,6 @@
 import http from "node:http";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { readFile, writeFile, mkdir } from "node:fs/promises";
-import { dirname } from "node:path";
+import { readFile } from "node:fs/promises";
 import { WebSocketServer } from "ws";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
@@ -14,6 +13,7 @@ import {
   ENGINEERING_ARGUMENT_CONTRACTS_V4, buildEngineeringCommand, validateEngineeringCommandResult
 } from "./engineering-command.js";
 import { validateCapabilityManifestEnvelope } from "./capability-manifest.js";
+import { createSerialPersistenceQueue, loadState, persistStateFile } from "./state-store.js";
 import { collectDeviceIntelligence, legacyDevicePackageRequest } from "./device-intelligence-workflow.js";
 import {
   constantTimeEqual,
@@ -50,7 +50,10 @@ const supabase = SUPABASE_URL && SUPABASE_PUBLISHABLE_KEY
   ? createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } })
   : null;
 
-const state = await loadState();
+const allowEmptyFirstRun = process.env.NODE_ENV === "development" ||
+  process.env.NODE_ENV === "test" ||
+  process.env.FRIDAY_ALLOW_EMPTY_STATE_ON_FIRST_RUN === "true";
+const state = await loadState(STATE_PATH, { allowFirstRun: allowEmptyFirstRun });
 const connectedDevices = new Map();
 const pendingSnapshots = new Map();
 const pendingEngineeringCommands = new Map();
@@ -148,30 +151,9 @@ function rejectPendingSnapshots(deviceId, reason) {
   }
 }
 
-async function loadState() {
-  try {
-    const parsed = JSON.parse(await readFile(STATE_PATH, "utf8"));
-    return {
-      devices: parsed.devices && typeof parsed.devices === "object" ? parsed.devices : {},
-      pairing: parsed.pairing ?? null,
-      consumedPairingCodes: Array.isArray(parsed.consumedPairingCodes) ? parsed.consumedPairingCodes : []
-    };
-  } catch {
-    return { devices: {}, pairing: null, consumedPairingCodes: [] };
-  }
-}
-
-let persistChain = Promise.resolve();
-function persistState() {
-  persistChain = persistChain.then(async () => {
-    await mkdir(dirname(STATE_PATH), { recursive: true });
-    const temp = STATE_PATH + ".tmp";
-    await writeFile(temp, JSON.stringify(state), { mode: 0o600 });
-    const { rename } = await import("node:fs/promises");
-    await rename(temp, STATE_PATH);
-  });
-  return persistChain;
-}
+const persistState = createSerialPersistenceQueue(
+  () => persistStateFile(STATE_PATH, state)
+);
 
 function bearerToken(request) {
   const match = /^Bearer ([A-Za-z0-9._~-]{32,8192})$/.exec(request.headers.authorization || "");

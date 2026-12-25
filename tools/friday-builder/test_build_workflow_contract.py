@@ -179,5 +179,12 @@ class BuildWorkflowContractTests(unittest.TestCase):
         self.assertIn("cancelWorkflowRun", self.workflow)
         self.assertIn("workflow_dispatch:", self.workflow)
 
+    def test_jitpack_only_spake2_artifact_is_not_probed_against_maven_central(self):
+        settings = (ROOT / "settings.gradle.kts").read_text(encoding="utf-8")
+        self.assertEqual(settings.count('excludeGroup("com.github.Flyfish233")'), 2)
+        self.assertEqual(settings.count('includeGroup("com.github.Flyfish233")'), 1)
+        jitpack = settings.split('url = uri("https://jitpack.io")', 1)[1]
+        self.assertIn('includeGroup("com.github.Flyfish233")', jitpack.split("}", 1)[0])
+
 if __name__ == "__main__":
     unittest.main()
