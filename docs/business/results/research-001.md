@@ -20,11 +20,11 @@ No phone numbers, private owner details, staff names or reviewer names are inclu
 | # | Business | Area / city | Category | Google Maps snapshot | Public Egyptian mobile | Website finding | Confidence |
 |---:|---|---|---|---:|---|---|---|
 | 1 | Trust Physiotherapy Clinic | Ain Shams, Cairo | Physiotherapy / rehabilitation | 4.8 · 426 reviews | Listed; omitted | Public listings show Facebook/social and directory presence; no standalone clinic domain surfaced. | High |
-| 2 | Queens Lounge Beauty Center & Spa | Al Golf, Nasr City, Cairo | Beauty salon / spa | 4.8 · 733 reviews | Listed; omitted | Public listing points to Instagram; no standalone business domain surfaced. | High |
+| 2 | Queens Lounge Beauty Center & Spa | Al Golf, Nasr City, Cairo | Beauty salon / spa | 4.8 · 740 reviews | Listed; omitted | Public listing points to Instagram; no standalone business domain surfaced. | High |
 | 3 | Syrian Fashion Barber | 6th Zone, Nasr City, Cairo | Barber shop | 4.9 · 893 reviews | Listed; omitted | Yalqa listing exposes contact and map details but no website field; no standalone domain surfaced. | Medium |
 | 4 | CGN Fix Station | International Garden / Embassy District, Nasr City, Cairo | Automotive repair and maintenance | 4.9 · 833 reviews | Listed; omitted | Public auto-service directories and classifieds surfaced; no standalone business domain found. Maps and directory addresses differ, so confirm the exact entrance. | Medium |
 | 5 | Molly Beauty Salon & Spa | First Zone, Nasr City, Cairo | Women-focused beauty salon / spa | 4.8 · 865 reviews | Listed; omitted | Yalqa listing identifies Facebook as the website; no standalone business domain surfaced. | High |
-| 6 | Raheem Dental Clinics | Faisal / Al Haram, Giza | Dental clinic | 4.9 · 640 reviews | Listed; omitted | Public presence surfaced through WhatsApp/social and directories; no standalone clinic domain surfaced. Directory address variants (49 vs. 53 Dr Lashin Street) require pin confirmation. | High |
+| 6 | Raheem Dental Clinics | Faisal / Al Haram, Giza | Dental clinic | 4.9 · 656 reviews | Listed; omitted | Public presence surfaced through WhatsApp/social and directories; no standalone clinic domain surfaced. Directory address variants (49 vs. 53 Dr Lashin Street) require pin confirmation. | High |
 | 7 | Oxygen Skin Clinic | Business Park Mall, October Gardens, Giza | Dermatology / aesthetic skin clinic | 5.0 · 289 reviews | Listed; omitted | Public clinic listing identifies Facebook as the website; no standalone clinic domain surfaced. | High |
 | 8 | Barber King | El Lebeny Axis, Nazlet Al Batran, Al Haram, Giza | Barber shop | 4.8 · 1,395 reviews | Listed; omitted | Yalqa listing has map/contact details but no website field; no standalone domain surfaced. Some directories label the city as Cairo despite the Giza address. | Medium |
 | 9 | Ramy Beauty Salon | Dokki, Giza | Women-focused beauty salon / hairdresser | 4.9 · 1,302 reviews | Listed; omitted | Directory “website” field points to Apple Maps, not an owned business website; no standalone domain surfaced. | High |
@@ -102,3 +102,8 @@ The other five remain qualified prospects. Start with a tailored one-page websit
 - Mobile numbers were checked only for presence and intentionally omitted.
 - No businesses were contacted. No owner/staff names or reviewer details are included.
 - Medical and veterinary website content must be approved by the business's licensed professionals; this report is sales research, not clinical guidance.
+
+
+### Fresh Google Maps verification (25 December 2026)
+
+The structured Google Maps business lookup was rerun for all ten shortlisted names. Ratings remained unchanged; two review counts increased since the first research snapshot: Queens Lounge 733 → 740 and Raheem Dental Clinics 640 → 656. The other eight returned the same rating/review counts as this report. Public mobile contact presence was returned for all ten listings but is intentionally not reproduced here. This lookup confirms listing identity, location, rating, review count and public phone presence; it does **not** prove that a business lacks an owned website. That website qualification remains a targeted public-web/directory search finding and must be checked again before outreach.
