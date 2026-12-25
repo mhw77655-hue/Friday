@@ -468,3 +468,50 @@ The live phone reports one verified catalog GGUF plus two imported size-matched 
 - PR #542 modifies the existing ASM path and has a historical run with Python-reference Q8_0/QEMU golden evidence, but current exact-head CI #51267300719 does not execute that real-model golden; the Kotlin converter's byte parity and app-private conversion/bootstrap selection are still unverified. The current PR head is 49 commits ahead and 13 behind main.
 - PR #566 adds b12971 llama.cpp JNI with a minimal load/generate/unload string API; it is not wired into the production InferenceService and does not expose the existing streaming/cancellation/POINT embedding contract. Its exact-head CI passed compilation/emulator tests, not production model generation.
 - Building two competing native engines before either is connected to the production entry point increases maintenance and ABI/memory-policy complexity. Pick one production migration path only after a measured, exact-device benchmark and full interface parity; do not count library presence as brain improvement.
+
+## 18. Open-PR triage beyond the primary candidate chains
+
+### Local-only policy — PR #561
+
+PR #561 is the current-mainline attempt to remove the embedded OmniRoute/Node runtime (~352 MiB extracted build payload), direct Anthropic API-key paths, ChatGPT Plan Seat inference, OVH proxy and remote Jev phone-action decisions, while retaining the Claude owner-authorized MCP surface and typed device-control boundaries. It is a coherent candidate for the zero-paid-API local-core policy, but it intentionally leaves Builder blocked until local source synthesis is proven. Its exact-head run #51300516538 failed Android instrumentation: 116 tests, 4 failures. Two ObjectiveExecutionLedgerRepair tests throw JSONException "No value for operation"; two SettingsScreen tests fail click/scroll semantics after settings UI changes. Debug APK itself passed, all six JVM shards passed. The runner also emitted /dev/kvm and SDK installation warnings, but the test process ran and produced these four source/test failures. Do not merge until those regressions are repaired and the owner-approved Claude/subscription handoff boundary is reconciled with the local-only policy.
+
+PR #526/#528 are older, heavily divergent precursors; #561 explicitly supersedes their stale/stacked branch content. Do not merge #526 or #528 as separate policy changes.
+
+### Separate-app experiment — PR #565
+
+PR #565 adds a second standalone application identity ai.friday.next rather than integrating the individual core into the existing Friday application. Its special Friday-Next workflow passes, but normal Android build run #51442512399 fails at repository policy/plan parity and dependency packaging. The PR is not a continuation of the installed app and risks creating a competing identity/app rather than improving Friday's single continuity. Treat it as research only; do not merge it into the shipped product without an explicit architecture decision.
+
+### Claude efficiency — PR #557
+
+PR #557 adds an eight-operation, read-only, per-step allowlisted batch MCP call with independent idempotency, per-step timing and a complete-response 8 KiB cap. Exact-head Live Control service run #51614213770 and Android build run #51614213879 passed. It reduces tool round trips and bounds returned bytes; provider token savings remain unmeasured. Its base is an older main snapshot (de9c6bae...) and it must be reconciled with current main before merge. This is a useful low-risk efficiency layer, not a substitute for durable on-device task checkpoints or a running Builder.
+
+### Dependency origin and licensing — PR #559 / #563
+
+Main currently depends on com.flyfishxu:kadb:1.3.0 and has an unfiltered JitPack repository. PR #559 narrows JitPack to the SPAKE2 group after a Maven Central 429 and documents that the transitive spake2-java artifact is listed GPL-3.0 while the Friday repository has no root LICENSE/COPYING file or declared SPDX licence. Its exact-head run #51288520406 failed on the same duplicate-resource and Kotlin-jdk7 build blockers. PR #563 vendors an Apache-2.0 Kadb-derived host transport but still uses the SPAKE2 dependency path. This is a distribution/legal review blocker, not merely a repository URL fix. No legal conclusion is made here; the release must not silently assume the whole dependency chain is Apache-2.0.
+
+### Updater truth — PR #558
+
+PR #558 corrects the mismatch between persisted "up to date" text and the actual PackageManager-installed versionCode/source revision. Its exact-head run #51288148055 failed on the shared duplicate-resource/Kotlin test-classpath blockers, not on the updater assertion itself. The fresh phone now reports installed 1.0.1590/versionCode 2590/source 1945e..., and update channel says up to date at 2590; this removes the previously observed 2587 text discrepancy but does not validate PR #558 or prove the installed source equals current main. Rebase and test against current main before accepting.
+
+### Unreachable ML Kit payload — PR #527
+
+PR #527 proposes removing com.google.mlkit:face-detection and the unreferenced CameraPresenceController/VisionScreen prototype. Its historical exact-head CI run #50441563877 passed; it is based on old main 35e6cd and needs rebase. Current main still declares ML Kit and the repository has no root licence declaration. Its body reports 12.8 MB of ML Kit payload in a signed APK and no route from the production navigation graph; verify the current graph and measured current APK before deleting. This is a credible APK/dependency cleanup candidate, but lower leverage than the live brain, Builder, privacy and tablet blockers.
+
+### Storage accounting — PR #540
+
+PR #540's exact-head run #51082414074 passed CI, but its branch is based on 0b79f77 and is 45 commits deep. It adds safe digest-based deduplication and bounded aggregate storage accounting; it explicitly avoids deleting any possible duplicate. The phone currently reports one catalog model and two imported GGUFs, with a possible same-size/same-prefix 396.7 MB duplicate that is not full-digest verified. Rebase and compare current storage before any cleanup. Never delete the 1.27 GB imported model or possible duplicate without full digest, selection/in-use and backup checks.
+
+### Backup privacy and forget — PRs #524 and #525
+
+Both candidates contain concrete privacy improvements and old green CI runs, but both are based on old main 35e6cd. They must be rebased and tested against current main; the production gaps they address remain present in main. Their priority is higher than speculative new cognitive modules.
+
+### Other open candidates
+
+- #582 and #562 are explicit Claude/ChatGPT task-mailbox PRs marked "do not merge"; they are handoff artifacts, not product code.
+- #554 is a site preview branch marked "do not merge"; it is a customer/site artifact, not Friday application code.
+- #555 is an older website share-intake candidate and overlaps the newer bounded artifact flow in #556; reconcile rather than merge two independent content pipelines.
+- #549 is diagnostic-only and based on a previous main; its credential-save timeout change must not be mistaken for a production fix.
+- #541 is service-side OAuth rejection logging; its historical production metrics are from a previous main/deployment and need current service verification before claiming current health.
+- #502 Shizuku stale UserService cleanup has a historical failing build and no physical PID/rebind proof; keep it separate from the fresh phone bridge state.
+- #116/#115 describe a zero-bill AI pool and Objective 1 Builder contract, but are old exploratory architecture proposals. The live phone has zero eligible Builder resources; do not build a second "AI pool" abstraction without proving a no-additional-payment provider or local synthesis path.
+- #276/#277 are old Sentinel/one-shot approval candidates and need current-main rebase and exact-head verification before integration.
