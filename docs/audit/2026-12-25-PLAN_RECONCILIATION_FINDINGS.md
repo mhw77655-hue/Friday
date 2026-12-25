@@ -861,3 +861,15 @@ But it is not merge-ready:
 - The branch is 287 commits behind main and must not be merged wholesale.
 
 Retain its transport/pinning implementation as a source reference. Rebase only the downloader and policy tests, then pin an owner-controlled or independently verified GitHub release asset with exact provenance, license, tag commit, asset ID, byte count, digest, GGUF metadata and chat-template fingerprint. Never commit the 400 MB model into Git history; use a GitHub Release asset. The existing phone model may remain installed, but all future downloads must respect the later GitHub-only boundary.
+
+
+## 39. Current main CI failure — exact causes and candidate fix
+
+The latest main build run in the Dec24 raw run inventory is #51285500300 for exact main SHA e82e437c. It failed after 836 seconds. JVM shards and aggregate JVM evidence passed, but:
+- debug-apk failed at :mobile:app:checkDebugAarMetadata because Maven Central returned HTTP 429 while resolving com.github.Flyfish233:spake2-java:1.0.5. The retry loop repeated the same request; this is an external rate-limit failure, not proof the dependency coordinates are wrong.
+- Disposable Android instrumentation failed at :mobile:app:mergeDebugJavaResource because four dependencies contribute META-INF/versions/9/OSGI-INF/MANIFEST.MF: jspecify 1.0.0 and three BouncyCastle 1.82 jars. Gradle requires a packaging exclusion/pickFirst for this JVM-only OSGi metadata.
+- The signing gate failed and release workflow run #512880 was skipped as a consequence; no new signed candidate was produced from e82e437c.
+
+PR #556's exact patch to mobile/app/build.gradle.kts adds:
+resources.excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
+and excludes the conflicting kotlin-stdlib-jdk7 bridge from two test dependencies. Its exact-head build run #51685192445 passed, so this is a credible candidate fix for the deterministic duplicate-resource failure. But PR #556 is draft and currently compares as 190 commits ahead / 8 behind main; its content diff is 30 files, and its history is not safe to merge wholesale. Extract the minimal packaging/dependency fix into a small rebased PR or rebase the full PR, then rerun exact-head build + instrumentation. Do not assume the successful older branch run proves the current main head.
