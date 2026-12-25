@@ -906,3 +906,12 @@ Branch topology is stacked and should not be merged as if each PR were independe
 - The common base commit is 27230e6e, not current main. It includes an earlier website-artifact fixture commit. Rebase/merge ordering must preserve the dependency chain and avoid importing #556's 190-commit-ahead branch history wholesale.
 
 The next engineering slice is not more abstraction: define the actual target website workflow, permit a narrowly allowlisted HTTPS origin set and required browser interactions, keep owner-controlled pairing/grants and typed safe actions, then add end-to-end workflow-specific success assertions and physically verify on the Tab A7. Until that is done, report the tablet feature as source/CI-only and workflow-incomplete.
+
+
+## 42. b12971 native runtime is compiled but not the production inference backend
+
+Rechecked current main and PR #566 exact head ee037ea6. The production InferenceService.kt is byte-identical on main and #566 (blob SHA 69269d8f...), and still declares/constructs NanoAwareAarch64AsmBackend around the existing AArch64 worker. ProcessIsolatedModelBackend remains the UI-process IPC proxy to that service. PR #566 adds CMake FetchContent pin b12971, llama_b12971_jni.cpp, the LlamaCppNative JNI declaration, mmap admission policy and tests, but it does not change InferenceService.kt, ProcessIsolatedModelBackend.kt or FridayEngine.kt and adds no production backend wrapper that calls LlamaCppNative. The new JNI declaration is therefore not reachable from the shipped inference construction path at this head.
+
+This confirms the previously identified integration gap: successful CI proves the new native library compiles and tests pass, not that Friday actually uses b12971 for inference. The next required implementation is a production NativeLlamaModelBackend in the isolated :inference process, wiring it into InferenceService with lifecycle-safe model handles, streaming events, structured errors, cancellation, POINT embeddings and mmap-aware NAE admission. Preserve the current AArch64 worker as a verified fallback until parity and physical-phone acceptance pass. PR #566 remains draft and must not be called a completed model migration.
+
+The #566 Gradle packaging patch also uses a broad META-INF/versions/**/OSGI-INF/MANIFEST.MF exclusion; this would cover the current duplicate resource failure, while PR #585 isolates the exact version-9 path. Reconcile these changes rather than stacking duplicate packaging policy.
