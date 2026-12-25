@@ -843,3 +843,21 @@ A direct comparison of current main GgufInspector.kt with PR #523 head e123e0fc 
 - PR #542 carries the same removal. Its stronger KV-cache and file-backed proof accounting does not fix this omitted LD_EMB_EXTRA allocation.
 
 This exactly supports the owner's no-merge rule for #523. Do not merge #523 or treat #542 as a safe successor until one of these is implemented and proven: (a) restore and account the 64 extra rows in the native artifact and estimator, or (b) change the pinned worker/model-init contract so it no longer reserves them, then add a golden test proving tensor offsets, allocation sizes and model output remain correct. The test must assert the full memory total against the worker's actual allocation, not merely test the row converter in isolation.
+
+
+## 38. GitHub-only model provisioning branch — good transport, unverified mirror provenance
+
+The unassociated branch fix/github-only-model-provisioning (11 commits ahead, 287 behind main) contains a strong transport design:
+- Only exact GitHub hosts are trusted: github.com, api.github.com, release-assets.githubusercontent.com and objects.githubusercontent.com.
+- Model source URL is derived from pinned catalog fields; callers cannot supply arbitrary URLs.
+- It validates the lightweight tag's exact commit SHA, release tag, immutable release asset ID, filename, uploaded state, exact byte count and GitHub-published SHA-256 digest.
+- Redirects remain HTTPS and inside the GitHub host allowlist; redirect count is bounded.
+- All requests are bound to the exact validated, unmetered Wi-Fi network; if Wi-Fi disappears, it fails rather than falling back to mobile data.
+- Download bytes are capped to the expected size, exact byte count is required, the file is fsynced and caller retains responsibility for SHA verification and atomic promotion.
+
+But it is not merge-ready:
+- It pins a third-party mirror repository wuliao00/PriceLens, whose release describes itself as a mirror of upstream Unsloth Qwen3 weights, not a Qwen-maintained release. The source provenance and license chain were not independently verified.
+- Its model asset is a different artifact from the currently installed Q4 file: 396,705,472 bytes / SHA ac2d9771..., versus the phone's verified 396,704,416-byte catalog model / SHA prefix b0638f08....
+- The branch is 287 commits behind main and must not be merged wholesale.
+
+Retain its transport/pinning implementation as a source reference. Rebase only the downloader and policy tests, then pin an owner-controlled or independently verified GitHub release asset with exact provenance, license, tag commit, asset ID, byte count, digest, GGUF metadata and chat-template fingerprint. Never commit the 400 MB model into Git history; use a GitHub Release asset. The existing phone model may remain installed, but all future downloads must respect the later GitHub-only boundary.
