@@ -367,3 +367,38 @@ A fresh authenticated read-only Live Control snapshot was obtained from the enro
 5. The #567 evidence assessor is not yet the production task boundary; current capability manifest says remote task proposal ingress is retired, and no production path invokes its executor.
 
 No model load, Builder kick, task submission, memory mutation, setting change, update, or tablet operation was performed during this inspection. Physical tablet acceptance remains not examined.
+
+
+## 14. Additional device/issue reconciliation
+
+### Native process exits
+
+The physical phone's bounded `diagnostics.process_exits` endpoint returned five retained Friday-package process exits, all classified `NATIVE_CRASH`: one `ai.friday.assistant:voice` and four `ai.friday.assistant:omniroute`. The summary supports Android low-memory-kill classification, but none of these five was classified as low-memory. Their timestamps predate this fresh snapshot; this is historical crash evidence, not proof of a current crash loop. Native tombstones/stack traces were not available through the privacy-minimised operation, so the cause of these crashes remains unknown.
+
+### Installed revision delta
+
+The installed revision `1945e651b43ad4313b62819d86d6bab6286af1b9` is the common ancestor of current main, which is nine commits ahead. The nine commits change owner/vision/brain/roadmap language, adaptive-environment and continuous-presence docs, remote Android device docs/client/settings/tests, and add the Friday business-operator skill. There are no device-only commits ahead of main. The phone therefore does not contain the latest main plan corrections or the latest candidate branches. The old `RemoteAndroidDeviceClient` present on the phone must not be conflated with the newer unmerged secure Tab A7 ADB transport in #563/#568.
+
+### Issue #188 — read-only live-device bridge
+
+The historical issue update on Dec 14 said the phone was offline. The fresh Dec 25 Live Control v2 inspection now reports connected=true, enrolled=true, revoked=false, snapshot_fresh=true, with a fresh privacy-minimised snapshot. Thus the read-only bridge is presently available at this audit checkpoint. This does not imply remote UI control, arbitrary screen access, shell, or tablet control. The current source capability manifest says task proposal ingress is retired; the typed Live Control engineering operation set remains separate and owner-authorized.
+
+### Issue #385 — truth contract
+
+The current phone demonstrates why this issue remains central: the snapshot distinguishes service-ready inference from active model generation, model file presence from load success, scheduled Builder work from active worker execution, and voice host readiness from end-to-end audio quality. However, the current manifest still has `runtime_availability_verified=false`, no model loaded, no physical installation proof for a current-main build, no Egyptian Arabic voice quality acceptance, and no developmental-learning acceptance. CPU telemetry is explicitly unavailable/unmeasured, and Shizuku telemetry is unavailable. This is better than falsely reporting readiness, but the whole-app truth contract remains open.
+
+### Issue #391 — resource field / Builder neutrality
+
+The live Builder state confirms the core issue is not a UI status bug: no eligible cloud resource is registered, local source synthesis is disabled, and no worker is active. A periodic WorkManager schedule exists, but it is not execution. The installed app has no provider-neutral execution resource field able to discover and choose among multiple eligible resources. The issue's earlier details (ChatGPT Plan connection, background consent and GitHub credential) are historical and must not be copied as current state; the fresh status reports GitHub repository credential configured, but zero eligible synthesis resources and no background ChatGPT Plan connection.
+
+### Issue #501 — neural brain gate
+
+The live phone and issue body agree on the controlling seven-stage brain order: only Stage 1 is active; Cortex, Memory, Nervous System, Sleep, Learning and Honest Status remain unstarted. The phone's verified Qwen3 0.6B catalogue file is present but cannot currently pass NAE admission; active provider remains HEURISTIC. The issue's old 2026-12-19 runner/task details are historical. Do not use the stale PR #523 CI run or withdrawn token figures as current acceptance evidence.
+
+### Business issue #551/#544
+
+The issue requirements call for persistent client projects, full asset versioning, reproducible static-site QA, safe preview/export, lawful consent, and verified collected revenue. PR #556 now implements much of the bounded local artifact, preview/export and MCP surface and its exact-head CI passes, but it does not yet demonstrate version history/rollback, public deployment, fresh-session real phone workflow, customer acceptance, collected payment or contribution margin. Keep both issues open until those real acceptance criteria are evidenced; do not mistake an artifact store for a working business.
+
+### Continuity issues #203/#192
+
+Issue #203 requires persistent identity/experience-to-development behaviour and explicit integration with REA and memory without a second memory/task substrate. Issue #192 is explicitly future architecture research and says it must not displace installed-app repair or REA proof. Do not promote the Continuity-First Task Fabric into another authoritative architecture plan before its dependency gates. The audit proposal's context projection/lease idea is compatible as a research candidate, not an approved replacement for the existing Builder/authority plane.
