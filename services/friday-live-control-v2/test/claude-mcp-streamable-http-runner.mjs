@@ -1,7 +1,13 @@
 import { createServer } from "node:http";
 import { once } from "node:events";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 process.env.NODE_ENV ??= "test";
+const ownsStateDirectory = !process.env.FRIDAY_STATE_PATH;
+const stateDirectory = ownsStateDirectory ? await mkdtemp(join(tmpdir(), "friday-mcp-runner-")) : null;
+if (stateDirectory) process.env.FRIDAY_STATE_PATH = join(stateDirectory, "state.json");
 const { createMcpServer } = await import("../src/server.js");
 
 async function readBody(request) {
@@ -96,6 +102,7 @@ try {
   process.exitCode = 1;
 } finally {
   server.closeAllConnections();
-  server.close();
+  await new Promise(resolve => server.close(resolve));
+  if (stateDirectory) await rm(stateDirectory, { recursive: true, force: true });
 }
 process.exit(process.exitCode || 0);
