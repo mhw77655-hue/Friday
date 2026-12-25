@@ -685,3 +685,18 @@ PR #548 ("feat(claude): add bounded owner-reviewed GitHub patch workflow") is cl
 - Safe Claude MCP connection diagnostics with bounded fields and no request secrets.
 
 The live Railway deployment commit 1945e651 includes this merged source and matches the phone's installed source revision. Therefore the bounded Claude patch path is implemented and deployed at source level. It is not proof that a live Claude account completed OAuth/DCR, that the owner enabled the required GitHub write/workflow grants, or that a full task was created and resumed. The actual Claude endpoint was not exercised from this ChatGPT session. It also does not automatically connect to the ObjectiveExecutionWorker or dispatch candidate-sandbox after PR creation.
+
+## 30. Claude full-inspection objective — merged source, partial physical acceptance
+
+PR #530 ("Fix Claude Companion build and complete Friday inspection connection") and PR #533 ("Complete phone updater and repository-history inspection") are both closed/merged on 2026-12-21. Their exact-head build and Live Control service runs passed:
+- #530: build #50767534706 and service #50767534698.
+- #533: build #50767410410 and service #50767410454.
+
+They add/extend the full-inspection objective, paginated GitHub inventory (branches, all-state issues/PRs, issue comments, reviews, inline review comments, commit comments, releases/assets, workflows/runs/artifacts, PR files/commits and commit history), source file ranges, workflow log access, updater state projection, owner grants, and Claude v5 manifest parity tests. PR #548 then adds the bounded owner-reviewed patch dispatch described in section 29.
+
+The objective file .ralph/CLAUDE_FULL_INSPECTION_OBJECTIVE.md still explicitly says Status: In progress — implementation and phone verification are not complete. Its acceptance requires a signed Friday update installed, Claude's OAuth/DCR handshake, a fresh live phone inspection, and complete evidence-based repository inspection. Current evidence now advances part of that gate:
+- Phone source revision 1945e651 is installed and the matching Railway service deployment is live at the same revision.
+- The service source and app source include the Claude v5 GitHub inventory and owner-reviewed patch workflow.
+- The Supabase Friday-auth DCR project is active and contains OAuth clients/consents.
+
+But the installed build's production signer identity is not verified; the latest published release is still 1.0.1178 (653 commits behind main); no Claude client DCR/OAuth handshake or live Claude tool call was executed in this session; the GitHub inventory implementation has response/job/log limits; and the full repository/PR/comment/artifact audit remains incomplete. Therefore the objective is **partially implemented and deployed, not accepted/complete**. Update the canonical plan's stale Dec21 reconciliation only after these acceptance gaps are closed or explicitly recorded as blocked.
