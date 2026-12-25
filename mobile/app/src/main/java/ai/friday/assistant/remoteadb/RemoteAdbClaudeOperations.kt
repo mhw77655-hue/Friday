@@ -38,6 +38,7 @@ internal object RemoteAdbClaudeOperations {
                 .put("package_name", receipt.packageName ?: JSONObject.NULL)
                 .put("tree_sha256", receipt.treeSha256 ?: JSONObject.NULL)
                 .put("failure_code", receipt.failureCode ?: JSONObject.NULL)
+                .put("elapsed_ms", receipt.elapsedMs)
                 .put("screenshot_base64", receipt.screenshotBase64 ?: JSONObject.NULL)
                 .put("screenshot_mime_type", receipt.screenshotMimeType ?: JSONObject.NULL)
                 .put("screenshot_width", receipt.screenshotWidth ?: JSONObject.NULL)
