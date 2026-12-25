@@ -740,3 +740,11 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [ ] PR #568 exact-head full CI #51776698673 and Live Control #51776698560 pending.
 - [ ] Physical phone tunnel currently unavailable (`Tunnel-client has not been seen for 300 seconds`); actual Galaxy Tab pairing, taps, text entry, swipe/scroll and latency benchmarks remain not examined.
 - [ ] General owner-approved app/domain scopes and tablet-resident event-driven accessibility companion remain unimplemented.
+
+
+- [x] Diagnosed PR #568 synthetic merge compile failure: latest base branch had added TapLabel/TypeFocused cases; stale requireAiStudioContext references survived in merge result.
+- [x] Reconciled PR #568 with latest PR #563 base using a two-parent merge commit; PR now mergeable=true / unstable pending CI.
+- [x] Added owner-approved app scopes, generic HTTPS navigation with AI Studio block, exact-label tap, focused typing, semantic scroll, single-shell text entry and elapsed action receipts.
+- [x] Local pure Kotlin checks: encoder 7/7; app scope and URL policy 8/8.
+- [ ] Exact merged-head CI #51778798696 and Live Control #51778798690 pending.
+- [ ] Physical phone/tablet tunnel unavailable; physical actions and p50/p95 latency remain not examined.
