@@ -540,3 +540,14 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 
 - [x] Latest PR #586 Node CI run #51739596220 for head 16d28b5c1fb586cb5d8341679066eee6fce3b246: 80/80 tests passed, 0 failed, 0 skipped; syntax check passed.
 - [ ] Latest-head full Android CI #51739596207 queued; earlier full Android success predates durable writer extension.
+
+
+## 2026-12-25 — fresh physical phone inspection
+
+- [x] Read live connection status and fresh privacy-minimised snapshot; enrolled physical phone connected, app 1.0.1590 / code 2590, source revision 1945e651b43ad4313b62819d86d6bab6286af1b9.
+- [x] Read Builder status: blocked by zero configured no-additional-payment cloud resources; local Builder execution/source synthesis disabled; no worker active.
+- [x] Read objective ledger: seven objectives, nine phases; zero phase evidence refs; B/C/D/E decomposition retry budget exhausted; zero bounded child tasks.
+- [x] Read models status: heuristic fallback only; no model handle loaded; Qwen3-0.6B and Qwen3.5-2B blocked by NAE; captured exact working-set and RAM admission evidence.
+- [x] Read diagnostics: one recent resource-exhaustion model-load failure; five process-exit NATIVE_CRASH records (one voice, four OmniRoute); no tombstone stack traces exposed by privacy-bounded tool.
+- [x] Read voice/resource telemetry: 13 STT failures, last PLATFORM_RECOGNIZER_ERROR; Shizuku telemetry unavailable; CPU /proc/stat status malformed/unreadable; no PSI sample.
+- [ ] Physical-device neural inference/voice quality tests and native-crash tombstone attribution remain unexamined because the current inspection API does not expose those details and no on-device diagnostic file export was available.
