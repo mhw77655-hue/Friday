@@ -521,3 +521,13 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 
 - [x] Added a build-workflow contract regression test on PR #587 to assert QEMU runtime testing is enabled and the skip flag cannot silently return.
 - [ ] Exact-head result for new PR #587 regression test and QEMU execution remains pending.
+
+
+## Correction — QEMU coverage already existed in the Android emulator job
+
+- [x] Inspected both occurrences of the AArch64 worker build step in `.github/workflows/build.yml`; `debug-apk` intentionally skips QEMU to avoid duplication, while `android-emulator` installs qemu-user/python3-venv and runs the full script.
+- [x] PR #586 full run #51735128720 proves QEMU: both portable and optimized workers passed GGUF reference/forward-pass fixtures, forced Q4 interleaved kernel, and POINT/HIDDEN worker protocol groups.
+- [x] Closed PR #587 unmerged as unnecessary duplicate CI work; its branch-only changes do not affect main.
+- [x] PR #586 full Android run #51735128720 completed successfully; 137 emulator tests, 136 passed, 0 failed, 1 ARM64-only test ignored. All JVM shards, source audit, debug APK and Android Lint passed.
+- [x] PR #586 Node run #51735128724: 76/76 tests passed.
+- [ ] Physical ARM64 Galaxy Tab A7 inference/sandbox acceptance remains unverified.
