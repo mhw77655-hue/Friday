@@ -402,3 +402,14 @@ The issue requirements call for persistent client projects, full asset versionin
 ### Continuity issues #203/#192
 
 Issue #203 requires persistent identity/experience-to-development behaviour and explicit integration with REA and memory without a second memory/task substrate. Issue #192 is explicitly future architecture research and says it must not displace installed-app repair or REA proof. Do not promote the Continuity-First Task Fabric into another authoritative architecture plan before its dependency gates. The audit proposal's context projection/lease idea is compatible as a research candidate, not an approved replacement for the existing Builder/authority plane.
+
+
+## 15. Business delivery and consent candidate chain — exact-head CI
+
+The current business chain is #556 (base main) with #577/#578/#579 stacked on #556. These are distinct candidate layers; none is merged or physically accepted.
+
+- **#577 deterministic static-site QA** head `927e472b17041c11decc3acf5ba9a9e01510355e`: Live Control service run `51685127678` passed and full Android build run `51685127763` passed. Job summary confirms all six JVM shards, aggregate JVM evidence, debug APK assembly, disposable Android instrumentation and verified debug test APK packaging passed. It checks basic local site readiness (title, viewport, h1, language/direction, alt text, local resources, safe paths and digest integrity). It is not browser automation, SEO ranking, accessibility certification or public deployment.
+- **#578 business operator legal/delivery wording** head `0c191c330aad0ced1872c59a28f73593fe00e39c`: full Android build run `51677010458` passed, including JVM shards, disposable Android instrumentation and APK packaging. It corrects the skill to match actual local preview/export capabilities and blocks outbound marketing absent documented prior explicit consent and applicable permit/licence. This is a policy/documentation change, not independent legal verification.
+- **#579 app-enforced outbound consent gate** head `93384e6345e34cc5fe61699258b8df61baba1194`: Live Control service run `51677003391` and full Android build run `51677003412` passed, including instrumentation and APK packaging. It adds per-lead/channel owner-recorded evidence, blocks draft creation and external-app opening without it, rechecks on open and supports revocation. The evidence is owner attestation/reference, not independent legal verification.
+- These candidates substantially advance the local business pipeline and make the consent rule enforceable in app source. They still do not establish a real fresh-Claude-session flow on the physical phone, a public deployment, a lawful contacted prospect, customer acceptance, collected cash or contribution margin. Keep the issue #551/#544 open.
+- All three PRs remain draft/unmerged and depend on #556. Preserve this chain; do not merge duplicate #550/#553/#575 package-store work or create a parallel business database.
