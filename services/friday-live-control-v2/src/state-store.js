@@ -112,10 +112,16 @@ export async function loadState(
     if (!allowFirstRun) {
       throw new Error("Live Control state file is missing and first-run initialization is not explicitly allowed; refusing to reset enrolled identity.");
     }
-    if (!await createInitializationMarker(markerPath, writeFileImpl, syncMarkerImpl)) {
-      throw new Error("Live Control initialization marker already exists; refusing to reset enrolled identity.");
+    const initialState = emptyState();
+    // Persist the empty schema before recording initialization. If the process
+    // crashes between these operations, the next start can safely load this
+    // valid file and finish marker creation instead of treating it as lost state.
+    await persistStateFile(statePath, initialState);
+    if (!await createInitializationMarker(markerPath, writeFileImpl, syncMarkerImpl) &&
+        !await hasInitializationMarker(markerPath, readFileImpl)) {
+      throw new Error("Live Control initialization marker could not be established; refusing to reset enrolled identity.");
     }
-    return emptyState();
+    return initialState;
   }
 
   let parsed;
@@ -131,7 +137,7 @@ export async function loadState(
   if (!isRecord(parsed)) {
     throw new Error("Live Control state has an invalid top-level state shape; refusing to reset enrolled identity.");
   }
-  if (parsed.devices !== undefined && !isRecord(parsed.devices)) {
+  if (!Object.prototype.hasOwnProperty.call(parsed, "devices") || !isRecord(parsed.devices)) {
     throw new Error("Live Control state has an invalid devices state shape; refusing to reset enrolled identity.");
   }
   if (parsed.pairing !== undefined && parsed.pairing !== null && !isRecord(parsed.pairing)) {
