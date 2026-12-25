@@ -202,3 +202,10 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [ ] Full dependency/license inventory and transitive SBOM remain incomplete; no root license declaration exists.
 - [ ] Full source/test reachability audit across every package and every test remains incomplete.
 - [ ] Physical Tab A7 acceptance, current phone audio acceptance, native model generation, installed signer identity and update install/rollback acceptance remain incomplete.
+
+## 2026-12-25 — root archive reintroduction
+
+- [x] Recursive main tree confirms four root ZIPs uploaded 2026-12-11 (15.1–20.0 MB each) after issue #76's current-tree cleanup claim; commit/path metadata recorded in findings section 22.
+- [x] Confirmed issue #76 remains open and its only comment documents earlier removal of a different 16.2 MB device-evidence archive and log.zip.
+- [ ] Binary contents and exact classification of the four ZIPs plus the 476 KB forensic-report ZIP are not examined; connector does not support binary archive extraction and container has no outbound network.
+- [ ] Do not delete until contents are classified; remove private/secret-bearing content from all refs and complete history purge only after verified classification.
