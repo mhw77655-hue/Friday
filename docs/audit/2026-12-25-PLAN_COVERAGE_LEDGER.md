@@ -557,3 +557,10 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [ ] Exact-head full Android CI #51740917245 and Node CI #51740917228 queued; routing fix not yet verified.
 
 - [x] Compared physical phone source revision to main: main is 9 commits ahead and 0 behind; diff includes canonical and APK-bundled delivery plan changes, consistent with live ledger phase tasks marked STALE_PLAN_CHANGED.
+
+
+- [x] Re-inspected current PR #542 production wiring: FridayEngine enqueues ResidentModelBootstrapWorker; worker converts/verifies pinned native artifact and admits before shared ModelManager request; NanoAware backend selects exact verified artifact; isolated worker receives that path.
+- [x] Added policy regression on PR #542 for proof-backed file-backed memory credit vs unverified raw GGUF, preserving 1,536 MiB Android reserve and 512 MiB worker allowance.
+- [x] Corrected stale PR #542 body/audit statement that production conversion was not wired; current branch has source-level integration, main does not.
+- [ ] PR #542 exact-head full CI #51741632645 in progress; no physical ARM64 memory/load acceptance.
+- [ ] PR #542 remains 13 commits behind main and requires reconciliation/rebase before merge.
