@@ -141,3 +141,18 @@ See `docs/audit/2026-12-25-PLAN_RECONCILIATION_FINDINGS.md` for exact counts, wo
 - [ ] Add the CI failure and exact-head status to the PR audit findings after root cause and safe repair are established.
 
 Important: this failed run is evidence about the exact audit-branch head. It does not, by itself, prove the same failure exists on current main or identify which PR introduced it. Do not patch by blindly excluding all META-INF resources or forcing a Kotlin version without checking dependency metadata and existing compatibility policy.
+
+
+## 2026-12-25 — critical candidate PR source/CI audit
+
+- [x] Inspected exact PR metadata, source patches and CI job summaries for #556, #563, #564, #566, #567, #568 and #581.
+- [x] #556 head `7e4e550f4284599212dc2f65c5559f85f89d2a26`: build run 51685192445 passed; all six JVM shards, aggregate evidence, disposable Android instrumentation, debug APK assembly and verified debug test APK packaging passed. This is CI/emulator evidence only; PR remains draft/unmerged and no physical-phone or business acceptance is established.
+- [x] #563 head `77ffa8f27b648b2e17dc4848bd1cc1f73a919b53`: build run 51602811675 and Live Control service run 51602811702 passed. Source contains a forked Kadb host transport, owner-only PAKE pairing/pin enrollment, TLS trust-manager pin verification, typed remote actions and separate Claude grant. The PR's own plan states physical Tab A7 pairing, reconnect/mismatch rejection and real owner-approved workflow are not verified.
+- [x] #564 head `a0a276e60853dbb1b066d70714da0f4c0ea58957`: build run 51520331187 passed. This candidate contributes policy/perception contracts and tests; its design document explicitly says this increment alone does not include a live ADB transport/parser/action executor/Claude operation/pairing UI.
+- [x] #568 head `a6394d762c694958ae3cceb153d85a34fb1ff71c`: build run 51677529776 passed, including JVM shards, emulator instrumentation, debug APK and test APK packaging. It is stacked on the remote ADB branch and its plan retains actual Tab A7 acceptance as the completion gate. CI does not establish physical pairing or real tablet workflow success.
+- [x] #566 head `ee037ea6dd92133561909e099fb181a2102e5ac2`: build run 51572314543 passed, including emulator instrumentation and debug APK packaging. This does not prove native inference is the production brain; the candidate plan explicitly records that the b12971 JNI runtime is not yet wired into `InferenceService` and lacks required streaming/cancellation/POINT embedding contract parity.
+- [x] #567 head `d69bab20e05b005a7624f3ef4384add3aca3e586`: build run 51614946211 passed, including emulator instrumentation and debug APK packaging. Review comment identifies a production-reachability gap: no capability adapter opts into the evidence contract, verifier registration defaults to reject, and no shipped app entry point calls `TaskExecutor.runTask`. Failure evidence persistence was repaired, but this remains a prototype rather than a production autonomous task-completion feature.
+- [x] #581 head `adb82b227ec3791f858c7e7e0d1fc38eb06b6684`: build run 51687609063 and Live Control service run 51687609041 passed, including emulator instrumentation and debug APK packaging. No live ChatGPT/Claude supervisor round-trip or physical phone verification is evidenced.
+- [ ] Audit complete commit histories and all changed-file diffs for these PRs, including transitive stacked-base dependencies.
+- [ ] Verify physical phone and Tab A7 behavior; no owner-device evidence was attached to these CI runs.
+- [ ] Verify the latest audit PR #583 run 51693876008 after completion; it was in progress at this checkpoint.
