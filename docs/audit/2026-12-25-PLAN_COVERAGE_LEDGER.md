@@ -649,3 +649,6 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [x] Read physical phone `builder.status`: no cloud resources, no local execution, no active worker, periodic work merely enqueued, execution BLOCKED by `no_cloud_builder_resource_available`.
 - [ ] Inspect all 69 phone-side tasks individually; status result was truncated.
 - [ ] Reconcile the stale phone plan/source revision and recover stale tasks after approved Builder resource path exists.
+
+
+- [x] Read phone `tasks.list`: 5 local inbox entries (4 completed, 1 failed), all external-agent proposal reviews; confirmed operation semantics explicitly do not prove code/build/test/release/deployment.
