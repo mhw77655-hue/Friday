@@ -25,7 +25,7 @@ async function hasInitializationMarker(markerPath, readFileImpl) {
       { cause: error }
     );
   }
-  if (marker !== "initialized\\n") {
+  if (marker !== "initialized\n") {
     throw new Error("Live Control initialization marker is malformed; refusing to reset enrolled identity.");
   }
   return true;
@@ -49,7 +49,7 @@ async function syncMarkerToDisk(markerPath) {
 
 async function createInitializationMarker(markerPath, writeFileImpl, syncMarkerImpl) {
   try {
-    await writeFileImpl(markerPath, "initialized\\n", {
+    await writeFileImpl(markerPath, "initialized\n", {
       encoding: "utf8",
       flag: "wx",
       mode: 0o600
@@ -144,7 +144,7 @@ export async function loadState(
 
   const markerExists = await hasInitializationMarker(markerPath, readFileImpl);
   if (!markerExists) {
-    const created = await createInitializationMarker(markerPath, writeFileImpl);
+    const created = await createInitializationMarker(markerPath, writeFileImpl, syncMarkerImpl);
     if (!created && !await hasInitializationMarker(markerPath, readFileImpl)) {
       throw new Error("Live Control initialization marker could not be established; refusing to start without continuity protection.");
     }
