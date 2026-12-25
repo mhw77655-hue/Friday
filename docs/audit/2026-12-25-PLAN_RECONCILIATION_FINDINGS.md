@@ -817,3 +817,18 @@ PR #542 is open, 49 commits ahead and 13 behind main, and changes 42 files acros
 - The branch also changes objective ledger/sync and liveness monitoring; these should be split from the native model layout to reduce review surface.
 
 Use #542 as a design/test source for conservative accounting and native-layout verification, not as proof the phone can run Qwen3. The correct next experiment is a minimal rebased slice: preserve the current Q4 model source (or a GitHub-hosted Q8_0 artifact), implement a verified file-backed layout with exact bytes/digest/header, cold-load on the physical phone at safe battery/thermal state, and measure peak RSS, p95 token latency, throughput, battery and OOM behavior. Only then decide whether to replace the current ASM worker or integrate the b12971 JNI backend.
+
+
+## 36. PR #566 b12971 JNI — compiled, but not a production backend
+
+PR #566 is still a draft. Its exact-head build run #51572314543 succeeded, with six JVM shards, aggregate JVM evidence, debug APK, disposable emulator instrumentation and package verification all green. The emulator reported 137 instrumentation tests, 0 failures and 1 skip: Aarch64AsmWorkerLaunchInstrumentedTest was skipped on x86_64. Emulator/ADB startup emitted retries and console errors before recovery.
+
+Source inspection shows:
+- It adds llama.cpp b12971 through CMake FetchContent and compiles friday_llama_b12971 JNI.
+- LlamaCppNative exposes only load(path, context, threads), generate(prompt,maxTokens,seed)->String, and unload(handle). It uses LLAMA_LOAD_MODE_MMAP and the GGUF chat template, but generation is one-shot, not token streaming; there is no cancellation API, no POINT embedding implementation and no streaming event adapter.
+- The new LlamaCppNative class is not referenced by InferenceService. PR #566 does not change InferenceService, ModelManager or the production backend factory. The live phone still reports inference_backend_id=aarch64.asm.nano, and current main's InferenceService constructs NanoAwareAarch64AsmBackend.
+- CMakeLists comments say old llama JNI sources are migration history and are not fetched/compiled/packaged, but the same file then FetchContent-fetches llama.cpp b12971 and adds friday_llama_b12971. The comments are contradictory.
+- The same CMake file still requires the embedded Node runtime and builds friday_omniroute_runtime; the build job "Prepare embedded OmniRoute Android runtime" ran successfully. Thus #566 does not remove the 125 MiB OmniRoute asset or 90 MiB libnode payload.
+- C++ compilation emits deprecated API warnings for llama_batch_init, llama_decode and llama_batch_free. No test actually loads the owner's Qwen3 model through LlamaCppNative or produces a neural response.
+
+The green CI proves the JNI source compiles and the APK assembles. It does not prove a usable inference backend, physical-device model load, streaming/cancellation, memory accounting, or production reachability. Do not merge #566 as a model fix until it has an adapter preserving the existing StreamingModelBackend/PointEmbeddingModelBackend contract, is selected by InferenceService, and passes a real model generation test on the physical phone under measured memory/thermal limits.
