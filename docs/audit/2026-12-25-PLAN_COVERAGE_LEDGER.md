@@ -762,3 +762,14 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [ ] Physical Galaxy Tab A7 is not enrolled/reachable through available Live Control tools; no physical pairing, screenshot, tap, type, swipe, scroll or latency test performed.
 - [ ] Need resolve #563 mergeability/base conflicts and verify complete TLS handshake against a real tablet before treating the transport as production-ready.
 - [ ] Exact-head #568 full Android workflow #51797964351 must pass before further integration; physical-device acceptance remains a separate release gate.
+
+
+## 2026-12-25 — JUnit artifact-level diagnosis and corrected Kotlin escaping fixture
+
+- [x] Downloaded and inspected exact JUnit XML artifact `friday-jvm-junit-4` (artifact 17853542027) from workflow #51797964351 rather than relying on truncated Gradle logs.
+- [x] Confirmed shard 4 executed 458 tests: 457 passed, 1 failed. Sole failure: `RemoteAdbInputTextEncoderTest.shellMetacharactersAndQuotesRemainInsideSingleQuotedArguments`.
+- [x] JUnit XML showed expected output `input text 'a''';...` but actual output `input text 'a'\\'';...`. Root cause: Kotlin interpreted the single-backslash apostrophe escape in the expected string and removed the literal backslash. Earlier diagnoses blaming only spaces/%s were incomplete and are explicitly corrected in PR #568 discussion.
+- [x] Updated the assertion to concatenate a separately escaped Kotlin fragment so the expected runtime string contains the literal POSIX quote-escape backslash. Commit `fa100e5a5945fdd90948dcfccf68b63c13c4a316`. Production encoder unchanged.
+- [ ] New exact-head CI not triggered by the connector's GitHub file-write commit. Available GitHub Actions integration exposes rerun operations but no workflow-dispatch action; rerunning the prior run would test the old SHA and is not acceptable evidence. Latest fix remains unverified until a workflow runs against exact head.
+- [x] Fast Anything current public docs reviewed: deterministic workload required; win requires output/check equivalence and a timing gain beyond noise, with 95% lower confidence bound and memory budget; MCP binds to a project and tools execute workloads with caller permissions. Treat as isolated engineering tool, not Android runtime component.
+- [ ] Do not install Fast Anything blindly on Android. Its current documented Node 24.14+ and platform worker prerequisites are host-tool requirements; physical Android profiling remains Android Macrobenchmark/Perfetto plus device measurements.
