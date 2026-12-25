@@ -652,3 +652,11 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 
 
 - [x] Read phone `tasks.list`: 5 local inbox entries (4 completed, 1 failed), all external-agent proposal reviews; confirmed operation semantics explicitly do not prove code/build/test/release/deployment.
+
+
+- [x] Located signed-release workflow #51220180431 for installed source commit 1945e651; artifact 17616825122 downloaded and inspected.
+- [x] Verified artifact SHA-256 against release metadata; `apksigner verify` succeeded in workflow log with pinned certificate SHA-256 matching metadata.
+- [x] Confirmed signed artifact package/version/source match physical phone report: ai.friday.assistant / 1.0.1590 / versionCode 2590 / commit 1945e651.
+- [x] Inspected signed APK size and largest assets; confirmed no `libfriday_llama_b12971.so` or llama/ggml JNI library, only existing AArch64 ASM workers.
+- [ ] Direct installed-device certificate fingerprint / byte-for-byte APK identity not available; matching version/source and signed artifact are strong but not conclusive proof.
+- [x] Confirmed signed artifact is not a published GitHub release; latest published release still 1.0.1178.
