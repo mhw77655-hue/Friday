@@ -438,3 +438,14 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [x] Read Railway current-period bill/usage: trial plan, $0.48 list-price usage, $0 current bill, $0 projected bill, $4.49 remaining credits, no paid plan/invoices. This is trial/free allowance, not proof of permanently zero cost.
 - [x] Confirmed no service mutation, restart, deployment, variable read, or spend action was performed.
 - [x] Inspected direct Android dependencies, Node package-lock, local sherpa AAR and current third-party license paths; complete SBOM/license verification remains open.
+
+
+## 2026-12-25 — Live Control persisted enrollment fail-closed fix
+
+- [x] Inspected production state loader in services/friday-live-control-v2/src/server.js; confirmed broad catch resets all read/parse failures to empty pairing/device state.
+- [x] Opened PR #586 on isolated branch fix/live-control-preserve-corrupt-state-2026-12-25.
+- [x] Added five tests first (missing first-run state, valid enrollment preservation, malformed JSON, invalid shape, non-ENOENT read error), then extracted hardened loader and wired production server to it.
+- [x] Only ENOENT initializes empty state; malformed/unreadable/invalid state now refuses startup and leaves original bytes untouched.
+- [ ] Verify PR #586 Node service CI run #51729138292; queued at last check.
+- [ ] Add fsync/rename/power-loss fault-injection tests for persistState; not done.
+- [ ] No Railway deployment/restart/state volume mutation performed.
