@@ -381,11 +381,11 @@ jobs:
           path: ${{ runner.temp }}/friday-llm-asm-2c81c44dcd4ad2577bd79664e56a875bb5fe3c27
           key: friday-llm-asm-${{ runner.os }}-2c81c44d-${{ hashFiles('scripts/build_friday_asm_worker.sh') }}
 
-      - name: Build the pinned ARMv8.0 AArch64 offline inference worker
+      - name: Build and execute the pinned AArch64 inference workers under QEMU
         run: |
           set -euo pipefail
           # The hosted Ubuntu image may include an unrelated Microsoft apt feed.
-          # Its intermittent 403 must not block installing this Ubuntu package.
+          # Its intermittent 403 must not block installing Ubuntu packages.
           # Disable only that feed for this ephemeral job; Ubuntu repository
           # signature verification remains enabled.
           for source in /etc/apt/sources.list.d/*; do
@@ -395,8 +395,9 @@ jobs:
             fi
           done
           sudo apt-get update
-          sudo apt-get install -y binutils-aarch64-linux-gnu
-          FRIDAY_SKIP_WORKER_RUNTIME_TESTS=true bash scripts/build_friday_asm_worker.sh
+          sudo apt-get install -y binutils-aarch64-linux-gnu qemu-user python3-venv
+          command -v qemu-aarch64
+          bash scripts/build_friday_asm_worker.sh
 
       - name: Build debug APK
         id: assemble-apk
