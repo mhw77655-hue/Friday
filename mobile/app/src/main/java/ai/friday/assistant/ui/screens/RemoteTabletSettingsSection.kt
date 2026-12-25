@@ -216,7 +216,7 @@ internal fun RemoteTabletSettingsSection(context: Context) {
             Button(
                 onClick = {
                     try {
-                        manager.approvePackage(currentPackage, ownerApproved = true)
+                        manager.approvePackage(currentPackage, ownerApproved = scopeOwnerApproved)
                         approvedPackages = manager.approvedPackages().sorted()
                         statusText = "Owner-approved app scope added: $currentPackage"
                     } catch (error: Exception) {
