@@ -1123,3 +1123,17 @@ The PR stack is not directly mainline-ready: PR #568 targets PR #563's branch; P
 
 
 The new PR #542 positive/negative memory-credit regression passed on exact-head run #51741632645 in JVM shard 3: `verified native mapped weights are credited only with pinned proof and still retain OS reserve`. The test demonstrates 600 MiB mapped range excluded only with the pinned token, 12 MiB anonymous auxiliary weight, 2,172 MiB required vs 2,326 MiB available; the identical unverified profile is denied at 2,772 MiB. The 1,536 MiB Android reserve remains. Full workflow still in progress; this is one passing test, not whole-run completion or physical device proof.
+
+
+## 61. PR #586 hardening found two additional state-integrity defects; Node regression suite passes
+
+A second code review of `services/friday-live-control-v2/src/state-store.js` found two bugs not covered by the first 76-test run:
+
+1. A syntactically valid object without a `devices` property was accepted and normalized to `{ devices: {} }`, which could still silently discard device enrollment. The loader now requires an own `devices` property whose value is a plain record. A regression test checks that the original file bytes remain unchanged on rejection.
+2. First-run initialization wrote the `.initialized` marker but did not persist the empty `state.json`. A restart before the first pairing/enrollment write would then interpret its own marker as evidence of lost state and refuse startup. Bootstrap now atomically writes and fsyncs the empty state file first, then writes/fsyncs the marker and directory. The regression test checks both file contents and a second successful load.
+
+Test-first commits were made on PR #586 branch: `f209b016afbf1043fc455910f4a54dfab84dcad1` (tests), `edb87c69f65c358cab2c3747edd542473c7582e6` (implementation), `db003fa965951d753b727da2426ef6887cbf8f4a` (restart assertion). Exact-head Node run #51746930583 passed: 81 tests, 81 passed, 0 failed, 0 skipped. Full Android run #51746930543 was queued at the audit snapshot and remains required for the latest head.
+
+## 62. QEMU AArch64 worker runtime coverage already runs in the emulator job; PR #587 correctly closed
+
+PR #587's premise was wrong. `FRIDAY_SKIP_WORKER_RUNTIME_TESTS=true` is only used in the separate debug-APK job to avoid duplicate expensive inference tests. The `android-emulator` job already installs `qemu-user` and `python3-venv` and invokes `scripts/build_friday_asm_worker.sh` without the skip flag. PR #586's successful full workflow run #51735128720 proves both portable and optimized worker suites executed under `qemu-aarch64`: each reports `worker_test: all groups passed`, with POINT fixtures and logit comparisons passing. PR #587 was closed without merge after this evidence was found. Its branch-only Gradle prerequisite/workflow-test edits are not in main. This is QEMU emulation evidence, not physical Galaxy Tab A7 proof. QEMU officially supports AArch64 user-mode emulation; it does not turn x86 CI into physical ARM hardware.
