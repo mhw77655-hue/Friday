@@ -240,3 +240,15 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [x] Confirmed candidate-sandbox manual/test_profile validation only accepts android-debug; later android-instrumented code is unreachable through current advertised schema/validation.
 - [ ] Connect Friday live ObjectiveExecutionWorker to allowlisted GitHub Actions candidate verification and exact task/run polling.
 - [ ] Replace OVH hosted inference with a compliant local or explicitly owner-authorized subscription collaboration route.
+
+## 2026-12-25 — Railway and Supabase live service inspection
+
+- [x] Railway workspace/project/environment enumerated; friday-live-control-v2 production service is online, one replica, zero recent failures, latest successful deployment commit exactly matches installed phone source 1945e651b43ad4313b62819d86d6bab6286af1b9.
+- [x] Railway project has 500 MB mounted friday-inspection-state volume and 500 MB unmounted friday-omniroute-data volume; no deletion performed.
+- [x] Railway billing checked: trial plan, $0 current/projected bill, $4.49 credits, $0.4667 list-price usage in current period; long-term free sustainability not guaranteed.
+- [x] Supabase friday-auth project status ACTIVE_HEALTHY, organization Free plan, two migrations, no public-schema tables or Storage buckets/objects.
+- [x] Supabase auth aggregates inspected without reading identifiers/secrets: one user, six live OAuth clients, two authorizations (zero unexpired), four non-revoked consents, five active sessions, 439 refresh-token rows (434 revoked, five unrevoked).
+- [x] Supabase security advisor reports leaked-password protection disabled; no configuration changed.
+- [x] Source parity: phone and Railway service are both at commit 1945e651; source includes Claude v5 GitHub inventory operations and phone-side credential/policy routing.
+- [ ] Actual Claude client DCR/OAuth handshake, live inventory call and refresh/task-resume round trip not executed; this ChatGPT connector exposes only ChatGPT actor v4.
+- [ ] Confirm retention/purpose of unmounted Railway volume and establish sustainable no-cost hosting before trial credits expire.
