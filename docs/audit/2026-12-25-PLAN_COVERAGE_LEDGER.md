@@ -350,3 +350,14 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [x] Retrieved PR #561 unverified debug APK artifact 17650285306 and measured app-debug.apk 76,252,903 bytes; no OmniRoute runtime ZIP/libnode/libfriday_omniroute_runtime present.
 - [x] Recorded raw candidate-vs-release size difference 125,569,218 bytes (62.2%), explicitly marked non-apples-to-apples because debug/release and ABI sets differ; PR #561 has four instrumentation failures.
 - [ ] Build and compare same-variant/same-ABI signed release APK after PR #561 test repairs; confirm owner subscription-collaboration requirements before removing runtime.
+
+
+## 2026-12-25 — PR #542 native layout and memory accounting audit
+
+- [x] Inspected #542 metadata and all 42 changed filenames; branch is 49 commits ahead/13 behind main.
+- [x] Inspected NanoAwareAarch64AsmBackend, ModelWorkingSetEstimate changes, NanoSymbioticPolicy tests, OfflineModelCatalog diff and GgufToAsmbinConverter patch.
+- [x] Confirmed fail-closed file-backed accounting requires verified ASMBIN proof; raw GGUF cannot claim file-backed memory.
+- [x] Confirmed converter only supports pinned Qwen3 Q8_0/F32 layout, rejects Q4_K_M and Qwen3.5; Kotlin golden fixture is synthetic 13-tensor.
+- [x] Confirmed PR changes catalog to 639,446,688-byte Q8_0 model from Hugging Face, conflicting with later GitHub-only acquisition boundary.
+- [x] Confirmed tests still deny cold-load on 2,371 MB host for Q4@4096 (2,589 MB required) and Q8_0@512 (2,772 MB required); actual phone had 2,222 MB host-available.
+- [ ] Verified real-model QEMU golden on exact final head and physical cold-load/latency/RSS/energy measurements not completed.
