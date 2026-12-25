@@ -1158,3 +1158,17 @@ The integration chain is not three independent changes:
 - PR #568 (perception/action runtime) is based on PR #563's branch. Its recorded base SHA `ebd821e9...` is six commits behind current PR #563 head `77ffa8f2...`; PR #568 itself is green on its earlier exact head but must be rebased/reconciled after #563.
 
 Correct integration order is #556 → #563 (and #564 where its changes are required) → #568. Do not merge #568 directly into main or treat its CI pass as integration proof. Owner approval and physical Galaxy Tab A7 acceptance remain required before any consequential merge/release.
+
+
+## 65. Production Live Control is healthy, but its only persistent identity volume has no backups
+
+Read-only Railway inspection of project `Friday Live Inspection`, production environment:
+
+- `friday-live-control-v2` is live/online, 1/1 replicas running, zero recent failures, zero active warnings/criticals, and no pending staged changes.
+- Service source is `mhw77655-hue/Friday` main, root `/services/friday-live-control-v2`, start `npm start`, health `/health`, public domain `friday-inspection-production.up.railway.app`.
+- The only service volume is `friday-inspection-state`, 500 MB, mounted at `/data`. The separate `friday-omniroute-data` volume is unmounted.
+- Latest successful deployment is from 2026-12-23, commit `1945e651b43ad4313b62819d86d6bab6286af1b9`; later main commits have not been deployed.
+- Railway backup inventory for the state volume is empty: **zero backups and zero schedules**. The available connector cannot inspect `/data/state.json` bytes or its current shape.
+- Service variable names still include `CONTROL_PLANE_API_KEY` and `CONTROL_PLANE_TUNNEL_ID` alongside the current v2 variables. Values were not read. Source inspection indicates v2 does not reference these retired names; removal is still a production configuration change and was not attempted.
+
+This changes the deployment decision for PR #586: do not deploy until a recovery copy of the current `/data` state exists and has been verified, or an owner-reviewed alternate recovery procedure is in place. A healthy Railway replica is not a backup. Manual Railway volume backups are a Pro feature; no paid operation was attempted under the zero-budget constraint. PR #586 remains draft/unmerged/undeployed. No production state was touched.
