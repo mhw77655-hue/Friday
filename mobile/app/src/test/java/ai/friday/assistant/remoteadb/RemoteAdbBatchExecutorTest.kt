@@ -254,6 +254,32 @@ class RemoteAdbBatchExecutorTest {
 
 
 
+
+    @Test fun exactLabelTapAndFocusedTextCanRunWithoutPrecomputedFutureTreeHashes() = runBlocking {
+        val button = RemoteAdbUiNode(
+            index = 4, className = "android.widget.Button", text = "Continue",
+            left = 10, top = 10, right = 110, bottom = 60, clickable = true
+        )
+        val tapTransport = FakeTransport().apply {
+            current = snapshot("a", setOf("Continue"), nodes = listOf(button))
+            nextAfterTap = snapshot("b", setOf("Form"))
+        }
+        val tapResult = RemoteAdbBatchExecutor(tapTransport).execute(listOf(
+            RemoteAdbStep.TapLabel("Continue", "Form")
+        ))
+        assertEquals("completed", tapResult.status)
+        assertEquals(1, tapTransport.events.count { it.startsWith("tap:") })
+
+        val typeTransport = FakeTransport().apply {
+            nextAfterType = snapshot("b", setOf("Typed"), focusedLength = 5)
+        }
+        val typeResult = RemoteAdbBatchExecutor(typeTransport).execute(listOf(
+            RemoteAdbStep.TypeFocused("hello", 5)
+        ))
+        assertEquals("completed", typeResult.status)
+        assertEquals(1, typeTransport.events.count { it == "type:hello" })
+    }
+
     @Test fun scrollTargetsOnlyFreshEnabledScrollableNodes() = runBlocking {
         val scrollable = RemoteAdbUiNode(
             index = 7, className = "android.widget.ScrollView",
