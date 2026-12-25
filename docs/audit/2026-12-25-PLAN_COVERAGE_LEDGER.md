@@ -252,3 +252,14 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [x] Source parity: phone and Railway service are both at commit 1945e651; source includes Claude v5 GitHub inventory operations and phone-side credential/policy routing.
 - [ ] Actual Claude client DCR/OAuth handshake, live inventory call and refresh/task-resume round trip not executed; this ChatGPT connector exposes only ChatGPT actor v4.
 - [ ] Confirm retention/purpose of unmounted Railway volume and establish sustainable no-cost hosting before trial credits expire.
+
+## 2026-12-25 — roadmap conflict reconciliation
+
+- [x] Verified canonical plan precedence: latest brain workstream order is delegated to FRIDAY_BRAIN_OUTCOME_BRIEF; the brief was updated 2026-12-23 and freezes broad voice refactoring during Stage 1.
+- [x] Verified older CONTINUOUS_COMPLETION_DIRECTIVE last updated 2026-12-17 retains voice-first order; Objective B in canonical plan still retains Voice-first Presence.
+- [x] Correlated with phone telemetry: 4 accepted turns/replies, 13 STT failures, locale CHECK_ERROR; physical audio smoke test remains not examined.
+- [x] Recorded a narrow gate reconciliation in findings section 27: one integrated physical voice smoke test, only fix voice blockers if they prevent Stage1 integrated turn, otherwise preserve voice freeze and continue brain brief.
+- [x] Recorded that PR #523 no-merge gate supersedes the brain brief's shorthand reference to #523; #542 is not yet fully validated.
+- [x] Recorded later GitHub-only model acquisition boundary supersedes historical Hugging Face URL in plan section 48.24.
+- [x] Recorded JARVIS/legacy architecture and Continuity-First Task Fabric as historical/research, not alternate identity or second memory/task substrate.
+- [ ] Canonical plan and Brain Outcome Brief edits to synchronize these reconciliations are deferred until Phase 4 consolidated report and owner approval.
