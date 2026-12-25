@@ -1028,3 +1028,6 @@ This is a debug artifact, not the signed release APK; release size/splits remain
 ## 58. PR #586 fail-closed state loader passes Node service CI
 
 Latest PR #586 exact-head workflow run #51730794997 completed successfully. `npm run check` passed all configured JavaScript syntax checks; `npm test` executed 76 tests with 76 passed, 0 failed and 0 skipped. This includes the MCP Streamable HTTP integration runner under isolated test state, explicit first-run marker creation, deletion-after-initialization fail-closed behavior, malformed JSON/state/marker, EACCES, marker write failure and marker fsync failure. This verifies the loader/test slice in CI only. It is not deployed to Railway and does not prove the production volume's current state or full persistState power-loss durability.
+
+
+The same debug artifact's `aapt dump badging` output reports package `ai.friday.assistant`, versionCode `1`, versionName `1.0.0-seed`, min SDK 26, target SDK 36, launcher activity MainActivity, and native ABIs arm64-v8a plus x86_64. It cannot update the installed phone app (versionCode 2590) and is signed as a debug build. It is a CI debug artifact only, not a candidate to install over the existing release.
