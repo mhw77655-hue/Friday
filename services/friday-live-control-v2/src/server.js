@@ -51,7 +51,9 @@ const supabase = SUPABASE_URL && SUPABASE_PUBLISHABLE_KEY
   ? createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } })
   : null;
 
-const state = await loadState(STATE_PATH);
+const allowEmptyFirstRun = process.env.NODE_ENV !== "production" ||
+  process.env.FRIDAY_ALLOW_EMPTY_STATE_ON_FIRST_RUN === "true";
+const state = await loadState(STATE_PATH, { allowFirstRun: allowEmptyFirstRun });
 const connectedDevices = new Map();
 const pendingSnapshots = new Map();
 const pendingEngineeringCommands = new Map();
