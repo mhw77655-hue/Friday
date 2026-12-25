@@ -507,3 +507,8 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [x] Opened PR #587 to restore the existing QEMU runtime/POINT protocol test suite in CI by installing qemu-user/python3-venv and removing the skip flag; latest run queued at audit snapshot.
 - [ ] PR #587 exact-head QEMU CI result not yet verified.
 - [ ] Physical ARM64 Galaxy Tab A7 inference execution remains unverified; x86_64 emulator and QEMU are not physical-device acceptance.
+
+
+- [x] Investigated PR #586 full Android CI failure #51730794998: both APK and emulator jobs failed at `mergeDebugJavaResource` due to the same OSGi manifest and Kotlin test dependency conflicts fixed by PR #585; Node-only suite passed 76/76.
+- [x] Copied exact reviewed `mobile/app/build.gradle.kts` prerequisite from PR #585 onto PR #586 branch (commit bd1048af3216f88164e53097e5d14d8ab74b37d1) to unblock full CI without merging either PR.
+- [ ] Full Android CI rerun #51735128720 pending.
