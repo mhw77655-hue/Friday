@@ -179,5 +179,16 @@ class BuildWorkflowContractTests(unittest.TestCase):
         self.assertIn("cancelWorkflowRun", self.workflow)
         self.assertIn("workflow_dispatch:", self.workflow)
 
+    def test_aarch64_worker_runtime_tests_are_not_silently_skipped(self):
+        step = self.workflow.split(
+            "      - name: Build and execute the pinned AArch64 inference workers under QEMU",
+            1,
+        )[1].split("\n      - name:", 1)[0]
+        self.assertIn("qemu-user", step)
+        self.assertIn("python3-venv", step)
+        self.assertIn("command -v qemu-aarch64", step)
+        self.assertIn("bash scripts/build_friday_asm_worker.sh", step)
+        self.assertNotIn("FRIDAY_SKIP_WORKER_RUNTIME_TESTS=true", step)
+
 if __name__ == "__main__":
     unittest.main()
