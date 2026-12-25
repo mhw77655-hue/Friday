@@ -1,7 +1,8 @@
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import { createMcpServer } from "../src/server.js";
+process.env.NODE_ENV ??= "test";
+const { createMcpServer } = await import("../src/server.js");
 
 async function readBody(request) {
   const chunks = [];
