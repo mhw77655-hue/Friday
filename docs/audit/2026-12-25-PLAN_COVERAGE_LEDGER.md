@@ -303,3 +303,12 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [x] Confirmed no current-main screenshot, hierarchy, tap/type/swipe, action batch executor or Claude tablet tool surface; no peer/tablet TLS pin validation.
 - [x] Compared with #563/#564/#568 candidate chain: peer pinning, bounded perception, typed actions and Claude batches exist only on unmerged branches.
 - [ ] Physical Galaxy Tab A7 pairing and action acceptance not examined; no tablet connected in current live snapshot.
+
+## 2026-12-25 — tablet candidate safety and acceptance review
+
+- [x] Inspected #563 RemoteAdbKadbTransport, TLS pin policy, #568 batch executor and Claude operation adapter.
+- [x] Confirmed peer TLS pin persisted only after owner-approved PAKE, fail-closed mismatch/revocation policy, typed no-shell operations, fresh tree SHA/postconditions, 12-step/20KB/10s bounds, password protection and sensitive action blocking.
+- [x] Confirmed screenshot image pixels are not redacted for email/phone PII; UI hierarchy text is redacted. Remote screenshot use requires explicit owner grant/disclosure.
+- [x] Confirmed high-impact action labels are blocked and there is no one-shot owner approval token; owner must physically act on consequential buttons.
+- [x] Confirmed candidate is restricted to Chrome/aistudio.google.com.
+- [ ] Physical Tab A7 pairing, TLS pin mismatch, screenshot, hierarchy, gestures, reconnect and real AI Studio workflow remain not examined.
