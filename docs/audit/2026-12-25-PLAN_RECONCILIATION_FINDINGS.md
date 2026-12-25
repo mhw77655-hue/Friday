@@ -338,3 +338,32 @@ The audit PR remains draft and unmerged. No installable artifact was produced by
 ### Audit PR #583 CI status
 
 The prior head run `51690044381` failed due dependency conflicts documented in section 11. After adding the evidence to the audit branch, a new exact-head run `51693876008` started for head `f80d892270540fe3f7e69729633781134fb33a5c`; it was still in progress when this section was written. The previous failure remains part of the evidence history and must not be hidden if the new run passes.
+
+
+## 13. Fresh phone evidence and objective ledger reality — 2026-12-25
+
+A fresh authenticated read-only Live Control snapshot was obtained from the enrolled physical phone. It reports Friday `1.0.1590`, versionCode `2590`, Android API 34, source revision `1945e651b43ad4313b62819d86d6bab6286af1b9`. GitHub commit comparison shows that installed source is **9 commits behind current main** (`e82e437c7867b479433be587840aa7b950c5c8cd`) and has no commits ahead of main. The connected phone is real and inspectable, but it is not running current main or any of the unmerged PR #556/#563/#566/#568/#581 candidates.
+
+### Actual runtime state
+
+- The model runtime is **degraded**. Active provider is `HEURISTIC`, explicitly a deterministic fallback and not neural generation. Production inference backend reports `aarch64.asm.nano`; inference service is ready, but active model count is zero.
+- The Qwen3 0.6B catalog GGUF is verified present at 396,704,416 bytes, but no neural model is loaded. Two imported models are present/size-matched but not checksum-verified. Model admission denied both: the 0.6B AWQ profile estimates 428 MiB resident but requires 2,507 MiB including reserves/worker allowance; the 2B profile estimates 1,447 MiB resident and requires 3,526 MiB. Effective post-reserve admission headroom was 474 MiB; Android system available memory was approximately 2,520 MiB. Battery was 16%, not charging; CPU utilization could not be measured, PSI unavailable. The model preflight reported thermal pressure as a denial reason, while the top-level telemetry reports thermal level 2/status available; retain this as a source/telemetry discrepancy, not a proven thermal diagnosis.
+- The installed production composition explicitly reports `ProcessIsolatedModelBackend → InferenceService (:inference) → NanoAwareAarch64AsmBackend → packaged AArch64 llm.asm worker`. This confirms that the shipped brain remains the ASM path, not the unmerged b12971 JNI migration. A native inference library being present is not evidence that the app uses it.
+- Builder is **BLOCKED / WAITING_FOR_CLOUD_RESOURCE**. It has zero registered no-additional-payment resources, local execution is disabled, no worker is active (only periodic work is scheduled), six queued parent assessments and zero eligible child tasks. Objectives B–E are blocked after six decomposition attempts; phases require reassessment; older tasks remain stale after plan changes. The phone does not currently have an authorized engineering synthesis resource.
+- The app reports the update channel is up to date at versionCode 2590, with no staged or pending candidate. This is not a statement that versionCode 2590 matches current main.
+
+### Voice and reliability
+
+- Voice host and state report BOUND/READY, zero restarts and 6 ms ping latency. This is component readiness, not end-to-end audio quality.
+- The content-free voice lifecycle ledger has 115 retained events: 5 final transcripts, 4 accepted turns, 4 replies delivered, 13 STT failures and 8 empty recognition results (additional cancellation events exist). Current recognition readiness for en-US and ar-EG is `CHECK_ERROR`; offline model inventory lists Moonshine English and Silero VAD present/ready, but the snapshot does not prove recognition quality.
+- Diagnostics reports 10 crash records and one recent classified model-load failure (`RESOURCE_EXHAUSTION`, retryable). The privacy-minimised snapshot intentionally omits raw stack traces. Shizuku telemetry is unavailable. CPU load is not measurable from the current proc-stat source.
+
+### Consequences for roadmap ranking
+
+1. The first neural-model milestone is not complete on the actual phone: the active provider is HEURISTIC and no model is loaded. This is a hard reality check regardless of candidate CI.
+2. Builder autonomy is not operational: durable task scheduling exists, but no eligible resource can decompose or synthesize source candidates. Do not count scheduled work as a running worker.
+3. Current phone version is nine commits behind main. Candidate PRs must not be mistaken for installed capabilities; the update chain and device acceptance remain required.
+4. Voice is only partially evidenced: a small number of turns complete, but recognizer failures and locale CHECK_ERROR prevent an end-to-end quality claim.
+5. The #567 evidence assessor is not yet the production task boundary; current capability manifest says remote task proposal ingress is retired, and no production path invokes its executor.
+
+No model load, Builder kick, task submission, memory mutation, setting change, update, or tablet operation was performed during this inspection. Physical tablet acceptance remains not examined.
