@@ -143,20 +143,22 @@ internal class RemoteAdbConnectionManager(context: Context) {
             ?.toSet()
             .orEmpty()
 
-    fun approvePackage(packageName: String, ownerApproved: Boolean) {
+    suspend fun approvePackage(packageName: String, ownerApproved: Boolean) = connectionMutex.withLock {
         require(ownerApproved) { "remote_adb_app_scope_owner_approval_required" }
         val validated = RemoteAdbAppScopePolicy.validate(packageName)
         val updated = approvedPackages() + validated
         scopePreferences.edit().putStringSet(APPROVED_PACKAGES_KEY, updated).apply()
         transport?.let { batchExecutor = RemoteAdbBatchExecutor(it, updated) }
+        Unit
     }
 
-    fun revokePackage(packageName: String, ownerApproved: Boolean) {
+    suspend fun revokePackage(packageName: String, ownerApproved: Boolean) = connectionMutex.withLock {
         require(ownerApproved) { "remote_adb_app_scope_owner_approval_required" }
         val validated = RemoteAdbAppScopePolicy.validate(packageName)
         val updated = approvedPackages() - validated
         scopePreferences.edit().putStringSet(APPROVED_PACKAGES_KEY, updated).apply()
         transport?.let { batchExecutor = RemoteAdbBatchExecutor(it, updated) }
+        Unit
     }
 
     suspend fun inspectCurrentPackage(): String = connectionMutex.withLock {
