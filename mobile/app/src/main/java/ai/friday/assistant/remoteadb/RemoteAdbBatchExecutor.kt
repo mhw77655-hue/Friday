@@ -240,7 +240,7 @@ internal class RemoteAdbBatchExecutor(
                             requireApprovedContext(before)
                             val gesture = resolveScrollGesture(before, step.index, step.direction)
                             transport.swipe(
-                                gesture.first, gesture.second, gesture.third, gesture.fourth, step.durationMs
+                                gesture[0], gesture[1], gesture[2], gesture[3], step.durationMs
                             )
                             val after = waitForPostcondition(before, step.expectedVisibleTextAfter)
                             current = after
