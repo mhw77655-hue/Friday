@@ -564,3 +564,15 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [x] Corrected stale PR #542 body/audit statement that production conversion was not wired; current branch has source-level integration, main does not.
 - [ ] PR #542 exact-head full CI #51741632645 in progress; no physical ARM64 memory/load acceptance.
 - [ ] PR #542 remains 13 commits behind main and requires reconciliation/rebase before merge.
+
+
+## 2026-12-25 — tablet automation stack
+
+- [x] PR #568 exact-head full CI #51677529776: all six JVM shards, source audit, runtime prep, debug APK/Lint/package verification, emulator instrumentation and QEMU worker groups passed.
+- [x] Inspected `friday-virtual-phone-evidence` artifact; AndroidJUnitRunner reports 146 tests, one explicit ARM64-only sandbox execution test ignored, zero failures; both ARM64 ELF packaging checks pass.
+- [x] Inspected PR #568 scope and updated its body: secure ADB/PAKE/TLS pinning, bounded hierarchy projection, typed batches/postconditions; screenshot export remains blocked.
+- [x] Confirmed current physical phone source revision predates remote-ADB implementation; no physical tablet pairing or Claude website workflow verified.
+- [x] Identified branch stack: #568 -> #563 -> `feat/business-site-artifacts-20261223`; #563 is dirty, and #577–#579 also depend on that business base.
+- [ ] Reconcile business base and remote-ADB stack to current main; do not merge/retarget blindly.
+- [ ] Implement privacy-safe screenshot capture/relay and validate with real Claude, only under explicit owner grant.
+- [ ] Physical Galaxy Tab A7 pairing, TLS pin persistence/mismatch/revocation, real UI action receipts and end-to-end website flow.
