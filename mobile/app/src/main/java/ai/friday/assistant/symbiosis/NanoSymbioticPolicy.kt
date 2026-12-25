@@ -64,6 +64,16 @@ internal fun effectiveModelAdmissionReserveMb(
     )
 }
 
+internal const val DEFAULT_CONTEXT_BYTES_PER_TOKEN = 229_376L
+private const val LEGACY_CONTEXT_BYTES_PER_TOKEN = 62_915L
+private const val BYTES_PER_MIB = 1024L * 1024L
+
+internal fun contextMemoryMb(contextTokens: Int, bytesPerToken: Long): Long {
+    require(contextTokens >= 0 && bytesPerToken > 0L)
+    val bytes = Math.multiplyExact(contextTokens.toLong(), bytesPerToken)
+    return if (bytes == 0L) 0L else Math.addExact(bytes, BYTES_PER_MIB - 1L) / BYTES_PER_MIB
+}
+
 internal const val MODEL_LOAD_RUNTIME_OVERHEAD_MB = 512L
 /** Additional non-model process allowance for Sherpa/ONNX voice inference. */
 internal const val VOICE_MODEL_RUNTIME_OVERHEAD_MB = 192L
@@ -115,11 +125,35 @@ data class ModelWorkingSetEstimate(
     val directWeightBytes: Long,
     val convertedWeightBytes: Long,
     val auxiliaryBytes: Long,
-    val complete: Boolean
+    val complete: Boolean,
+    /** Subset of weights mapped read-only from a verified native artifact. */
+    val fileBackedWeightBytes: Long = 0L,
+    /** Unforgeable-by-call-site proof returned by OfflineModelLibrary after digest verification. */
+    val nativeArtifactProof: ai.friday.assistant.model.storage.VerifiedNativeModelArtifact? = null,
+    /** Native K+V cache bytes per token, derived from GGUF architecture metadata. */
+    val contextBytesPerToken: Long? = null
 ) {
     init {
         require(modelFileBytes > 0L)
         require(directWeightBytes >= 0L && convertedWeightBytes >= 0L && auxiliaryBytes >= 0L)
+        Math.addExact(
+            Math.addExact(directWeightBytes, convertedWeightBytes),
+            auxiliaryBytes
+        )
+        require(fileBackedWeightBytes >= 0L &&
+            fileBackedWeightBytes <= directWeightBytes + convertedWeightBytes)
+        require(fileBackedWeightBytes == 0L ||
+            nativeArtifactProof?.mappedWeightBytes == fileBackedWeightBytes) {
+            "File-backed weight credit requires the exact verified native artifact proof."
+        }
+        require(nativeArtifactProof == null || (
+            nativeArtifactProof.file.isFile &&
+                nativeArtifactProof.file.length() == nativeArtifactProof.bytes
+        )) { "The verified native artifact proof no longer points to the expected file." }
+        require(contextBytesPerToken == null || contextBytesPerToken > 0L)
+        require(!complete || contextBytesPerToken != null) {
+            "A complete GGUF working-set estimate must include native K/V cache geometry."
+        }
     }
 }
 
@@ -129,10 +163,18 @@ data class ModelAdmission(
     val requiredMemoryMb: Long,
     val reason: String,
     val plan: SymbioticPlan,
+    /** Anonymous portion of the model weights; mapped pages are reported separately. */
     val estimatedResidentWeightMb: Long = 0L,
+    /** Full initial-load weight budget, including every file-backed tensor page. */
+    val estimatedWeightWorkingSetMb: Long = 0L,
     val directWeightMb: Long = 0L,
     val convertedWeightMb: Long = 0L,
     val auxiliaryMemoryMb: Long = 0L,
+    /** Read-only file-backed tensor bytes; reclaimable by the OS, not anonymous worker allocation. */
+    val fileBackedWeightMb: Long = 0L,
+    /** Conservative K+V cache reservation for the selected context. */
+    val estimatedContextMemoryMb: Long = 0L,
+    val contextBytesPerToken: Long = 0L,
     /** True when this admission covers a turn using weights already resident in the worker. */
     val residentWeightsAlreadyLoaded: Boolean = false,
     /** Reclaim the resident worker only for genuine host-pressure blockers, not a small turn budget. */
@@ -206,16 +248,19 @@ class NanoSymbioticPolicy {
             additionalReserveMb = additionalReserveMb,
             runtimeOverheadMb = runtimeOverheadMb,
             residentWeightMb = legacyWeightWorkingSetMb,
+            weightWorkingSetMb = legacyWeightWorkingSetMb,
             directWeightMb = 0L,
             convertedWeightMb = 0L,
             auxiliaryMemoryMb = 0L,
+            contextBytesPerToken = LEGACY_CONTEXT_BYTES_PER_TOKEN,
             estimateDescription = "conservative full-file"
         )
     }
 
     /**
-     * Admission for the pinned loader, which copies direct-format matrices
-     * into its resident model arena and converts unsupported formats to Q8_0.
+     * Admission for the pinned loader. Raw GGUF matrix bytes are never treated
+     * as file-backed. Until a verifier-backed native artifact type is added,
+     * every model weight byte is charged as anonymous memory.
      */
     fun admitModel(
         host: HostResourceState,
@@ -223,20 +268,23 @@ class NanoSymbioticPolicy {
         requestedContextTokens: Int,
         additionalReserveMb: Long = 0L
     ): ModelAdmission {
-        if (!workingSet.complete) {
+        if (!workingSet.complete || workingSet.contextBytesPerToken == null) {
             return ModelAdmission(
                 allowed = false,
                 contextTokens = 0,
                 requiredMemoryMb = Long.MAX_VALUE,
-                reason = "GGUF resident-memory profile is incomplete; refusing model load rather than guessing the conversion allocation size.",
+                reason = "GGUF resident-memory profile or native K/V cache geometry is incomplete; refusing model load rather than guessing allocations.",
                 plan = plan(host)
             )
         }
-        val residentBytes = Math.addExact(
+        val allWeightBytes = Math.addExact(
             Math.addExact(workingSet.directWeightBytes, workingSet.convertedWeightBytes),
             workingSet.auxiliaryBytes
         )
-        val residentWeightMb = ceil(residentBytes.toDouble() / (1024.0 * 1024.0)).toLong()
+        // ModelWorkingSetEstimate accepts file-backed credit only when its verified-native-artifact flag is true.
+        val anonymousWeightBytes = Math.subtractExact(allWeightBytes, workingSet.fileBackedWeightBytes)
+        val residentWeightMb = ceil(anonymousWeightBytes.toDouble() / (1024.0 * 1024.0)).toLong()
+        val weightWorkingSetMb = ceil(allWeightBytes.toDouble() / (1024.0 * 1024.0)).toLong()
         val directWeightMb = ceil(workingSet.directWeightBytes.toDouble() / (1024.0 * 1024.0)).toLong()
         val convertedWeightMb = ceil(workingSet.convertedWeightBytes.toDouble() / (1024.0 * 1024.0)).toLong()
         val auxiliaryMemoryMb = ceil(workingSet.auxiliaryBytes.toDouble() / (1024.0 * 1024.0)).toLong()
@@ -247,9 +295,12 @@ class NanoSymbioticPolicy {
             additionalReserveMb = additionalReserveMb,
             runtimeOverheadMb = MODEL_LOAD_RUNTIME_OVERHEAD_MB,
             residentWeightMb = residentWeightMb,
+            weightWorkingSetMb = weightWorkingSetMb,
             directWeightMb = directWeightMb,
             convertedWeightMb = convertedWeightMb,
             auxiliaryMemoryMb = auxiliaryMemoryMb,
+            fileBackedWeightMb = ceil(workingSet.fileBackedWeightBytes.toDouble() / (1024.0 * 1024.0)).toLong(),
+            contextBytesPerToken = requireNotNull(workingSet.contextBytesPerToken),
             estimateDescription = "GGUF resident"
         )
     }
@@ -267,19 +318,23 @@ class NanoSymbioticPolicy {
         additionalReserveMb: Long = 0L
     ): ModelAdmission {
         val currentPlan = plan(host)
-        if (!workingSet.complete) {
+        if (!workingSet.complete || workingSet.contextBytesPerToken == null) {
             return ModelAdmission(
                 allowed = false,
                 contextTokens = 0,
                 requiredMemoryMb = Long.MAX_VALUE,
-                reason = "Loaded GGUF memory profile is incomplete; refusing another inference turn rather than guessing scratch requirements.",
+                reason = "Loaded GGUF memory profile or native K/V cache geometry is incomplete; refusing another inference turn rather than guessing scratch requirements.",
                 plan = currentPlan,
                 residentWeightsAlreadyLoaded = true
             )
         }
-        val residentBytes = Math.addExact(
-            Math.addExact(workingSet.directWeightBytes, workingSet.convertedWeightBytes),
-            workingSet.auxiliaryBytes
+        // MemAvailable is sampled after the worker has loaded the mapped model.
+        // File-backed pages currently resident are already reflected in that
+        // host measurement; charging the full mapped tensor range again would
+        // double-count it. Converted and auxiliary allocations remain anonymous.
+        val residentBytes = Math.subtractExact(
+            Math.addExact(Math.addExact(workingSet.directWeightBytes, workingSet.convertedWeightBytes), workingSet.auxiliaryBytes),
+            workingSet.fileBackedWeightBytes
         )
         val residentWeightMb = ceil(residentBytes.toDouble() / (1024.0 * 1024.0)).toLong()
         val directWeightMb = ceil(workingSet.directWeightBytes.toDouble() / (1024.0 * 1024.0)).toLong()
@@ -300,14 +355,17 @@ class NanoSymbioticPolicy {
             min(baseContext, 768),
             512
         ).distinct().filter { it > 0 }.sortedDescending()
-        // Model weights are already resident; only incremental inference
-        // scratch is charged here, not the full model-load OS reserve.
+        // Model weights are already resident and reflected in MemAvailable.
+        // Reserve the architecture-derived K/V cache for this turn plus scratch,
+        // but do not charge the mapped weight range a second time.
         val reserveMb = max(512L, max(currentPlan.memoryReserveMb, additionalReserveMb.coerceAtLeast(0L)))
-        fun required(context: Int): Long = ceil(context * 0.06).toLong() + 192L + reserveMb
+        fun required(context: Int): Long =
+            contextMemoryMb(context, requireNotNull(workingSet.contextBytesPerToken)) + 192L + reserveMb
 
         val selectedContext = if (blockedReason == null) {
             contexts.firstOrNull { host.availableMemoryMb >= required(it) }
         } else null
+        val contextForEstimate = selectedContext ?: contexts.lastOrNull() ?: 0
         val requiredMb = selectedContext?.let(::required)
             ?: contexts.lastOrNull()?.let(::required)
             ?: Long.MAX_VALUE
@@ -316,9 +374,9 @@ class NanoSymbioticPolicy {
             selectedContext != null && selectedContext < requestedContextTokens ->
                 "Admitted with a reduced incremental inference context of $selectedContext tokens."
             selectedContext != null ->
-                "Admitted incremental inference memory; resident model weights are already allocated."
+                "Admitted architecture-sized K/V cache and inference scratch; resident model weights are already allocated."
             else ->
-                "Incremental inference working memory plus Android reserve exceeds available RAM."
+                "Architecture-sized K/V cache and inference scratch plus Android reserve exceed available RAM."
         }
         return ModelAdmission(
             allowed = selectedContext != null,
@@ -330,6 +388,9 @@ class NanoSymbioticPolicy {
             directWeightMb = directWeightMb,
             convertedWeightMb = convertedWeightMb,
             auxiliaryMemoryMb = auxiliaryMemoryMb,
+            fileBackedWeightMb = ceil(workingSet.fileBackedWeightBytes.toDouble() / (1024.0 * 1024.0)).toLong(),
+            estimatedContextMemoryMb = contextMemoryMb(contextForEstimate, requireNotNull(workingSet.contextBytesPerToken)),
+            contextBytesPerToken = requireNotNull(workingSet.contextBytesPerToken),
             residentWeightsAlreadyLoaded = true,
             shouldUnloadResidentModel = blockedReason != null
         )
@@ -342,9 +403,12 @@ class NanoSymbioticPolicy {
         additionalReserveMb: Long,
         runtimeOverheadMb: Long,
         residentWeightMb: Long,
+        weightWorkingSetMb: Long,
         directWeightMb: Long,
         convertedWeightMb: Long,
         auxiliaryMemoryMb: Long,
+        fileBackedWeightMb: Long = 0L,
+        contextBytesPerToken: Long,
         estimateDescription: String
     ): ModelAdmission {
         val currentPlan = plan(host)
@@ -373,12 +437,13 @@ class NanoSymbioticPolicy {
         )
         val runtimeAllowanceMb = runtimeOverheadMb.coerceAtLeast(0L)
         fun required(context: Int): Long =
-            residentWeightMb + ceil(context * 0.06).toLong() + runtimeAllowanceMb + reserveMb
+            residentWeightMb + contextMemoryMb(context, contextBytesPerToken) + runtimeAllowanceMb + reserveMb
 
         val selectedContext = if (blockedReason == null) {
             contexts.firstOrNull { host.availableMemoryMb >= required(it) }
         } else null
         val allowed = selectedContext != null
+        val contextForEstimate = selectedContext ?: contexts.lastOrNull() ?: 0
         val requiredMb = if (selectedContext != null) required(selectedContext)
             else contexts.lastOrNull()?.let { required(it) } ?: Long.MAX_VALUE
         val reason = when {
@@ -391,9 +456,9 @@ class NanoSymbioticPolicy {
             else -> "The model working set, runtime allowance and Android reserve exceed available RAM."
         }
         val detailedReason = if (allowed && estimateDescription == "GGUF resident") {
-            "$reason GGUF resident memory $residentWeightMb MB (direct $directWeightMb, Q8_0 $convertedWeightMb, auxiliary $auxiliaryMemoryMb); needs $requiredMb MB incl. $runtimeAllowanceMb MB runtime allowance and $reserveMb MB Android reserve, host has ${host.availableMemoryMb} MB. Matrix paging is not implemented."
+            "$reason GGUF anonymous weight budget $residentWeightMb MB (total weights $weightWorkingSetMb, direct $directWeightMb, file-backed $fileBackedWeightMb, Q8_0 $convertedWeightMb, auxiliary $auxiliaryMemoryMb); context cache ${contextMemoryMb(selectedContext ?: 0, contextBytesPerToken)} MB at $contextBytesPerToken bytes/token; needs $requiredMb MB incl. $runtimeAllowanceMb MB runtime allowance and $reserveMb MB Android reserve, host has ${host.availableMemoryMb} MB. File-backed bytes are excluded only when a pinned native artifact token verifies the exact digest, length and loader path."
         } else if (!allowed && estimateDescription == "GGUF resident") {
-            "$reason GGUF resident $residentWeightMb MB (direct $directWeightMb, Q8_0 $convertedWeightMb, auxiliary $auxiliaryMemoryMb); needs $requiredMb MB incl. $MODEL_LOAD_RUNTIME_OVERHEAD_MB MB worker allowance and $reserveMb MB Android reserve, host has ${host.availableMemoryMb} MB. The loader keeps matrices resident."
+            "$reason GGUF anonymous weight budget $residentWeightMb MB (total weights $weightWorkingSetMb, direct $directWeightMb, file-backed $fileBackedWeightMb, Q8_0 $convertedWeightMb, auxiliary $auxiliaryMemoryMb); context cache ${contextMemoryMb(contextForEstimate, contextBytesPerToken)} MB at $contextBytesPerToken bytes/token; needs $requiredMb MB incl. $MODEL_LOAD_RUNTIME_OVERHEAD_MB MB worker allowance and $reserveMb MB Android reserve, host has ${host.availableMemoryMb} MB. File-backed bytes are excluded only for an integrity-verified native-layout artifact; their resident pages remain reclaimable and observable."
         } else reason
         return ModelAdmission(
             allowed = allowed,
@@ -402,9 +467,13 @@ class NanoSymbioticPolicy {
             reason = detailedReason,
             plan = currentPlan,
             estimatedResidentWeightMb = residentWeightMb,
+            estimatedWeightWorkingSetMb = weightWorkingSetMb,
             directWeightMb = directWeightMb,
             convertedWeightMb = convertedWeightMb,
-            auxiliaryMemoryMb = auxiliaryMemoryMb
+            auxiliaryMemoryMb = auxiliaryMemoryMb,
+            fileBackedWeightMb = fileBackedWeightMb,
+            estimatedContextMemoryMb = contextMemoryMb(contextForEstimate, contextBytesPerToken),
+            contextBytesPerToken = contextBytesPerToken
         )
     }
 

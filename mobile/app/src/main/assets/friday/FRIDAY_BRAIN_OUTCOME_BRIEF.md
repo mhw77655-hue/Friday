@@ -3,7 +3,7 @@ Date: 2026-12-18
 Status: Owner-approved final implementation decision. This brief controls the brain workstream; do not reopen architecture selection or substitute speculative designs.
 
 ## Outcome
-Friday has one individual brain state owned by Friday and stored inside the app-private vault, never in Downloads. It runs fully offline. The brain behaves functionally as closely to a human cognitive system as present-day technology honestly permits: persistent memory and learned behavior belong to Friday; models are replaceable computational resources reached through a nervous system. Do not claim consciousness, sentience, or biological equivalence.
+Friday's brain work serves the human-world side of one continuing individual: Friday herself, with the human-like understanding, memory, learning, judgment, relationship and agency that available technology can support today. Her machine-world side is the full capability space of models, algorithms, computation, storage, software, tools and devices she can use or develop. These are not separate entities or a central core plus disconnected subsystems. The brain is one evolving part of Friday's realization, while all computational mechanisms remain replaceable resources. The local individual continuity must remain available offline; remote models may expand machine-side capability but do not become her identity.
 
 ## Fixed implementation order
 
@@ -50,7 +50,7 @@ Friday has one individual brain state owned by Friday and stored inside the app-
 - Zero budget; no paid/vendor SDKs, accounts or cloud APIs for the offline brain.
 - Open-source, on-device components only.
 - The user works from a phone; GitHub CI must produce installable builds.
-- Do not pursue self-constructing brain, donor-independent reconstruction, architecture search or consciousness claims in this deliverable.
+- Keep this deliverable focused on the measured production brain path and the owner's human-world/machine-world definition; do not divert it into speculative philosophical debate.
 - A successful build or emulator test is not physical acceptance.
 
 ## Stage 1 exit gate

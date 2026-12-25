@@ -120,12 +120,39 @@ jobs:
         with:
           persist-credentials: false
 
+      # This runtime is a pure function of the pinned Node SDK, OmniRoute
+      # commit, NDK and Friday's patch scripts. Cache the final verified bundle,
+      # not mutable node_modules, so repeated brain/Android CI runs skip the
+      # multi-minute Node/Next standalone rebuild without trusting stale inputs.
+      - name: Restore exact pinned OmniRoute Android runtime
+        id: omniroute-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            friday-omniroute-android-runtime.zip
+            friday-omniroute-android-runtime.zip.sha256
+          key: friday-omniroute-runtime-${{ runner.os }}-node24.22.1-0-ndk27.3.13750724-omni-a4bb92e665c001956af30134db55e52e430dadb2-${{ hashFiles('scripts/prepare_omniroute_android.sh', 'scripts/patch_omniroute_android.py') }}
+
+      - name: Verify cached pinned OmniRoute runtime
+        if: steps.omniroute-cache.outputs.cache-hit == 'true'
+        run: |
+          set -euo pipefail
+          test -s friday-omniroute-android-runtime.zip
+          test -s friday-omniroute-android-runtime.zip.sha256
+          sha256sum --check friday-omniroute-android-runtime.zip.sha256
+          unzip -p friday-omniroute-android-runtime.zip mobile/app/src/main/assets/omniroute-runtime.zip > "$RUNNER_TEMP/omniroute-runtime.zip"
+          unzip -p "$RUNNER_TEMP/omniroute-runtime.zip" friday-runtime-manifest.json > "$RUNNER_TEMP/friday-runtime-manifest.json"
+          grep -F '"omniroute_commit": "a4bb92e665c001956af30134db55e52e430dadb2"' "$RUNNER_TEMP/friday-runtime-manifest.json"
+          grep -F '"node_android_sdk_sha256": "d6fd9f610fe5d81fede8f0d400c5a62723247725a19831835f15abf4f0604250"' "$RUNNER_TEMP/friday-runtime-manifest.json"
+
       - name: Set up Node.js build host
+        if: steps.omniroute-cache.outputs.cache-hit != 'true'
         uses: actions/setup-node@v4
         with:
           node-version: 24.22.1
 
       - name: Install pinned Android NDK for Node shared runtime dependencies
+        if: steps.omniroute-cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           # GitHub's Ubuntu Android runner image already includes command-line
@@ -145,7 +172,11 @@ jobs:
           echo "ANDROID_NDK_HOME=$SDK_ROOT/ndk/27.3.13750724" >> "$GITHUB_ENV"
 
       - name: Prepare the embedded Android runtime
-        run: bash scripts/prepare_omniroute_android.sh
+        if: steps.omniroute-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          bash scripts/prepare_omniroute_android.sh
+          sha256sum friday-omniroute-android-runtime.zip > friday-omniroute-android-runtime.zip.sha256
 
       - name: Upload pinned Friday OmniRoute runtime
         uses: actions/upload-artifact@v4
@@ -189,11 +220,13 @@ jobs:
       - name: Enforce Friday-owned OmniRoute boundary
         run: |
           set -euo pipefail
-          if grep -R -n -F "friday-omniroute-production.up.railway.app" mobile/app/src/main; then
+          # Inspect source files only. Recursive grep over src/main also scans
+          # bundled ZIP/native runtime assets and can report binary false positives.
+          if find mobile/app/src/main -type f \( -name '*.kt' -o -name '*.java' -o -name '*.xml' \) -print0 | xargs -0 -r grep -n -F "friday-omniroute-production.up.railway.app"; then
             echo "::error::Production Android source still references the retired Railway OmniRoute gateway."
             exit 1
           fi
-          if grep -R -n -F "OmniRoute server URL" mobile/app/src/main; then
+          if find mobile/app/src/main -type f \( -name '*.kt' -o -name '*.java' -o -name '*.xml' \) -print0 | xargs -0 -r grep -n -F "OmniRoute server URL"; then
             echo "::error::Friday Settings must not request a remote OmniRoute server URL."
             exit 1
           fi
@@ -211,6 +244,15 @@ jobs:
           if ! cmp -s .ralph/FRIDAY_DELIVERY_PLAN.md mobile/app/src/main/assets/friday/FRIDAY_DELIVERY_PLAN.md; then
             echo "::error::The APK-bundled delivery plan diverges from the canonical plan."
             diff -u .ralph/FRIDAY_DELIVERY_PLAN.md mobile/app/src/main/assets/friday/FRIDAY_DELIVERY_PLAN.md || true
+            exit 1
+          fi
+
+      - name: Verify APK-bundled brain brief matches canonical source
+        run: |
+          set -euo pipefail
+          if ! cmp -s .ralph/FRIDAY_BRAIN_OUTCOME_BRIEF.md mobile/app/src/main/assets/friday/FRIDAY_BRAIN_OUTCOME_BRIEF.md; then
+            echo "::error::The APK-bundled brain brief diverges from the canonical brain brief."
+            diff -u .ralph/FRIDAY_BRAIN_OUTCOME_BRIEF.md mobile/app/src/main/assets/friday/FRIDAY_BRAIN_OUTCOME_BRIEF.md || true
             exit 1
           fi
 
@@ -382,6 +424,9 @@ jobs:
           key: friday-llm-asm-${{ runner.os }}-2c81c44d-${{ hashFiles('scripts/build_friday_asm_worker.sh') }}
 
       - name: Build the pinned ARMv8.0 AArch64 offline inference worker
+        env:
+          FRIDAY_COMPARE_UPSTREAM_BASELINE: "true"
+          FRIDAY_LLAMA_CPP_GOLDEN: "true"
         run: |
           set -euo pipefail
           # The hosted Ubuntu image may include an unrelated Microsoft apt feed.
@@ -395,8 +440,8 @@ jobs:
             fi
           done
           sudo apt-get update
-          sudo apt-get install -y binutils-aarch64-linux-gnu
-          FRIDAY_SKIP_WORKER_RUNTIME_TESTS=true bash scripts/build_friday_asm_worker.sh
+          sudo apt-get install -y binutils-aarch64-linux-gnu qemu-user python3-venv
+          bash scripts/build_friday_asm_worker.sh
 
       - name: Build debug APK
         id: assemble-apk

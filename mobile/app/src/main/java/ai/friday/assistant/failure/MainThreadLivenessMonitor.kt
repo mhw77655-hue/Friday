@@ -33,14 +33,25 @@ class MainThreadLivenessMonitor(
     private val closed = AtomicBoolean(false)
     @Volatile private var scheduledTask: ScheduledFuture<*>? = null
     private val pingPending = AtomicBoolean(false)
-    private val recoveryObserved = AtomicBoolean(false)
     private val lastAcknowledgedAt = AtomicLong(uptimeMillis())
     private val incidentKey = AtomicReference<String?>(null)
 
     private val heartbeat = Runnable {
         lastAcknowledgedAt.set(uptimeMillis())
         pingPending.set(false)
-        if (incidentKey.get() != null) recoveryObserved.set(true)
+        // FailureSurface recovery is an in-memory, bounded state update. Do it
+        // as soon as the UI thread proves it is responsive again, rather than
+        // relying on a later watchdog tick that can be delayed under scheduler pressure.
+        val key = incidentKey.get() ?: return@Runnable
+        val recovered = runCatching {
+            surface.recover(
+                key,
+                RecoveryResult.SUCCESS,
+                "Android main looper acknowledged a later heartbeat; UI responsiveness recovered.",
+                RecoveryAction.WAIT_FOR_RECOVERY
+            )
+        }.getOrNull()
+        if (recovered != null) incidentKey.compareAndSet(key, null)
     }
 
     init {
@@ -68,7 +79,6 @@ class MainThreadLivenessMonitor(
         scheduledTask = null
         mainHandler.removeCallbacks(heartbeat)
         pingPending.set(false)
-        recoveryObserved.set(false)
     }
 
     private fun tick() {
@@ -111,19 +121,6 @@ class MainThreadLivenessMonitor(
             }
         }
 
-        if (recoveryObserved.compareAndSet(true, false)) {
-            val key = incidentKey.getAndSet(null)
-            if (key != null) {
-                runCatching {
-                    surface.recover(
-                        key,
-                        RecoveryResult.SUCCESS,
-                        "Android main looper acknowledged a later heartbeat; UI responsiveness recovered.",
-                        RecoveryAction.WAIT_FOR_RECOVERY
-                    )
-                }
-            }
-        }
     }
 
     override fun close() {

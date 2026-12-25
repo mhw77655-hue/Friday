@@ -16,7 +16,8 @@ class FridayEngineeringCommandMemoryPreflightTest {
             directWeightBytes = 600L * 1024L * 1024L,
             convertedWeightBytes = 500L * 1024L * 1024L,
             auxiliaryBytes = 64L * 1024L * 1024L,
-            unknownTensorCount = 0
+            unknownTensorCount = 0,
+            contextBytesPerToken = 229_376L
         )
         val admission = ModelAdmission(
             allowed = false,
@@ -32,9 +33,12 @@ class FridayEngineeringCommandMemoryPreflightTest {
                 reason = "Protecting phone responsiveness."
             ),
             estimatedResidentWeightMb = 1164L,
+            estimatedWeightWorkingSetMb = 1164L,
             directWeightMb = 600L,
             convertedWeightMb = 500L,
-            auxiliaryMemoryMb = 64L
+            auxiliaryMemoryMb = 64L,
+            estimatedContextMemoryMb = 112L,
+            contextBytesPerToken = 229_376L
         )
 
         val result = FridayEngineeringCommandBridge.modelMemoryPreflightJson(profile, admission)
@@ -45,6 +49,15 @@ class FridayEngineeringCommandMemoryPreflightTest {
         assertEquals(500L, result.getLong("converted_q8_weight_mb"))
         assertEquals(64L, result.getLong("auxiliary_mb"))
         assertEquals(1164L, result.getLong("estimated_resident_mb"))
+        assertEquals(0L, result.getLong("file_backed_weight_mb"))
+        assertFalse(result.getBoolean("file_backed_layout_verified"))
+        assertEquals("no_verified_native_layout_proof_all_weight_bytes_remain_anonymous", result.getString("file_backed_accounting_semantics"))
+        assertEquals(1164L, result.getLong("anonymous_resident_mb"))
+        assertEquals(1164L, result.getLong("total_weight_working_set_mb"))
+        assertEquals(1164L, result.getLong("estimated_weight_working_set_mb"))
+        assertEquals("full_anonymous_model_load_working_set_context_worker_and_android_reserve", result.getString("required_memory_semantics"))
+        assertEquals(229_376L, result.getLong("context_bytes_per_token"))
+        assertEquals(112L, result.getLong("estimated_context_memory_mb"))
         assertEquals(1800L, result.getLong("required_memory_mb"))
         assertEquals("CRITICAL", result.getString("mode"))
         assertFalse(result.getBoolean("allowed"))
@@ -75,7 +88,8 @@ class FridayEngineeringCommandMemoryPreflightTest {
                 directWeightBytes = 128L * 1024L * 1024L,
                 convertedWeightBytes = 64L * 1024L * 1024L,
                 auxiliaryBytes = 8L * 1024L * 1024L,
-                unknownTensorCount = 0
+                unknownTensorCount = 0,
+                contextBytesPerToken = 229_376L
             ),
             admission = null
         )
