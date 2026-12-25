@@ -127,3 +127,17 @@ Important classification correction: `vault/` explicitly labels the JARVIS mater
 - [ ] Production source reachability, dependencies/licenses, external services and phone/tablet acceptance.
 
 See `docs/audit/2026-12-25-PLAN_RECONCILIATION_FINDINGS.md` for exact counts, workflow names, sampled run IDs, release and artifact facts, and risk observations.
+
+
+## 2026-12-25 — exact-head audit PR CI inspection
+
+- [x] Retrieved exact-head workflow run 51690044381 for audit PR #583 head `83c33a162245b5ae0125e0364d69580d80526599`.
+- [x] Retrieved job summaries and full logs for failed debug APK and disposable Android jobs.
+- [x] Confirmed six JVM shards, aggregate JVM evidence, source inventory and embedded OmniRoute runtime preparation passed.
+- [x] Confirmed Android APK assembly failed before emulator boot/instrumentation; emulator boot and test steps were skipped, not passed.
+- [x] Captured exact dependency conflict: `:mobile:app:mergeDebugJavaResource` found four copies of `META-INF/versions/9/OSGI-INF/MANIFEST.MF` from jspecify 1.0.0 and BouncyCastle bcpkix/bcutil/bcprov 1.82.
+- [x] Captured Android Lint dependency resolution conflict: `kotlin-stdlib-jdk7` strictly resolved to 1.8.0 in `debugRuntimeClasspath`, while MockWebServer 4.12.0 requests 1.8.21 through kotlin-stdlib-jdk8; additional identical dependency failures were reported.
+- [ ] Trace when and where these dependency conflicts were introduced; compare main and relevant feature PR dependency graphs before changing versions or packaging rules.
+- [ ] Add the CI failure and exact-head status to the PR audit findings after root cause and safe repair are established.
+
+Important: this failed run is evidence about the exact audit-branch head. It does not, by itself, prove the same failure exists on current main or identify which PR introduced it. Do not patch by blindly excluding all META-INF resources or forcing a Kotlin version without checking dependency metadata and existing compatibility policy.
