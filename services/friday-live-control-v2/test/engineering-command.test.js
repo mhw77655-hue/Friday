@@ -287,13 +287,20 @@ test("Claude remote tablet actions are bounded typed ui.act commands with no she
 
   const invalidBatches = [
     [{ kind: "shell", command: "input tap 1 2" }],
-    [{ kind: "open_url", url: "https://example.com", expected_visible_text_after: "Ready" }],
+    [{ kind: "open_url", url: "http://example.com", expected_visible_text_after: "Ready" }],
+    [{ kind: "open_url", url: "https://aistudio.google.com/", expected_visible_text_after: "Ready" }],
     [{ kind: "tap", x: -1, y: 2, expected_tree_sha256: "a".repeat(64),
       expected_visible_text_after: "Ready" }],
     [{ kind: "tap", x: 1, y: 2, expected_tree_sha256: "bad",
       expected_visible_text_after: "Ready" }],
     [{ kind: "type", text: "secret", expected_tree_sha256: "a".repeat(64),
       expected_focused_input_length_after: 6, unexpected: true }],
+    [{ kind: "tap_label", label: "", expected_visible_text_after: "Form" }],
+    [{ kind: "type_focused", text: "hello", expected_focused_input_length_after: -1 }],
+    [{ kind: "scroll", index: 7, direction: "diagonal", duration_ms: 350,
+      expected_tree_sha256: "a".repeat(64), expected_visible_text_after: "Next section" }],
+    [{ kind: "scroll", index: 80, direction: "down", duration_ms: 350,
+      expected_tree_sha256: "a".repeat(64), expected_visible_text_after: "Next section" }],
     Array.from({ length: 13 }, () => ({ kind: "snapshot" })),
     [{ kind: "screenshot" }, { kind: "screenshot" }]
   ];
