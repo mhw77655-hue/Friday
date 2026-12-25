@@ -391,3 +391,13 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [x] Confirmed branch uses third-party wuliao00/PriceLens mirror, not owner-controlled/Qwen-maintained asset; provenance/license chain not independently verified.
 - [x] Compared its 396,705,472-byte / ac2d9771... model artifact with current phone's 396,704,416-byte / b0638f08... verified catalog artifact; they are not byte-identical.
 - [ ] Rebase downloader-only slice, verify provenance/license and pin owner-controlled GitHub release asset not done.
+
+
+## 2026-12-25 — main CI failure root cause
+
+- [x] Inspected main run #51285500300 exact SHA e82e437c; JVM shards/aggregate passed, debug APK and instrumentation failed.
+- [x] debug-apk exact failure: Maven Central HTTP 429 for com.github.Flyfish233:spake2-java:1.0.5.
+- [x] instrumentation exact failure: duplicate META-INF/versions/9/OSGI-INF/MANIFEST.MF from jspecify 1.0.0 and BouncyCastle 1.82 jars at mergeDebugJavaResource.
+- [x] Verified PR #556 includes matching Gradle packaging exclusion and test dependency exclusions; exact-head build #51685192445 passed.
+- [x] Compared PR #556 to current main: 190 commits ahead/8 behind; draft; do not merge wholesale.
+- [ ] Extract/rebase minimal packaging fix and verify on current main not performed.
