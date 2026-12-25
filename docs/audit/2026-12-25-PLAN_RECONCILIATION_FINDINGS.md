@@ -597,3 +597,24 @@ Current main source verifies the critical gap described by open issue #505:
 This is the highest-leverage engineering autonomy gap. The repair should not resurrect a cloud VM or add another parallel executor. Use a typed, allowlisted GitHub Actions candidate worker: task ID, exact candidate branch/ref and SHA, fixed test profile, no arbitrary shell/workflow names; verify checked-out SHA; run bounded build/tests/emulator/lint; persist logs, artifacts, APK digest and a machine-readable result; phone polls the exact run/task and preserves checkpoints. REA must be a version-pinned investigation tool invoked by the same task authority. The model-generated patch remains untrusted; source changes to workflows, signing, manifest, permissions, update/security or authority require owner approval. This can be zero-additional-cost for a public repo on GitHub-hosted Actions, subject to public runner limits, timeouts and concurrency.
 
 The external ChatGPT/Claude collaboration gap remains separate: PR #581 is a mailbox/consultation proposal, not a mechanism that can wake an already-open consumer conversation. Do not claim autonomous external model wake until an actual request→assistant response→task resume round trip is measured.
+
+## 25. CI worker capabilities — what exists versus what is still missing
+
+A more detailed read of the two relevant workflows refines section 24:
+
+### OpenCode Builder workflow exists, but uses a prohibited cloud model endpoint
+
+- .github/workflows/opencode-builder.yml has a typed task envelope, exact-base-SHA validation, public-repository gate, a read-only agent job with no persisted write credential, a separate publisher job with contents/PR write, a 12-file/512-KiB patch cap, path/credential checks and draft PR creation. It does not merge or release.
+- The coding agent is explicitly instructed not to run tests/emulators/instrumentation, and the publish job only performs patch/path/secret/whitespace checks plus Python syntax compilation. It records verification as pending PR CI and sandbox.
+- The default model endpoint is OVH's hosted OpenAI-compatible service (oai.endpoints.kepler.ai.cloud.ovh.net), via tools/friday-builder/ovh_paced_proxy.py. It is described as free/unauthenticated, but it is still a third-party hosted cloud model API and is outside the owner's zero-vendor-cloud-API boundary. It is not on-device or a ChatGPT/Claude consumer-subscription connection. Do not count it as compliant merely because it is free.
+- The workflow is an isolated patch generator and publisher, not a verified autonomous repair loop. It does not dispatch the candidate-sandbox workflow after opening the PR and does not update the phone's durable objective worker with the PR/verification outcome in the same workflow.
+
+### Candidate sandbox is a useful verifier, but not a full test profile
+
+- .github/workflows/candidate-sandbox.yml validates typed task/SHA inputs, checks out the exact SHA, builds the debug APK, runs Android Lint, creates a machine-readable summary, verifies provenance and uploads bounded artifacts. When CI failed and the APK can still be assembled, it can install pinned REA/JADX tooling and inspect the exact candidate APK, then upload REA evidence.
+- Its manual dispatch input only offers android-debug, and its initial shell validation accepts only android-debug. The later android-instrumented/KVM/emulator code path is therefore unreachable through the advertised workflow inputs and also rejected by the current validation. It is dead/inert code until the schema and validation are reconciled.
+- The advertised android-debug profile explicitly runs no test suites or emulator. This is acceptable as a fast static/build diagnostic profile, but it cannot be called full candidate verification.
+- The workflow has no source-repair stage. REA inspects a failed APK; it does not author or apply a patch. The phone's ObjectiveExecutionWorker does not dispatch this workflow or poll its exact task ID/run ID.
+- The agent patch workflow, candidate sandbox and phone objective worker are separate pieces. They are not yet a closed observe→diagnose→patch→isolated verify→repair→reverify→owner review loop.
+
+The zero-budget path should retain the strong task/SHA/publish boundaries, remove the OVH dependency, and connect the live worker to an allowlisted GitHub Actions verifier. For model synthesis, use a local runner model or explicit user-driven ChatGPT/Claude subscription collaboration; do not silently substitute another vendor cloud endpoint.
