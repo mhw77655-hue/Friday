@@ -228,3 +228,21 @@ export async function persistStateFile(
     });
   }
 }
+
+
+/**
+ * Serialize state saves without letting one failed write permanently poison
+ * the queue. Each caller receives its own operation result; the internal tail
+ * absorbs a rejection only so later writes can still be attempted.
+ */
+export function createSerialPersistenceQueue(persist) {
+  if (typeof persist !== "function") {
+    throw new TypeError("A persistence function is required.");
+  }
+  let tail = Promise.resolve();
+  return (...args) => {
+    const operation = tail.then(() => persist(...args));
+    tail = operation.catch(() => {});
+    return operation;
+  };
+}
