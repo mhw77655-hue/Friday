@@ -1172,3 +1172,22 @@ Read-only Railway inspection of project `Friday Live Inspection`, production env
 - Service variable names still include `CONTROL_PLANE_API_KEY` and `CONTROL_PLANE_TUNNEL_ID` alongside the current v2 variables. Values were not read. Source inspection indicates v2 does not reference these retired names; removal is still a production configuration change and was not attempted.
 
 This changes the deployment decision for PR #586: do not deploy until a recovery copy of the current `/data` state exists and has been verified, or an owner-reviewed alternate recovery procedure is in place. A healthy Railway replica is not a backup. Manual Railway volume backups are a Pro feature; no paid operation was attempted under the zero-budget constraint. PR #586 remains draft/unmerged/undeployed. No production state was touched.
+
+
+## 66. Physical phone snapshot confirms Friday currently has no neural model loaded and is serving heuristic fallback
+
+A fresh Live Control v2 phone snapshot was captured at `1798184233989` ms from the enrolled physical phone. The device reports app version `1.0.1590`, versionCode `2590`, Android API 34, source revision `1945e651b43ad4313b62819d86d6bab6286af1b9`, live connection/enrollment valid, and no pending updater candidate. The phone is up to date with main's deployed source revision `1945e651...`; current GitHub main has advanced to `e82e437...` but the app version/source remain at the deployed revision.
+
+The snapshot and read-only `models.status` command show:
+
+- `inference_runtime_state=SERVICE_READY`, backend `aarch64.asm.nano`, active model count 0, active generation count 0, active POINT embedding count 0.
+- Active provider is `HEURISTIC`; `active_provider_is_heuristic_fallback=true`; only available provider is `HEURISTIC`; resident/reasoning/voice/vision model handles are all unloaded.
+- Native inference library is present, but the production backend identity is the legacy AArch64 Nano backend. This does not prove b12971 is packaged or selected.
+- Imported Qwen3.5-2B file is present and size-matched (1,270,808,032 bytes) but not checksum-verified. Its current preflight reports 1,447 MB resident estimate, 4,096 requested context tokens, 3,526 MB required including 512 MB worker allowance and 1,536 MB Android reserve, versus 2,228 MB system-available RAM: blocked.
+- Catalog Qwen3-0.6B GGUF is present and verified by catalog path/size/hash prefix, but current preflight still blocks it: 428 MB resident estimate, 2,507 MB required, versus 2,225 MB system-available RAM. Effective admission headroom after adaptive reserves is 170 MB. CPU load is not measured because `/proc/stat` was unreadable/malformed; thermal level 0 was measured; battery 65%, not charging.
+- `diagnostics.failures` reports one recent classified `ModelManager` model-load failure: `RESOURCE_EXHAUSTION`, recoverability `RETRYABLE`, recovery action `RETRY`.
+- Process-exit diagnostics report five retained process exits, all classified `NATIVE_CRASH`: one `:voice` and four `:omniroute`; none is classified as a low-memory kill. The separate bounded diagnostics snapshot reports ten crash records overall; only five are present in process-exit summary. No raw stack traces were exposed by this snapshot.
+- Voice host/state report READY, but speech-recognition locale checks are `CHECK_ERROR`; 13 STT failures are retained, last code `PLATFORM_RECOGNIZER_ERROR`. Only 4 turns are marked accepted and 4 replies delivered in the bounded lifecycle counts; this is not a measured voice-quality benchmark.
+- Engineering command queue ledger integrity is VERIFIED, 2,125 completed entries, zero pending, zero quarantined, capacity 32.
+
+This is physical-device evidence, not CI inference. It establishes the current failure mode: Friday is not running a neural model; the safe admission policy refuses both installed candidates under current RAM headroom. Do not lower the protected reserve to force a load. The b12971 migration must be evaluated with a measured working-set model, correct backend reachability, and physical load/turn/restart/OOM acceptance. No model was loaded or changed during this inspection.
