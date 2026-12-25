@@ -723,3 +723,16 @@ Current main's RemoteAndroidDeviceClient.kt is a limited ADB utility:
 Therefore the installed/current-main app does not yet deliver the requested "Claude is the brain, Galaxy Tab A7 is the hands" capability. It can pair/connect/inspect/launch only. The full candidate path is in unmerged PRs #563 and #568: owner-only PAKE pairing, peer TLS pin verification, bounded screenshot/hierarchy projection, typed tap/type/swipe/scroll actions and bounded Claude-controlled action batches. PR #564 adds policy/perception contracts but no transport or executor. These candidates are source + CI/emulator only; the actual Tab A7 has not been paired or tested.
 
 The current Claude v5 manifest on main does not include tablet action operations; the candidate tablet branch adds them. Do not advertise screenshot/UI control or remote gestures as available in the installed app until the stack is integrated, deployed, installed and physically accepted on the Tab A7. The current phone snapshot did not show a connected tablet.
+
+### 31.1 Candidate tablet safety contract — strong controls, deliberate workflow limits
+
+Source inspection of PR #563's RemoteAdbKadbTransport, RemoteAdbTlsPinPolicy and PR #568's RemoteAdbBatchExecutor confirms meaningful safety controls:
+- Tablet peer TLS certificate pin is observed during the PAKE pairing handshake and persisted only after successful PAKE completion; reconnect fails closed on pin mismatch. Pin revocation requires explicit owner approval.
+- The Claude operation accepts typed JSON steps only (snapshot, screenshot, open_url, tap, tap_node, type, swipe, back); no caller-supplied shell field. It is capped at 12 steps, one screenshot, 24,000 text characters, 10 seconds per step and 20 KiB compressed screenshot.
+- Actions require fresh tree SHA-256 and postconditions. Execution stops at the first failure and returns structured receipts.
+- Screenshot capture is blocked if a password field is present before or after capture; password input/tap is blocked; UI hierarchy redacts email/phone text and password field values; Chrome address-bar interaction is blocked.
+- The operation is restricted to Chrome on aistudio.google.com, not arbitrary websites. The current Tab A7 workflow must fit this host allowlist or a separate explicitly approved site policy is required.
+
+Two limitations remain:
+- Screenshot pixels are not redacted for email/phone/other private text. The hierarchy redaction does not redact pixels. Remote screenshot access therefore needs an explicit owner grant and clear disclosure; avoid capturing unrelated private screens.
+- High-impact actions whose visible label matches send/pay/delete/remove/purchase/buy/publish/submit/generate/run/install/merge/confirm are rejected with remote_adb_owner_approval_required. The batch schema has no one-shot owner approval token, so Claude cannot remotely complete these steps. This is safe by default, but it means the requested workflow may stop at a consequential button until the owner physically acts. If remote one-shot approval is added later, it must be task-scoped, action-specific, time-limited, bound to the current UI-tree digest and issued only by a local owner interaction; never weaken the block with a generic global grant.
