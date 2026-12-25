@@ -33,6 +33,14 @@ internal sealed interface RemoteAdbStep {
         val expectedTreeSha256: String,
         val expectedFocusedInputLengthAfter: Int
     ) : RemoteAdbStep
+    data class Scroll(
+        val index: Int,
+        /** "down" moves the viewport down; the finger therefore swipes upward. */
+        val direction: String,
+        val durationMs: Int,
+        val expectedTreeSha256: String,
+        val expectedVisibleTextAfter: String
+    ) : RemoteAdbStep
     data class Swipe(
         val startX: Int,
         val startY: Int,
@@ -227,6 +235,18 @@ internal class RemoteAdbBatchExecutor(
                             RemoteAdbStepReceipt(index, "type", "completed",
                                 after.packageName, after.treeSha256)
                         }
+                        is RemoteAdbStep.Scroll -> {
+                            val before = requireFreshSnapshot(step.expectedTreeSha256)
+                            requireApprovedContext(before)
+                            val gesture = resolveScrollGesture(before, step.index, step.direction)
+                            transport.swipe(
+                                gesture.first, gesture.second, gesture.third, gesture.fourth, step.durationMs
+                            )
+                            val after = waitForPostcondition(before, step.expectedVisibleTextAfter)
+                            current = after
+                            RemoteAdbStepReceipt(index, "scroll", "completed",
+                                after.packageName, after.treeSha256)
+                        }
                         is RemoteAdbStep.Swipe -> {
                             val before = requireFreshSnapshot(step.expectedTreeSha256)
                             requireApprovedContext(before)
@@ -355,6 +375,30 @@ internal class RemoteAdbBatchExecutor(
         return ((target.left + target.right) / 2) to ((target.top + target.bottom) / 2)
     }
 
+    private fun resolveScrollGesture(
+        snapshot: RemoteAdbUiSnapshot,
+        index: Int,
+        direction: String
+    ): List<Int> {
+        require(direction == "up" || direction == "down") { "remote_adb_scroll_direction_invalid" }
+        val matches = snapshot.nodes.filter { it.index == index }
+        require(matches.size == 1) { "remote_adb_scroll_target_not_found_or_ambiguous" }
+        val target = matches.single()
+        require(target.enabled && target.scrollable && !target.password) {
+            "remote_adb_scroll_target_not_scrollable"
+        }
+        require(target.left >= 0 && target.top >= 0 &&
+            target.right <= snapshot.screenWidth && target.bottom <= snapshot.screenHeight &&
+            target.right - target.left >= 4 && target.bottom - target.top >= 4) {
+            "remote_adb_scroll_target_bounds_invalid"
+        }
+        val x = target.left + (target.right - target.left) / 2
+        val top = target.top + (target.bottom - target.top) / 4
+        val bottom = target.bottom - (target.bottom - target.top) / 4
+        return if (direction == "down") listOf(x, bottom, x, top)
+        else listOf(x, top, x, bottom)
+    }
+
     private fun requireSafeTapTarget(snapshot: RemoteAdbUiSnapshot, x: Int, y: Int) {
         val target = snapshot.nodes
             .filter { x >= it.left && x <= it.right && y >= it.top && y <= it.bottom }
@@ -438,6 +482,11 @@ internal class RemoteAdbBatchExecutor(
                     }
                     totalText += step.text.length
                 }
+                is RemoteAdbStep.Scroll -> require(
+                    step.index >= 0 && step.direction in setOf("up", "down") &&
+                        step.durationMs in 80..5_000 && HASH_PATTERN.matches(step.expectedTreeSha256) &&
+                        step.expectedVisibleTextAfter.isNotBlank() && step.expectedVisibleTextAfter.length <= 96
+                ) { "remote_adb_scroll_arguments_invalid" }
                 is RemoteAdbStep.Swipe -> require(
                     listOf(step.startX, step.startY, step.endX, step.endY).all { it >= 0 } &&
                         step.durationMs in 80..5_000 && HASH_PATTERN.matches(step.expectedTreeSha256) &&
@@ -461,6 +510,7 @@ internal class RemoteAdbBatchExecutor(
         is RemoteAdbStep.Tap -> "tap"
         is RemoteAdbStep.TapNode -> "tap_node"
         is RemoteAdbStep.Type -> "type"
+        is RemoteAdbStep.Scroll -> "scroll"
         is RemoteAdbStep.Swipe -> "swipe"
         is RemoteAdbStep.Back -> "back"
     }
