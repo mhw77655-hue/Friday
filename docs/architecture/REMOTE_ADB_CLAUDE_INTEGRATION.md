@@ -20,7 +20,7 @@ The existing actor-bound `claude.friday.ui.act` command envelope carries two add
 - `remote_tablet_status`: no arguments; returns connection state, stable device ID and display dimensions.
 - `remote_tablet_batch`: carries a bounded `steps` array.
 
-The batch vocabulary is limited to `snapshot`, `screenshot`, `open_url`, `tap`, `tap_node`, `type`, `swipe`, `scroll`, and `back`. Scroll targets must be fresh, enabled, scrollable, non-password hierarchy nodes; the executor derives a bounded gesture inside the node bounds. Raw shell, arbitrary ADB service strings and generic code execution are not representable.
+The batch vocabulary is limited to `snapshot`, `screenshot`, `open_url`, `tap`, `tap_node`, `tap_label`, `type`, `type_focused`, `swipe`, `scroll`, and `back`. `tap_label` resolves one exact unique actionable label from a fresh observation; `type_focused` resolves one fresh focused non-password input. These semantic actions avoid requiring the model to predict a future tree hash after an earlier action in the same batch. Scroll targets must be fresh, enabled, scrollable, non-password hierarchy nodes; the executor derives a bounded gesture inside the node bounds. Raw shell, arbitrary ADB service strings and generic code execution are not representable.
 
 The service validates exact object keys, step kinds, coordinates, SHA-256 tree preconditions, expected postconditions, HTTPS navigation policy, total text size, step count and screenshot count. The Android side parses the typed steps again and independently enforces the same action executor's policy.
 
@@ -104,3 +104,11 @@ The Claude response now projects the locally retained bounded hierarchy to actio
 - HTTPS navigation is generic for Chrome, but AI Studio and subdomains are explicitly blocked pending terms/authorization review.
 - Text entry is encoded into one bounded shell command and one ADB shell service instead of one service per 120-character chunk. Per-action elapsed time is now included in receipts.
 - This remains ADB shell/process-based and has not been physically accepted on the Galaxy Tab A7. A tablet-resident AccessibilityService/event-driven companion remains a candidate for the higher speed tier, subject to owner consent and explicit installation.
+
+
+## 2026-12-25 execution-contract extension
+
+- Added `tap_label` and `type_focused` so a sequential batch can resolve a fresh UI state after each mutation without the model inventing a future SHA-256 tree hash.
+- Added `scroll` as a semantic action that requires one unique enabled, scrollable, non-password node and derives a bounded vertical gesture within its bounds.
+- The Android app and Live Control service validate the same exact-key action contract; arbitrary shell remains unrepresentable.
+- Reconciled the executor with the latest base-branch additions for `tap_label` and `type_focused`; the earlier CI merge commit exposed three stale `requireAiStudioContext` references in those inherited branches. They have been replaced with the owner-scope policy. A fresh full build on the latest merged head is still required.
