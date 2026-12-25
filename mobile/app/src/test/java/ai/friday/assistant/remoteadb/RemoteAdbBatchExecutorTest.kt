@@ -252,6 +252,16 @@ class RemoteAdbBatchExecutorTest {
     }
 
 
+
+    @Test fun unauthorizedAiStudioOriginCannotBeObservedOrControlled() = runBlocking {
+        val transport = FakeTransport().apply {
+            current = current.copy(browserHost = "aistudio.google.com")
+        }
+        val result = RemoteAdbBatchExecutor(transport).execute(listOf(RemoteAdbStep.Snapshot))
+        assertEquals("failed", result.status)
+        assertEquals("remote_adb_site_automation_not_authorized", result.receipts.single().failureCode)
+    }
+
     @Test fun arbitraryHttpsWebsiteCanBeOpenedWhenChromeIsOwnerApproved() = runBlocking {
         val transport = FakeTransport()
         val result = RemoteAdbBatchExecutor(transport).execute(listOf(
@@ -300,7 +310,7 @@ class RemoteAdbBatchExecutorTest {
             text: Set<String>,
             focusedLength: Int? = null,
             nodes: List<RemoteAdbUiNode> = emptyList(),
-            browserHost: String = "aistudio.google.com"
+            browserHost: String = "example.org"
         ) = RemoteAdbUiSnapshot(
             packageName = "com.android.chrome",
             treeSha256 = hash(value),
