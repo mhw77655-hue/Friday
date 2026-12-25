@@ -215,12 +215,17 @@ internal fun RemoteTabletSettingsSection(context: Context) {
             ) { Text("Inspect current app") }
             Button(
                 onClick = {
-                    try {
-                        manager.approvePackage(currentPackage, ownerApproved = scopeOwnerApproved)
-                        approvedPackages = manager.approvedPackages().sorted()
-                        statusText = "Owner-approved app scope added: $currentPackage"
-                    } catch (error: Exception) {
-                        statusText = "App approval failed: ${error.message?.take(120) ?: error.javaClass.simpleName}"
+                    scope.launch {
+                        busy = true
+                        try {
+                            manager.approvePackage(currentPackage, ownerApproved = scopeOwnerApproved)
+                            approvedPackages = manager.approvedPackages().sorted()
+                            statusText = "Owner-approved app scope added: $currentPackage"
+                        } catch (error: Exception) {
+                            statusText = "App approval failed: ${error.message?.take(120) ?: error.javaClass.simpleName}"
+                        } finally {
+                            busy = false
+                        }
                     }
                 },
                 enabled = connected && scopeOwnerApproved && currentPackage.isNotBlank() &&
@@ -246,13 +251,18 @@ internal fun RemoteTabletSettingsSection(context: Context) {
                 Text(packageName, modifier = Modifier.weight(1f))
                 TextButton(
                     onClick = {
-                        try {
-                            manager.revokePackage(packageName, ownerApproved = scopeOwnerApproved)
-                            approvedPackages = manager.approvedPackages().sorted()
-                            if (currentPackage == packageName) currentPackage = ""
-                            statusText = "App scope revoked: $packageName"
-                        } catch (error: Exception) {
-                            statusText = "App-scope revocation failed: ${error.message?.take(120) ?: error.javaClass.simpleName}"
+                        scope.launch {
+                            busy = true
+                            try {
+                                manager.revokePackage(packageName, ownerApproved = scopeOwnerApproved)
+                                approvedPackages = manager.approvedPackages().sorted()
+                                if (currentPackage == packageName) currentPackage = ""
+                                statusText = "App scope revoked: $packageName"
+                            } catch (error: Exception) {
+                                statusText = "App-scope revocation failed: ${error.message?.take(120) ?: error.javaClass.simpleName}"
+                            } finally {
+                                busy = false
+                            }
                         }
                     },
                     enabled = scopeOwnerApproved && !busy
