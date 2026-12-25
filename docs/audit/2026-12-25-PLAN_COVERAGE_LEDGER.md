@@ -361,3 +361,13 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [x] Confirmed PR changes catalog to 639,446,688-byte Q8_0 model from Hugging Face, conflicting with later GitHub-only acquisition boundary.
 - [x] Confirmed tests still deny cold-load on 2,371 MB host for Q4@4096 (2,589 MB required) and Q8_0@512 (2,772 MB required); actual phone had 2,222 MB host-available.
 - [ ] Verified real-model QEMU golden on exact final head and physical cold-load/latency/RSS/energy measurements not completed.
+
+
+## 2026-12-25 — PR #566 native JNI reachability
+
+- [x] Rechecked PR #566 exact head and CI run #51572314543: build success; 137 emulator instrumentation tests, 0 failures, 1 ARM64 worker test skipped on x86_64.
+- [x] Inspected b12971 JNI C++ and Kotlin surface: load/generate-string/unload only, mmap flag, no streaming/cancel/POINT embeddings.
+- [x] Confirmed InferenceService and production backend factory are unchanged; live phone still uses aarch64.asm.nano.
+- [x] Confirmed CMake comments contradict FetchContent/add_library behavior and still require embedded Node/OmniRoute runtime.
+- [x] Recorded deprecation warnings and no real model generation test.
+- [ ] Production backend adapter, physical model load/generation, streaming/cancellation/POINT compatibility and measured memory/thermal acceptance not completed.
