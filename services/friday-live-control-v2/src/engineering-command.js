@@ -1020,7 +1020,9 @@ function validateRemoteTabletBatch(args, argumentKeys) {
             !text(step.expected_visible_text_after)) throw new Error("engineering_command_arguments_invalid");
         let url;
         try { url = new URL(step.url); } catch { throw new Error("engineering_command_arguments_invalid"); }
-        if (url.protocol !== "https:" || url.hostname !== "aistudio.google.com" ||
+        const blockedHost = url.hostname === "aistudio.google.com" ||
+          url.hostname.endsWith(".aistudio.google.com");
+        if (url.protocol !== "https:" || !url.hostname || blockedHost ||
             url.username || url.password || (url.port && url.port !== "443")) {
           throw new Error("engineering_command_arguments_invalid");
         }
@@ -1047,6 +1049,15 @@ function validateRemoteTabletBatch(args, argumentKeys) {
           "expected_tree_sha256", "expected_visible_text_after"]) ||
             !integer(step.start_x) || !integer(step.start_y) || !integer(step.end_x) ||
             !integer(step.end_y) || !integer(step.duration_ms, 80, 5000) ||
+            !hash(step.expected_tree_sha256) || !text(step.expected_visible_text_after)) {
+          throw new Error("engineering_command_arguments_invalid");
+        }
+        break;
+      case "scroll":
+        if (!exact(["kind", "index", "direction", "duration_ms", "expected_tree_sha256",
+          "expected_visible_text_after"]) ||
+            !integer(step.index, 0, 79) || !["up", "down"].includes(step.direction) ||
+            !integer(step.duration_ms, 80, 5000) ||
             !hash(step.expected_tree_sha256) || !text(step.expected_visible_text_after)) {
           throw new Error("engineering_command_arguments_invalid");
         }
