@@ -1,5 +1,10 @@
 package ai.friday.assistant.symbiosis
 
+import ai.friday.assistant.model.storage.GgufRuntimeMemoryProfile
+import ai.friday.assistant.model.storage.OfflineModelCatalog
+import ai.friday.assistant.model.storage.VerifiedNativeModelArtifact
+import java.io.File
+import java.io.RandomAccessFile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -784,4 +789,73 @@ class NanoSymbioticPolicyTest {
         assertEquals(2_589L, admission.requiredMemoryMb)
         assertEquals(1_536L, effectiveModelAdmissionReserveMb(0L, 0L, 0L, 7_397L, 432L))
     }
+    @Test
+    fun `verified native mapped weights are credited only with pinned proof and still retain OS reserve`() {
+        val asset = OfflineModelCatalog.resident
+        val artifactBytes = requireNotNull(asset.nativeArtifactBytes)
+        val artifactDigest = requireNotNull(asset.nativeArtifactSha256)
+        val sourceDigest = requireNotNull(asset.sha256)
+        val mappedBytes = 600L * 1024L * 1024L
+        val auxiliaryBytes = 12L * 1024L * 1024L
+        val file = File.createTempFile("friday-qwen3-native-", ".asmbin")
+        try {
+            RandomAccessFile(file, "rw").use { it.setLength(artifactBytes) }
+            val proof = VerifiedNativeModelArtifact(
+                assetId = asset.id,
+                file = file,
+                sha256 = artifactDigest,
+                bytes = artifactBytes,
+                sourceSha256 = sourceDigest,
+                mappedWeightBytes = mappedBytes
+            )
+            val profile = GgufRuntimeMemoryProfile(
+                directWeightBytes = mappedBytes,
+                convertedWeightBytes = 0L,
+                auxiliaryBytes = auxiliaryBytes,
+                unknownTensorCount = 0,
+                contextBytesPerToken = 229_376L
+            ).withVerifiedNativeAsmbin(proof)
+            val workingSet = ModelWorkingSetEstimate(
+                modelFileBytes = requireNotNull(asset.expectedBytes),
+                directWeightBytes = profile.directWeightBytes,
+                convertedWeightBytes = profile.convertedWeightBytes,
+                auxiliaryBytes = profile.auxiliaryBytes,
+                complete = profile.hasCompleteEstimate,
+                fileBackedWeightBytes = profile.fileBackedWeightBytes,
+                nativeArtifactProof = profile.nativeArtifactProof,
+                contextBytesPerToken = profile.contextBytesPerToken
+            )
+            val host = HostResourceState(
+                availableMemoryMb = 2_326L,
+                cpuLoadPercent = 64.0,
+                thermalLevel = 0,
+                batteryPercent = 22,
+                isCharging = false,
+                availableStorageMb = 10_240L,
+                totalMemoryMb = 7_397L,
+                memoryThresholdMb = 432L
+            )
+
+            val admitted = policy.admitModel(host, workingSet, requestedContextTokens = 512)
+            val unverified = policy.admitModel(
+                host,
+                workingSet.copy(fileBackedWeightBytes = 0L, nativeArtifactProof = null),
+                requestedContextTokens = 512
+            )
+
+            assertTrue(admitted.allowed)
+            assertEquals(600L, admitted.fileBackedWeightMb)
+            assertEquals(12L, admitted.estimatedResidentWeightMb)
+            assertEquals(612L, admitted.estimatedWeightWorkingSetMb)
+            assertEquals(2_172L, admitted.requiredMemoryMb)
+            assertFalse(unverified.allowed)
+            assertEquals(0L, unverified.fileBackedWeightMb)
+            assertEquals(612L, unverified.estimatedResidentWeightMb)
+            assertEquals(2_772L, unverified.requiredMemoryMb)
+            assertEquals(1_536L, effectiveModelAdmissionReserveMb(0L, 0L, 0L, 7_397L, 432L))
+        } finally {
+            file.delete()
+        }
+    }
+
 }
