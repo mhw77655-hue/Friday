@@ -401,3 +401,15 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [x] Verified PR #556 includes matching Gradle packaging exclusion and test dependency exclusions; exact-head build #51685192445 passed.
 - [x] Compared PR #556 to current main: 190 commits ahead/8 behind; draft; do not merge wholesale.
 - [ ] Extract/rebase minimal packaging fix and verify on current main not performed.
+
+
+## 2026-12-25 — public raw evidence and mainline build blocker
+
+- [x] Confirmed five public ZIP paths in main: four raw screenshot archives and one 1.0.1463 forensic archive.
+- [x] Inspected central directories: 239 screenshots / 74,676,569 uncompressed bytes across four archives; forensic archive contains two screenshots plus UI hierarchy XML and report content.
+- [x] Opened existing draft PR #584 removing exactly those five files; no app source changed. Exact-head checks fail at duplicate Android Java resource merge; signing checks skipped.
+- [x] Inspected complete Gradle exception: four dependencies duplicate META-INF/versions/9/OSGI-INF/MANIFEST.MF (jspecify 1.0.0 and BouncyCastle 1.82 family).
+- [x] Opened narrow one-file PR #585 adding only the packaging exclusion; based directly on current main. Exact-head CI has only queued cancel-stale-runs at the latest check snapshot; build not yet verified.
+- [ ] Inspect archive pixels and extracted UI hierarchy for actual sensitive contents; not done.
+- [ ] Coordinate owner-approved Git history purge / forks / cache handling; not done.
+- [ ] Verify PR #585 exact-head APK + instrumentation CI; pending.
