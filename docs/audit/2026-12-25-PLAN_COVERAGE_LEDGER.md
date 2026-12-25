@@ -579,3 +579,16 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 
 - [x] PR #542 new proof-backed memory admission regression passed in JVM shard 3 of run #51741632645: 600 MiB mapped weight credit only with pinned token; 12 MiB auxiliary anonymous; 2,172 MiB required; unverified/raw profile denied at 2,772 MiB; 1,536 MiB Android reserve preserved.
 - [ ] PR #542 full exact-head workflow #51741632645 still in progress.
+
+
+## 2026-12-25 — Additional PR #586 integrity fixes and QEMU coverage correction
+
+- [x] Reviewed complete `state-store.js` and state-store tests on PR #586 branch.
+- [x] Found parse-valid `{}` / missing `devices` registry still normalized to empty device map; added test-first regression and required `devices` object.
+- [x] Found first-run bootstrap marker was created without durable `state.json`; added durable empty-state persistence before marker and second-start regression.
+- [x] Latest exact-head Node run #51746930583: 81 tests, 81 passed, 0 failed, 0 skipped.
+- [ ] Latest exact-head full Android run #51746930543 was queued at last check; awaiting result.
+- [x] Corrected previous QEMU diagnosis: PR #586 run #51735128720 emulator job executed both AArch64 worker test groups under qemu-aarch64; each reports `worker_test: all groups passed` and POINT fixture comparisons passed.
+- [x] PR #587 closed without merge as redundant; QEMU suite already executes in emulator job; no workflow modification needed.
+- [ ] Physical Galaxy Tab A7 AArch64 runtime proof remains unverified.
+- [ ] Production Railway deployment and real persistent-volume state acceptance remain unperformed (owner approval boundary).
