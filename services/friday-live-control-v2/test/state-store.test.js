@@ -65,6 +65,7 @@ test("valid enrolled device and pairing state are preserved", async () => {
     };
     await writeFile(file, JSON.stringify(expected), "utf8");
     assert.deepEqual(await loadState(file), expected);
+    assert.equal(await readFile(file + ".initialized", "utf8"), "initialized\\n");
   });
 });
 
@@ -98,4 +99,30 @@ test("non-ENOENT read errors propagate and never initialize empty enrollment", a
     loadState("/unreadable/state.json", { readFileImpl: async () => { throw denied; } }),
     /cannot be read.*EACCES.*refusing to reset/i
   );
+});
+
+
+test("a malformed initialization marker fails closed", async () => {
+  await withTempDirectory(async directory => {
+    const file = path.join(directory, "state.json");
+    await writeFile(file + ".initialized", "not initialized", "utf8");
+    await assert.rejects(
+      loadState(file, { allowFirstRun: true }),
+      /initialization marker is malformed.*refusing to reset/i
+    );
+  });
+});
+
+test("failure to persist the first-run marker prevents startup", async () => {
+  const denied = Object.assign(new Error("permission denied"), { code: "EACCES" });
+  await withTempDirectory(async directory => {
+    const file = path.join(directory, "state.json");
+    await assert.rejects(
+      loadState(file, {
+        allowFirstRun: true,
+        writeFileImpl: async () => { throw denied; }
+      }),
+      /initialization marker cannot be written.*EACCES.*refusing to reset/i
+    );
+  });
 });
