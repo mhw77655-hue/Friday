@@ -312,3 +312,14 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [x] Confirmed high-impact action labels are blocked and there is no one-shot owner approval token; owner must physically act on consequential buttons.
 - [x] Confirmed candidate is restricted to Chrome/aistudio.google.com.
 - [ ] Physical Tab A7 pairing, TLS pin mismatch, screenshot, hierarchy, gestures, reconnect and real AI Studio workflow remain not examined.
+
+## 2026-12-25 — fresh read-only neural model preflight
+
+- [x] Ran read-only models.status on live phone; no model load/unload/provider change performed.
+- [x] Confirmed active provider HEURISTIC only; no resident/reasoning/voice/vision neural tier loaded.
+- [x] Confirmed catalog Qwen3 0.6B file present and verified by catalog (396,704,416 bytes; SHA prefix b0638f08417a).
+- [x] Confirmed 0.6B working-set preflight blocked: estimated 428 MB resident, 2,507 MB required incl. 512 MB worker allowance + 1,536 MB Android reserve, host 2,222 MB (285 MB short).
+- [x] Confirmed 2B imported model blocked: 1,447 MB estimated resident, 3,526 MB required, host 2,193 MB (1,333 MB short).
+- [x] Recorded 89 MB effective admission headroom vs 432 MB threshold; battery 10% not charging; CPU load unmeasured due proc-stat read failure; no recent OOM kill.
+- [x] Confirmed second imported 0.6B file is only size/prefix matched, not full-checksum verified; no file deleted.
+- [ ] Physical model load/generation and measured memory/latency/energy comparison between ASM demand paging and b12971 mmap not performed.
