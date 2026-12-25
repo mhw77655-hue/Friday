@@ -14,14 +14,34 @@ async function withTempDirectory(run) {
   }
 }
 
-test("a genuinely missing first-run state file initializes an empty state", async () => {
+test("a missing state file is not assumed to be a first run", async () => {
   await withTempDirectory(async directory => {
-    const state = await loadState(path.join(directory, "state.json"));
+    const file = path.join(directory, "state.json");
+    await assert.rejects(loadState(file), /missing.*first-run.*refusing to reset/i);
+  });
+});
+
+test("an explicitly authorized first run creates a durable initialization marker", async () => {
+  await withTempDirectory(async directory => {
+    const file = path.join(directory, "state.json");
+    const state = await loadState(file, { allowFirstRun: true });
     assert.deepEqual(state, {
       devices: {},
       pairing: null,
       consumedPairingCodes: []
     });
+    assert.equal(await readFile(file + ".initialized", "utf8"), "initialized\\n");
+  });
+});
+
+test("a deleted state file cannot reset an already initialized service", async () => {
+  await withTempDirectory(async directory => {
+    const file = path.join(directory, "state.json");
+    await writeFile(file + ".initialized", "initialized\\n", "utf8");
+    await assert.rejects(
+      loadState(file, { allowFirstRun: true }),
+      /missing.*initialized.*refusing to reset/i
+    );
   });
 });
 
