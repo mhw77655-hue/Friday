@@ -483,3 +483,12 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [x] Downloaded artifact 17827091338 and inspected APK contents: 284,634,948-byte universal debug APK; embedded runtime ZIP 124.93 MiB / 13,135 entries; arm64 libnode 90.43 MiB; x86_64 libnode 92.48 MiB; ONNX runtime 24.63/29.87 MiB; multiple dex files.
 - [x] Confirmed artifact is debug/unverified candidate, not signed release; no phone install.
 - [ ] Trace actual runtime dependency closure and reduce APK footprint with optional on-demand runtime/ABI splits; not done.
+
+
+## 2026-12-25 — PR #586 CI verification
+
+- [x] Latest exact-head Node workflow run #51730794997 passed.
+- [x] npm run check passed.
+- [x] npm test: 76 tests, 76 passed, 0 failed, 0 skipped.
+- [ ] Production Railway deployment and persistent-volume verification remain unperformed (owner approval boundary).
+- [ ] Atomic state-file persistState fsync/fault-injection remains open.
