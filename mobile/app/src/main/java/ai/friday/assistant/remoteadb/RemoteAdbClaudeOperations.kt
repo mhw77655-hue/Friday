@@ -123,6 +123,12 @@ internal object RemoteAdbClaudeOperations {
                 RemoteAdbStep.Type(string("text"), string("expected_tree_sha256"),
                     integer("expected_focused_input_length_after"))
             }
+            "scroll" -> {
+                exactKeys("kind", "index", "direction", "duration_ms", "expected_tree_sha256",
+                    "expected_visible_text_after")
+                RemoteAdbStep.Scroll(integer("index"), string("direction"), integer("duration_ms"),
+                    string("expected_tree_sha256"), string("expected_visible_text_after"))
+            }
             "swipe" -> {
                 exactKeys("kind", "start_x", "start_y", "end_x", "end_y", "duration_ms",
                     "expected_tree_sha256", "expected_visible_text_after")
