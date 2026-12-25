@@ -429,3 +429,12 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [ ] Achieve physical neural inference, sustained generation, memory safety and cross-session recall; not yet done.
 - [ ] Achieve on-device Egyptian Arabic STT/TTS quality and latency acceptance; not yet done.
 - [ ] Resolve Builder resource policy and demonstrate active decomposition; not yet done.
+
+
+## 2026-12-25 — external service and zero-budget audit
+
+- [x] Verified Railway project/service inventory: Friday Live Inspection / friday-live-control-v2, production environment, one online replica, 500 MB persistent /data volume, successful deployment from main SHA e82e437c.
+- [x] Verified live control source requires Railway + Supabase Auth; Supabase friday-auth project is ACTIVE_HEALTHY.
+- [x] Read Railway current-period bill/usage: trial plan, $0.48 list-price usage, $0 current bill, $0 projected bill, $4.49 remaining credits, no paid plan/invoices. This is trial/free allowance, not proof of permanently zero cost.
+- [x] Confirmed no service mutation, restart, deployment, variable read, or spend action was performed.
+- [x] Inspected direct Android dependencies, Node package-lock, local sherpa AAR and current third-party license paths; complete SBOM/license verification remains open.
