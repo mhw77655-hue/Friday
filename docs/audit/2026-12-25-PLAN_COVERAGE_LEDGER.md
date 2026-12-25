@@ -338,3 +338,15 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [x] Release workflow run history: 14 runs, 3 success, 2 failure, 9 skipped; latest current-main build failure causes release skip; latest successful signed candidate #51220180431 is not a published release.
 - [ ] Root-cause all 124 failures/541 cancellations and inspect all workflow job logs/artifacts remain incomplete.
 - [ ] Classify remaining 51 unassociated branches.
+
+
+## 2026-12-25 — signed candidate artifact and APK size audit
+
+- [x] Retrieved signed candidate artifact #51220180431 / artifact 17616825122; inspected ZIP contents.
+- [x] Verified GitHub artifact ZIP digest against locally computed SHA-256.
+- [x] Verified embedded APK SHA-256 against release metadata; versionCode 2590, versionName 1.0.1590, source revision 1945e651, certificate fingerprint recorded.
+- [x] Correlated candidate metadata with live phone version/source; installed signer identity remains not exposed/not independently verified.
+- [x] Inspected APK entries and measured 201,822,121-byte APK; identified OmniRoute runtime ZIP 124.93 MiB and libnode.so 90.43 MiB uncompressed.
+- [x] Retrieved PR #561 unverified debug APK artifact 17650285306 and measured app-debug.apk 76,252,903 bytes; no OmniRoute runtime ZIP/libnode/libfriday_omniroute_runtime present.
+- [x] Recorded raw candidate-vs-release size difference 125,569,218 bytes (62.2%), explicitly marked non-apples-to-apples because debug/release and ABI sets differ; PR #561 has four instrumentation failures.
+- [ ] Build and compare same-variant/same-ABI signed release APK after PR #561 test repairs; confirm owner subscription-collaboration requirements before removing runtime.
