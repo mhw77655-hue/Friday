@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { loadState } from "../src/state-store.js";
+import { loadState, persistStateFile } from "../src/state-store.js";
 
 async function withTempDirectory(run) {
   const directory = await mkdtemp(path.join(os.tmpdir(), "friday-state-store-"));
@@ -138,5 +138,104 @@ test("failure to durably sync the initialization marker prevents startup", async
       }),
       /initialization marker cannot be made durable.*EIO.*refusing to reset/i
     );
+  });
+});
+
+
+test("state persistence atomically renames only after file and directory fsync", async () => {
+  await withTempDirectory(async directory => {
+    const file = path.join(directory, "state.json");
+    const events = [];
+    const openImpl = async (target, flags, mode) => {
+      events.push(flags === "wx" ? "open-temp" : "open-directory");
+      if (flags === "wx") {
+        assert.equal(mode, 0o600);
+        return {
+          writeFile: async (contents, encoding) => {
+            assert.equal(encoding, "utf8");
+            assert.deepEqual(JSON.parse(contents), { devices: { phone: true } });
+            events.push("write");
+          },
+          sync: async () => events.push("file-sync"),
+          close: async () => events.push("file-close")
+        };
+      }
+      return {
+        sync: async () => events.push("directory-sync"),
+        close: async () => events.push("directory-close")
+      };
+    };
+    await persistStateFile(file, { devices: { phone: true } }, {
+      idFactory: () => "fixed-id",
+      mkdirImpl: async () => events.push("mkdir"),
+      openImpl,
+      renameImpl: async (from, to) => {
+        assert.equal(from, file + ".fixed-id.tmp");
+        assert.equal(to, file);
+        events.push("rename");
+      }
+    });
+    assert.deepEqual(events, [
+      "mkdir", "open-temp", "write", "file-sync", "file-close",
+      "rename", "open-directory", "directory-sync", "directory-close"
+    ]);
+  });
+});
+
+test("state persistence cleans up an unsynced temp file and never replaces the state", async () => {
+  const events = [];
+  const failed = Object.assign(new Error("disk sync failed"), { code: "EIO" });
+  await assert.rejects(
+    persistStateFile("/state/state.json", { devices: {} }, {
+      idFactory: () => "fault",
+      mkdirImpl: async () => events.push("mkdir"),
+      openImpl: async () => ({
+        writeFile: async () => events.push("write"),
+        sync: async () => { events.push("file-sync"); throw failed; },
+        close: async () => events.push("file-close")
+      }),
+      renameImpl: async () => events.push("rename"),
+      unlinkImpl: async target => events.push("unlink:" + target)
+    }),
+    /persistence failed before atomic replacement.*durable save/i
+  );
+  assert.deepEqual(events, [
+    "mkdir", "write", "file-sync", "file-close", "unlink:/state/state.json.fault.tmp"
+  ]);
+});
+
+test("directory fsync failure is reported after atomic replacement", async () => {
+  const events = [];
+  const failed = Object.assign(new Error("directory sync failed"), { code: "EIO" });
+  await assert.rejects(
+    persistStateFile("/state/state.json", { devices: {} }, {
+      idFactory: () => "dir-fault",
+      mkdirImpl: async () => events.push("mkdir"),
+      openImpl: async (_target, flags) => ({
+        writeFile: async () => events.push("write"),
+        sync: async () => {
+          events.push(flags === "wx" ? "file-sync" : "directory-sync");
+          if (flags === "r") throw failed;
+        },
+        close: async () => events.push(flags === "wx" ? "file-close" : "directory-close")
+      }),
+      renameImpl: async () => events.push("rename")
+    }),
+    /persistence failed after atomic replacement; directory durability is unconfirmed/i
+  );
+  assert.deepEqual(events, [
+    "mkdir", "write", "file-sync", "file-close", "rename",
+    "directory-sync", "directory-close"
+  ]);
+});
+
+test("state persistence writes a real JSON file and leaves no temporary file", async () => {
+  await withTempDirectory(async directory => {
+    const file = path.join(directory, "state.json");
+    const expected = { devices: { phone: { revoked: false } }, pairing: null, consumedPairingCodes: [] };
+    await persistStateFile(file, expected);
+    assert.deepEqual(JSON.parse(await readFile(file, "utf8")), expected);
+    const { readdir } = await import("node:fs/promises");
+    assert.deepEqual(await readdir(directory), ["state.json"]);
   });
 });
