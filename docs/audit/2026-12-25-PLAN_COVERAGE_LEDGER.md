@@ -371,3 +371,14 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [x] Confirmed CMake comments contradict FetchContent/add_library behavior and still require embedded Node/OmniRoute runtime.
 - [x] Recorded deprecation warnings and no real model generation test.
 - [ ] Production backend adapter, physical model load/generation, streaming/cancellation/POINT compatibility and measured memory/thermal acceptance not completed.
+
+
+## 2026-12-25 — Q8_0 memory undercount proven
+
+- [x] Compared current main GgufInspector.kt with PR #523 head e123e0fc.
+- [x] Verified main counts LD_EMB_EXTRA=64 extra embedding rows as a second resident allocation.
+- [x] Verified #523 removes EMBEDDING_EXTRA_ROWS and the extra-row accounting block.
+- [x] Verified the #523 assembly patch changes loader.s only and does not remove upstream LD_EMB_EXTRA model-init allocation; converter writes source.tokens.size embedding rows without 64-row padding.
+- [x] Calculated Qwen3 0.6B Q8_0 extra allocation: 1,088 bytes/row × 64 = 69,632 bytes (68 KiB).
+- [x] Confirmed #542 inherits the same omission; owner no-merge gate remains in force.
+- [ ] Add worker/layout golden test and restore/account the extra rows or prove the worker no longer reserves them before any merge.
