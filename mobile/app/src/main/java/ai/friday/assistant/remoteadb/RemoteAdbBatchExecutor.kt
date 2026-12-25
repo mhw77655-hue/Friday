@@ -104,7 +104,9 @@ internal data class RemoteAdbStepReceipt(
     val screenshotWidth: Int? = null,
     val screenshotHeight: Int? = null,
     val uiTree: List<RemoteAdbUiNode>? = null,
-    val failureCode: String? = null
+    val failureCode: String? = null,
+    /** Local elapsed time for this action, including UI verification. */
+    val elapsedMs: Long = 0
 )
 
 internal data class RemoteAdbBatchResult(
@@ -140,6 +142,7 @@ internal class RemoteAdbBatchExecutor(
         var current: RemoteAdbUiSnapshot? = null
         var screenshotIncluded = false
         for ((index, step) in steps.withIndex()) {
+            val stepStartedNanos = System.nanoTime()
             try {
                 var receipt = withTimeout(STEP_TIMEOUT_MS) {
                     when (step) {
@@ -242,6 +245,7 @@ internal class RemoteAdbBatchExecutor(
                         }
                     }
                 }
+                receipt = receipt.copy(elapsedMs = elapsedMillisSince(stepStartedNanos))
                 if (receipt.screenshotBase64 != null) {
                     screenshotIncluded = true
                     for (receiptIndex in receipts.indices) {
@@ -258,21 +262,26 @@ internal class RemoteAdbBatchExecutor(
                 }
                 receipts += receipt
             } catch (failure: TimeoutCancellationException) {
-                receipts += RemoteAdbStepReceipt(index, actionName(step), "failed",
-                    current?.packageName, current?.treeSha256, failureCode = "remote_adb_step_timeout")
+                            receipts += RemoteAdbStepReceipt(index, actionName(step), "failed",
+                    current?.packageName, current?.treeSha256, failureCode = "remote_adb_step_timeout",
+                    elapsedMs = elapsedMillisSince(stepStartedNanos))
                 return@withLock RemoteAdbBatchResult("failed", receipts.count { it.status == "completed" }, index, receipts)
             } catch (failure: CancellationException) {
                 throw failure
             } catch (failure: Exception) {
                 val code = failure.message?.takeIf { it.matches(FAILURE_CODE_PATTERN) }
                     ?: "remote_adb_step_failed"
-                receipts += RemoteAdbStepReceipt(index, actionName(step), "failed",
-                    current?.packageName, current?.treeSha256, failureCode = code)
+                            receipts += RemoteAdbStepReceipt(index, actionName(step), "failed",
+                    current?.packageName, current?.treeSha256, failureCode = code,
+                    elapsedMs = elapsedMillisSince(stepStartedNanos))
                 return@withLock RemoteAdbBatchResult("failed", receipts.count { it.status == "completed" }, index, receipts)
             }
         }
         RemoteAdbBatchResult("completed", receipts.size, null, receipts)
     }
+
+    private fun elapsedMillisSince(startedNanos: Long): Long =
+        ((System.nanoTime() - startedNanos).coerceAtLeast(0L) / 1_000_000L)
 
     private suspend fun requireFreshSnapshot(expectedHash: String): RemoteAdbUiSnapshot {
         require(HASH_PATTERN.matches(expectedHash)) { "remote_adb_tree_hash_invalid" }
