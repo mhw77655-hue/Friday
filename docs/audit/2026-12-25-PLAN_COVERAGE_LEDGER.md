@@ -748,3 +748,17 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [x] Local pure Kotlin checks: encoder 7/7; app scope and URL policy 8/8.
 - [ ] Exact merged-head CI #51778798696 and Live Control #51778798690 pending.
 - [ ] Physical phone/tablet tunnel unavailable; physical actions and p50/p95 latency remain not examined.
+
+
+## 2026-12-25 — Tablet runtime exact-head regression and live-device boundary recheck
+
+- [x] Re-read PR #568 exact-head production text path. `RemoteAdbKadbTransport.type()` calls `RemoteAdbInputTextEncoder.shellCommand(text)` once, so the previous per-120-character ADB shell stream bottleneck is removed in this branch; no claim about measured physical latency.
+- [x] Reproduced the remaining encoder test mismatch by source inspection: the test expected literal spaces, while Android `input text` requires spaces encoded as `%s`. Corrected the fixture without weakening shell quoting or production validation; current PR #568 head `b0728527cfa281077617ce48177072dfc490c53`.
+- [x] Corrected earlier incomplete diagnosis in PR #568 discussion; the remaining mismatch was encoded-space expectation, not an additional backslash defect.
+- [x] Exact-head full Android workflow #51797964351 is running; Live Control workflow #51797964225 passed. JVM shards/source audit/runtime prep were in progress at last inspection. No full-pass claim.
+- [x] Rechecked PR dependency chain: #568 is based on #563's branch; #563 is based on `feat/business-site-artifacts-20261223` and currently reports mergeable=false; #564 is a separate sibling policy PR on the same base. No PR merged.
+- [x] Re-read #563 TLS trust implementation: custom `X509ExtendedTrustManager` calls the peer verifier in both SSLSocket and SSLEngine handshake callbacks; missing peer identity/certificate and pin mismatch throw CertificateException. Source review only; no physical handshake acceptance.
+- [x] Fresh Live Control snapshot: enrolled phone remains app 1.0.1590 / versionCode 2590 / source `1945e651b43ad4313b62819d86d6bab6286af1b9`, not the tablet branch. Packaged manifest says runtime availability unverified and exposes no tablet-specific operation in the installed phone's typed operation list.
+- [ ] Physical Galaxy Tab A7 is not enrolled/reachable through available Live Control tools; no physical pairing, screenshot, tap, type, swipe, scroll or latency test performed.
+- [ ] Need resolve #563 mergeability/base conflicts and verify complete TLS handshake against a real tablet before treating the transport as production-ready.
+- [ ] Exact-head #568 full Android workflow #51797964351 must pass before further integration; physical-device acceptance remains a separate release gate.
