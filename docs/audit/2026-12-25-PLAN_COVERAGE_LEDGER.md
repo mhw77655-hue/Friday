@@ -537,3 +537,6 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [x] Added fault-injection tests for fsync/rename order, pre-rename temp cleanup, post-rename directory-fsync failure and real filesystem output.
 - [ ] Latest Node CI for persistence extension (head 16d28b5c1fb586cb5d8341679066eee6fce3b246, run #51739596220) queued; not yet verified.
 - [ ] Full Android CI rerun after persistence extension not yet started/verified.
+
+- [x] Latest PR #586 Node CI run #51739596220 for head 16d28b5c1fb586cb5d8341679066eee6fce3b246: 80/80 tests passed, 0 failed, 0 skipped; syntax check passed.
+- [ ] Latest-head full Android CI #51739596207 queued; earlier full Android success predates durable writer extension.
