@@ -179,6 +179,7 @@ internal class RemoteAdbBatchExecutor(
                             )
                         }
                         is RemoteAdbStep.OpenUrl -> {
+                            require(CHROME_PACKAGE in approvedPackages) { "remote_adb_app_not_owner_approved" }
                             val uri = validateHttpsUrl(step.url)
                             transport.openUrl(step.url)
                             val observed = waitForBrowserPage(uri.host.lowercase(), step.expectedVisibleTextAfter)
@@ -312,6 +313,7 @@ internal class RemoteAdbBatchExecutor(
         repeat(24) {
             val after = transport.snapshot().also(::validateSnapshot)
             if (after.packageName == CHROME_PACKAGE &&
+                RemoteAdbAppScopePolicy.isAllowed(after.packageName, approvedPackages) &&
                 after.browserHost.equals(expectedHost, ignoreCase = true) &&
                 after.visibleText.any { it.equals(expectedVisibleText, ignoreCase = true) }) return after
             delay(250)
