@@ -9,7 +9,6 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import java.security.KeyStore
-import java.security.SecureRandom
 
 /**
  * Persists the ADB host private key as AES-GCM ciphertext. The AES key never
@@ -41,12 +40,14 @@ class AndroidKadbPrivateKeyStore(context: Context) : KadbPrivateKeyStore {
         require(privateKeyPem.isNotEmpty() && privateKeyPem.size <= MAX_PRIVATE_KEY_BYTES) {
             "adb_host_key_size_invalid"
         }
-        val iv = ByteArray(IV_BYTES).also(SecureRandom()::nextBytes)
-        val ciphertext = Cipher.getInstance(TRANSFORMATION).run {
-            init(Cipher.ENCRYPT_MODE, getOrCreateKey(), GCMParameterSpec(TAG_BITS, iv))
-            updateAAD(AAD)
-            doFinal(privateKeyPem)
-        }
+        // Android Keystore owns randomized GCM IV generation. Passing an IV
+        // from the caller is forbidden when randomized encryption is required.
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+        val iv = cipher.iv ?: throw IllegalStateException("adb_host_key_iv_unavailable")
+        require(iv.size == IV_BYTES) { "adb_host_key_iv_invalid" }
+        cipher.updateAAD(AAD)
+        val ciphertext = cipher.doFinal(privateKeyPem)
         val encoded = Base64.encodeToString(iv + ciphertext, Base64.NO_WRAP)
         check(preferences.edit().putString(PAYLOAD_KEY, encoded).commit()) {
             "adb_host_key_store_write_failed"
