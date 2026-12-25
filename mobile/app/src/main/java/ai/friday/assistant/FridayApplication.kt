@@ -72,7 +72,7 @@ class FridayApplication : Application() {
         // A slow or unavailable Shizuku binder must not block plan/update scheduling.
         shizukuExecutor.execute {
             startupTask("Shizuku initialization") {
-                ShizukuBridge.init()
+                ShizukuBridge.init(this@FridayApplication)
                 ShizukuBridge.refresh()
             }
         }
