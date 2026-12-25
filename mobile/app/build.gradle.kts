@@ -116,6 +116,11 @@ plugins {
     }
 
     packaging {
+        resources {
+            // Multiple JVM dependencies ship the same OSGi metadata; it is not
+            // used by the Android runtime and must not collide during APK merge.
+            excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
+        }
         jniLibs {
             pickFirsts += "**/libonnxruntime.so"
             if (fridayKeepNativeDebugSymbols) {
