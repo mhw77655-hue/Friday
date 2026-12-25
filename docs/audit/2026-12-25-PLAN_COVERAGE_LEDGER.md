@@ -724,3 +724,9 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [x] Inspected exact upstream `Flyfish233/spake2-java` tag 1.0.5 LICENSE and README: GPL-3.0; README credits GPL-3.0-derived Curve25519-java methods. Current master has changed license text to LGPL-3.0, but pinned artifact tag remains GPL-3.0.
 - [x] Confirmed Friday GitHub repository metadata reports `license: null`.
 - [ ] Full dependency graph/license/SBOM inventory and distribution compatibility review remain outstanding; do not claim legal conclusions.
+
+
+- [x] Diagnosed repeated Maven Central HTTP 429 for JitPack-only SPAKE2 transitive artifact in PR #589.
+- [x] Opened focused PR #591 with exclusive Gradle repository routing for `com.github.Flyfish233` to JitPack and regression test.
+- [x] Carried exact settings/test repair to PR #582 and #589 branches.
+- [ ] Exact-head runs #51770397758 (PR591), #51770442542 (PR589), #51770449993 (PR582) pending.
