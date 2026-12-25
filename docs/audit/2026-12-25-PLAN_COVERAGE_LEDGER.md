@@ -639,3 +639,7 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 
 - [x] Tightened screenshot MCP image validator with JPEG SOI/EOI signature checks; test-first non-JPEG regression added.
 - [x] Exact-head Node CI #51748559409 passed 76/76 tests, 0 failures, 0 skipped.
+
+
+- [x] Inspected physical phone v4 engineering capability manifest: no `remote_tablet.status` or `remote_tablet.batch` operations are exposed by installed app; `runtime_availability_verified=false`.
+- [ ] Ship and verify remote-tablet operation manifest + phone runtime only after stack rebase, physical Tab A7 pairing and action acceptance.
