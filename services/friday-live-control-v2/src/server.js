@@ -14,6 +14,7 @@ import {
   ENGINEERING_ARGUMENT_CONTRACTS_V4, buildEngineeringCommand, validateEngineeringCommandResult
 } from "./engineering-command.js";
 import { validateCapabilityManifestEnvelope } from "./capability-manifest.js";
+import { loadState } from "./state-store.js";
 import { collectDeviceIntelligence, legacyDevicePackageRequest } from "./device-intelligence-workflow.js";
 import {
   constantTimeEqual,
@@ -50,7 +51,7 @@ const supabase = SUPABASE_URL && SUPABASE_PUBLISHABLE_KEY
   ? createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } })
   : null;
 
-const state = await loadState();
+const state = await loadState(STATE_PATH);
 const connectedDevices = new Map();
 const pendingSnapshots = new Map();
 const pendingEngineeringCommands = new Map();
@@ -145,19 +146,6 @@ function rejectPendingSnapshots(deviceId, reason) {
       pendingSnapshots.delete(requestId);
       pending.reject(new Error(reason));
     }
-  }
-}
-
-async function loadState() {
-  try {
-    const parsed = JSON.parse(await readFile(STATE_PATH, "utf8"));
-    return {
-      devices: parsed.devices && typeof parsed.devices === "object" ? parsed.devices : {},
-      pairing: parsed.pairing ?? null,
-      consumedPairingCodes: Array.isArray(parsed.consumedPairingCodes) ? parsed.consumedPairingCodes : []
-    };
-  } catch {
-    return { devices: {}, pairing: null, consumedPairingCodes: [] };
   }
 }
 
