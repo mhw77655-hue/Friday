@@ -700,3 +700,14 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 
 - [x] PR #586 latest full workflow #51764216805: whole-repository source inventory/Kotlin vision audit passed; all six JVM shards passed; aggregate JVM evidence job passed. Android runtime preparation remains in progress, so debug APK/emulator/signing gates have not started.
 - [ ] Await remaining runtime preparation and dependent Android jobs before marking exact-head full verification complete.
+
+
+## 2026-12-25 — PR586 full pass and exact packaging prerequisite correction
+
+- [x] PR #586 exact-head full Android run #51764216805 passed: all six JVM shards, aggregate 2,655/2,655 tests, source audit, runtime prep, disposable emulator instrumentation, debug APK, lint and test APK packaging.
+- [x] PR #586 Live Control Node run #51764216797 passed 82/82 tests.
+- [x] PR #589 run #51765187463 diagnosed: duplicate OSGi manifest remains because previous Gradle prerequisite copy was stale/partial. Exact current PR #585 build file copied to PR #589 in `e504392d6d2ab09b995ab33c5ddd1aa05ae5fcc4`; new full run #51769373485 queued.
+- [x] PR #582 run #51765500149 diagnosed: same stale/partial Gradle prerequisite plus Maven Central HTTP 429 for `spake2-java:1.0.5` in JVM shard 4. Exact current PR #585 build file copied in `990166d7b0dac5c0e56f09ea747f08180f965124`; new full run #51769380827 queued.
+- [x] Updated PR descriptions and audit findings with the precise failures and corrections; no merge/release.
+- [ ] Await PR #589 and #582 reruns; ensure all six shards execute (not just pass aggregate from five).
+- [ ] Physical device installation and telemetry validation remain unperformed.
