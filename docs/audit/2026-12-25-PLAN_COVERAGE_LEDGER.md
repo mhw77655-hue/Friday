@@ -174,3 +174,12 @@ Important: this failed run is evidence about the exact audit-branch head. It doe
 - [ ] Verify live tablet pairing, TLS pin mismatch, screenshot/hierarchy and real workflow; not established by this phone snapshot.
 
 No model load, settings mutation, memory mutation, task submission, Builder kick, update or device control was performed during this inspection.
+
+
+## 2026-12-25 — process-exit and device/main delta follow-up
+
+- [x] Retrieved bounded `diagnostics.process_exits`: five retained Friday package process exits, all classified `NATIVE_CRASH` (one `:voice`, four `:omniroute`). These are historical process exits, not proof of a current crash loop. Android low-memory exit classification is supported; no low-memory exits were recorded in this sample.
+- [x] Compared installed device revision to main in the forward direction: main is nine commits ahead. Those commits touch owner/vision/brain/plan documents, README, adaptive environment, remote Android device documentation/client/settings/tests and the Friday business-operator skill. No device-only commits are ahead of main.
+- [x] Confirmed current Live Control read-only bridge is connected, enrolled, unrevoked and snapshot-fresh. The older issue #188's December 14 offline observation is stale relative to this fresh December 25 session.
+- [ ] Obtain authorized stack-trace evidence for the five native crashes; current process-exit summary contains no native tombstone/stack details.
+- [ ] Confirm whether the new remote ADB secure transport candidate is installed; current phone revision predates all unmerged PR #556/#563/#568 branches.
