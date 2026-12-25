@@ -730,3 +730,13 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [x] Opened focused PR #591 with exclusive Gradle repository routing for `com.github.Flyfish233` to JitPack and regression test.
 - [x] Carried exact settings/test repair to PR #582 and #589 branches.
 - [ ] Exact-head runs #51770397758 (PR591), #51770442542 (PR589), #51770449993 (PR582) pending.
+
+
+- [x] Re-inspected production tablet path in PR #563/#568: Kadb ADB shell input, uiautomator dump hierarchy, action postcondition polling, compact projection and transport-independent policy reachability.
+- [x] Found current production scope restricted to Chrome + `aistudio.google.com`; other apps/sites are not supported by the live executor despite generic tap/type/swipe primitives.
+- [x] Found text-entry performance defect: separate `adb.shell()` call per 120-character chunk. Repaired on PR #568 with one bounded shell stream per text entry; added seven regression cases.
+- [x] Added per-action `elapsed_ms` receipts to PR #568 for future on-device performance measurement.
+- [x] Independently compiled and ran pure Kotlin encoder checks in container: 7/7 passed.
+- [ ] PR #568 exact-head full CI #51776698673 and Live Control #51776698560 pending.
+- [ ] Physical phone tunnel currently unavailable (`Tunnel-client has not been seen for 300 seconds`); actual Galaxy Tab pairing, taps, text entry, swipe/scroll and latency benchmarks remain not examined.
+- [ ] General owner-approved app/domain scopes and tablet-resident event-driven accessibility companion remain unimplemented.
