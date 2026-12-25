@@ -287,3 +287,11 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [x] Confirmed .ralph/CLAUDE_FULL_INSPECTION_OBJECTIVE.md remains explicitly In progress.
 - [ ] Production signer identity, live Claude OAuth/DCR handshake, actual Claude GitHub tool call and task/patch round-trip remain not examined.
 - [ ] Full repository/PR/comment/artifact audit remains incomplete; Claude full-inspection objective is not accepted/complete.
+
+## 2026-12-25 — private archive history proof
+
+- [x] Retrieved commit history for New Folder chats.zip, New folder (1).zip and log.zip.
+- [x] Compared each archive-add commit to current main; all three add commits remain ancestors of main, proving historical blobs remain reachable.
+- [x] Issue #76 explicitly classifies New Folder chats.zip as private owner conversation data and log.zip as unclassified diagnostics; current tree deletion did not purge history.
+- [x] Distinguished later Dec11 ZIP uploads (four new root files) from the older archives; their contents remain unclassified.
+- [ ] Coordinated history rewrite, force-update of all refs/forks and any required credential rotation not executed; issue #76 remains open.
