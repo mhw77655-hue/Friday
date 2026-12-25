@@ -495,3 +495,15 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 
 
 - [x] Inspected debug APK aapt badging: package ai.friday.assistant, versionCode 1, versionName 1.0.0-seed, minSdk 26, targetSdk 36, MainActivity launcher, arm64-v8a + x86_64. This is not update-compatible with installed phone versionCode 2590 and is not a release build.
+
+
+## 2026-12-25 — PR #585 emulator completion and PR #587 QEMU coverage
+
+- [x] PR #585 run #51727944042 all jobs completed successfully.
+- [x] Debug APK + Android Lint passed; all 2,655 JVM tests passed.
+- [x] Android 15 x86_64 emulator: 137 tests, 136 passed, 0 failed, 1 ignored (explicit ARM64-only sandbox execution assumption).
+- [x] Inspected test-result.textproto, per-class HTML report and test-results.log; confirmed skip reason is `Build.SUPPORTED_ABIS.firstOrNull() == arm64-v8a`, not an unexplained skip.
+- [x] Confirmed intentional voice process crash/restart test is the sole `FATAL EXCEPTION` marker in emulator log; no unexpected test failure.
+- [x] Opened PR #587 to restore the existing QEMU runtime/POINT protocol test suite in CI by installing qemu-user/python3-venv and removing the skip flag; latest run queued at audit snapshot.
+- [ ] PR #587 exact-head QEMU CI result not yet verified.
+- [ ] Physical ARM64 Galaxy Tab A7 inference execution remains unverified; x86_64 emulator and QEMU are not physical-device acceptance.
