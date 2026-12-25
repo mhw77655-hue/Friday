@@ -63,7 +63,7 @@ class RemoteAdbInputTextEncoderTest {
     @Test
     fun shellCommandUsesOneAdbInvocationForTheWholeTextEntry() {
         assertEquals(
-            "input text 'first%spart' && input text '%' && input text 's' && input text 'last'",
+            "input text 'first%spart' && input text '%' && input text 's' && input text '%slast'",
             RemoteAdbInputTextEncoder.shellCommand("first part%s last")
         )
     }
