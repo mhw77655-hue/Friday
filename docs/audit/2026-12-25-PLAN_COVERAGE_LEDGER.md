@@ -660,3 +660,14 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [x] Inspected signed APK size and largest assets; confirmed no `libfriday_llama_b12971.so` or llama/ggml JNI library, only existing AArch64 ASM workers.
 - [ ] Direct installed-device certificate fingerprint / byte-for-byte APK identity not available; matching version/source and signed artifact are strong but not conclusive proof.
 - [x] Confirmed signed artifact is not a published GitHub release; latest published release still 1.0.1178.
+
+
+## 2026-12-25 — corrected AArch64 coverage and state persistence queue regression
+
+- [x] Inspected PR #586 emulator job logs: `qemu-user` installed; both portable and optimized AArch64 worker suites executed; GGUF reference and POINT fixtures passed; `worker_test: all groups passed` for both configurations.
+- [x] Confirmed PR #587's proposed QEMU change duplicated existing emulator-job coverage; PR #587 closed without merge. The standalone debug-APK job's skip flag does not disable emulator-job QEMU tests.
+- [x] Inspected all five `persistState()` call sites; each awaits the result.
+- [x] Added test-first regression for serial persistence queue recovery after a failed save; helper now absorbs prior rejection only in internal queue tail while returning each operation's own promise.
+- [x] Live Control Node workflow run #51764216797: 82 tests, 82 passed, 0 failed, 0 skipped.
+- [ ] Full Android/build workflow #51764216805 on exact head `0bde3651d30a1f4f1cbd65524d5f01a555486fc7` is in progress; await result before marking complete.
+- [ ] Production Railway volume crash/power-loss test and deployment remain unperformed.
