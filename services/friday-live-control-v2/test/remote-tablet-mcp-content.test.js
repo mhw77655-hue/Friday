@@ -37,6 +37,9 @@ test("rejects non-canonical, oversized or non-JPEG screenshot payloads", () => {
   assert.throws(() => engineeringResultToMcpContent(base), /screenshot_mcp_payload_invalid/);
   assert.throws(() => engineeringResultToMcpContent({
     receipts: [{ ...base.receipts[0], screenshot_mime_type: "image/jpeg", screenshot_base64: "!!!!" }]
+  }), /screenshot_mcp_payload_invalid/);  assert.throws(() => engineeringResultToMcpContent({
+    receipts: [{ ...base.receipts[0], screenshot_mime_type: "image/jpeg",
+      screenshot_base64: Buffer.from("not a JPEG").toString("base64") }]
   }), /screenshot_mcp_payload_invalid/);
   assert.throws(() => engineeringResultToMcpContent({
     receipts: [{ ...base.receipts[0], screenshot_mime_type: "image/jpeg", screenshot_base64: Buffer.alloc(20 * 1024 + 1).toString("base64") }]
