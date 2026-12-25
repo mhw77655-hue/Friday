@@ -32,7 +32,7 @@ async function hasInitializationMarker(markerPath, readFileImpl) {
 }
 
 async function syncMarkerToDisk(markerPath) {
-  const fileHandle = await open(markerPath, "r");
+  const fileHandle = await open(markerPath, "r+");
   try {
     await fileHandle.sync();
   } finally {
