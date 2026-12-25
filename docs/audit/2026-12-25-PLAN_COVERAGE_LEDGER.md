@@ -413,3 +413,19 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [ ] Inspect archive pixels and extracted UI hierarchy for actual sensitive contents; not done.
 - [ ] Coordinate owner-approved Git history purge / forks / cache handling; not done.
 - [ ] Verify PR #585 exact-head APK + instrumentation CI; pending.
+
+
+## 2026-12-25 — live physical-phone acceptance snapshot
+
+- [x] Connected enrolled phone and obtained fresh privacy-minimised inspection snapshot: app 1.0.1590 / code 2590 / Android API 34 / source revision 1945e651b43ad4313b62819d86d6bab6286af1b9.
+- [x] Read packaged capability manifest and exact typed engineering operation declarations; manifest says runtime availability is not proven.
+- [x] Read model status: production provider HEURISTIC only, no neural model loaded, aarch64.asm.nano backend, Qwen3 0.6B pinned file verified but preflight blocked, two imported GGUFs present/size-matched but not checksum verified.
+- [x] Recorded model admission measurements: 2,170 MiB system available, 123 MiB effective admission headroom; Qwen3 0.6B requires 2,507 MiB; Qwen3.5-2B requires 3,526 MiB.
+- [x] Read voice stage counters and failures: 13 STT failures, 5 final transcripts, 4 accepted turns, 4 replies delivered; en-US/ar-EG locale checks pending.
+- [x] Read Builder/objective status: no cloud Builder resources, local execution disabled, Builder blocked, 7 objectives / 9 phases / 69 tasks, phases all reassessment required, no child tasks, B-E retries exhausted.
+- [x] Read failure and process-exit summaries: one classified model resource-exhaustion event; five native process crashes (voice 1, OmniRoute 4).
+- [ ] Reconcile phone source revision 1945e651... and plan SHA with current main/release; not yet done.
+- [ ] Obtain crash stack traces and correlate the five native exits to source/build; not yet done.
+- [ ] Achieve physical neural inference, sustained generation, memory safety and cross-session recall; not yet done.
+- [ ] Achieve on-device Egyptian Arabic STT/TTS quality and latency acceptance; not yet done.
+- [ ] Resolve Builder resource policy and demonstrate active decomposition; not yet done.
