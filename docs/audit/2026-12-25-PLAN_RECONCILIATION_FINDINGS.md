@@ -700,3 +700,14 @@ The objective file .ralph/CLAUDE_FULL_INSPECTION_OBJECTIVE.md still explicitly s
 - The Supabase Friday-auth DCR project is active and contains OAuth clients/consents.
 
 But the installed build's production signer identity is not verified; the latest published release is still 1.0.1178 (653 commits behind main); no Claude client DCR/OAuth handshake or live Claude tool call was executed in this session; the GitHub inventory implementation has response/job/log limits; and the full repository/PR/comment/artifact audit remains incomplete. Therefore the objective is **partially implemented and deployed, not accepted/complete**. Update the canonical plan's stale Dec21 reconciliation only after these acceptance gaps are closed or explicitly recorded as blocked.
+
+### 22.1 Historical private archive reachability — verified
+
+Issue #76 and its owner comment explicitly identify New Folder chats.zip as private owner conversation data and log.zip as an unclassified diagnostic archive. Both were removed from the current tree, but their addition commits remain ancestors of current main:
+- New Folder chats.zip addition commit 1aec50652d9936d2cde0b2d192ab21d51ba4cdff is an ancestor of main (3,831 commits follow it).
+- New folder (1).zip device-evidence addition commit 594a91bfc73cad32d30710bf5131e7fe085836bf is an ancestor of main (2,108 commits follow it).
+- log.zip addition commit 5e036d234e01bb452a53fd3e9a99f749d36ad0c1 is an ancestor of main (1,777 commits follow it).
+
+Therefore the old private conversation archive blob is still reachable from public Git history even though the current tree no longer lists that filename. The issue itself says history purge is outstanding. Do not claim the privacy incident is resolved. A coordinated history rewrite plus force-update of all refs/forks and invalidation/rotation of any exposed credentials is required if the archives contain secrets; the user must be warned that public forks/caches may retain copies.
+
+The four Dec 11 ZIPs are distinct later uploads. Their contents remain unclassified and must not be labelled private or safe until inspected. The 476 KB forensic report ZIP is also not classified.
