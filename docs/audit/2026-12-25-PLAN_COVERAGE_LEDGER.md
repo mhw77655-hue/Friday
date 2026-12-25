@@ -576,3 +576,6 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [ ] Reconcile business base and remote-ADB stack to current main; do not merge/retarget blindly.
 - [ ] Implement privacy-safe screenshot capture/relay and validate with real Claude, only under explicit owner grant.
 - [ ] Physical Galaxy Tab A7 pairing, TLS pin persistence/mismatch/revocation, real UI action receipts and end-to-end website flow.
+
+- [x] PR #542 new proof-backed memory admission regression passed in JVM shard 3 of run #51741632645: 600 MiB mapped weight credit only with pinned token; 12 MiB auxiliary anonymous; 2,172 MiB required; unverified/raw profile denied at 2,772 MiB; 1,536 MiB Android reserve preserved.
+- [ ] PR #542 full exact-head workflow #51741632645 still in progress.
