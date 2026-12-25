@@ -583,3 +583,17 @@ The main package has 90+ top-level organ/feature packages, with large groups in 
 ### Test execution quality / flaky environment evidence
 
 In #556's passing emulator run, Android SDK installation initially retried and adb/emulator console emitted failures before the emulator recovered and completed the 141-test run. This is a flaky environment symptom, not a test failure. The final test result was 0 failures, 1 architecture skip. Record setup retries and skipped architecture-specific tests separately from pass/fail; do not call the entire Android matrix fully covered.
+
+## 24. The actual self-repair loop is not running in Friday
+
+Current main source verifies the critical gap described by open issue #505:
+- CloudVmSandboxExecutor is explicitly retired, documented as not wired into FridayEngine, and always returns a failed StressResult with "cloud VM sandbox is not implemented".
+- SelfRepairLoop is explicitly documented TEST-AND-TOOLING-ONLY and says nothing instantiates it in the live FridayEngine. A direct source check of FridayEngine.kt contains no SelfRepairLoop or CloudVmSandboxExecutor reference.
+- ObjectiveExecutionWorker is a durable WorkManager reconciler/decomposer, but its parent decomposition is cloud-only through FridayEngine.builderCloudModelRouter. It does not invoke REA or an isolated candidate sandbox; it polls candidate CI and records results.
+- ObjectiveBuilderCandidateExecutor is cloud-first, public-repository-only, requires an eligible OmniRoute subscription route and refuses local-model fallback. It can publish a bounded draft candidate, but does not independently execute/verify it.
+- The live phone confirms zero eligible Builder resources, local execution disabled, no active worker and six queued parent assessments. The scheduled periodic WorkManager job is not a running worker.
+- The repository's candidate-sandbox workflow is an isolated CI profile (build/lint/contracts), not a connected Friday-owned REA repair cycle. A green repository build is not the same as Friday diagnosing a runtime failure, generating a patch, testing it in an isolated sandbox, and verifying the postcondition.
+
+This is the highest-leverage engineering autonomy gap. The repair should not resurrect a cloud VM or add another parallel executor. Use a typed, allowlisted GitHub Actions candidate worker: task ID, exact candidate branch/ref and SHA, fixed test profile, no arbitrary shell/workflow names; verify checked-out SHA; run bounded build/tests/emulator/lint; persist logs, artifacts, APK digest and a machine-readable result; phone polls the exact run/task and preserves checkpoints. REA must be a version-pinned investigation tool invoked by the same task authority. The model-generated patch remains untrusted; source changes to workflows, signing, manifest, permissions, update/security or authority require owner approval. This can be zero-additional-cost for a public repo on GitHub-hosted Actions, subject to public runner limits, timeouts and concurrency.
+
+The external ChatGPT/Claude collaboration gap remains separate: PR #581 is a mailbox/consultation proposal, not a mechanism that can wake an already-open consumer conversation. Do not claim autonomous external model wake until an actual request→assistant response→task resume round trip is measured.
