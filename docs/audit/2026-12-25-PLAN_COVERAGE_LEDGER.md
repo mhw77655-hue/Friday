@@ -295,3 +295,11 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [x] Issue #76 explicitly classifies New Folder chats.zip as private owner conversation data and log.zip as unclassified diagnostics; current tree deletion did not purge history.
 - [x] Distinguished later Dec11 ZIP uploads (four new root files) from the older archives; their contents remain unclassified.
 - [ ] Coordinated history rewrite, force-update of all refs/forks and any required credential rotation not executed; issue #76 remains open.
+
+## 2026-12-25 — shipped tablet capability reachability
+
+- [x] Inspected current main RemoteAndroidDeviceClient.kt and RemoteAdbEndpointPolicy.
+- [x] Confirmed current main can validate local IP/port/pairing code, pair/connect, inspect device identity/screen geometry, and launch an app only.
+- [x] Confirmed no current-main screenshot, hierarchy, tap/type/swipe, action batch executor or Claude tablet tool surface; no peer/tablet TLS pin validation.
+- [x] Compared with #563/#564/#568 candidate chain: peer pinning, bounded perception, typed actions and Claude batches exist only on unmerged branches.
+- [ ] Physical Galaxy Tab A7 pairing and action acceptance not examined; no tablet connected in current live snapshot.
