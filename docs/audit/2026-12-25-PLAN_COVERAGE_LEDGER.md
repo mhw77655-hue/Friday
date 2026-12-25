@@ -794,3 +794,11 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [x] Updated branch topology measurement: #563 head compared directly with main is 317 commits ahead and 8 behind, because it is stacked on a business branch already 190 ahead / 8 behind main. #563 vs its immediate business base remains 153 ahead / 26 behind. The 317-commit integration surface makes direct retargeting/merging unsafe without dependency decomposition.
 - [x] Fast Anything current npm page now reports V4.0.1, published 20 hours ago at search time, requiring Node 24.14+ and Git; V3 removed `scan --android`. V4 is host-side workload optimization, not an Android runtime or tablet profiler. Correct earlier stale 3.1.0/V3.2 claims; do not integrate an old CLI command or claim Android support.
 - [ ] Next integration step: identify minimum commit/file dependency set from #563/#564/#568 and rebuild a clean stack from a current main base, preserving the ADB library license and business work separately. No rebase/retarget/merge performed yet.
+
+
+## 2026-12-25 — Full tablet PR stack topology recheck
+
+- [x] PR #564 head compared directly with main: 173 commits ahead, 8 behind, 35 changed files. It is also stacked on the same diverged business branch; do not merge/retarget without extracting its independent delta.
+- [x] PR #568 head compared with its declared base (#563 branch): 131 commits ahead, 0 behind, 35 changed files. #568's branch is therefore a long-lived stack, not a small one-commit child. Its PR file list must be compared against #563 to identify truly incremental files; the branch should not be treated as an independent patch.
+- [x] PR #564 exact head had successful build workflow #51520331187; this is source/CI evidence only and does not establish its old policy-only scope as physical tablet control.
+- [ ] Need produce a minimal, reviewable integration stack based on current main. Current GitHub connector has Git object/branch operations but no native rebase/cherry-pick; any tree-based reconstruction must preserve concurrent main changes and cannot simply copy whole stale files.
