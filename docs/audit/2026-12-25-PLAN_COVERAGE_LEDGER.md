@@ -270,3 +270,11 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [x] Compared it with current main ClaudeGitHubOperations, FridayEngineeringCommandBridge, service Claude MCP v5 manifest, and fresh phone status.
 - [x] Recorded stale/ambiguous claims for Claude GitHub tools, ChatGPT task ingress/status, physical-device install and runtime availability; correctly matching model/voice/learning limitations preserved.
 - [ ] Update capability manifest after owner-approved distinction between source path, runtime availability, physical device acceptance and current-release installation.
+
+## 2026-12-25 — merged Claude patch workflow
+
+- [x] Deep-inspected merged PR #548 patch, metadata, comments/reviews and exact-head CI.
+- [x] Confirmed build run 51210949288 and Live Control service run 51210949248 passed.
+- [x] Confirmed owner-reviewed patch dispatch is bounded to 32 KiB, claude-patch/* branch, explicit base ref, separate workflow-write grant, no direct main push, draft PR creation.
+- [x] Confirmed merged source is deployed to Railway at commit 1945e651, matching installed phone source.
+- [ ] Live Claude DCR/OAuth and actual task/patch/PR round trip not verified from this ChatGPT session.
