@@ -181,3 +181,11 @@ class BuildWorkflowContractTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_application_supplies_context_for_background_shizuku_rebinding(self):
+        application = (ROOT / "mobile" / "app" / "src" / "main" / "java" / "ai" / "friday" / "assistant" / "FridayApplication.kt").read_text(encoding="utf-8")
+        bridge = (ROOT / "mobile" / "app" / "src" / "main" / "java" / "ai" / "friday" / "assistant" / "FridayShizuku.kt").read_text(encoding="utf-8")
+        self.assertIn("ShizukuBridge.init(this@FridayApplication)", application)
+        self.assertIn("applicationContext = context.applicationContext", bridge)
+        self.assertIn("val context = applicationContext ?: return", bridge)
+        self.assertIn("if (!_isAvailable.value || !_isGranted.value || ScreenBridge.isVerifiedBound) return", bridge)
