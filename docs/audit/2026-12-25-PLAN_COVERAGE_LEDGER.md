@@ -323,3 +323,18 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [x] Recorded 89 MB effective admission headroom vs 432 MB threshold; battery 10% not charging; CPU load unmeasured due proc-stat read failure; no recent OOM kill.
 - [x] Confirmed second imported 0.6B file is only size/prefix matched, not full-checksum verified; no file deleted.
 - [ ] Physical model load/generation and measured memory/latency/energy comparison between ASM demand paging and b12971 mmap not performed.
+
+
+## 2026-12-25 — full branch protection and 1,000-run CI inventory
+
+- [x] Live API branch pages rechecked: 588 branches; 0 marked protected.
+- [x] Repository rulesets endpoint empty; main branch metadata protected=false; classic protection endpoint 403 to integration.
+- [x] Current PR inventory rechecked: 524 PRs, 39 open, 485 closed, 315 merged, 170 closed-unmerged, 125 drafts.
+- [x] Branch-to-PR mapping: 39 open-PR branch refs, 314 unique merged-PR branch refs, 164 closed-unmerged branch refs, 71 branches without any PR head.
+- [x] Compared 20 high-priority unassociated branches to main; detailed outcomes recorded in findings section 33. Remaining 51 unassociated branches not individually diff-classified.
+- [x] Reused raw inventory from audit/friday-coverage-20261224-continuation only after independently parsing and cross-checking its counts with live API. Snapshot has 1,000 unique workflow runs over 2026-12-21 to 2026-12-24.
+- [x] Recomputed CI totals and duration stats: 318 success, 124 failure, 541 cancelled, 11 skipped, 5 in progress, 1 queued; build successful median 1,661s, p90 1,918s; Live Control v2 244 success/74 failure.
+- [x] Sampled service failure #51566521547 logs: two Claude v5 manifest hash parity assertions failed on an earlier tablet commit; current #563 exact head build and service runs pass.
+- [x] Release workflow run history: 14 runs, 3 success, 2 failure, 9 skipped; latest current-main build failure causes release skip; latest successful signed candidate #51220180431 is not a published release.
+- [ ] Root-cause all 124 failures/541 cancellations and inspect all workflow job logs/artifacts remain incomplete.
+- [ ] Classify remaining 51 unassociated branches.
