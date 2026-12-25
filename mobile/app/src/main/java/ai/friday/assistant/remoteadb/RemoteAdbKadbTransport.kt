@@ -43,7 +43,7 @@ internal class RemoteAdbKadbTransport(
     override suspend fun openUrl(url: String) = withContext(Dispatchers.IO) {
         val uri = runCatching { URI(url) }.getOrNull()
             ?: throw IllegalArgumentException("remote_adb_url_invalid")
-        require(uri.scheme.equals("https", true) && uri.host.equals(APPROVED_HOST, true) &&
+        require(uri.scheme.equals("https", true) && !uri.host.isNullOrBlank() &&
             uri.userInfo == null && (uri.port == -1 || uri.port == 443)) {
             "remote_adb_url_not_approved"
         }
@@ -251,7 +251,6 @@ internal class RemoteAdbKadbTransport(
         const val MAX_NODE_FIELD_CHARS = 96
         const val MAX_RESOURCE_ID_CHARS = 128
         const val MAX_PACKAGE_CHARS = 255
-        const val APPROVED_HOST = "aistudio.google.com"
         val HOST_PATTERN = Regex("^[A-Za-z0-9.-]{1,253}$")
         val ADDRESS_BAR_PATTERN = Regex("(url_bar|location_bar|omnibox)", RegexOption.IGNORE_CASE)
         val SCREENSHOT_WIDTH_LIMITS = listOf(480, 400, 320, 240, 180)
