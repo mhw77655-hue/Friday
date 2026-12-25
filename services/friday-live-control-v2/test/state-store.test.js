@@ -40,7 +40,7 @@ test("a deleted state file cannot reset an already initialized service", async (
     await writeFile(file + ".initialized", "initialized\n", "utf8");
     await assert.rejects(
       loadState(file, { allowFirstRun: true }),
-      /missing.*initialized.*refusing to reset/i
+      /missing.*after initialization.*refusing to reset/i
     );
   });
 });
