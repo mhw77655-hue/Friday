@@ -8,8 +8,10 @@ function isCanonicalBase64(value) {
     return false;
   }
   const decoded = Buffer.from(value, "base64");
-  return decoded.length > 0 &&
+  return decoded.length >= 4 &&
     decoded.length <= MAX_SCREENSHOT_BYTES &&
+    decoded[0] === 0xff && decoded[1] === 0xd8 &&
+    decoded[decoded.length - 2] === 0xff && decoded[decoded.length - 1] === 0xd9 &&
     decoded.toString("base64") === value;
 }
 
