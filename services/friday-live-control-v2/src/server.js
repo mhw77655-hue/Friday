@@ -15,6 +15,7 @@ import {
 } from "./engineering-command.js";
 import { validateCapabilityManifestEnvelope } from "./capability-manifest.js";
 import { collectDeviceIntelligence, legacyDevicePackageRequest } from "./device-intelligence-workflow.js";
+import { engineeringResultToMcpContent } from "./remote-tablet-mcp-content.js";
 import {
   constantTimeEqual,
   isFresh,
@@ -636,9 +637,9 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
       }
       audit("engineering_command_result_received", deviceId);
       if (result.status === "rejected" || result.status === "failed") {
-        return { isError: true, content: [{ type: "text", text: JSON.stringify(result) }] };
+        return { isError: true, ...engineeringResultToMcpContent(result) };
       }
-      return { content: [{ type: "text", text: JSON.stringify(result) }] };
+      return engineeringResultToMcpContent(result);
     } catch (error) {
       return { isError: true, content: [{ type: "text", text: error instanceof Error ? error.message : "Engineering command transport failed." }] };
     }
