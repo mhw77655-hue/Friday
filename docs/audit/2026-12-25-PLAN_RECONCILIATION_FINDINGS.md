@@ -552,3 +552,15 @@ The delivery path is a hard objective: after mainline build blockers and candida
 - GitHub secrets and signing-key material were not read and are not exposed by the connected integration. The release signing workflow's secret presence and installed phone signer identity remain not examined.
 - The GitHub source archive could not be downloaded into the analysis container: outbound DNS/network access is unavailable. Repository-wide source inspection therefore relied on GitHub file/diff APIs and prior tree enumeration, not a local full clone. Full dependency/SBOM scanning and every-test static reachability analysis remain incomplete.
 - No connected Galaxy Tab A7 was visible in the live phone snapshot. Tablet transport candidate code/CI was examined, but physical tablet pairing and remote control remain not examined.
+
+## 22. Reintroduced root ZIP archives — privacy incident requires content classification
+
+A fresh recursive tree of current main (e82e437c...) contains four root-level ZIP archives uploaded on 2026-12-11 after issue #76's documented cleanup:
+- New folder.zip — 19,677,866 bytes; commit 755d7d87 (2026-12-11T23:53:25Z).
+- New Folder 1.zip — 19,919,741 bytes; commit 9edbc8e3 (2026-12-11T23:54:44Z).
+- New Folder 2.zip — 20,007,039 bytes; commit 48995b56 (2026-12-11T23:56:15Z).
+- New Folder 3.zip — 15,071,923 bytes; commit 2511b1b5 (2026-12-11T23:57:24Z).
+
+Issue #76 says the earlier root-level owner archives and a later New folder (1).zip/device-evidence archive were removed from the current tree, while the historical Git-object purge remains outstanding. These four later uploads contradict the issue's current-tree-clean claim. Their names are ambiguous; they may be owner-provided evidence or private conversation exports. Their binary contents were not inspected because the connected GitHub file reader does not support binary archive extraction and the analysis container has no outbound network. Do not claim they are private conversations, but treat them as potentially sensitive public exposure until classified. Do not silently delete them without content classification because they may be evidence needed by the project. The forensic-report ZIP is a separate 476,146-byte archive added 2026-12-14 and may be a legitimate report artifact; it too has not been opened.
+
+Immediate safe action is to stop further archive uploads, classify each archive's purpose/content through a trusted owner-provided manifest or secure local inspection, then remove any private conversation or secret-bearing archive from every current ref and perform the coordinated history purge described in issue #76. The issue remains open. Current public-tree privacy cleanup is not complete.
