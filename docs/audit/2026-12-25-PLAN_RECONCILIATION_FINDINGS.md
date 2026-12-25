@@ -526,7 +526,7 @@ The exact main push run #51285500300 on e82e437 is **failed**, not a clean basel
 - Android Lint's AGP model also produced a configuration-cache serialization failure; the dependency graph failure was the explicit nested task failure.
 
 Three candidate PRs address overlapping pieces:
-- #556 uses an exact OSGi metadata path exclusion and excludes kotlin-stdlib-jdk7 from MockWebServer/OkHttp TLS Android-test dependencies. Exact-head full Android run #51685192445 passed, including all six JVM shards, APK build, 141+ Android instrumentation (run summary indicates complete instrumentation) and test APK packaging.
+- #556 uses an exact OSGi metadata path exclusion and excludes kotlin-stdlib-jdk7 from MockWebServer/OkHttp TLS Android-test dependencies. Exact-head full Android run #51685192445 passed, including all six JVM shards, APK build, Android instrumentation and test APK packaging.
 - #557 adds the same dependency exclusions plus a no-configuration-cache Lint invocation; exact-head service run #51614213770 and Android run #51614213879 passed. However, its Gradle patch also excludes META-INF/DEPENDENCIES, META-INF/LICENSE* and META-INF/NOTICE* across all dependencies. That broad exclusion is not acceptable without a complete replacement attribution inventory; it can strip required third-party notices from the distributed APK. Do not copy those broad exclusions.
 - #559 routes only the com.github.Flyfish233 group through JitPack before Maven Central and adds a repository policy test. Its exact-head run #51288520406 still fails the other resource/Kotlin blockers. It has not proven a clean integrated build.
 
