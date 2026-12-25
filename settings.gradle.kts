@@ -16,8 +16,19 @@ dependencyResolutionManagement {
         // from blocking clean test shards that do not have every artifact cached.
         maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
         mavenCentral()
-        maven {
-            url = uri("https://jitpack.io")
+        // SPAKE2-Java 1.0.5 is a JitPack-only coordinate. Route this
+        // group exclusively to JitPack so a Maven Central 429 for a
+        // non-existent Central artifact cannot abort resolution before
+        // Gradle reaches the repository that actually hosts it.
+        exclusiveContent {
+            forRepository {
+                maven {
+                    url = uri("https://jitpack.io")
+                }
+            }
+            filter {
+                includeGroup("com.github.Flyfish233")
+            }
         }
     }
 }
