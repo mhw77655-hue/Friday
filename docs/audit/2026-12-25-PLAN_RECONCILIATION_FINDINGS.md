@@ -1146,3 +1146,15 @@ Inspection of PR #568's actual production path found that the Android ADB adapte
 Added `services/friday-live-control-v2/src/remote-tablet-mcp-content.js` and tests on PR #568 branch. The transform removes Base64 from the JSON text receipt and emits native MCP `{type:"image",data,mimeType:"image/jpeg"}` content after validating canonical Base64, JPEG MIME type, dimensions and the existing 20 KiB image cap. Server command results now use this transform. Exact-head service workflow #51747590220 passed: 76 tests, 76 passed, 0 failed, 0 skipped. This verifies the transform and validation in CI; actual Claude-client rendering and physical Tab A7 capture remain untested.
 
 PR #568 remains stacked on `feat/galaxy-tab-remote-adb-20261223`, not main. Its base SHA ebd821e9... is six commits behind PR #563's current head 77ffa8f... by GitHub compare; PR #563 itself is based on `feat/business-site-artifacts-20261223` and currently reports mergeable=false/dirty. This is an integration-chain blocker. Do not merge #568 as if it were an independent main-based patch.
+
+
+## 64. Tablet implementation is a three-PR dependency stack; PR #563 base is stale relative to its prerequisite
+
+The integration chain is not three independent changes:
+
+- PR #556 (`feat/business-site-artifacts-20261223`) is the base business/GitHub operator branch, open draft, 30 files / 3,724 additions / 179 deletions, mergeable clean against main at its recorded base.
+- PR #563 (`feat/galaxy-tab-remote-adb-20261223`) is based on PR #556's branch. Its recorded base SHA `27230e6e...` is 26 commits behind the current PR #556 head `7e4e550f...`; GitHub currently reports PR #563 `mergeable=false`, `mergeable_state=dirty`, 153 commits / 84 files / 8,602 additions. Compare shows the current PR #556 head is 26 commits ahead of PR #563's recorded base, so the base snapshot is stale and should be reconciled before merging.
+- PR #564 (separate secure remote-control boundary) is also based on PR #556's branch and has green CI, but remains draft.
+- PR #568 (perception/action runtime) is based on PR #563's branch. Its recorded base SHA `ebd821e9...` is six commits behind current PR #563 head `77ffa8f2...`; PR #568 itself is green on its earlier exact head but must be rebased/reconciled after #563.
+
+Correct integration order is #556 → #563 (and #564 where its changes are required) → #568. Do not merge #568 directly into main or treat its CI pass as integration proof. Owner approval and physical Galaxy Tab A7 acceptance remain required before any consequential merge/release.
