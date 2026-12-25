@@ -118,7 +118,7 @@ internal data class RemoteAdbBatchResult(
 
 /**
  * Runs one serialized list as one Claude operation. It is restricted to
- * aistudio.google.com in Chrome, requires fresh-tree preconditions, blocks
+ * owner-approved foreground apps, requires fresh-tree preconditions, blocks
  * high-impact owner taps, and stops on the first failure.
  */
 internal class RemoteAdbBatchExecutor(
@@ -165,7 +165,7 @@ internal class RemoteAdbBatchExecutor(
                                 "remote_adb_screenshot_size_invalid"
                             }
                             val observed = transport.snapshot().also(::validateSnapshot)
-                            requireAiStudioContext(observed)
+                            requireApprovedContext(observed)
                             require(observed.treeSha256 == before.treeSha256 && !observed.passwordFieldPresent &&
                                 observed.nodes.none { it.password }) {
                                 "remote_adb_sensitive_screen_screenshot_blocked"
@@ -188,7 +188,7 @@ internal class RemoteAdbBatchExecutor(
                         }
                         is RemoteAdbStep.Tap -> {
                             val before = requireFreshSnapshot(step.expectedTreeSha256)
-                            requireAiStudioContext(before)
+                            requireApprovedContext(before)
                             requireSafeTapTarget(before, step.x, step.y)
                             transport.tap(step.x, step.y)
                             val after = waitForPostcondition(before, step.expectedVisibleTextAfter)
@@ -198,7 +198,7 @@ internal class RemoteAdbBatchExecutor(
                         }
                         is RemoteAdbStep.TapNode -> {
                             val before = requireFreshSnapshot(step.expectedTreeSha256)
-                            requireAiStudioContext(before)
+                            requireApprovedContext(before)
                             val point = resolveSafeTapNode(before, step.index)
                             transport.tap(point.first, point.second)
                             val after = waitForPostcondition(before, step.expectedVisibleTextAfter)
@@ -208,7 +208,7 @@ internal class RemoteAdbBatchExecutor(
                         }
                         is RemoteAdbStep.Type -> {
                             val before = requireFreshSnapshot(step.expectedTreeSha256)
-                            requireAiStudioContext(before)
+                            requireApprovedContext(before)
                             val focused = before.nodes.firstOrNull { it.editable && it.focused }
                                 ?: throw IllegalStateException("remote_adb_focused_input_not_found")
                             require(!focused.password) { "remote_adb_password_input_blocked" }
@@ -228,7 +228,7 @@ internal class RemoteAdbBatchExecutor(
                         }
                         is RemoteAdbStep.Swipe -> {
                             val before = requireFreshSnapshot(step.expectedTreeSha256)
-                            requireAiStudioContext(before)
+                            requireApprovedContext(before)
                             transport.swipe(step.startX, step.startY, step.endX, step.endY, step.durationMs)
                             val after = waitForPostcondition(before, step.expectedVisibleTextAfter)
                             current = after
@@ -237,7 +237,7 @@ internal class RemoteAdbBatchExecutor(
                         }
                         is RemoteAdbStep.Back -> {
                             val before = requireFreshSnapshot(step.expectedTreeSha256)
-                            requireAiStudioContext(before)
+                            requireApprovedContext(before)
                             transport.back()
                             val after = waitForPostcondition(before, step.expectedVisibleTextAfter)
                             current = after
@@ -297,7 +297,7 @@ internal class RemoteAdbBatchExecutor(
     ): RemoteAdbUiSnapshot {
         repeat(16) {
             val after = transport.snapshot().also(::validateSnapshot)
-            requireAiStudioContext(after)
+            requireApprovedContext(after)
             if (after.treeSha256 != before.treeSha256 &&
                 after.visibleText.any { it.equals(expectedVisibleText, ignoreCase = true) }) return after
             delay(250)
