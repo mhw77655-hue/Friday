@@ -671,3 +671,15 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [x] Live Control Node workflow run #51764216797: 82 tests, 82 passed, 0 failed, 0 skipped.
 - [ ] Full Android/build workflow #51764216805 on exact head `0bde3651d30a1f4f1cbd65524d5f01a555486fc7` is in progress; await result before marking complete.
 - [ ] Production Railway volume crash/power-loss test and deployment remain unperformed.
+
+
+## 2026-12-25 — fresh live phone and Builder/model admission inspection
+
+- [x] Live Inspection status confirms enrolled phone connected, not revoked, fresh snapshot; app 1.0.1590 / versionCode 2590 / source `1945e651b43ad4313b62819d86d6bab6286af1b9`.
+- [x] Fresh privacy-minimized phone snapshot retrieved; no conversations, transcripts, personal files or credentials returned.
+- [x] Fresh `models.status`: active provider HEURISTIC; no neural backend handle loaded; 0 MB effective admission headroom; thermal critical level 2; battery 43%, not charging; ~1.2 GB raw available RAM; no recent OOM kills.
+- [x] Model preflight confirms Qwen3 0.6B requires 2,507 MB at 4k context; Qwen3.5-2B requires 3,526 MB. No model load or reserve bypass attempted.
+- [x] Fresh `builder.status`: no eligible cloud resources, local execution/source synthesis disabled, worker inactive, Builder blocked; objective ledger 7 objectives / 9 phases / 69 tasks / 0 decomposed child tasks / 6 queued parent tasks / zero phase evidence refs.
+- [x] Fresh diagnostics: Shizuku app readiness true but kernel telemetry unavailable, CPU `/proc/stat` unreadable/malformed, PSI unavailable; 13 STT failures, 5 historical native process exits. No device mutations performed.
+- [ ] Diagnose why Shizuku kernel telemetry does not reach the current model admission snapshot; inspect binding, UserService read result and persisted snapshot lifecycle before changing code.
+- [ ] Establish a zero-additional-cost Builder execution resource or safe local task decomposition path; do not enable unauthorized local Builder inference or assume external subscription/API access.
