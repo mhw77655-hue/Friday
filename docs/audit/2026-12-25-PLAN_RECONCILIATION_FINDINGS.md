@@ -273,3 +273,27 @@ This is a bounded production-source spot check, not yet a full source/test audit
 - `docs/FRIDAY_SYMBIOTIC_INTELLIGENCE.md` (177 lines) defines a system-wide Symbiotic Reconfiguration Loop, identity kernel, host capability manifests, Fabricator lifecycle, adaptive resource fabric, experience provenance and least-privilege autonomy. It explicitly says it is subordinate to the canonical plan. Its desktop compositor stage is future host embodiment, not a reason to build a desktop OS now.
 - `docs/FRIDAY_IN_APP_ENGINEERING_AGENT.md` (99 lines) is a design contract only. It proposes an in-app Codex app-server/OAuth agent session, but states no Codex runtime or arbitrary source-rebuild capability is currently shipped. It also preserves the Android phone as a bounded device station, with broad builds on isolated development workers and separate approval gates.
 - These proposals should be mapped into the master programme rather than promoted to independent roadmaps. Their implementation order must not override the 2026-12-18 Brain Outcome Brief or the current owner-approved phone-first/local-continuity constraints.
+
+
+## 11. Exact-head CI evidence — audit PR #583 (2026-12-25)
+
+The retrieved workflow run for PR #583 head `83c33a162245b5ae0125e0364d69580d80526599` is run `51690044381`, workflow `build`, conclusion **failure**.
+
+### What passed
+- Whole-repository source inventory and Kotlin vision audit: passed.
+- Embedded OmniRoute Android runtime preparation: passed.
+- All six JVM test shards and aggregate JVM evidence: passed.
+- Python harness tests: 161 tests, passed.
+- Focused regression test steps in the debug job: passed.
+
+### What failed before device tests
+- `:mobile:app:assembleDebug` failed at `:mobile:app:mergeDebugJavaResource`.
+- Gradle reported four duplicate inputs for `META-INF/versions/9/OSGI-INF/MANIFEST.MF`: `org.jspecify:jspecify:1.0.0`, `org.bouncycastle:bcpkix-jdk18on:1.82`, `org.bouncycastle:bcutil-jdk18on:1.82`, and `org.bouncycastle:bcprov-jdk18on:1.82`.
+- The disposable Android job failed while building the app and instrumentation APKs. Emulator boot, app installation and instrumentation did not run; skipped steps are not passing tests.
+- Android Lint failed resolving `debugAndroidTestRuntimeClasspath`: `org.jetbrains.kotlin:kotlin-stdlib-jdk7` was strictly constrained to 1.8.0 by consistent resolution from `debugRuntimeClasspath`, while MockWebServer 4.12.0 requests 1.8.21 through its Kotlin 1.8.21 dependency path. Gradle reported two additional failures with identical causes. The log also reported a configuration-cache serialization failure for the Android lint model; dependency resolution is the explicit underlying task failure shown.
+
+### Interpretation and next verification
+
+This is a real candidate CI blocker, not a device/runtime defect. Source inventory, JVM tests and Python harness results do not substitute for APK assembly. The failure is observed on the audit branch head; it must not be attributed to current main or a particular feature PR until dependency graphs and commit history are compared. A safe repair must identify the source of each duplicate resource and the strict Kotlin constraint, preserve required cryptographic/runtime resources, add a regression check and rerun the exact head. Do not blindly exclude broad META-INF paths or force a dependency version without compatibility evidence.
+
+The audit PR remains draft and unmerged. No installable artifact was produced by this run. No physical-device acceptance is claimed.
