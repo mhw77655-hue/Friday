@@ -253,6 +253,32 @@ class RemoteAdbBatchExecutorTest {
 
 
 
+
+    @Test fun scrollTargetsOnlyFreshEnabledScrollableNodes() = runBlocking {
+        val scrollable = RemoteAdbUiNode(
+            index = 7, className = "android.widget.ScrollView",
+            left = 10, top = 20, right = 210, bottom = 420, scrollable = true
+        )
+        val transport = FakeTransport().apply {
+            current = snapshot("a", emptySet(), nodes = listOf(scrollable))
+        }
+        val result = RemoteAdbBatchExecutor(transport).execute(listOf(
+            RemoteAdbStep.Scroll(7, "down", 350, hash("a"), "Scrolled")
+        ))
+        assertEquals("completed", result.status)
+        assertEquals(1, transport.events.count { it == "swipe" })
+    }
+
+    @Test fun scrollRejectsNonScrollableAndUnknownTargetsWithoutGesture() = runBlocking {
+        val transport = FakeTransport()
+        val result = RemoteAdbBatchExecutor(transport).execute(listOf(
+            RemoteAdbStep.Scroll(0, "down", 350, hash("a"), "Scrolled")
+        ))
+        assertEquals("failed", result.status)
+        assertEquals("remote_adb_scroll_target_not_scrollable", result.receipts.single().failureCode)
+        assertEquals(0, transport.events.count { it == "swipe" })
+    }
+
     @Test fun unauthorizedAiStudioOriginCannotBeObservedOrControlled() = runBlocking {
         val transport = FakeTransport().apply {
             current = current.copy(browserHost = "aistudio.google.com")
