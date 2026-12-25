@@ -1,4 +1,5 @@
-import { open, readFile, writeFile } from "node:fs/promises";
+import { mkdir, open, readFile, rename, unlink, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
 import { dirname } from "node:path";
 
 function isRecord(value) {
@@ -155,4 +156,69 @@ export async function loadState(
     pairing: parsed.pairing ?? null,
     consumedPairingCodes: parsed.consumedPairingCodes ?? []
   };
+}
+
+
+/**
+ * Atomically persist owner/device trust state and make both file contents and
+ * the directory entry durable before reporting success.
+ *
+ * A unique O_EXCL temporary file prevents stale temp files or symlinks from
+ * being followed. The temporary file is fsynced before rename; the parent
+ * directory is fsynced after rename so the replacement survives a crash.
+ */
+export async function persistStateFile(
+  statePath,
+  state,
+  {
+    mkdirImpl = mkdir,
+    openImpl = open,
+    renameImpl = rename,
+    unlinkImpl = unlink,
+    idFactory = randomUUID
+  } = {}
+) {
+  const directory = dirname(statePath);
+  await mkdirImpl(directory, { recursive: true });
+  const tempPath = `${statePath}.${idFactory()}.tmp`;
+  let fileHandle = null;
+  let tempExists = false;
+  let renamed = false;
+
+  try {
+    fileHandle = await openImpl(tempPath, "wx", 0o600);
+    tempExists = true;
+    await fileHandle.writeFile(JSON.stringify(state), "utf8");
+    await fileHandle.sync();
+    await fileHandle.close();
+    fileHandle = null;
+
+    await renameImpl(tempPath, statePath);
+    tempExists = false;
+    renamed = true;
+
+    const directoryHandle = await openImpl(directory, "r");
+    try {
+      await directoryHandle.sync();
+    } finally {
+      await directoryHandle.close();
+    }
+  } catch (error) {
+    if (fileHandle) {
+      try { await fileHandle.close(); } catch {}
+    }
+    if (tempExists) {
+      try { await unlinkImpl(tempPath); } catch (cleanupError) {
+        if (cleanupError?.code !== "ENOENT") {
+          error.cleanupError = cleanupError;
+        }
+      }
+    }
+    const stage = renamed
+      ? "after atomic replacement; directory durability is unconfirmed"
+      : "before atomic replacement";
+    throw new Error(`Live Control state persistence failed ${stage}; refusing to report a durable save.`, {
+      cause: error
+    });
+  }
 }
