@@ -458,3 +458,10 @@ No model load, settings mutation, memory mutation, task submission, Builder kick
 - [x] Parsed audit JSON: 346 heuristic deviations (238 named_wire, 63 flat_threshold, 32 fixed_classification, 13 meaning_arbiter) and 629 observations (314 closed_type, 314 flat_threshold, 1 ownership_naming); 0 model calls, no patch/branch. These are not 346 verified bugs.
 - [x] Downloaded and inspected whole-app code trace: 1,277 files / 244,248 lines / 10,278 symbols / 23,670 lexical call edges / 11,944 ambiguous call sites; zero stack-frame occurrences because no failure log was supplied.
 - [x] Recorded tool limitations: text audit cannot resolve reachability/call graphs; trace is navigation aid only; source-test map is not coverage; JaCoCo line/branch reports still need review.
+
+
+## 2026-12-25 — source-to-test mapping audit
+
+- [x] Parsed source-test-map.tsv for all 646 production Kotlin files: 232 filename candidates, 262 symbol-reference candidates, 152 unmapped.
+- [x] Flagged high-impact unmapped files for deep assertion review: ObjectiveExecutionWorker, RemoteAndroidDeviceClient, Aarch64AsmModelBackend, UniversalGgufImporter, FridayEngineeringInventoryStore and HumanCore pipeline/state components.
+- [ ] Verify each candidate test asserts observable failure/success, and obtain JaCoCo line/branch coverage; not completed. Mapping is heuristic, not proof of no tests or coverage.
