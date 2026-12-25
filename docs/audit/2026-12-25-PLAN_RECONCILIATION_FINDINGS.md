@@ -413,3 +413,30 @@ The current business chain is #556 (base main) with #577/#578/#579 stacked on #5
 - **#579 app-enforced outbound consent gate** head `93384e6345e34cc5fe61699258b8df61baba1194`: Live Control service run `51677003391` and full Android build run `51677003412` passed, including instrumentation and APK packaging. It adds per-lead/channel owner-recorded evidence, blocks draft creation and external-app opening without it, rechecks on open and supports revocation. The evidence is owner attestation/reference, not independent legal verification.
 - These candidates substantially advance the local business pipeline and make the consent rule enforceable in app source. They still do not establish a real fresh-Claude-session flow on the physical phone, a public deployment, a lawful contacted prospect, customer acceptance, collected cash or contribution margin. Keep the issue #551/#544 open.
 - All three PRs remain draft/unmerged and depend on #556. Preserve this chain; do not merge duplicate #550/#553/#575 package-store work or create a parallel business database.
+
+## 16. PR base divergence and integration graph
+
+At current main snapshot e82e437c7867b479433be587840aa7b950c5c8cd, exact commit comparisons show:
+
+| PR | Head vs current main | Integration implication |
+|---|---:|---|
+| #556 | 190 commits ahead, 8 commits behind; diverged | Active business integration base. Three overlapping main-changed files: mobile/app/build.gradle.kts, AndroidManifest.xml, SettingsScreen.kt. GitHub reports mergeable, but these overlaps require content-level reconciliation before merge. |
+| #563 | stacked on #556 | Secure ADB transport must be integrated after/with #556, not independently to main. |
+| #564 | stacked on #556 | Policy/perception-only increment; no independent live transport. |
+| #568 | stacked on #563 | Runtime/perception integration depends on #563 secure transport. |
+| #577/#578/#579 | stacked on #556 | Business QA, legal wording and consent enforcement depend on the integrated business workspace. |
+| #581 | stacked on #556 | Supervisor consultation depends on the existing objective/Builder/business branch state. |
+| #566 | 31 commits ahead, no divergence | Native inference candidate is based on current main and has exact-head green CI; production wiring remains incomplete. |
+| #567 | 22 commits ahead, no divergence | Evidence assessor candidate is based on current main and has exact-head green CI; production task-executor reachability remains incomplete. |
+| #523 | 256 commits ahead, 129 commits behind; heavily diverged | High integration risk and protected no-merge condition remains. Do not merge while Q8_0 accounting undercounts. Requires full rebase/revalidation even after the accounting defect is fixed. |
+| #526 | 20 commits ahead, 10 commits behind; diverged | Hosted-Builder policy candidate is stale relative to main and conflicts with current Builder resource state. Requires policy reconciliation and full rebase/revalidation. |
+
+The current PR #556 branch's main delta touches the same three files listed above. The exact Gradle diff confirms that #556's narrower exact OSGi path exclusion and scoped kotlin-stdlib-jdk7 exclusions address the audit-run failure. PR #566 independently proposes a broader wildcard OSGi exclusion and Kotlin test-classpath alignment in the same file. Consolidate the build fix deliberately during integration; do not retain competing packaging/dependency rules merely because both candidate branches are green.
+
+### Dependency graph / integration risks
+
+- #556 is the root candidate for the owner-priority business workflow and the base for #563/#564/#577/#578/#579/#581. Do not merge stacked PRs before their base; do not treat child PR green CI as proof that each is independently mergeable to main.
+- #563 adds the secure transport; #568 adds the perception/runtime projection on top. The actual Tab A7 acceptance gate remains outstanding.
+- #566 and #567 are independent current-main candidates, but each needs its production integration gap closed before calling the objective done.
+- #523 and #526 are old divergent branches. Their green or historical tests cannot certify current main. #523 retains the explicit memory accounting no-merge gate.
+- #583 audit PR itself remains a docs-only branch. Its earlier exact-head run failed due missing build fixes; the next run was cancelled after subsequent documentation commits, and no exact-head run has yet been observed for its current head. This is not evidence that its latest head passed or failed.
