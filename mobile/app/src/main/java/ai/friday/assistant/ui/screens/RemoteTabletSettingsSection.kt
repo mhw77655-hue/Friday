@@ -33,11 +33,14 @@ import kotlinx.coroutines.withContext
 /** Local owner-only pairing and reconnect controls for the approved Galaxy Tab A7. */
 @Composable
 internal fun RemoteTabletSettingsSection(context: Context) {
-    val manager = remember(context) { RemoteAdbRuntime.get(context) }
+    val appContext = context.applicationContext
+    val manager = remember(appContext) { RemoteAdbRuntime.get(appContext) }
+    val endpointStore = remember(appContext) { RemoteAdbEndpointStore(appContext) }
+    val savedEndpoint = remember(endpointStore) { endpointStore.read() }
     val scope = rememberCoroutineScope()
-    var host by remember { mutableStateOf("") }
+    var host by remember(endpointStore) { mutableStateOf(savedEndpoint?.host.orEmpty()) }
     var pairingPort by remember { mutableStateOf("") }
-    var connectPort by remember { mutableStateOf("") }
+    var connectPort by remember(endpointStore) { mutableStateOf(savedEndpoint?.connectPort?.toString().orEmpty()) }
     var pairingCode by remember { mutableStateOf("") }
     var ownerApproved by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
@@ -134,6 +137,7 @@ internal fun RemoteTabletSettingsSection(context: Context) {
                                 ownerApproved = true
                             )
                             pairingCode = ""
+                            endpointStore.save(host.trim(), port!!)
                             refreshStatus()
                             statusText = "Paired and connected. Future sessions can reconnect without the temporary pairing code."
                         } catch (error: Exception) {
@@ -154,6 +158,7 @@ internal fun RemoteTabletSettingsSection(context: Context) {
                         statusText = "Checking the saved TLS certificate pin and reconnecting…"
                         try {
                             manager.connectPinned(host.trim(), port!!, ownerApproved = true)
+                            endpointStore.save(host.trim(), port!!)
                             refreshStatus()
                             statusText = "Reconnected using the saved TLS certificate pin."
                         } catch (error: Exception) {
