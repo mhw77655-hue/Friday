@@ -77,9 +77,15 @@ Council protocol:
 6. The owner approves consequential changes. Accepted decisions become versioned records in Friday and an Obsidian projection; original evidence and dissent remain.
 7. Every provider adapter advertises its actual mode: official API, supported OAuth/MCP, user-mediated consumer app, local model or unavailable. No scraping, cookie extraction, hidden accessibility capture or subscription bypass.
 
+Provider economics and privacy gates (checked 2026-12-27):
+- Claude Free and Pro do not include monthly API credits. Anthropic currently lists credits for eligible Max, Ultra and Team plans, but those credits are for Claude Platform/API usage and exclude third-party apps billed through linked billing. Do not assume the user's subscription qualifies or that Friday's billing route is eligible; verify the account's actual Console balance and terms before designing around it. References: https://support.claude.com/en/articles/9876003-why-is-claude-api-usage-billed-separately-from-my-paid-claude-plan and https://support.claude.com/en/articles/17154008-monthly-api-credits-for-max-ultra-and-team-plans.
+- Gemini API currently has a limited free tier for eligible projects/models, but free-tier inputs/outputs may be used to improve Google products and reviewed by humans; Google says not to submit sensitive, confidential or personal information. Friday must not send private memory, device data, secrets, credentials, unpublished work or personal information on this tier. Account/project eligibility and quotas are not guaranteed. Official starting point: https://ai.google.dev/gemini-api/docs/get-started; additional terms: https://ai.google.dev/gemini-api/terms.
+- ChatGPT Plan Seat remains unavailable unless the owner's actual account entitlement grants the required inference permission. The owner has reported that the sign-in route requires Pro; do not build around it unless verified without changing the budget.
+- Consumer chat subscriptions do not automatically provide an API. Anthropic explicitly separates Claude plans and Console/API billing; current plan credits are an eligibility exception, not a universal subscription bridge.
+
 Zero-cost implementation order:
 - First build durable council data model, context packet, event log, role prompts, replay and Obsidian sync with deterministic/mock participants.
-- Then connect already-authorized zero-cost routes that are genuinely available.
+- Then connect only routes whose actual account eligibility, product terms, data treatment, quotas and billing state are verified.
 - For consumer apps without a supported API entitlement, use a transparent user-mediated handoff. Test acoustic speaker/mic relay separately as a lab experiment; it cannot be called unattended or reliable until proven.
 - Keep local models optional until actual phone memory/thermal admission and inference quality are measured.
 - Council must not block Friday's local human-side runtime.
