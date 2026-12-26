@@ -97,3 +97,5 @@ Scope: GitHub-hosted build/release automation, Railway Live Control v2, cloud-si
 - PR #602 was closed as stale-base superseded.
 - PR #603 is the current-main port after PRs #599–#601: https://github.com/mhw77655-hue/Friday/pull/603
 - Exact-head build #52024101589 was queued at ledger update. No merge yet.
+
+- PR #603's new zero-cloud regression test was also executed in an isolated local Python unittest harness: 3 tests passed, 0 failed. Exact-head GitHub CI remains the required repository verification.
