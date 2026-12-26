@@ -114,3 +114,9 @@ Scope: GitHub-hosted build/release automation, Railway Live Control v2, cloud-si
 - Sources: Hono 4.13.26 release note and GHSA/CVE details: https://github.com/honojs/hono/releases/tag/v4.13.26 and https://github.com/advisories/GHSA-fchq-xxfc-3c5m
 
 - PR #604 service workflow #777 reached `npm audit --audit-level=low`: `found 0 vulnerabilities`; `npm ci` and `npm run check` passed. `npm test` was still running at this ledger update.
+
+## Post-merge verification — PR #604 dependency security
+
+- PR #604 merged as `eb6ac19e722c21a3fe0e3af86d0fb8a4e5deade7`.
+- Exact-head Live Control v2 workflow #777 passed: `npm ci`, `npm audit --audit-level=low` reported **0 vulnerabilities**, syntax check passed, and all Node tests passed.
+- Railway deployment `aa6c2f6a-1fe0-47a5-b68e-fe5cacc07103` was BUILDING at this ledger update; production verification remains pending.
