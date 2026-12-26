@@ -650,7 +650,6 @@ function validateClaudeGitHubArguments(operation, args, argumentKeys) {
         !/^[A-Za-z0-9._~/-]*$/.test(args.endpoint) ||
         (args.method !== "GET" && (!args.body || typeof args.body !== "object" || Array.isArray(args.body))) ||
         (args.method === "GET" && Object.hasOwn(args, "body")) ||
-        /[\\\\\\x00-\\x1f]/.test(args.endpoint) ||
         (Object.hasOwn(args, "query") && (!args.query || typeof args.query !== "object" ||
           Array.isArray(args.query) || Object.keys(args.query).length > 20 ||
           Object.entries(args.query).some(([key, value]) =>
