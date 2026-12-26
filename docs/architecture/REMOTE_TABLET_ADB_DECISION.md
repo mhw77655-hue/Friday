@@ -124,3 +124,19 @@ Audited upstream tree commit `394dea235b4bfb2ebbfba5a821bbe4f6cd59e460`, not onl
 - Pairing and transport APIs can be studied as protocol references, but no production adoption is approved until a real in-handshake peer identity verifier exists and is covered by positive and negative integration tests.
 
 This confirms the earlier rejection. No new ADB dependency has been added.
+
+
+## 2026-12-26 implementation supersession — PR #597
+
+The 2026-12-23/24 transport and implementation-status sections above are historical research snapshots. They are superseded by the implementation integrated in PR #597:
+
+- `mobile/adb-host` vendors the Apache-2.0 Kadb host implementation with a mandatory `AdbPeerCertificateVerifier` inside the TLS trust-manager callback for both pairing and normal ADB connections. A missing verifier fails closed; the upstream trust-all behavior is not retained.
+- Friday performs owner-approved Wireless Debugging SPAKE2 pairing, verifies the expected peer host/port, and saves the SHA-256 certificate fingerprint only after PAKE pairing succeeds.
+- The ADB host identity is stored using Android Keystore; the tablet certificate pin is encrypted with AES-GCM under a Keystore key. Reconnect requires the saved pin and cannot silently rotate it.
+- The phone's Settings screen exposes explicit pair/reconnect/disconnect/revoke controls. Claude's tablet-control grant is separate from its general UI grant.
+- Production actions use the typed `RemoteAdbBatchExecutor` path: bounded snapshots, screenshot, tap, type, swipe, scroll, back and HTTPS navigation; no raw shell operation is exposed to Claude. Fresh hierarchy preconditions, postcondition receipts, stop-on-first-failure, package scope and password/sensitive-screen checks are enforced.
+- The old unpinned `RemoteAndroidDeviceClient` path and old settings UI are removed. The Android phone remains the ADB host; the Galaxy Tab A7 does not need a Friday helper APK.
+
+The complete CI run on the previous code revision passed 149 Android instrumentation tests (zero failures, one skipped), six JVM shards, Android Lint and the pinned ARMv8 worker build. The current PR adds a regression-tested privacy fix that writes the temporary UI hierarchy dump under `/data/local/tmp` and removes it even when the dump/cat command fails; that current head is undergoing a fresh CI run.
+
+**Not accepted yet:** no physical Galaxy Tab A7 pairing, real wrong-certificate handshake rejection, reconnect, screenshot, tap/type/swipe/scroll or latency result has been recorded. The debug artifact is not production-signing-compatible. A signed mainline candidate is required before installation over the existing Friday app. The 2026-12-24 statements saying no ADB dependency was integrated or that the Kadb trust-all blocker remained unresolved must not be treated as current status.
