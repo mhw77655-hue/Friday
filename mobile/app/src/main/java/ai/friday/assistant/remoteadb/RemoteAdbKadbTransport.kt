@@ -16,7 +16,7 @@ import java.security.MessageDigest
 internal const val REMOTE_ADB_UI_DUMP_COMMAND =
     "uiautomator dump /data/local/tmp/friday-remote-window.xml >/dev/null 2>&1 && " +
         "cat /data/local/tmp/friday-remote-window.xml; result=$?; " +
-        "rm -f /data/local/tmp/friday-remote-window.xml; exit $result"
+        "rm -f /data/local/tmp/friday-remote-window.xml; exit \$result"
 
 internal class RemoteAdbKadbTransport(
     private val adb: Kadb,
