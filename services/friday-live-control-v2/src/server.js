@@ -660,7 +660,7 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
       if (!result.found) return { content: [{ type: "text", text: JSON.stringify({
         command_id, status: result.status || "PENDING"
       }) }] };
-      return { content: [{ type: "text", text: JSON.stringify(result.result) }] };
+      return engineeringResultToMcpContent(result.result);
     } catch (error) {
       return { isError: true, content: [{ type: "text", text: error instanceof Error ? error.message : "Engineering command status unavailable." }] };
     }
