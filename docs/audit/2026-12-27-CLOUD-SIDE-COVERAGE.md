@@ -75,3 +75,5 @@ Scope: GitHub-hosted build/release automation, Railway Live Control v2, cloud-si
 - Railway auto-deployed the merged mainline source to production as deployment `72b72e5a-5009-4b8a-839c-caad49f339f7`; deployment status SUCCESS.
 - Post-deploy live connector verification: phone remains connected/enrolled/not revoked; a fresh inspection snapshot returned with no snapshot error. Installed app is still `1.0.1590`, source revision `1945e651...`; no phone update was performed.
 - Full Android/repository build #8575 was still in progress at the time of this post-merge check. It is not evidence against the service-only merge; its Android runtime-preparation gate is independent of the Node service suite.
+
+- Railway deployment log check for `72b72e5a-5009-4b8a-839c-caad49f339f7`: server started and logged `Friday Live Control v2 listening on port 8080`; query for deployment-scoped error logs returned zero rows. Older deployment SIGTERM lines were from the prior container being retired during rollout, not a new deployment failure.
