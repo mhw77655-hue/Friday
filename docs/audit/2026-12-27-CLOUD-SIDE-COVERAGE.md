@@ -91,3 +91,9 @@ Scope: GitHub-hosted build/release automation, Railway Live Control v2, cloud-si
 - The physical acceptance runbook now points to the production-signed candidate from source `4a04b8a7`, versionName `1.0.3191`, versionCode `4191`, APK SHA-256 `6742897f...`.
 - The runbook explicitly says this candidate has not been published as a GitHub Release and that physical tablet acceptance remains outstanding.
 - Source audit, all JVM shards, runtime preparation and debug APK passed on the documentation PR; disposable emulator instrumentation was still running when merged. No Android source changed.
+
+## Builder zero-cloud policy port refreshed
+
+- PR #602 was closed as stale-base superseded.
+- PR #603 is the current-main port after PRs #599–#601: https://github.com/mhw77655-hue/Friday/pull/603
+- Exact-head build #52024101589 was queued at ledger update. No merge yet.
