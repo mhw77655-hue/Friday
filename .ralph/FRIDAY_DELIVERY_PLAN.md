@@ -5437,3 +5437,26 @@ The full CI run for PR #563, run 51570901562, did not pass. It failed at `:mobil
 ### Tablet integration merge correction — 2026-12-24
 
 The first PR #568 integration merge commit `10913cc` overlaid PR #568's own changed files on PR #563 but omitted six files that PR #568 inherited from sibling PR #564. Full CI run `51577419811` exposed this as unresolved `RemoteTabletPerceptionPolicy` and observation-model references in `RemoteUiHierarchyParser.kt`; this was a real source integration defect, not an environment failure. The corrected merge commit `2acd5119` explicitly combines the latest PR #563 head, all six PR #564 changed files, and all PR #568 changed files, preferring PR #568 versions for overlapping files. It also carries the Bouncy Castle 1.86 jdk15to18 repair. Fresh full CI is run `51578353971`; no success is claimed until its JVM shards, APK assembly and disposable instrumentation pass.
+
+
+## 2026-12-26 secure Galaxy Tab A7 integration — PR #597
+
+PR #597 (`feat(tablet): integrate secure Galaxy Tab control on current main`) carries the secure tablet stack onto the current mainline. The Android production path is `RemoteAdbClaudeOperations → RemoteAdbRuntime → RemoteAdbConnectionManager → RemoteAdbBatchExecutor → RemoteAdbKadbTransport`; the transport-independent `RemoteTabletBatchExecutor` remains an isolated policy prototype, not the production executor.
+
+Implemented in the PR:
+- Apache-2.0 vendored Kadb host transport with mandatory `AdbPeerCertificateVerifier` inside the TLS trust decision for both SPAKE2 pairing and normal ADB reconnect. Missing verifier fails closed; no trust-all fallback.
+- Owner-approved pairing; certificate fingerprint persisted only after PAKE completion; Android Keystore-backed host identity and AES-GCM encrypted certificate pin; no silent pin rotation.
+- Explicit connect and TLS handshake deadlines; the pairing UI no longer depends on an unbounded socket connect/handshake.
+- Private-IP-only endpoint validation, saved host/connect port, explicit reconnect/disconnect/revoke, pairing code cleared after every attempt and never persisted.
+- Typed, bounded Chrome-first observation/action batches with fresh-tree preconditions, postcondition receipts, stop-on-first-failure, package grants, password/sensitive-screen redaction and no model-facing raw shell operation.
+- Temporary UI hierarchy dumps use `/data/local/tmp` and are removed even when dump/cat fails; regression test added.
+- Claude has a distinct remote-tablet permission; Live Control converts delayed screenshot results to MCP image content. Old unpinned `RemoteAndroidDeviceClient` and its settings UI are removed.
+
+Verification boundary:
+- Previous full PR CI run `51975668553` passed 149 Android instrumentation tests (0 failures, 1 skipped), all six JVM shards, Android Lint and the pinned ARMv8 worker build.
+- The current PR head `eebfbf287a58f5c8cc1892b783766cba2396a9f6` adds regression coverage for private UI-dump cleanup and stalled pairing-handshake timeout. Fresh full CI run `51997304523` is in progress; do not claim the current head is verified until it completes successfully.
+- Canonical and APK-packaged brain outcome brief now match exactly (4,754 characters); canonical and packaged delivery plans match exactly (769,476 characters). This repairs the content mismatch that stopped the previous signed-release run `51951681563`; its permanent-signing-secret check had passed.
+- The phone's live installed build remains version `1.0.1590` / versionCode `2590` / source `1945e651b43ad4313b62819d86d6bab6286af1b9`, which predates this PR. No physical tablet action is yet available on that installed build.
+- The mainline release workflow creates a production-signed candidate with versionCode `2590 + workflow run number`; publication remains owner-dispatched. A signed candidate must be built before installing over the existing app.
+
+**Still not accepted:** physical Galaxy Tab A7 pairing, real wrong-certificate handshake rejection, reconnect after Friday restart, screenshot correctness, tap/type/swipe/scroll receipts, unknown-outcome recovery, and at least 30 physical latency samples per action with p50/p95. Emulator CI is not physical-device acceptance. The physical acceptance runbook remains the required gate.
