@@ -13,13 +13,18 @@ import java.net.URI
 import java.security.MessageDigest
 
 /** ADB-backed, typed UI transport. Claude never receives a shell-command field. */
+internal const val REMOTE_ADB_UI_DUMP_COMMAND =
+    "uiautomator dump /data/local/tmp/friday-remote-window.xml >/dev/null 2>&1 && " +
+        "cat /data/local/tmp/friday-remote-window.xml; result=$?; " +
+        "rm -f /data/local/tmp/friday-remote-window.xml; exit $result"
+
 internal class RemoteAdbKadbTransport(
     private val adb: Kadb,
     override val screenWidth: Int,
     override val screenHeight: Int
 ) : RemoteAdbTransport, AutoCloseable {
     override suspend fun snapshot(): RemoteAdbUiSnapshot = withContext(Dispatchers.IO) {
-        val xml = runShell(UI_DUMP_COMMAND)
+        val xml = runShell(REMOTE_ADB_UI_DUMP_COMMAND)
         require(xml.isNotBlank() && xml.length <= MAX_UI_XML_CHARS) { "remote_adb_ui_dump_invalid" }
         parseUiTree(xml, screenWidth, screenHeight)
     }
@@ -236,9 +241,6 @@ internal class RemoteAdbKadbTransport(
         "'" + value.replace("'", "'\\''") + "'"
 
     private companion object {
-        const val UI_DUMP_COMMAND =
-            "uiautomator dump /sdcard/friday-remote-window.xml >/dev/null 2>&1 && " +
-                "cat /sdcard/friday-remote-window.xml && rm /sdcard/friday-remote-window.xml"
         const val MAX_UI_XML_CHARS = 512 * 1024
         const val MAX_RAW_SCREENSHOT_BYTES = 8 * 1024 * 1024
         const val MAX_COMPRESSED_SCREENSHOT_BYTES = 20 * 1024
