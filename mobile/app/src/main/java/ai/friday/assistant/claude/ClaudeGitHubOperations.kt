@@ -64,6 +64,7 @@ internal object ClaudeGitHubOperations {
                         "github_release_publication_requires_owner_approval"
                     }
                     val workflowPath = endpoint.startsWith("actions/") ||
+                        endpoint.startsWith("git/") ||
                         (endpoint.startsWith("contents/.github/workflows/") && method != "GET")
                     require(!workflowPath || store.isGitHubWorkflowWriteEnabled() || method == "GET") {
                         "claude_workflow_edit_permission_denied"
