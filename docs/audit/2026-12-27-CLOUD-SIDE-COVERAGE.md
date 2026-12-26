@@ -185,3 +185,13 @@ These 353 findings are NOT 353 confirmed bugs. Breakdown: 238 `named_wire` (most
 - PR #603 exact-head run #8578 `debug-apk` job completed SUCCESS, including all-workflow lint, debug APK packaging, Android Lint, focused regression suites, authorization mutant test, and disposable CI release-variant verification. Disposable Android phone-twin instrumentation remained in progress; mainline run #8581 is the combined post-merge build.
 
 - Mainline build #8581 on commit `387b79ca`: all six JVM shards have completed SUCCESS; aggregate JVM evidence is queued; runtime preparation and whole-repository audit are still running. This is the post-merge combined build for the cloud-side changes.
+
+## Claude GitHub capability gap — implementation candidate
+
+- Confirmed source limitation: Claude's typed GitHub tool set exposed selected operations only; the on-device client had no generic repository REST operation.
+- Added `claude.github.api` to PR #556. It executes relative GitHub REST endpoints beneath an owner-approved repository, using the encrypted on-device credential. The credential is not returned to Claude.
+- Added method/path/query/body validation, path traversal and encoded-path rejection, bounded request/response sizes, independent read/write consent, and a separate workflow-write grant for Actions, Git database and workflow-file mutations.
+- Direct PR merges and release publication remain owner-controlled. Account/org-wide GitHub APIs and GraphQL are not yet included.
+- Added Android policy tests and Node MCP contract tests. **Not yet CI-verified:** the latest PR head is `7d63dede6e40d5e12ce97e12052adb8a7bf51ea8`; no Actions run was returned for that head. The latest branch Actions records are still from 2026-12-24. No live Claude `tools/list` or `tools/call` verification has been performed.
+- Current mainline build #8581: six JVM shards and aggregate JVM evidence passed; embedded runtime preparation and whole-repository audit remain in progress at latest check. This run predates the Claude GitHub gateway changes and cannot verify them.
+- Implementation spec: `docs/FRIDAY_CLAUDE_GITHUB_CAPABILITY_GATEWAY.md` on the PR #556 branch.
