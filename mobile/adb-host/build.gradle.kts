@@ -18,7 +18,6 @@ kotlin {
                 exclude(group = "org.bouncycastle", module = "bcprov-jdk18on")
             }
             implementation("androidx.documentfile:documentfile:1.1.0")
-            implementation("org.lsposed.hiddenapibypass:hiddenapibypass:6.1")
         }
     }
 }
