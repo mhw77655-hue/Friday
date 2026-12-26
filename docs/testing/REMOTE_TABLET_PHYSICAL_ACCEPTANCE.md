@@ -10,13 +10,12 @@ First test only a benign public page and synthetic text. Do not test login, pass
 
 ## Build under test
 
-- PR: [#597](https://github.com/mhw77655-hue/Friday/pull/597), branch `integrate/galaxy-tab-secure-control-mainline-2026-12-26`
-- Verified source commit: `09e7bfbb46482ff24a6c948b7e4cbb19f0c39b7e`
-- CI run: [#51975668553](https://github.com/mhw77655-hue/Friday/actions/runs/51975668553) — successful.
-- Android instrumentation: 149 tests, 0 failures, 1 skipped; all six JVM shards passed; Android Lint passed; pinned ARMv8 worker built.
-- Artifact: [friday-verified-debug-test-apk](https://github.com/mhw77655-hue/Friday/actions/runs/51975668553/artifacts/17924297823) (artifact ID `17924297823`, ZIP SHA-256 `f02651d90bb422f0963a814eed0e070ea0a4a47ea88b5a8d4b2afceac639f824`, expires 2027-01-25).
-- Build identity: package `ai.friday.assistant`, versionName `1.0.1463`, versionCode `2463`.
-- This is a CI debug/test APK artifact, not a production-signed release. It cannot be assumed update-compatible with the installed production-signed app. Confirm signing identity and back up local data before any uninstall/replacement. Physical tablet acceptance remains outstanding.
+- Mainline source commit: `4a04b8a7a62dd96edb5da8b84ba5ca353bfcbea1`.
+- Mainline CI: [build run #8573](https://github.com/mhw77655-hue/Friday/actions/runs/52013972868) — successful; six JVM shards, Android Lint, whole-repository source audit, ARMv8 worker preparation, disposable Android phone-twin instrumentation and APK packaging passed.
+- Production signing: [signed-release run #1601](https://github.com/mhw77655-hue/Friday/actions/runs/52017028565) — successful; permanent signing secrets accepted, release APK assembled, signature verified against the pinned certificate fingerprint, source freshness verified, APK SHA-256 checked.
+- Artifact: [friday-signed-release-1601](https://github.com/mhw77655-hue/Friday/actions/runs/52017028565/artifacts/17938358619), artifact ID `17938358619`, artifact ZIP SHA-256 `d049cd77a821519decbdbb1161d60b4df85db20b4917b4536b12512dcd76fa51`.
+- Build identity: package `ai.friday.assistant`, versionName `1.0.3191`, versionCode `4191`; production signing certificate SHA-256 `FD84811F911585D8152DC2BFFF700D8FCE36D5A07DF392BE89F91D5646A6D1B8`; APK SHA-256 `6742897ffae9494077e58710581908e12736a27f2e70096c00021cd93e29c5d3`.
+- The signed APK is a production-signed candidate, built for same-signature in-place update. It has not been published as a GitHub Release; physical acceptance remains owner-supervised and outstanding. Do not install until the owner is ready. Confirm the installed app identity and back up local data before any recovery/uninstall action.
 
 ## Prerequisites
 
