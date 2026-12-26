@@ -48,6 +48,7 @@ internal class RemoteAdbEndpointStore(context: Context) {
     }
 
     private companion object {
+        const val LEGACY_ADB_PORT = 5555
         const val PREFERENCES_NAME = "friday_remote_adb_connection"
         const val HOST_KEY = "host"
         const val CONNECT_PORT_KEY = "connect_port"
