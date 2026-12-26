@@ -146,3 +146,5 @@ Scope: GitHub-hosted build/release automation, Railway Live Control v2, cloud-si
 - Post-merge main verification for PR #603: `opencode-builder.yml` has the hosted agent hard-disabled, the OVH endpoint and proxy references are absent, and both old proxy files are absent from main.
 
 - PR #581 supervisor consultation candidate is stacked on base branch `feat/business-site-artifacts-20261223`, not main, and remains draft. It implements bounded ChatGPT/Claude consultation but is not an independently mergeable council implementation; Gemini consumer-app participation is not implemented. The underlying business-artifact base PR #556 is also unmerged. This remains outside the completed cloud hardening slice.
+
+- PR #603 exact-head run #8578 source-audit job completed SUCCESS. The new zero-cloud Builder policy regression suite ran 3 tests, all passed; existing source-trace suite ran 10 tests, all passed. All six JVM shards, runtime preparation and aggregate JVM evidence passed. Only disposable Android instrumentation and debug APK build remained in progress; no Android source changed.
