@@ -167,7 +167,7 @@ export const CLAUDE_FRIDAY_OPERATION_MAP = Object.freeze({
 export const CLAUDE_FRIDAY_OPERATIONS = new Set(Object.keys(CLAUDE_FRIDAY_OPERATION_MAP));
 
 export const CLAUDE_GITHUB_OPERATIONS = new Set([
-  "claude.github.status", "claude.github.tree", "claude.github.read_file",
+  "claude.github.api", "claude.github.status", "claude.github.tree", "claude.github.read_file",
   "claude.github.read_commit", "claude.github.inventory",
   "claude.github.issues.list", "claude.github.issues.read",
   "claude.github.issues.create", "claude.github.issues.comment",
@@ -178,6 +178,7 @@ export const CLAUDE_GITHUB_OPERATIONS = new Set([
   "claude.github.branches.create", "claude.github.branches.delete", "claude.github.share.list", "claude.github.share.commit",
   "claude.github.candidate.copy_file", "claude.github.candidate.save_url",
   "claude.github.candidate.create"
+  "claude.github.api",
 ]);
 
 export const CLAUDE_MCP_OPERATIONS = new Set([
@@ -211,6 +212,11 @@ const CLAUDE_FRIDAY_ARGUMENT_CONTRACTS = Object.freeze(Object.fromEntries(
   ])
 ));
 const CLAUDE_GITHUB_ARGUMENT_CONTRACTS = Object.freeze({
+  "claude.github.api": Object.freeze({
+    required: Object.freeze(["method", "endpoint"]),
+    optional: Object.freeze(["repository", "query", "body"]),
+    limits: Object.freeze({ method: 8, endpoint: 512, query_keys: 20, body_bytes: 131072 })
+  }),
   "claude.github.status": Object.freeze({ required: Object.freeze([]), optional: Object.freeze(["repository", ]) }),
   "claude.github.tree": Object.freeze({
     required: Object.freeze([]), optional: Object.freeze(["repository", "ref", "path", "limit", "page"]),
@@ -634,6 +640,24 @@ function validateClaudeGitHubArguments(operation, args, argumentKeys) {
   if (Object.hasOwn(args, "repository") &&
       !/^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/.test(args.repository)) {
     throw new Error("engineering_command_arguments_invalid");
+  }
+  if (operation === "claude.github.api") {
+    text("method", 8, true);
+    text("endpoint", 512, true);
+    if (!["GET", "POST", "PUT", "PATCH", "DELETE"].includes(args.method) ||
+        args.endpoint.startsWith("/") || args.endpoint.includes("?") || args.endpoint.includes("#") ||
+        args.endpoint.split("/").some(part => !part || part === "." || part === "..") ||
+        /[\\\\\\x00-\\x1f]/.test(args.endpoint) ||
+        (Object.hasOwn(args, "query") && (!args.query || typeof args.query !== "object" ||
+          Array.isArray(args.query) || Object.keys(args.query).length > 20 ||
+          Object.entries(args.query).some(([key, value]) =>
+            !/^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(key) ||
+            !(typeof value === "string" || typeof value === "number" || typeof value === "boolean")))) ||
+        (Object.hasOwn(args, "body") && (!args.body || typeof args.body !== "object" ||
+          Array.isArray(args.body) || Buffer.byteLength(JSON.stringify(args.body)) > 131072))) {
+      throw new Error("engineering_command_arguments_invalid");
+    }
+    return;
   }
   switch (operation) {
     case "claude.github.status":
