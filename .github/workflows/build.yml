@@ -978,6 +978,10 @@ jobs:
         if: ${{ (github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_automated_tests == 'true')) }}
         run: python3 -m unittest discover -s tools/friday-builder -p 'test_code_trace.py' -v
 
+      - name: Test zero-cloud Builder policy
+        if: ${{ (github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_automated_tests == 'true')) }}
+        run: python3 -m unittest discover -s tools/friday-builder -p 'test_zero_cloud_builder_policy.py' -v
+
       - name: Index source symbols and cross-file call relationships
         run: |
           set -euo pipefail
