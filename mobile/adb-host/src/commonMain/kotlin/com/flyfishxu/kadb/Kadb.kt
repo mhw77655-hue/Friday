@@ -479,10 +479,15 @@ class Kadb(
             port: Int,
             pairingCode: String,
             peerCertificateVerifier: AdbPeerCertificateVerifier,
-            name: String = defaultDeviceName()
+            name: String = defaultDeviceName(),
+            connectTimeoutMs: Int = 10_000,
+            socketTimeoutMs: Int = 15_000
         ) = withContext(Dispatchers.Default) {
+            require(connectTimeoutMs > 0) { "adb_pair_connect_timeout_invalid" }
+            require(socketTimeoutMs > 0) { "adb_pair_socket_timeout_invalid" }
             PairingConnectionCtx(
-                host, port, pairingCode.toByteArray(), loadKeyPair(), peerCertificateVerifier, name
+                host, port, pairingCode.toByteArray(), loadKeyPair(), peerCertificateVerifier,
+                name, connectTimeoutMs, socketTimeoutMs
             ).use { it.start() }
         }
 
