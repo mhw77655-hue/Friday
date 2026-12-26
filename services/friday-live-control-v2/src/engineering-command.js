@@ -177,7 +177,7 @@ export const CLAUDE_GITHUB_OPERATIONS = new Set([
   "claude.github.actions.dispatch_build", "claude.github.actions.jobs", "claude.github.actions.logs",
   "claude.github.branches.create", "claude.github.branches.delete", "claude.github.share.list", "claude.github.share.commit",
   "claude.github.candidate.copy_file", "claude.github.candidate.save_url",
-  "claude.github.candidate.create"
+  "claude.github.candidate.create",
   "claude.github.api",
 ]);
 
