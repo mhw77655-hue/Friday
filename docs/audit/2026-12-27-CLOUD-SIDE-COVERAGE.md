@@ -122,3 +122,5 @@ Scope: GitHub-hosted build/release automation, Railway Live Control v2, cloud-si
 - Railway deployment `aa6c2f6a-1fe0-47a5-b68e-fe5cacc07103` was BUILDING at this ledger update; production verification remains pending.
 
 - Railway Hono-patched deployment `aa6c2f6a-1fe0-47a5-b68e-fe5cacc07103` reached SUCCESS; startup logged `Friday Live Control v2 listening on port 8080`; deployment-scoped error log query returned zero rows. Post-deploy live phone status remains connected/enrolled/not revoked with a fresh snapshot, and `diagnostics.status` completed through the existing connector. Phone remains at 1.0.1590; no device install performed.
+
+- Re-read all 18 current `.github/workflows/*.yml` files for hosted inference/provider endpoints. Only `opencode-builder.yml` contains the OVH/OpenCode hosted inference route; PR #603 removes it. Other matches were identifiers/docs about model inference, not network calls to a hosted model provider. This is a workflow-directory scan, not a whole-repository secret scan.
