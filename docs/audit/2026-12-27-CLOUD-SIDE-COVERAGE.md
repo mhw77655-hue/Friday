@@ -150,3 +150,15 @@ Scope: GitHub-hosted build/release automation, Railway Live Control v2, cloud-si
 - PR #603 exact-head run #8578 source-audit job completed SUCCESS. The new zero-cloud Builder policy regression suite ran 3 tests, all passed; existing source-trace suite ran 10 tests, all passed. All six JVM shards, runtime preparation and aggregate JVM evidence passed. Only disposable Android instrumentation and debug APK build remained in progress; no Android source changed.
 
 - PR #603 run #8578 debug job has now completed the debug APK build and `Lint all GitHub Actions workflows` successfully; Android Lint and focused regression tests were still running. Disposable phone-twin app/instrumentation APKs built; the AArch64 worker build was in progress before emulator boot. Mainline build #8581 is running for merged commit `387b79ca`.
+
+## Live capability declaration after cloud deployments
+
+The packaged capability manifest received from the connected phone still declares:
+- `cloud_reasoning_provider_configured=false`.
+- `offline_model_installed_and_loaded=false`.
+- `chatgpt_mcp_task_proposal_ingress=false` and `chatgpt_mcp_task_status_query=false`.
+- `physical_device_install_verified=false`.
+- `claude_companion_mcp_tools=true`, but this does not prove Claude OAuth/consumer-chat acceptance.
+- `arbitrary_android_source_rebuild=false` and `autonomous_native_apk_replacement=false`.
+
+This is a packaged source declaration, not runtime proof. It confirms the cloud service fixes did not magically activate cloud reasoning, consumer ChatGPT/Claude relay, local inference, or physical install acceptance. The objective ledger remains runtime-owned; no safe typed operation to rewrite its objective/evidence records was exposed in the read-only capability/status interface.
