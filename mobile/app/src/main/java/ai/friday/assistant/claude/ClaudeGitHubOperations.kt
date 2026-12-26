@@ -51,6 +51,27 @@ internal object ClaudeGitHubOperations {
             )
 
             when (operation) {
+                "claude.github.api" -> {
+                    val method = args.optString("method")
+                    require(method in setOf("GET", "POST", "PUT", "PATCH", "DELETE")) {
+                        "github_api_method_invalid"
+                    }
+                    val endpoint = args.optString("endpoint")
+                    require(!endpoint.contains("/merges") && !endpoint.endsWith("/merge")) {
+                        "github_merge_requires_owner_approval"
+                    }
+                    require(!endpoint.startsWith("releases") || method == "GET") {
+                        "github_release_publication_requires_owner_approval"
+                    }
+                    val workflowPath = endpoint.startsWith("actions/") ||
+                        (endpoint.startsWith("contents/.github/workflows/") && method != "GET")
+                    require(!workflowPath || store.isGitHubWorkflowWriteEnabled() || method == "GET") {
+                        "claude_workflow_edit_permission_denied"
+                    }
+                    val query = args.optJSONObject("query") ?: JSONObject()
+                    val body = args.optJSONObject("body")
+                    client.executeRepositoryApi(method, endpoint, query, body)
+                }
                 "claude.github.status" -> {
                     val metadata = client.readRepositoryMetadata()
                     val verification = runCatching { client.verifyDevelopmentAccess() }
