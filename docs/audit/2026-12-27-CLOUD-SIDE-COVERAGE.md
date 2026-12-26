@@ -67,3 +67,11 @@ Scope: GitHub-hosted build/release automation, Railway Live Control v2, cloud-si
   - Removes the 939-line hosted inference workflow/proxy path, adds a zero-cloud policy regression test and removes its obsolete tests.
   - Exact-head build was queued at ledger update; no merge.
 - Release publication gate diagnosis: run #1601 had `PUBLISH_RELEASE=false`; the one-time auto-publish path also requires the approved recovery commit `b6645516...` to be an ancestor of the target. Main source `4a04b8a7` does not include it, so the artifact was intentionally retained as an Actions artifact and not published. This is expected policy, not a broken signing step.
+
+## Post-merge verification — PR #600
+
+- PR #600 merged as `c90885fc75269e0151b8e20807eceeaf95c11ae4`.
+- Dedicated Live Control v2 workflow #775 passed: `npm ci`, critical npm audit gate, `npm run check`, and `npm test`; 92 tests passed, 0 failed.
+- Railway auto-deployed the merged mainline source to production as deployment `72b72e5a-5009-4b8a-839c-caad49f339f7`; deployment status SUCCESS.
+- Post-deploy live connector verification: phone remains connected/enrolled/not revoked; a fresh inspection snapshot returned with no snapshot error. Installed app is still `1.0.1590`, source revision `1945e651...`; no phone update was performed.
+- Full Android/repository build #8575 was still in progress at the time of this post-merge check. It is not evidence against the service-only merge; its Android runtime-preparation gate is independent of the Node service suite.
