@@ -84,6 +84,13 @@ class ObjectivePlanSyncWorker(
             // Network is only an enhancement. If the phone is offline or lacks
             // validated internet, the new APK seed is still authoritative for
             // this build and stale task packets are reconciled against it.
+            // Reconcile the durable task ledger against the verified local
+            // plan before any network refresh or Builder resource is needed.
+            // This archives stale plan packets while preserving their checkpoints.
+            if (hasVerifiedLocalPlan(planFile, ledgerFile)) {
+                reconcileExecutionLedger()
+            }
+
             if (!hasValidatedInternet()) {
                 if (planChanged) scheduleExecutionReconciliation()
                 return@withContext Result.success()
@@ -123,6 +130,7 @@ class ObjectivePlanSyncWorker(
                         etag = http.header("ETag").orEmpty(),
                         lastModified = http.header("Last-Modified").orEmpty()
                     )
+                    reconcileExecutionLedger()
                     if (planChanged) scheduleExecutionReconciliation()
                     Result.success()
                 }
@@ -144,6 +152,12 @@ class ObjectivePlanSyncWorker(
             if (planChanged) scheduleExecutionReconciliation()
             Result.failure()
         }
+    }
+
+    private fun reconcileExecutionLedger() {
+        val store = ObjectiveExecutionLedgerStore(applicationContext)
+        store.reconcile()
+        store.ensurePhaseAssessmentPackets()
     }
 
     private fun scheduleExecutionReconciliation() {

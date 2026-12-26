@@ -1,0 +1,248 @@
+diff --git a/aarch64/loader.s b/aarch64/loader.s
+index 0000000..0000000 100644
+--- a/aarch64/loader.s
++++ b/aarch64/loader.s
+@@ -540,10 +540,81 @@
+         msub    x12, x17, x0, x12
+ 5:
++        // SAFETY HOLD: raw GGUF Q8_0 bytes are not the engine's gg_q8_rows layout.
++        // Only native .asmbin rows may be file-backed after the app verifies
++        // the converted artifact's SHA-256 and native-layout header.
++        ldr     x16, [x9, #ME_FMT]             // 0 = native .asmbin; 1 = raw GGUF
++        cmp     x16, #1
++        b.eq    .Lml_plan_anon
++        // On Linux, matrices already stored in the exact kernel layout can
++        // remain read-only file-backed. Converted/repacked matrices still
++        // receive anonymous storage and follow the existing conversion path.
++        ldr     x16, [x21, #LD_MAP]
++        cbz     x16, .Lml_plan_anon
++        ldr     x16, [x23, #HDR_LAYER_STRIDE] // only Qwen3 has the nonzero v3 stride
++        cbz     x16, .Lml_plan_anon             // Qwen3.5 remains on its existing conversion path
++        ldr     x16, [x9, #ME_FMT]             // only native .asmbin may map
++        cmp     x16, #0
++        b.ne    .Lml_plan_anon
++        ldr     x17, [x9, #ME_RP]               // zero means file layout needs no repack
++        cbnz    x17, .Lml_plan_anon
++        ldr     x17, [x9, #ME_GMASK]            // grouped/interleaved rows need conversion
++        cbnz    x17, .Lml_plan_anon
++        ldr     x16, [x9, #ME_NSEG]             // one to four GGUF tensor runs
++        cmp     x16, #1
++        b.lo    .Lml_plan_anon
++        cmp     x16, #4
++        b.hi    .Lml_plan_anon
++        ldr     x1, [x9, #ME_OFF]
++        ldr     x2, [x9, #ME_SEG + SEG_OFF]
++        cmp     x1, x2
++        b.ne    .Lml_plan_anon
++        ldr     x3, [x9, #ME_SEG + SEG_FMT]
++        ldr     x17, [x9, #ME_TYPE]            // only Q8_0 is supported by this native mmap path
++        // Native .asmbin rows are MF_ASMBIN; raw GGUF rows are MF_GG_Q8_0.
++        cmp     x17, #0
++        b.ne    .Lml_plan_anon
++        cmp     x3, #MF_ASMBIN
++        b.ne    .Lml_plan_anon
++        // gg_q4k_rows: it permutes packed codes and scale metadata; Q4_K must stay anonymous until conversion.
++        ldr     x4, [x9, #ME_SEG + SEG_SRS]
++        mov     x17, #0                          // do not clobber x5: huge-page flag accumulator
++        mov     x6, x1
++.Lml_check_segment:
++        add     x7, x9, #ME_SEG
++        add     x7, x7, x17, lsl #5
++        ldr     x8, [x7, #SEG_OFF]
++        cmp     x8, x6
++        b.ne    .Lml_plan_anon
++        ldr     x8, [x7, #SEG_FMT]
++        cmp     x8, x3
++        b.ne    .Lml_plan_anon
++        ldr     x8, [x7, #SEG_SRS]
++        cmp     x8, x4
++        b.ne    .Lml_plan_anon
++        ldr     x8, [x7, #SEG_ROWS]
++        cbz     x8, .Lml_plan_anon
++        madd    x6, x8, x4, x6
++        add     x17, x17, #1
++        cmp     x17, x16
++        b.lo    .Lml_check_segment
++        sub     x6, x6, x1
++        ldr     x8, [x9, #ME_BYTES]
++        cmp     x6, x8
++        b.ne    .Lml_plan_anon
++        ldr     x8, [x9, #ME_DBYTES]
++        cmp     x8, x6                         // file and kernel layouts must be byte-identical
++        b.ne    .Lml_plan_anon
++.Lml_map_direct:
++        mov     x16, #-1
++        str     x16, [x9, #ME_DST]              // mapped sentinel
++        b       .Lml_plan_next
++.Lml_plan_anon:
+         str     x15, [x9, #ME_DST]
+         ldr     x0, [x9, #ME_DBYTES]
+         add     x0, x0, #63
+         and     x0, x0, #~63
+         add     x15, x15, x0
++.Lml_plan_next:
+         ldr     x0, [x9, #ME_THP]
+         orr     x5, x5, x0
+         add     x9, x9, #ME_SIZE
+@@ -652,11 +703,16 @@
+         ldr     x27, [x21, #LD_SMALL_BYTES]     // (the items' bytes so far)
+         mov     x0, x27
+         mov     x1, #0
+         bl      ld_alloc
+         cbz     x0, .Lml_err_mem
+         str     x0, [x21, #LD_SMALL]
+         mov     x0, x25
++        cbz     x0, .Lml_zero_weight_block
+         mov     x1, x26
+         bl      ld_alloc
+         cbz     x0, .Lml_err_mem
++        b       .Lml_store_weight_block
++.Lml_zero_weight_block:
++        mov     x0, #0
++.Lml_store_weight_block:
+         stp     x0, x25, [x21, #LD_WBLK]
+@@ -771,9 +827,11 @@
+ 14:
+         cbz     x26, 19f
+-        ldr     x27, [x21, #LD_WBLK]
+         ldr     x9, [x25, #ME_DST]
++        cmn     x9, #1
++        b.eq    .Lml_matrix_file_backed
++        ldr     x27, [x21, #LD_WBLK]
+         add     x27, x27, x9
+         ldr     x9, [x25, #ME_RP]
+         ldr     x10, [x25, #ME_FMT]
+         orr     x11, x9, x10
+         cbnz    x11, 15f
+@@ -782,6 +840,14 @@
+         bl      ld_read
+         cbnz    x0, .Lml_err_read
+         b       18f
++.Lml_matrix_file_backed:
++        ldp     x0, x1, [x25, #ME_OFF]
++        ldr     x9, [x21, #LD_MAP]
++        cbz     x9, .Lml_err_mem
++        blr     x9
++        cbz     x0, .Lml_err_mem
++        mov     x27, x0                         // common completion stores ME_SLOT once
++        b       18f
+ 15:
+         bl      ld_scratch
+         cbz     x0, .Lml_err_mem
+@@ -1343,6 +1410,12 @@
+         mov     x19, x1
+         ADDR    x9, ld_linux_fd
+         str     x0, [x9]
++        ADDR    x9, ld_linux_file_size
++        str     x1, [x9]
++        ADDR    x9, ld_linux_map_base
++        str     xzr, [x9]
++        ADDR    x9, ld_linux_map_size
++        str     xzr, [x9]
+         mov     x0, #1
+         bl      q8_load_policy
+         ADDR    x0, ld_linux_ops
+@@ -1350,6 +1423,18 @@
+         ADDR    x2, ld_linux_map
+         bl      model_load
+         mov     x19, x0
++        cbz     x19, 1f                       // keep mappings for worker lifetime
++        ADDR    x9, ld_linux_map_base
++        ldr     x0, [x9]
++        cbz     x0, 1f
++        ADDR    x9, ld_linux_map_size
++        ldr     x1, [x9]
++        bl      ld_linux_free
++        ADDR    x9, ld_linux_map_base
++        str     xzr, [x9]
++        ADDR    x9, g_ctx
++        stp     xzr, xzr, [x9, #CTX_MMAP_BASE]
++1:
+         mov     x0, #0
+         bl      q8_load_policy
+         mov     x0, x19
+@@ -1416,20 +1501,53 @@
+-// map(x0 offset, x1 length) -> address of those file bytes, or 0. The mapping
+-// starts on a 64 KiB boundary of the file (a multiple of every page size).
++// Map the complete model read-only once. Direct-layout matrices and large
++// tokenizer tables share this file-backed mapping; the kernel pages them in
++// on demand and may reclaim clean pages under pressure. The mapping remains
++// alive for the one-model worker process lifetime.
+ ld_linux_map:
+-        and     x9, x0, #0xFFFF                 // bytes before the offset
+-        sub     x5, x0, x9                      // file offset of the mapping
+-        add     x1, x1, x9                      // length
+-        mov     x0, #0
+-        mov     x2, #PROT_READ
+-        mov     x3, #MAP_PRIVATE
+-        ADDR    x4, ld_linux_fd
+-        ldr     x4, [x4]
+-        mov     x8, #SYS_mmap
+-        svc     #0
+-        cmn     x0, #4096
+-        b.hi    1f                              // -errno
+-        add     x0, x0, x9
+-        ret
+-1:
+-        mov     x0, #0
+-        ret
++        stp     x29, x30, [sp, #-32]!
++        mov     x29, sp
++        stp     x19, x20, [sp, #16]
++        mov     x19, x0                         // requested file offset
++        mov     x20, x1                         // requested byte length
++        ADDR    x9, ld_linux_map_base
++        ldr     x0, [x9]
++        cbnz    x0, 2f
++        ADDR    x9, ld_linux_file_size
++        ldr     x1, [x9]
++        cbz     x1, 1f
++        mov     x0, #0
++        mov     x2, #PROT_READ
++        mov     x3, #MAP_PRIVATE
++        ADDR    x4, ld_linux_fd
++        ldr     x4, [x4]
++        mov     x5, #0
++        mov     x8, #SYS_mmap
++        svc     #0
++        cmn     x0, #4096
++        b.hi    1f
++        mov     x10, x0
++        ADDR    x9, ld_linux_map_base
++        str     x10, [x9]
++        ADDR    x9, ld_linux_file_size
++        ldr     x11, [x9]
++        ADDR    x9, ld_linux_map_size
++        str     x11, [x9]
++        ADDR    x9, g_ctx
++        stp     x10, x11, [x9, #CTX_MMAP_BASE]
++2:
++        ADDR    x9, ld_linux_map_size
++        ldr     x10, [x9]
++        cmp     x19, x10
++        b.hi    1f
++        sub     x10, x10, x19
++        cmp     x20, x10
++        b.hi    1f
++        ADDR    x9, ld_linux_map_base
++        ldr     x0, [x9]
++        add     x0, x0, x19
++        b       3f
++1:
++        mov     x0, #0
++3:
++        ldp     x19, x20, [sp, #16]
++        ldp     x29, x30, [sp], #32
++        ret
+@@ -1451,5 +1569,11 @@
+ g_ld:
+         .skip   LD_END
+ ld_linux_fd:
+         .skip   8
++ld_linux_file_size:
++        .skip   8
++ld_linux_map_base:
++        .skip   8
++ld_linux_map_size:
++        .skip   8
+         .balign 64

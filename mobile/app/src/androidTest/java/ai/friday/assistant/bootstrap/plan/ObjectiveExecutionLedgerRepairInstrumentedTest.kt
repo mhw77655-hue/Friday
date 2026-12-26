@@ -156,6 +156,62 @@ class ObjectiveExecutionLedgerRepairInstrumentedTest {
     }
 
     @Test
+    fun changedPlanArchivesStaleTasksAndRebuildsOnlyCurrentAssessmentQueue() {
+        val (store, root) = newStore()
+        try {
+            val initial = store.reconcile()
+            val phases = initial.getJSONArray("phases")
+            val firstPhaseId = phases.getJSONObject(0).getInt("id")
+            val staleTasks = JSONArray()
+                .put(JSONObject()
+                    .put("task_id", "old-phase-packet")
+                    .put("objective_id", "A")
+                    .put("phase_id", firstPhaseId)
+                    .put("phase_content_sha256", "old-phase-hash")
+                    .put("status", "QUEUED")
+                    .put("checkpoint", JSONObject().put("stage", "CANDIDATE_CI_FAILED"))
+                    .put("last_decomposition_error", "preserve the old failure evidence"))
+                .put(JSONObject()
+                    .put("task_id", "old-objective-packet")
+                    .put("objective_id", "B")
+                    .put("scope_content_sha256", "old-objective-hash")
+                    .put("status", "QUEUED")
+                    .put("checkpoint", JSONObject().put("stage", "REMOTE_RUN_FAILED")))
+
+            val ledgerFile = File(root, "friday-development/plan/execution-ledger.json")
+            initial.put("tasks", staleTasks)
+                .put("active_task_id", "old-phase-packet")
+            ledgerFile.writeText(initial.toString(2), Charsets.UTF_8)
+
+            val reconciled = store.ensurePhaseAssessmentPackets()
+            val active = reconciled.getJSONArray("tasks")
+            val history = reconciled.getJSONArray("task_history")
+            assertEquals(7, reconciled.getInt("objective_count"))
+            assertEquals(9, reconciled.getInt("phase_count"))
+            assertEquals(2, reconciled.getInt("archived_task_count"))
+            assertEquals(2, history.length())
+            assertEquals(JSONObject.NULL, reconciled.get("active_task_id"))
+            assertTrue((0 until active.length()).all { index ->
+                active.getJSONObject(index).optString("status") != "STALE_PLAN_CHANGED"
+            })
+            assertTrue((0 until active.length()).any { index ->
+                active.getJSONObject(index).optString("task_type") == "PHASE_EVIDENCE_ASSESSMENT"
+            })
+            assertTrue((0 until active.length()).any { index ->
+                active.getJSONObject(index).optString("task_type") == "OBJECTIVE_SCOPE_ASSESSMENT"
+            })
+
+            val archivedPhase = (0 until history.length()).map { history.getJSONObject(it) }
+                .first { it.getString("task_id") == "old-phase-packet" }
+            assertEquals("CANDIDATE_CI_FAILED", archivedPhase.getJSONObject("checkpoint").getString("stage"))
+            assertEquals("preserve the old failure evidence", archivedPhase.getString("last_decomposition_error"))
+            assertEquals("STALE_PLAN_CHANGED", archivedPhase.getString("archive_reason"))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun infrastructureFailureNeverQueuesSourceRepair() {
         val (store, root) = newStore()
         try {

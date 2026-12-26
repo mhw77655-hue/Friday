@@ -78,6 +78,21 @@ class MainThreadLivenessMonitorInstrumentedTest {
                         it.operation == MainThreadLivenessMonitor.OPERATION
                 }
             )
+            // FailureSurface intentionally publishes the resolved aggregate
+            // before publishing its recovery-event ring. Observe both phases;
+            // reading recentRecoveryEvents immediately after currentFailures
+            // becomes empty can otherwise race that documented publication order.
+            val recoveryEventDeadline = SystemClock.elapsedRealtime() + 2_000L
+            while (
+                surface.recentRecoveryEvents.value.none {
+                    it.subsystem == MainThreadLivenessMonitor.SUBSYSTEM &&
+                        it.operation == MainThreadLivenessMonitor.OPERATION &&
+                        it.result == RecoveryResult.SUCCESS
+                } &&
+                SystemClock.elapsedRealtime() < recoveryEventDeadline
+            ) {
+                Thread.sleep(20)
+            }
             assertTrue(
                 "recovery must be recorded as a successful watchdog recovery",
                 surface.recentRecoveryEvents.value.any {
