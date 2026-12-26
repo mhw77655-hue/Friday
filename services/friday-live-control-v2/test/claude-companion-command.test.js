@@ -229,7 +229,8 @@ test("Claude generic GitHub API is repository-scoped, bounded and permission-awa
     { method: "POST", endpoint: "issues" },
     { method: "POST", endpoint: "issues", body: [], extra: true },
     { method: "TRACE", endpoint: "issues" },
-    { method: "GET", endpoint: "%2e%2e/user" }
+    { method: "GET", endpoint: "%2e%2e/user" },
+    { method: "GET", endpoint: "bad\\u0000path" }
   ]) {
     assert.throws(() => claudeCommand("claude.github.api", invalid), /arguments_invalid/);
   }
