@@ -259,3 +259,25 @@ class ClaudeCompanionPolicyTest {
     }
 
 }
+    @Test
+    fun ClaudeGenericGitHubApiUsesReadWriteAndWorkflowGrants() {
+        val args = JSONObject().put("method", "GET").put("endpoint", "contents")
+        val enabled = ClaudeCompanionGrantSnapshot(enabled = true)
+        assertFalse(ClaudeCompanionPolicy.allows(enabled, "claude.github.api", args))
+        assertTrue(ClaudeCompanionPolicy.allows(enabled.copy(githubRead = true), "claude.github.api", args))
+        val write = JSONObject().put("method", "POST").put("endpoint", "issues")
+        assertFalse(ClaudeCompanionPolicy.allows(enabled.copy(githubRead = true), "claude.github.api", write))
+        assertTrue(ClaudeCompanionPolicy.allows(
+            enabled.copy(githubRead = true, githubWrite = true), "claude.github.api", write
+        ))
+        val workflow = JSONObject().put("method", "PUT").put("endpoint", "actions/workflows/build.yml/dispatches")
+        assertFalse(ClaudeCompanionPolicy.allows(
+            enabled.copy(githubRead = true, githubWrite = true), "claude.github.api", workflow
+        ))
+        assertTrue(ClaudeCompanionPolicy.allows(
+            enabled.copy(githubRead = true, githubWrite = true, githubWorkflowWrite = true),
+            "claude.github.api", workflow
+        ))
+    }
+
+
