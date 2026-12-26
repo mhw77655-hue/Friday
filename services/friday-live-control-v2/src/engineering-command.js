@@ -167,7 +167,7 @@ export const CLAUDE_FRIDAY_OPERATION_MAP = Object.freeze({
 export const CLAUDE_FRIDAY_OPERATIONS = new Set(Object.keys(CLAUDE_FRIDAY_OPERATION_MAP));
 
 export const CLAUDE_GITHUB_OPERATIONS = new Set([
-  "claude.github.api", "claude.github.status", "claude.github.tree", "claude.github.read_file",
+  "claude.github.status", "claude.github.tree", "claude.github.read_file",
   "claude.github.read_commit", "claude.github.inventory",
   "claude.github.issues.list", "claude.github.issues.read",
   "claude.github.issues.create", "claude.github.issues.comment",
@@ -647,6 +647,9 @@ function validateClaudeGitHubArguments(operation, args, argumentKeys) {
     if (!["GET", "POST", "PUT", "PATCH", "DELETE"].includes(args.method) ||
         args.endpoint.startsWith("/") || args.endpoint.includes("?") || args.endpoint.includes("#") ||
         args.endpoint.split("/").some(part => !part || part === "." || part === "..") ||
+        !/^[A-Za-z0-9._~/-]*$/.test(args.endpoint) ||
+        (args.method !== "GET" && (!args.body || typeof args.body !== "object" || Array.isArray(args.body))) ||
+        (args.method === "GET" && Object.hasOwn(args, "body")) ||
         /[\\\\\\x00-\\x1f]/.test(args.endpoint) ||
         (Object.hasOwn(args, "query") && (!args.query || typeof args.query !== "object" ||
           Array.isArray(args.query) || Object.keys(args.query).length > 20 ||
