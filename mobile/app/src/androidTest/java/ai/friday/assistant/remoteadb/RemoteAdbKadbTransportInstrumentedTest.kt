@@ -2,6 +2,9 @@ package ai.friday.assistant.remoteadb
 
 import com.flyfishxu.kadb.AdbPeerCertificateVerifier
 import com.flyfishxu.kadb.Kadb
+import android.os.Build
+import javax.net.ssl.SSLSocket
+import java.lang.reflect.Modifier
 import java.net.ServerSocket
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -18,6 +21,22 @@ class RemoteAdbKadbTransportInstrumentedTest {
         assertTrue(REMOTE_ADB_UI_DUMP_COMMAND.contains("/data/local/tmp/friday-remote-window.xml"))
         assertTrue(REMOTE_ADB_UI_DUMP_COMMAND.contains("rm -f /data/local/tmp/friday-remote-window.xml"))
         org.junit.Assert.assertFalse(REMOTE_ADB_UI_DUMP_COMMAND.contains("/sdcard/"))
+    }
+
+    @Test
+    fun api31PlusExposesTlsExporterThroughPublicPlatformApi() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val api = Class.forName("android.net.ssl.SSLSockets")
+            val method = api.getMethod(
+                "exportKeyingMaterial",
+                SSLSocket::class.java,
+                String::class.java,
+                ByteArray::class.java,
+                Int::class.javaPrimitiveType
+            )
+            assertTrue(Modifier.isPublic(method.modifiers))
+            assertTrue(Modifier.isStatic(method.modifiers))
+        }
     }
 
     @Test
