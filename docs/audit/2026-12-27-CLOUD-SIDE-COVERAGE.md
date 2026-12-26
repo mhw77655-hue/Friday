@@ -112,3 +112,5 @@ Scope: GitHub-hosted build/release automation, Railway Live Control v2, cloud-si
 - PR #604 pins the sole locked Hono copy to 4.13.26, updates the verified package integrity, and raises the audit threshold from critical to low: https://github.com/mhw77655-hue/Friday/pull/604
 - Exact-head Live Control v2 workflow #777 and full build #8579 were queued/running at ledger update. No merge or deploy yet.
 - Sources: Hono 4.13.26 release note and GHSA/CVE details: https://github.com/honojs/hono/releases/tag/v4.13.26 and https://github.com/advisories/GHSA-fchq-xxfc-3c5m
+
+- PR #604 service workflow #777 reached `npm audit --audit-level=low`: `found 0 vulnerabilities`; `npm ci` and `npm run check` passed. `npm test` was still running at this ledger update.
