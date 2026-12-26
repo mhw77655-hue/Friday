@@ -142,3 +142,5 @@ Scope: GitHub-hosted build/release automation, Railway Live Control v2, cloud-si
 - PR #599 full build run #8574 completed SUCCESS.
 - PR #603 exact-head run #8578 remained in progress after merge; mainline build run #8581 was queued on commit `387b79ca`.
 - PR #604's mainline build run #8580 was still in progress; its Live Control service-specific workflow and Railway deployment were already verified successful.
+
+- Post-merge main verification for PR #603: `opencode-builder.yml` has the hosted agent hard-disabled, the OVH endpoint and proxy references are absent, and both old proxy files are absent from main.
