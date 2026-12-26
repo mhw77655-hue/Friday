@@ -137,7 +137,6 @@ internal fun RemoteTabletSettingsSection(context: Context) {
                                 pairingCode = pairingCode,
                                 ownerApproved = true
                             )
-                            pairingCode = ""
                             endpointStore.save(host.trim(), port!!)
                             refreshStatus()
                             statusText = "Paired and connected. Future sessions can reconnect without the temporary pairing code."
@@ -145,6 +144,7 @@ internal fun RemoteTabletSettingsSection(context: Context) {
                             refreshStatus()
                             statusText = "Pairing failed: ${error.message?.take(140) ?: error.javaClass.simpleName}"
                         } finally {
+                            pairingCode = ""
                             busy = false
                         }
                     }
