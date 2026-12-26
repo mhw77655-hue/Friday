@@ -169,3 +169,15 @@ This is a packaged source declaration, not runtime proof. It confirms the cloud 
 - Latest production Live Control service commit: `eb6ac19e722c21a3fe0e3af86d0fb8a4e5deade7` (PR #604), deployed successfully as `aa6c2f6a-1fe0-47a5-b68e-fe5cacc07103`.
 
 - Mainline build #8580 (PR #604 merge) was automatically cancelled by the repository's stale-run control when the newer main commit from PR #603 arrived. Mainline build #8581 is the current combined verification run for all cloud-side merges.
+
+## Whole-repository audit artifact interpretation — run #8578
+
+Downloaded and inspected artifact `friday-whole-repository-source-audit` (ID `17942880051`):
+- 1,325 tracked code/config files and 237,386 lines inventoried.
+- 660 production Kotlin files passed through the whole-file static vision audit.
+- 42 Python files syntax-compiled; 8 shell scripts syntax-checked.
+- Main heuristic report: 353 deviations, 639 observations, **0 model calls**.
+- Self-audit of `.ralph/audit.py`: 7 deviations, 6 observations, **0 model calls**.
+- Test mapping: 242 filename-matched sources, 264 lexical references, 154 with no candidate test mapping. This is explicitly heuristic, not executed coverage.
+
+These 353 findings are NOT 353 confirmed bugs. Breakdown: 238 `named_wire` (mostly constructor dependency injection), 67 `flat_threshold` (includes intentional security/format bounds such as AES-GCM IV size), 32 `fixed_classification` (many finite state enums), and 16 `meaning_arbiter` (named planners/policies/resolvers). The scanner itself states it cannot resolve imports, call graphs or reachability and cannot distinguish appropriate fixed security contracts from undesirable hard-coded behavior. Treat them as a triage backlog, not a pass/fail defect count. Do not mass-edit them.
