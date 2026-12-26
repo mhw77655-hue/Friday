@@ -65,6 +65,9 @@ internal class PairingConnectionCtx(
     private var mInputStream: DataInputStream? = null
     private var mOutputStream: DataOutputStream? = null
     private var mPairingAuthCtx: PairingAuthCtx? = null
+    private var mSocket: Socket? = null
+    private var mSslSocket: SSLSocket? = null
+    private var mServerSocket: SSLServerSocket? = null
     private var mState = State.Ready
 
     @Throws(IOException::class)
@@ -109,20 +112,23 @@ internal class PairingConnectionCtx(
     @Throws(IOException::class)
     private fun setupTlsConnection() {
         val socket: Socket = if (mRole == Role.Server) {
-            val sslServerSocket = mSslContext.serverSocketFactory.createServerSocket(mPort) as SSLServerSocket
-            sslServerSocket.soTimeout = mSocketTimeoutMs
-            sslServerSocket.accept()
+            val serverSocket = mSslContext.serverSocketFactory.createServerSocket(mPort) as SSLServerSocket
+            mServerSocket = serverSocket
+            serverSocket.soTimeout = mSocketTimeoutMs
+            serverSocket.accept().also { mSocket = it }
         } else { // role == Role.Client
-            Socket().apply {
+            Socket().also { mSocket = it }.apply {
                 connect(InetSocketAddress(mHost, mPort), mConnectTimeoutMs)
                 soTimeout = mSocketTimeoutMs
             }
         }
+        mSocket = socket
         socket.tcpNoDelay = true
         socket.soTimeout = mSocketTimeoutMs
 
         // The supplied peer verifier runs inside the TLS trust decision before PAKE.
         val sslSocket = mSslContext.socketFactory.createSocket(socket, mHost, mPort, true) as SSLSocket
+        mSslSocket = sslSocket
         sslSocket.soTimeout = mSocketTimeoutMs
         sslSocket.startHandshake()
         mInputStream = DataInputStream(sslSocket.inputStream)
@@ -256,6 +262,21 @@ internal class PairingConnectionCtx(
             mOutputStream?.close()
         } catch (_: IOException) {
         }
+        try {
+            mSslSocket?.close()
+        } catch (_: IOException) {
+        }
+        try {
+            mSocket?.close()
+        } catch (_: IOException) {
+        }
+        try {
+            mServerSocket?.close()
+        } catch (_: IOException) {
+        }
+        mSslSocket = null
+        mSocket = null
+        mServerSocket = null
         if (mState != State.Ready) {
             mPairingAuthCtx?.destroy()
         }
