@@ -86,7 +86,7 @@ class MainThreadLivenessMonitor(
             // watchdog thread. This is code-location evidence only; no view
             // text, user input, or exception message is collected.
             val mainThreadStack = mainHandler.looper.thread.stackTrace
-                .take(12)
+                .take(MAX_REPORTED_MAIN_THREAD_STACK_FRAMES)
                 .joinToString(" | ") { frame ->
                     "${frame.className}.${frame.methodName}(${frame.fileName ?: "?"}:${frame.lineNumber})"
                 }
@@ -138,5 +138,7 @@ class MainThreadLivenessMonitor(
         const val DEFAULT_TIMEOUT_MS = 3_500L // report before Android's common 5s input-dispatch ANR threshold
         const val SUBSYSTEM = "ANDROID_UI"
         const val OPERATION = "main-thread-liveness"
+        // Keep enough frames to retain the actual blocked call site beneath Android/Instrumentation wrappers.
+        const val MAX_REPORTED_MAIN_THREAD_STACK_FRAMES = 64
     }
 }
