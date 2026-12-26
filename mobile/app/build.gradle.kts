@@ -116,6 +116,12 @@ plugins {
     }
 
     packaging {
+        resources {
+            // Multiple cryptography/metadata dependencies ship the same OSGi
+            // manifest entry. It is build metadata, not an Android runtime
+            // resource; exclude the duplicate path deterministically.
+            excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
+        }
         jniLibs {
             pickFirsts += "**/libonnxruntime.so"
             if (fridayKeepNativeDebugSymbols) {
@@ -243,6 +249,15 @@ dependencies {
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     androidTestImplementation("com.squareup.okhttp3:okhttp-tls:4.12.0")
+
+    // The app runtime's consistent-resolution baseline pins the legacy
+    // kotlin-stdlib-jdk7 module at 1.8.0. MockWebServer brings 1.8.21, which
+    // conflicts with AndroidX Test's metadata when the androidTest classpath
+    // is aligned to debugRuntimeClasspath. Keep the test-only legacy module
+    // aligned to the already-selected runtime version.
+    configurations.matching { it.name == "debugAndroidTestRuntimeClasspath" }.configureEach {
+        resolutionStrategy.force("org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.0")
+    }
     androidTestImplementation("junit:junit:4.13.2")
     androidTestImplementation(platform("androidx.compose:compose-bom:2024.09.00"))
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
