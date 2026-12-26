@@ -8,6 +8,13 @@ import org.junit.Test
 
 class RemoteAdbKadbTransportInstrumentedTest {
     @Test
+    fun uiHierarchyDumpUsesPrivateTempStorageAndAlwaysCleansUp() {
+        assertTrue(REMOTE_ADB_UI_DUMP_COMMAND.contains("/data/local/tmp/friday-remote-window.xml"))
+        assertTrue(REMOTE_ADB_UI_DUMP_COMMAND.contains("rm -f /data/local/tmp/friday-remote-window.xml"))
+        org.junit.Assert.assertFalse(REMOTE_ADB_UI_DUMP_COMMAND.contains("/sdcard/"))
+    }
+
+    @Test
     fun passwordNodeIsClassifiedAndItsTextAndDescriptionAreRedacted() {
         val transport = RemoteAdbKadbTransport(
             adb = Kadb("127.0.0.1", 1234),
