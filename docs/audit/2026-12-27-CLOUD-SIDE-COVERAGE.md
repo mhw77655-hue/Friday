@@ -118,7 +118,7 @@ Scope: GitHub-hosted build/release automation, Railway Live Control v2, cloud-si
 ## Post-merge verification — PR #604 dependency security
 
 - PR #604 merged as `eb6ac19e722c21a3fe0e3af86d0fb8a4e5deade7`.
-- Exact-head Live Control v2 workflow #777 passed: `npm ci`, `npm audit --audit-level=low` reported **0 vulnerabilities**, syntax check passed, and all Node tests passed.
+- Exact-head Live Control v2 workflow #777 passed: `npm ci`, `npm audit --audit-level=low` reported **0 vulnerabilities**, syntax check passed, and all 92 Node tests passed, 0 failed, 0 skipped.
 - Railway deployment `aa6c2f6a-1fe0-47a5-b68e-fe5cacc07103` was BUILDING at this ledger update; production verification remains pending.
 
 - Railway Hono-patched deployment `aa6c2f6a-1fe0-47a5-b68e-fe5cacc07103` reached SUCCESS; startup logged `Friday Live Control v2 listening on port 8080`; deployment-scoped error log query returned zero rows. Post-deploy live phone status remains connected/enrolled/not revoked with a fresh snapshot, and `diagnostics.status` completed through the existing connector. Phone remains at 1.0.1590; no device install performed.
