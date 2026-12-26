@@ -227,13 +227,18 @@ internal object ClaudeCompanionPolicy {
             "claude.business.payment.record_pending", "claude.business.site_content.create_draft",
             "claude.business.site_file.write", "claude.business.site_file.attach_inbox_media",
             "claude.business.site_file.delete" -> grants.businessWrite
-            "claude.github.api", "claude.github.status", "claude.github.tree", "claude.github.read_file",
+            "claude.github.status", "claude.github.tree", "claude.github.read_file",
             "claude.github.read_commit", "claude.github.inventory",
             "claude.github.issues.list", "claude.github.issues.read",
             "claude.github.pulls.list", "claude.github.pulls.read", "claude.github.actions.runs",
             "claude.github.actions.jobs", "claude.github.actions.logs" -> grants.githubRead
             "claude.github.share.list" -> grants.githubRead && grants.businessRead
             "claude.github.share.commit" -> grants.githubRead && grants.githubWrite && grants.businessRead
+            "claude.github.api" -> when (args.optString("method")) {
+                "GET" -> grants.githubRead
+                "POST", "PUT", "PATCH", "DELETE" -> grants.githubRead && grants.githubWrite
+                else -> false
+            }
             "claude.github.branches.create", "claude.github.branches.delete", "claude.github.issues.create",
             "claude.github.issues.comment", "claude.github.pulls.create",
             "claude.github.pulls.comment", "claude.github.pulls.close",
