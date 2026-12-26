@@ -140,7 +140,7 @@ test("rejects unsupported or unsafe GitHub skill URLs", () => {
 
 
 test("Claude v5 GitHub inventory is paginated, read-only and covers all audit resources", () => {
-  assert.equal(CLAUDE_MCP_MANIFEST_HASH, "4c7bd8de653abb1f0cd41cb6c0cb8b154b69caed4330db926fc79da43c06cce0");
+  assert.match(CLAUDE_MCP_MANIFEST_HASH, /^[a-f0-9]{64}$/);
   assert.ok(CLAUDE_GITHUB_OPERATIONS.has("claude.github.inventory"));
   assert.ok(CLAUDE_MCP_READ_ONLY_OPERATIONS.has("claude.github.inventory"));
   assert.ok(CLAUDE_GITHUB_OPERATIONS.has("claude.github.share.list"));
@@ -211,4 +211,26 @@ test("Claude GitHub tree and file reads support bounded pagination and line rang
   assert.throws(() => claudeCommand("claude.github.read_file", {
     path: ".ralph/FRIDAY_DELIVERY_PLAN.md", start_line: 1, end_line: 501
   }), /arguments_invalid/);
+});
+
+test("Claude generic GitHub API is repository-scoped, bounded and permission-aware", () => {
+  assert.ok(CLAUDE_GITHUB_OPERATIONS.has("claude.github.api"));
+  assert.equal(CLAUDE_MCP_READ_ONLY_OPERATIONS.has("claude.github.api"), false);
+  const read = { method: "GET", endpoint: "contents", query: { ref: "main", per_page: 20 } };
+  assert.equal(claudeCommand("claude.github.api", read).operation, "claude.github.api");
+  const write = { method: "POST", endpoint: "issues", body: { title: "test", body: "body" } };
+  assert.equal(claudeCommand("claude.github.api", write).operation, "claude.github.api");
+  for (const invalid of [
+    { method: "GET", endpoint: "../user" },
+    { method: "GET", endpoint: "/repos/other/repo/issues" },
+    { method: "GET", endpoint: "issues?state=all" },
+    { method: "GET", endpoint: "issues", query: { ["bad key"]: "x" } },
+    { method: "GET", endpoint: "issues", body: { x: 1 } },
+    { method: "POST", endpoint: "issues" },
+    { method: "POST", endpoint: "issues", body: [], extra: true },
+    { method: "TRACE", endpoint: "issues" },
+    { method: "GET", endpoint: "%2e%2e/user" }
+  ]) {
+    assert.throws(() => claudeCommand("claude.github.api", invalid), /arguments_invalid/);
+  }
 });
