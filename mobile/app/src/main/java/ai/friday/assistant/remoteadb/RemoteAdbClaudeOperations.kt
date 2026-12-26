@@ -19,7 +19,6 @@ internal object RemoteAdbClaudeOperations {
         return JSONObject()
             .put("connected", value.connected)
             .put("device_id", value.deviceId)
-            .put("certificate_pinned", value.certificatePinned)
             .put("screen_width", value.screenWidth ?: JSONObject.NULL)
             .put("screen_height", value.screenHeight ?: JSONObject.NULL)
     }
@@ -29,9 +28,7 @@ internal object RemoteAdbClaudeOperations {
         val raw = args.optJSONArray("steps") ?: throw IllegalArgumentException("remote_adb_batch_steps_invalid")
         require(raw.length() in 1..12) { "remote_adb_batch_size_invalid" }
         val steps = (0 until raw.length()).map { parseStep(raw.getJSONObject(it)) }
-        val manager = RemoteAdbRuntime.get(context)
-        val connection = manager.status()
-        val result = manager.executeBatch(steps)
+        val result = RemoteAdbRuntime.get(context).executeBatch(steps)
         val receipts = JSONArray()
         result.receipts.forEach { receipt ->
             val value = JSONObject()
@@ -41,34 +38,42 @@ internal object RemoteAdbClaudeOperations {
                 .put("package_name", receipt.packageName ?: JSONObject.NULL)
                 .put("tree_sha256", receipt.treeSha256 ?: JSONObject.NULL)
                 .put("failure_code", receipt.failureCode ?: JSONObject.NULL)
+                .put("elapsed_ms", receipt.elapsedMs)
                 .put("screenshot_base64", receipt.screenshotBase64 ?: JSONObject.NULL)
                 .put("screenshot_mime_type", receipt.screenshotMimeType ?: JSONObject.NULL)
                 .put("screenshot_width", receipt.screenshotWidth ?: JSONObject.NULL)
                 .put("screenshot_height", receipt.screenshotHeight ?: JSONObject.NULL)
             receipt.uiTree?.let { nodes ->
-                val tree = JSONArray()
-                nodes.forEach { node ->
-                    tree.put(JSONObject()
-                        .put("index", node.index)
-                        .put("class_name", node.className)
-                        .put("resource_id", node.resourceId ?: JSONObject.NULL)
-                        .put("text", node.text ?: JSONObject.NULL)
-                        .put("content_description", node.contentDescription ?: JSONObject.NULL)
-                        .put("left", node.left).put("top", node.top)
-                        .put("right", node.right).put("bottom", node.bottom)
-                        .put("clickable", node.clickable).put("editable", node.editable)
-                        .put("enabled", node.enabled).put("scrollable", node.scrollable)
-                        .put("focused", node.focused).put("password", node.password))
+                val source = RemoteAdbUiSnapshot(
+                    packageName = receipt.packageName ?: "unknown",
+                    treeSha256 = receipt.treeSha256.orEmpty(),
+                    visibleText = emptySet(),
+                    nodes = nodes
+                )
+                val projection = RemoteAdbUiProjection.project(source)
+                val controls = JSONArray()
+                projection.controls.forEach { control ->
+                    controls.put(JSONObject()
+                        .put("index", control.index)
+                        .put("label", control.label ?: JSONObject.NULL)
+                        .put("resource_id", control.resourceId ?: JSONObject.NULL)
+                        .put("class", control.className)
+                        .put("bounds", JSONArray(control.bounds))
+                        .put("clickable", control.clickable)
+                        .put("editable", control.editable)
+                        .put("scrollable", control.scrollable)
+                        .put("enabled", control.enabled)
+                        .put("focused", control.focused))
                 }
-                value.put("ui_tree", tree)
+                value.put("ui_tree_mode", projection.mode)
+                    .put("ui_node_count", projection.sourceNodeCount)
+                    .put("ui_omitted_control_count", projection.omittedControlCount)
+                    .put("ui_controls", controls)
             }
             receipts.put(value)
         }
         return JSONObject()
             .put("status", result.status)
-            .put("device_id", connection.deviceId)
-            .put("screen_width", connection.screenWidth ?: JSONObject.NULL)
-            .put("screen_height", connection.screenHeight ?: JSONObject.NULL)
             .put("completed_steps", result.completedSteps)
             .put("failed_step_index", result.failedStepIndex ?: JSONObject.NULL)
             .put("receipts", receipts)
@@ -113,10 +118,24 @@ internal object RemoteAdbClaudeOperations {
                 RemoteAdbStep.TapNode(integer("index"), string("expected_tree_sha256"),
                     string("expected_visible_text_after"))
             }
+            "tap_label" -> {
+                exactKeys("kind", "label", "expected_visible_text_after")
+                RemoteAdbStep.TapLabel(string("label"), string("expected_visible_text_after"))
+            }
             "type" -> {
                 exactKeys("kind", "text", "expected_tree_sha256", "expected_focused_input_length_after")
                 RemoteAdbStep.Type(string("text"), string("expected_tree_sha256"),
                     integer("expected_focused_input_length_after"))
+            }
+            "type_focused" -> {
+                exactKeys("kind", "text", "expected_focused_input_length_after")
+                RemoteAdbStep.TypeFocused(string("text"), integer("expected_focused_input_length_after"))
+            }
+            "scroll" -> {
+                exactKeys("kind", "index", "direction", "duration_ms", "expected_tree_sha256",
+                    "expected_visible_text_after")
+                RemoteAdbStep.Scroll(integer("index"), string("direction"), integer("duration_ms"),
+                    string("expected_tree_sha256"), string("expected_visible_text_after"))
             }
             "swipe" -> {
                 exactKeys("kind", "start_x", "start_y", "end_x", "end_y", "duration_ms",

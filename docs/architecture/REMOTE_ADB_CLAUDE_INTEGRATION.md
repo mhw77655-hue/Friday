@@ -20,9 +20,9 @@ The existing actor-bound `claude.friday.ui.act` command envelope carries two add
 - `remote_tablet_status`: no arguments; returns connection state, stable device ID and display dimensions.
 - `remote_tablet_batch`: carries a bounded `steps` array.
 
-The batch vocabulary is limited to `snapshot`, `screenshot`, `open_url`, `tap`, `type`, `swipe`, and `back`. Raw shell, arbitrary ADB service strings and generic code execution are not representable.
+The batch vocabulary is limited to `snapshot`, `screenshot`, `open_url`, `tap`, `tap_node`, `tap_label`, `type`, `type_focused`, `swipe`, `scroll`, and `back`. `tap_label` resolves one exact unique actionable label from a fresh observation; `type_focused` resolves one fresh focused non-password input. These semantic actions avoid requiring the model to predict a future tree hash after an earlier action in the same batch. Scroll targets must be fresh, enabled, scrollable, non-password hierarchy nodes; the executor derives a bounded gesture inside the node bounds. Raw shell, arbitrary ADB service strings and generic code execution are not representable.
 
-The service validates exact object keys, step kinds, coordinates, SHA-256 tree preconditions, expected postconditions, URL origin, total text size, step count and screenshot count. The Android side parses the typed steps again and independently enforces the same action executor's policy.
+The service validates exact object keys, step kinds, coordinates, SHA-256 tree preconditions, expected postconditions, HTTPS navigation policy, total text size, step count and screenshot count. The Android side parses the typed steps again and independently enforces the same action executor's policy.
 
 ## Execution and evidence
 
@@ -34,13 +34,13 @@ The service validates exact object keys, step kinds, coordinates, SHA-256 tree p
 6. The executor stops on the first failed precondition, transport operation or postcondition.
 7. Each step returns a receipt; only a completed batch is reported completed.
 
-The current transport intentionally restricts browser navigation and actions to Chrome on `aistudio.google.com`. This is not a universal Android remote-control surface and must not be described as such.
+The production transport now scopes actions to exact foreground package names explicitly approved by the owner in the phone settings. Chrome is the default approved package; other apps must be inspected on the tablet and individually approved. Chrome navigation accepts HTTPS URLs only. AI Studio and its subdomains remain blocked from automation until the current service terms and explicit authorization are verified. System UI and Android permission/package-installer surfaces cannot be approved. This is bounded multi-app control, not unrestricted Android shell access.
 
 ## Password-field protections
 
 The UI parser preserves the Android password classification while redacting both text and content description. It scans password markers even after the exported-node cap is reached, so a password node beyond the bounded 80-node list still sets a separate sensitive-field flag. Typed input is rejected when the focused editable node is a password field. Taps into password nodes are rejected. Screenshots are refused when a password field is present in the hierarchy; the hierarchy is checked both before and after capture, and a changed tree invalidates the screenshot result.
 
-These checks reduce accidental credential disclosure but do not prove that every possible sensitive surface is represented in Android's UI hierarchy. Screenshot export remains restricted to the approved Chrome context.
+These checks reduce accidental credential disclosure but do not prove that every possible sensitive surface is represented in Android's UI hierarchy. Screenshot export and UI-tree projection are restricted to owner-approved foreground packages; password fields are blocked and common email/phone patterns are redacted. The owner must approve each additional package locally before Claude can operate it.
 
 ## Token and payload bounds
 
@@ -87,3 +87,28 @@ Do not advertise this as working tablet control until all of the following pass:
 9. Password fields cannot be typed into, tapped or exported in screenshots.
 10. Every mutation is independently verified against its postcondition.
 11. The task can be completed without claiming success from command dispatch alone.
+
+
+## Production integration update — 2026-12-24
+
+The perception/runtime branch is now stacked on the pinned Kadb transport branch. The integration merge commit includes both owner-only pairing/TLS pinning and the tablet perception/action policy. The existing production Live Control path remains `RemoteAdbClaudeOperations` → `RemoteAdbRuntime` → `RemoteAdbConnectionManager` → `RemoteAdbBatchExecutor` → `RemoteAdbKadbTransport`; the newer transport-independent `RemoteTabletBatchExecutor` remains a policy/test abstraction and is not the production executor. The real transport executor retains fresh SHA-256 hierarchy preconditions, postcondition checks, password protections, stop-on-first-failure and bounded action vocabulary.
+
+The Claude response now projects the locally retained bounded hierarchy to actionable/scrollable controls only (`ui_tree_mode=actionable_compact`) instead of serializing every node and every nullable field. Password nodes are excluded. The output reports source-node and omitted-control counts so truncation is explicit. A JVM test compares full-hierarchy JSON against compact output on a 60-node fixture; this is a fixture-level payload test, not a measured provider-token benchmark. Physical Tab A7 latency and token savings remain unmeasured.
+
+
+## 2026-12-25 owner-scoped app control and latency repair
+
+- Chrome remains the default approved app. The owner can inspect the current foreground package and approve/revoke that exact package from the phone's Remote Tablet settings.
+- The app-scope update is serialized against active action batches so a revoke cannot race a currently executing batch.
+- Arbitrary shell is still never exposed to Claude. Actions remain a fixed typed vocabulary with fresh hierarchy preconditions, password protection and postcondition receipts.
+- HTTPS navigation is generic for Chrome, but AI Studio and subdomains are explicitly blocked pending terms/authorization review.
+- Text entry is encoded into one bounded shell command and one ADB shell service instead of one service per 120-character chunk. Per-action elapsed time is now included in receipts.
+- This remains ADB shell/process-based and has not been physically accepted on the Galaxy Tab A7. A tablet-resident AccessibilityService/event-driven companion remains a candidate for the higher speed tier, subject to owner consent and explicit installation.
+
+
+## 2026-12-25 execution-contract extension
+
+- Added `tap_label` and `type_focused` so a sequential batch can resolve a fresh UI state after each mutation without the model inventing a future SHA-256 tree hash.
+- Added `scroll` as a semantic action that requires one unique enabled, scrollable, non-password node and derives a bounded vertical gesture within its bounds.
+- The Android app and Live Control service validate the same exact-key action contract; arbitrary shell remains unrepresentable.
+- Reconciled the executor with the latest base-branch additions for `tap_label` and `type_focused`; the earlier CI merge commit exposed three stale `requireAiStudioContext` references in those inherited branches. They have been replaced with the owner-scope policy. A fresh full build on the latest merged head is still required.

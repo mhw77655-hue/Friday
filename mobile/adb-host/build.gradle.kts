@@ -7,7 +7,7 @@ kotlin {
     androidTarget()
     sourceSets {
         commonMain.dependencies {
-            // Android/JDK 17 uses the compatible 1.5-to-18 bytecode artifacts; keep BC at 1.86.
+            // Keep BC at 1.86 while selecting bytecode compatible with the JDK 17 Android build.
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
             implementation("org.bouncycastle:bcprov-jdk15to18:1.86")
             implementation("org.bouncycastle:bcpkix-jdk15to18:1.86")

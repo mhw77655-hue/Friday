@@ -1020,7 +1020,9 @@ function validateRemoteTabletBatch(args, argumentKeys) {
             !text(step.expected_visible_text_after)) throw new Error("engineering_command_arguments_invalid");
         let url;
         try { url = new URL(step.url); } catch { throw new Error("engineering_command_arguments_invalid"); }
-        if (url.protocol !== "https:" || url.hostname !== "aistudio.google.com" ||
+        const blockedHost = url.hostname === "aistudio.google.com" ||
+          url.hostname.endsWith(".aistudio.google.com");
+        if (url.protocol !== "https:" || !url.hostname || blockedHost ||
             url.username || url.password || (url.port && url.port !== "443")) {
           throw new Error("engineering_command_arguments_invalid");
         }
@@ -1030,6 +1032,12 @@ function validateRemoteTabletBatch(args, argumentKeys) {
         if (!exact(["kind", "x", "y", "expected_tree_sha256", "expected_visible_text_after"]) ||
             !integer(step.x) || !integer(step.y) || !hash(step.expected_tree_sha256) ||
             !text(step.expected_visible_text_after)) throw new Error("engineering_command_arguments_invalid");
+        break;
+      case "tap_label":
+        if (!exact(["kind", "label", "expected_visible_text_after"]) ||
+            !text(step.label) || !text(step.expected_visible_text_after)) {
+          throw new Error("engineering_command_arguments_invalid");
+        }
         break;
       case "type":
         if (!exact(["kind", "text", "expected_tree_sha256", "expected_focused_input_length_after"]) ||
@@ -1047,6 +1055,25 @@ function validateRemoteTabletBatch(args, argumentKeys) {
           "expected_tree_sha256", "expected_visible_text_after"]) ||
             !integer(step.start_x) || !integer(step.start_y) || !integer(step.end_x) ||
             !integer(step.end_y) || !integer(step.duration_ms, 80, 5000) ||
+            !hash(step.expected_tree_sha256) || !text(step.expected_visible_text_after)) {
+          throw new Error("engineering_command_arguments_invalid");
+        }
+        break;
+      case "type_focused":
+        if (!exact(["kind", "text", "expected_focused_input_length_after"]) ||
+            typeof step.text !== "string" || step.text.length < 1 || step.text.length > 20_000 ||
+            [...step.text].some(character => character.codePointAt(0) === 0 ||
+              (character.codePointAt(0) < 0x20 && character !== "\n" && character !== "\t")) ||
+            !integer(step.expected_focused_input_length_after, 0, 20_000)) {
+          throw new Error("engineering_command_arguments_invalid");
+        }
+        textBytes += Buffer.byteLength(step.text, "utf8");
+        break;
+      case "scroll":
+        if (!exact(["kind", "index", "direction", "duration_ms", "expected_tree_sha256",
+          "expected_visible_text_after"]) ||
+            !integer(step.index, 0, 79) || !["up", "down"].includes(step.direction) ||
+            !integer(step.duration_ms, 80, 5000) ||
             !hash(step.expected_tree_sha256) || !text(step.expected_visible_text_after)) {
           throw new Error("engineering_command_arguments_invalid");
         }

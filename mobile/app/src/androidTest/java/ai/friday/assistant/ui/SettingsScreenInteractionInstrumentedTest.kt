@@ -282,15 +282,22 @@ class SettingsScreenInteractionInstrumentedTest {
         // clipped frame as a product failure.
         compose.waitUntil(5_000) {
             runCatching {
-                compose.onNodeWithTag("friday_runtime_toggle").assertIsDisplayed()
-                true
+                val toggle = compose.onNodeWithTag("friday_runtime_toggle").fetchSemanticsNode().boundsInRoot
+                val viewport = compose.onRoot().fetchSemanticsNode().boundsInRoot
+                // isDisplayed() only guarantees intersection. A partially clipped
+                // Switch can have its center outside the viewport, so a synthetic
+                // center tap may never reach its pointer input.
+                toggle.left >= viewport.left &&
+                    toggle.top >= viewport.top &&
+                    toggle.right <= viewport.right &&
+                    toggle.bottom <= viewport.bottom
             }.getOrDefault(false)
         }
         compose.onNodeWithTag("friday_runtime_toggle")
             .assertIsDisplayed()
             .assertIsOff()
-            // Exercise the real switch hit target, not only its semantics
-            // action. This mirrors the owner's physical tap on the control.
+            // Exercise the actual pointer path only after the full hit target is
+            // inside the viewport; assertIsDisplayed alone permits clipped nodes.
             .performTouchInput { click() }
         compose.waitUntil(10_000) {
             runCatching {

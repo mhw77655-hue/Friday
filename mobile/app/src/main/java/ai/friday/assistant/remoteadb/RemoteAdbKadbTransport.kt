@@ -41,12 +41,7 @@ internal class RemoteAdbKadbTransport(
     }
 
     override suspend fun openUrl(url: String) = withContext(Dispatchers.IO) {
-        val uri = runCatching { URI(url) }.getOrNull()
-            ?: throw IllegalArgumentException("remote_adb_url_invalid")
-        require(uri.scheme.equals("https", true) && uri.host.equals(APPROVED_HOST, true) &&
-            uri.userInfo == null && (uri.port == -1 || uri.port == 443)) {
-            "remote_adb_url_not_approved"
-        }
+        RemoteAdbUrlPolicy.validateHttps(url)
         runShell("am start -a android.intent.action.VIEW -d ${shellQuote(url)} -p com.android.chrome")
         Unit
     }
@@ -60,19 +55,9 @@ internal class RemoteAdbKadbTransport(
     }
 
     override suspend fun type(text: String) = withContext(Dispatchers.IO) {
-        require(text.isNotEmpty() && text.length <= MAX_TYPE_CHARS) { "remote_adb_type_text_invalid" }
-        // Android's input command maps %s to spaces. Split literal "%s" so it is typed literally.
-        val flattened = text.replace("\r\n", "\n").replace('\r', '\n').replace('\n', ' ').replace('\t', ' ')
-        var cursor = 0
-        while (cursor < flattened.length) {
-            val marker = flattened.indexOf("%s", cursor)
-            val end = if (marker < 0) flattened.length else marker
-            if (end > cursor) sendInputTextSegment(flattened.substring(cursor, end))
-            if (marker < 0) break
-            runShell("input text '%'")
-            runShell("input text 's'")
-            cursor = marker + 2
-        }
+        // One ADB shell stream for the whole entry, rather than one stream per
+        // 120-character chunk. The encoder retains Android's %s space handling.
+        runShell(RemoteAdbInputTextEncoder.shellCommand(text))
         Unit
     }
 
@@ -97,19 +82,6 @@ internal class RemoteAdbKadbTransport(
 
     override fun close() {
         adb.close()
-    }
-
-    private fun sendInputTextSegment(segment: String) {
-        val encoded = segment.replace(" ", "%s")
-        var start = 0
-        while (start < encoded.length) {
-            var end = minOf(start + MAX_INPUT_TEXT_CHUNK, encoded.length)
-            if (end < encoded.length && encoded[end - 1] == '%') end--
-            if (end == start) end = minOf(start + MAX_INPUT_TEXT_CHUNK + 1, encoded.length)
-            val chunk = encoded.substring(start, end)
-            runShell("input text ${shellQuote(chunk)}")
-            start = end
-        }
     }
 
     private fun runShell(command: String): String {
@@ -270,13 +242,10 @@ internal class RemoteAdbKadbTransport(
         const val MAX_UI_XML_CHARS = 512 * 1024
         const val MAX_RAW_SCREENSHOT_BYTES = 8 * 1024 * 1024
         const val MAX_COMPRESSED_SCREENSHOT_BYTES = 20 * 1024
-        const val MAX_TYPE_CHARS = 20_000
-        const val MAX_INPUT_TEXT_CHUNK = 120
         const val MAX_UI_NODES = 80
         const val MAX_NODE_FIELD_CHARS = 96
         const val MAX_RESOURCE_ID_CHARS = 128
         const val MAX_PACKAGE_CHARS = 255
-        const val APPROVED_HOST = "aistudio.google.com"
         val HOST_PATTERN = Regex("^[A-Za-z0-9.-]{1,253}$")
         val ADDRESS_BAR_PATTERN = Regex("(url_bar|location_bar|omnibox)", RegexOption.IGNORE_CASE)
         val SCREENSHOT_WIDTH_LIMITS = listOf(480, 400, 320, 240, 180)

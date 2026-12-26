@@ -5413,62 +5413,27 @@ Friday is one continuing digital individual. Her human-world core owns identity,
 **Priority status:** the local Business Workspace is implemented in source, but Claude's business MCP bridge is in draft PR #553 and is not yet Android/phone accepted. Website artifact storage, preview, export and deployment remain unimplemented. The owner priority is business capability first, then verified stronger-model access, then continued individual-core completion.
 
 
-## 2026-12-24 candidate engineering update — not release evidence
+### PR #568 Settings instrumentation follow-up — 2026-12-24
 
-### Remote Galaxy Tab A7 / Claude integration (PR #563)
-
-The PR #563 candidate now includes:
-- Kadb host transport with peer-certificate verification in the TLS trust-manager handshake callback; no trust-all fallback.
-- Owner-only ADB PAKE pairing and pin enrollment, Android Keystore-backed host key and peer pin storage, explicit pin revocation.
-- Typed tablet transport for UI hierarchy, compressed screenshots, approved URL navigation, tap, type, swipe and Back.
-- Claude Live Control access through the existing actor-bound `claude.friday.ui.act` envelope using `remote_tablet_status` and `remote_tablet_batch` actions.
-- A separate Claude remote-tablet grant, default off; pairing and pin revocation remain owner-only.
-- Password-field classification/redaction, typed-input and tap blocking, and screenshot refusal when a password field appears in the observed hierarchy, including password nodes beyond the 80-node exported hierarchy cap.
-- Unit, service and Android instrumentation regression coverage.
-
-The candidate is restricted to Chrome on `aistudio.google.com`. It is not universal Android control and does not automate AI Studio prompt submission. The UI hierarchy is not a complete guarantee that every sensitive visual surface can be detected.
-
-**Not verified:** physical Galaxy Tab A7 pairing, TLS reconnect/certificate mismatch rejection on the tablet, an actual Claude MCP call, or an end-to-end website workflow. The latest CI for the current candidate is pending. PR #563 remains draft and unmerged.
-
-Implementation notes: `docs/architecture/REMOTE_ADB_CLAUDE_INTEGRATION.md`.
-
-### NOCA task runtime packaging repair (PR #567)
-
-CI run 51534587041 failed at `:mobile:app:mergeDebugJavaResource` because four dependencies supplied duplicate multi-release OSGi metadata at `META-INF/versions/9/OSGI-INF/MANIFEST.MF`. The PR #567 candidate adds a narrow Android packaging exclusion for that metadata and records the diagnosis in `docs/architecture/NOCA_DERIVED_TASK_EXECUTION.md`. CI run 51565556060 was still in progress at the last check; the repair is not verified until APK assembly and instrumentation pass.
-
-### Tablet perception CI failure (PR #568)
-
-CI run 51558230326 assembled the APK but failed one instrumentation test: `SettingsScreenInteractionInstrumentedTest.keepFridayAliveTogglePersistsTheOwnerSetting`. The captured stack points to the first `performTouchInput { click() }` on the Keep Friday alive switch (test source line 295), while the test is attempting to turn the switch on. It is not the later turn-off transition. The emulator log contains long UI frame timings, but this alone does not establish the underlying cause. Do not label this failure a tablet-perception regression or dismiss it as flaky without further evidence.
-
-### Release boundary
-
-All three workstreams remain unmerged candidates. No new installable release, physical-device acceptance, or release readiness is claimed by this update. Preserve the existing known-good installation and do not merge PR #523 while its memory accounting undercounts.
+The failing test was `SettingsScreenInteractionInstrumentedTest.keepFridayAliveTogglePersistsTheOwnerSetting`, specifically the post-click wait for the Switch to become ON. The previous note correctly identified the assertion location but did not establish why the pointer action failed. `assertIsDisplayed()` only proves that a node intersects the viewport; it does not prove that the Switch's full hit target is visible. The test now waits until the Switch bounds are wholly contained by the root viewport before dispatching the pointer click. This is a targeted test-harness correction, not proof of the underlying cause. The fresh CI run on the new head must pass the same test; if it still fails, inspect pointer dispatch, overlapping semantics/hit targets and the persisted preference independently. The separate `VOICE_SUBSTRATE_DEMO_CRASH` is still not causally linked to this failure.
 
 
-## 2026-12-24 follow-up verification and repairs
+## 2026-12-24 integrated tablet stack and compact perception update
 
-### Claude efficiency (PR #557)
+PR #568 is now stacked on PR #563. A two-parent Git merge commit combines the TLS-pinned Kadb transport, owner-only pairing and separate Claude remote-tablet grant with the PR #564 perception/action policy and PR #568 bounded parser/batch work. The production Live Control path remains the existing RemoteAdbClaudeOperations → RemoteAdbRuntime → RemoteAdbConnectionManager → RemoteAdbBatchExecutor → RemoteAdbKadbTransport chain; the transport-independent RemoteTabletBatchExecutor remains an isolated abstraction and is not presented as the production executor.
 
-The failed service test was an outdated exact MCP tool inventory. The real server correctly listed the new `friday_efficiency_batch` tool; the expected list omitted it. Updated the integration assertion in commit `93e93f64`. Service test run 51568154716 passed. Full repository CI run 51568154674 was still in progress at the last check. Token savings remain unmeasured; this work reduces calls and payloads but does not yet report provider token counts.
+Claude's tablet response now uses an actionable_compact projection of the bounded hierarchy, excluding non-actionable nodes and password nodes, while reporting node/control omission counts. A JVM fixture compares compact output against the previous full-node JSON for a 60-node sample. This verifies payload reduction on the fixture only; actual provider tokens and physical-device latency are not measured.
 
-### Remote ADB / Claude (PR #563)
+CI evidence: PR #563 full run 51572314543 passed JVM shards, source inventory, embedded runtime preparation, debug APK assembly and disposable Android instrumentation. PR #567 full run 51568392116 passed the same gates including lint. PR #557 full run 51571572016 passed. PR #566 full run 51572314543 passed all CI gates, but b12971 JNI is still not production-wired. PR #568 integration-only run 51576629658 passed before compact-projection changes; fresh full run 51577198722 is queued for the compact-projection head.
 
-The prior full run exposed:
-- Nullable `Socket.port` access in the ADB TLS trust manager. Fixed to fail closed when socket/port context is missing (`09417964`).
-- Missing stable tablet `DEVICE_ID` constant in the connection manager. Added (`9260fe34`).
-- An invalid import of Compose's internal `weight` implementation. Removed; the RowScope extension remains available in the Row content (`48b54138`).
-- Fake transport tests lacked the approved AI Studio host, actionable hierarchy nodes and an `openUrl` implementation. Test fixtures were corrected.
+Still not accepted: physical Tab A7 pairing, pinned reconnect and wrong-certificate rejection, real Claude MCP invocation, end-to-end AI Studio website workflow, actual provider token accounting, installed phone version/revision, and real-device model load/generation/POINT embedding/streaming. No release is ready. PR #523 remains unmerged due to the memory-accounting issue.
 
-The latest full candidate CI run 51568561918 and service test run 51568561374 were in progress at the last check. Do not treat prior successful service-only tests as full Android verification.
 
-### NOCA task runtime packaging / CI (PR #567)
+### CI diagnosis correction — Bouncy Castle dex transform (2026-12-24)
 
-The duplicate OSGi metadata issue no longer appeared in the later build: `:mobile:app:checkDebugDuplicateClasses` passed. The same run exposed two separate blockers:
-- Android Gradle Plugin lint model configuration-cache serialization failure. The lint invocation now uses `--no-configuration-cache`.
-- Android instrumentation dependency resolution conflict between legacy MockWebServer/OkHttp TLS Kotlin 1.8.21 jdk7 transitives and AndroidX Test's strict 1.8.0 constraint. Targeted exclusions were added only to those test dependencies.
+The full CI run for PR #563, run 51570901562, did not pass. It failed at `:mobile:app:mergeExtDexDebug` because AGP's JaCoCoTransform failed while transforming `bcprov-jdk18on:1.86`. The earlier reference to run 51572314543 as PR #563 evidence was incorrect: that run belongs to PR #566's native-inference branch. The Kadb module now uses Bouncy Castle 1.86 `jdk15to18` artifacts, which target the JDK 17 compatibility range, and excludes the obsolete `bcprov-jdk18on` edge from the SPAKE2 dependency. Full CI run 51577581753 is pending on the transport branch. The same dependency repair is present in the integrated PR #568 branch; its full CI run 51577419811 started before the latest dependency repair and must not be used to verify that fix. A new full run on the latest integrated head is required.
 
-Follow-up runs 51568351338 and 51568392116 were queued at the last check. No success is claimed until APK assembly, lint, Android-test manifest processing and instrumentation complete.
 
-### PR #568 test failure correction
+### Tablet integration merge correction — 2026-12-24
 
-The captured failure is `ComposeTimeoutException: Condition still not satisfied after 10000 ms` in the first post-click wait for `assertIsOn` (test source line 295), while the test expects Keep Friday alive to turn ON. The touch action was issued, but the log does not prove whether the switch received it or why the state failed to change. This is not the later turn-OFF transition. A separate `VOICE_SUBSTRATE_DEMO_CRASH` appears in the voice-process logcat, but no causal link to the Settings timeout is established. Do not label it a tablet-perception regression or call it flaky without further evidence.
+The first PR #568 integration merge commit `10913cc` overlaid PR #568's own changed files on PR #563 but omitted six files that PR #568 inherited from sibling PR #564. Full CI run `51577419811` exposed this as unresolved `RemoteTabletPerceptionPolicy` and observation-model references in `RemoteUiHierarchyParser.kt`; this was a real source integration defect, not an environment failure. The corrected merge commit `2acd5119` explicitly combines the latest PR #563 head, all six PR #564 changed files, and all PR #568 changed files, preferring PR #568 versions for overlapping files. It also carries the Bouncy Castle 1.86 jdk15to18 repair. Fresh full CI is run `51578353971`; no success is claimed until its JVM shards, APK assembly and disposable instrumentation pass.
