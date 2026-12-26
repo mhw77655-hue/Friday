@@ -167,3 +167,5 @@ This is a packaged source declaration, not runtime proof. It confirms the cloud 
 
 - Current main after the cloud hardening merges: `387b79cafa4fa18b6aa4a1fda0f32f6ef208981e` (PR #603). Earlier source commit `4a04b8a7...` remains the signed APK candidate's Android source baseline.
 - Latest production Live Control service commit: `eb6ac19e722c21a3fe0e3af86d0fb8a4e5deade7` (PR #604), deployed successfully as `aa6c2f6a-1fe0-47a5-b68e-fe5cacc07103`.
+
+- Mainline build #8580 (PR #604 merge) was automatically cancelled by the repository's stale-run control when the newer main commit from PR #603 arrived. Mainline build #8581 is the current combined verification run for all cloud-side merges.
