@@ -2200,7 +2200,8 @@ class GitHubDevelopmentRepositoryClient(
         require(endpoint.length <= 512 && !endpoint.startsWith("/") &&
             !endpoint.contains('?') && !endpoint.contains('#') &&
             endpoint.split('/').none { it.isBlank() || it == "." || it == ".." } &&
-            endpoint.none { it.isISOControl() || it == '\\\\' }) {
+            endpoint.none { it.isISOControl() || it == '\\\\' } &&
+            endpoint.matches(Regex("^[A-Za-z0-9._~/-]*$"))) {
             "github_api_endpoint_invalid"
         }
         require(query.length() <= 20) { "github_api_query_too_large" }
