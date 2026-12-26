@@ -2180,6 +2180,66 @@ class GitHubDevelopmentRepositoryClient(
         }
     }
 
+
+    /**
+     * Bounded repository-scoped REST bridge for Claude. The endpoint is always
+     * relative to the already owner-approved repository; absolute URLs and
+     * cross-repository paths are impossible. The credential never leaves this
+     * device. GitHub remains the authority for the token's actual permissions.
+     */
+    fun executeRepositoryApi(
+        method: String,
+        endpoint: String,
+        query: JSONObject = JSONObject(),
+        body: JSONObject? = null
+    ): JSONObject {
+        require(method in setOf("GET", "POST", "PUT", "PATCH", "DELETE")) {
+            "github_api_method_invalid"
+        }
+        require(endpoint.length <= 512 && !endpoint.startsWith("/") &&
+            !endpoint.contains('?') && !endpoint.contains('#') &&
+            endpoint.split('/').none { it.isBlank() || it == "." || it == ".." } &&
+            endpoint.none { it.isISOControl() || it == '\\\\' }) {
+            "github_api_endpoint_invalid"
+        }
+        require(query.length() <= 20) { "github_api_query_too_large" }
+        val root = apiRoot.trimEnd('/')
+        val urlBuilder = (root + (if (endpoint.isEmpty()) "" else "/" + endpoint))
+            .toHttpUrlOrNull()?.newBuilder()
+            ?: throw IllegalArgumentException("github_api_endpoint_invalid")
+        val keys = query.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            require(key.matches(Regex("^[A-Za-z][A-Za-z0-9_-]{0,63}$"))) {
+                "github_api_query_key_invalid"
+            }
+            val value = query.opt(key)
+            require(value is String || value is Number || value is Boolean) {
+                "github_api_query_value_invalid"
+            }
+            urlBuilder.addQueryParameter(key, value.toString())
+        }
+        val bodyText = body?.toString()
+        require((bodyText?.toByteArray(StandardCharsets.UTF_8)?.size ?: 0) <= 128 * 1024) {
+            "github_api_body_too_large"
+        }
+        val response = request(urlBuilder.build().toString(), method, bodyText)
+        response.use {
+            val responseText = it.body?.string().orEmpty()
+            require(responseText.length <= 256 * 1024) { "github_api_response_too_large" }
+            val parsed = runCatching { JSONObject(responseText) }.getOrNull()
+            val array = runCatching { JSONArray(responseText) }.getOrNull()
+            return JSONObject()
+                .put("http_status", it.code)
+                .put("success", it.isSuccessful)
+                .put("endpoint", endpoint)
+                .put("method", method)
+                .put("body", parsed ?: array ?: responseText.take(32 * 1024))
+                .put("truncated", responseText.length > 32 * 1024 && parsed == null && array == null)
+                .put("credential_exposed", false)
+        }
+    }
+
     private fun request(url: String, method: String, body: String?) =
         http.newCall(
             requestBuilder(url).method(method, body?.toRequestBody(JSON_MEDIA_TYPE)).build()
