@@ -20,13 +20,22 @@ export const CLAUDE_COMPANION_OPERATIONS = new Set([
   "claude.obsidian.read", "claude.obsidian.create", "claude.obsidian.update",
   "claude.skills.list", "claude.skills.read", "claude.skills.import",
   "claude.skills.bundle.import", "claude.skills.bundle.list_files",
-  "claude.skills.bundle.read_file", "claude.skills.bundle.export"
+  "claude.skills.bundle.read_file", "claude.skills.bundle.export",
+  "claude.business.snapshot", "claude.business.lead.create", "claude.business.site.create",
+  "claude.business.message.create_draft", "claude.business.followup.schedule",
+  "claude.business.payment.record_pending", "claude.business.site_content.create_draft"
 ]);
 export const CLAUDE_COMPANION_READ_ONLY_OPERATIONS = new Set([
   "claude.obsidian.status", "claude.obsidian.list", "claude.obsidian.search",
   "claude.obsidian.read", "claude.skills.list", "claude.skills.read",
   "claude.skills.bundle.list_files", "claude.skills.bundle.read_file",
-  "claude.skills.bundle.export"
+  "claude.skills.bundle.export", "claude.business.snapshot"
+]);
+const CLAUDE_MCP_BUSINESS_OPERATIONS = new Set([
+  "claude.business.site_file.write", "claude.business.site_file.list",
+  "claude.business.site_file.read", "claude.business.site_file.attach_inbox_media",
+  "claude.business.site_file.delete", "claude.business.site.preview",
+  "claude.business.site.export"
 ]);
 export const ENGINEERING_OPERATIONS = new Set([
   ...ENGINEERING_V3_OPERATIONS, ...CLAUDE_COMPANION_OPERATIONS
@@ -99,6 +108,31 @@ export const CLAUDE_COMPANION_ARGUMENT_CONTRACTS = Object.freeze({
   "claude.skills.bundle.export": Object.freeze({
     required: Object.freeze(["bundle_id"]), optional: Object.freeze(["cursor"]),
     limits: Object.freeze({ bundle_id: 24, cursor: Object.freeze([0, 64]) })
+  }),
+  "claude.business.snapshot": Object.freeze({ required: Object.freeze([]), optional: Object.freeze([]) }),
+  "claude.business.lead.create": Object.freeze({
+    required: Object.freeze(["name"]), optional: Object.freeze(["phone", "email", "notes"]),
+    limits: Object.freeze({ name: 160, phone: 64, email: 254, notes: 8000 })
+  }),
+  "claude.business.site.create": Object.freeze({
+    required: Object.freeze(["lead_id", "title", "url"]), optional: Object.freeze(["platform"]),
+    limits: Object.freeze({ lead_id: Number.MAX_SAFE_INTEGER, title: 120, url: 2048, platform: 20 })
+  }),
+  "claude.business.message.create_draft": Object.freeze({
+    required: Object.freeze(["channel", "recipient", "body"]), optional: Object.freeze(["lead_id"]),
+    limits: Object.freeze({ channel: 24, recipient: 254, body: 16384, lead_id: Number.MAX_SAFE_INTEGER })
+  }),
+  "claude.business.followup.schedule": Object.freeze({
+    required: Object.freeze(["lead_id", "due_at_epoch_ms"]), optional: Object.freeze(["note"]),
+    limits: Object.freeze({ lead_id: Number.MAX_SAFE_INTEGER, due_at_epoch_ms: Number.MAX_SAFE_INTEGER, note: 1000 })
+  }),
+  "claude.business.payment.record_pending": Object.freeze({
+    required: Object.freeze(["amount_minor"]), optional: Object.freeze(["lead_id", "currency", "provider", "reference", "source_inbox_id", "notes"]),
+    limits: Object.freeze({ amount_minor: Number.MAX_SAFE_INTEGER, lead_id: Number.MAX_SAFE_INTEGER, currency: 3, provider: 100, reference: 160, source_inbox_id: Number.MAX_SAFE_INTEGER, notes: 2000 })
+  }),
+  "claude.business.site_content.create_draft": Object.freeze({
+    required: Object.freeze(["site_id", "inbox_item_id"]), optional: Object.freeze(["caption"]),
+    limits: Object.freeze({ site_id: Number.MAX_SAFE_INTEGER, inbox_item_id: Number.MAX_SAFE_INTEGER, caption: 2000 })
   })
 });
 export const ENGINEERING_ARGUMENT_CONTRACTS_V4 = Object.freeze({
@@ -136,15 +170,24 @@ export const CLAUDE_GITHUB_OPERATIONS = new Set([
   "claude.github.status", "claude.github.tree", "claude.github.read_file",
   "claude.github.read_commit", "claude.github.inventory",
   "claude.github.issues.list", "claude.github.issues.read",
-  "claude.github.pulls.list", "claude.github.pulls.read", "claude.github.actions.runs",
-  "claude.github.actions.jobs", "claude.github.actions.logs", "claude.github.candidate.create"
+  "claude.github.issues.create", "claude.github.issues.comment",
+  "claude.github.pulls.list", "claude.github.pulls.read", "claude.github.pulls.create",
+  "claude.github.pulls.comment", "claude.github.pulls.close", "claude.github.pulls.merge.request",
+  "claude.github.actions.runs", "claude.github.actions.rerun",
+  "claude.github.actions.dispatch_build", "claude.github.actions.jobs", "claude.github.actions.logs",
+  "claude.github.branches.create", "claude.github.branches.delete", "claude.github.share.list", "claude.github.share.commit",
+  "claude.github.candidate.copy_file", "claude.github.candidate.save_url",
+  "claude.github.candidate.create"
 ]);
 
 export const CLAUDE_MCP_OPERATIONS = new Set([
-  ...CLAUDE_COMPANION_OPERATIONS, ...CLAUDE_FRIDAY_OPERATIONS, ...CLAUDE_GITHUB_OPERATIONS
+  ...CLAUDE_COMPANION_OPERATIONS, ...CLAUDE_MCP_BUSINESS_OPERATIONS,
+  ...CLAUDE_FRIDAY_OPERATIONS, ...CLAUDE_GITHUB_OPERATIONS
 ]);
 export const CLAUDE_MCP_READ_ONLY_OPERATIONS = new Set([
   ...CLAUDE_COMPANION_READ_ONLY_OPERATIONS,
+  "claude.business.site_file.list", "claude.business.site_file.read",
+  "claude.business.site.preview", "claude.business.site.export",
   "claude.friday.tasks.list", "claude.friday.models.status", "claude.friday.runtime.status",
   "claude.friday.diagnostics.status", "claude.friday.diagnostics.failures",
   "claude.friday.diagnostics.process_exits",
@@ -156,30 +199,33 @@ export const CLAUDE_MCP_READ_ONLY_OPERATIONS = new Set([
   "claude.github.read_commit", "claude.github.inventory",
   "claude.github.issues.list", "claude.github.issues.read",
   "claude.github.pulls.list", "claude.github.pulls.read", "claude.github.actions.runs",
-  "claude.github.actions.jobs", "claude.github.actions.logs"
+  "claude.github.actions.jobs", "claude.github.actions.logs", "claude.github.share.list"
 ]);
 
 const CLAUDE_FRIDAY_ARGUMENT_CONTRACTS = Object.freeze(Object.fromEntries(
   Object.entries(CLAUDE_FRIDAY_OPERATION_MAP).map(([operation, mapped]) => [
     operation,
-    ENGINEERING_ARGUMENT_CONTRACTS[mapped] || Object.freeze({
-      required: Object.freeze([]), optional: Object.freeze([])
-    })
+    operation === "claude.friday.remote_tablet.batch"
+      ? Object.freeze({ required: Object.freeze(["steps"]), optional: Object.freeze([]),
+          limits: Object.freeze({ steps: Object.freeze([1, 12]), text_chars: 24_000 }) })
+      : ENGINEERING_ARGUMENT_CONTRACTS[mapped] || Object.freeze({
+          required: Object.freeze([]), optional: Object.freeze([])
+        })
   ])
 ));
 const CLAUDE_GITHUB_ARGUMENT_CONTRACTS = Object.freeze({
-  "claude.github.status": Object.freeze({ required: Object.freeze([]), optional: Object.freeze([]) }),
+  "claude.github.status": Object.freeze({ required: Object.freeze([]), optional: Object.freeze(["repository", ]) }),
   "claude.github.tree": Object.freeze({
-    required: Object.freeze([]), optional: Object.freeze(["ref", "path", "limit", "page"]),
+    required: Object.freeze([]), optional: Object.freeze(["repository", "ref", "path", "limit", "page"]),
     limits: Object.freeze({ ref: 120, path: 500, limit: Object.freeze([1, 80]), page: Object.freeze([1, 10000]) })
   }),
   "claude.github.read_file": Object.freeze({
-    required: Object.freeze(["path"]), optional: Object.freeze(["ref", "start_line", "end_line"]),
+    required: Object.freeze(["path"]), optional: Object.freeze(["repository", "ref", "start_line", "end_line"]),
     limits: Object.freeze({ path: 500, ref: 120, start_line: Object.freeze([1, 1000000]), end_line: Object.freeze([1, 1000000]) })
   }),
   "claude.github.inventory": Object.freeze({
     required: Object.freeze(["resource"]),
-    optional: Object.freeze(["page", "per_page", "number", "run_id", "state", "head_sha", "status", "sha"]),
+    optional: Object.freeze(["repository", "page", "per_page", "number", "run_id", "state", "head_sha", "status", "sha"]),
     limits: Object.freeze({
       resource: 32, page: Object.freeze([1, 10000]), per_page: Object.freeze([1, 20]),
       number: 2000000, run_id: Number.MAX_SAFE_INTEGER, state: 10,
@@ -187,45 +233,139 @@ const CLAUDE_GITHUB_ARGUMENT_CONTRACTS = Object.freeze({
     })
   }),
   "claude.github.read_commit": Object.freeze({
-    required: Object.freeze(["sha"]), optional: Object.freeze([]), limits: Object.freeze({ sha: 40 })
+    required: Object.freeze(["sha"]), optional: Object.freeze(["repository", ]), limits: Object.freeze({ sha: 40 })
   }),
   "claude.github.issues.list": Object.freeze({
-    required: Object.freeze([]), optional: Object.freeze(["state", "limit"]),
+    required: Object.freeze([]), optional: Object.freeze(["repository", "state", "limit"]),
     limits: Object.freeze({ state: 10, limit: Object.freeze([1, 20]) })
   }),
   "claude.github.issues.read": Object.freeze({
-    required: Object.freeze(["number"]), optional: Object.freeze([]), limits: Object.freeze({ number: 2000000 })
+    required: Object.freeze(["number"]), optional: Object.freeze(["repository", ]), limits: Object.freeze({ number: 2000000 })
   }),
   "claude.github.pulls.list": Object.freeze({
-    required: Object.freeze([]), optional: Object.freeze(["state", "limit"]),
+    required: Object.freeze([]), optional: Object.freeze(["repository", "state", "limit"]),
     limits: Object.freeze({ state: 10, limit: Object.freeze([1, 30]) })
   }),
   "claude.github.pulls.read": Object.freeze({
-    required: Object.freeze(["number"]), optional: Object.freeze([]), limits: Object.freeze({ number: 2000000 })
+    required: Object.freeze(["number"]), optional: Object.freeze(["repository", ]), limits: Object.freeze({ number: 2000000 })
   }),
   "claude.github.actions.runs": Object.freeze({
-    required: Object.freeze([]), optional: Object.freeze(["head_sha", "status", "limit"]),
+    required: Object.freeze([]), optional: Object.freeze(["repository", "head_sha", "status", "limit"]),
     limits: Object.freeze({ head_sha: 40, status: 20, limit: Object.freeze([1, 20]) })
   }),
   "claude.github.actions.jobs": Object.freeze({
-    required: Object.freeze(["run_id"]), optional: Object.freeze([]), limits: Object.freeze({ run_id: 9007199254740991 })
+    required: Object.freeze(["run_id"]), optional: Object.freeze(["repository", ]), limits: Object.freeze({ run_id: 9007199254740991 })
   }),
   "claude.github.actions.logs": Object.freeze({
-    required: Object.freeze(["job_id"]), optional: Object.freeze([]), limits: Object.freeze({ job_id: 9007199254740991 })
+    required: Object.freeze(["job_id"]), optional: Object.freeze(["repository", ]), limits: Object.freeze({ job_id: 9007199254740991 })
+  }),
+  "claude.github.branches.delete": Object.freeze({
+    required: Object.freeze(["branch"]), optional: Object.freeze(["repository"]),
+    limits: Object.freeze({ repository: 202, branch: 120 })
+  }),
+  "claude.github.pulls.merge.request": Object.freeze({
+    required: Object.freeze(["number"]), optional: Object.freeze(["repository"]),
+    limits: Object.freeze({ repository: 202, number: 2000000 })
+  }),
+  "claude.github.pulls.close": Object.freeze({
+    required: Object.freeze(["number"]), optional: Object.freeze(["repository"]),
+    limits: Object.freeze({ repository: 202, number: 2000000 })
+  }),
+  "claude.github.candidate.copy_file": Object.freeze({
+    required: Object.freeze(["source_repository", "source_path", "path", "task_id", "title", "body"]),
+    optional: Object.freeze(["repository", "source_ref", "base_branch", "allow_workflow_changes"]),
+    limits: Object.freeze({ repository: 202, source_repository: 202, source_ref: 120,
+      source_path: 500, path: 500, task_id: 80, title: 180, body: 8000, base_branch: 120 })
+  }),
+  "claude.github.candidate.save_url": Object.freeze({
+    required: Object.freeze(["url", "path", "task_id", "title", "body"]),
+    optional: Object.freeze(["repository", "base_branch", "allow_workflow_changes"]),
+    limits: Object.freeze({ repository: 202, url: 2048, path: 500, task_id: 80,
+      title: 180, body: 8000, base_branch: 120 })
+  }),
+  "claude.github.branches.create": Object.freeze({
+    required: Object.freeze(["branch"]), optional: Object.freeze(["repository", "base_ref"]),
+    limits: Object.freeze({ repository: 202, branch: 120, base_ref: 120 })
+  }),
+  "claude.github.issues.create": Object.freeze({
+    required: Object.freeze(["title", "body"]), optional: Object.freeze(["repository"]),
+    limits: Object.freeze({ repository: 202, title: 180, body: 20000 })
+  }),
+  "claude.github.issues.comment": Object.freeze({
+    required: Object.freeze(["number", "body"]), optional: Object.freeze(["repository"]),
+    limits: Object.freeze({ repository: 202, number: 2000000, body: 8000 })
+  }),
+  "claude.github.pulls.create": Object.freeze({
+    required: Object.freeze(["title", "body", "head"]), optional: Object.freeze(["repository", "base"]),
+    limits: Object.freeze({ repository: 202, title: 180, body: 20000, head: 120, base: 120 })
+  }),
+  "claude.github.pulls.comment": Object.freeze({
+    required: Object.freeze(["number", "body"]), optional: Object.freeze(["repository"]),
+    limits: Object.freeze({ repository: 202, number: 2000000, body: 8000 })
+  }),
+  "claude.github.actions.rerun": Object.freeze({
+    required: Object.freeze(["run_id"]), optional: Object.freeze(["repository"]),
+    limits: Object.freeze({ repository: 202, run_id: Number.MAX_SAFE_INTEGER })
+  }),
+  "claude.github.actions.dispatch_build": Object.freeze({
+    required: Object.freeze(["ref"]), optional: Object.freeze(["repository"]),
+    limits: Object.freeze({ repository: 202, ref: 120 })
+  }),
+  "claude.github.share.list": Object.freeze({
+    required: Object.freeze([]), optional: Object.freeze(["repository", "limit"]),
+    limits: Object.freeze({ repository: 202, limit: Object.freeze([1, 100]) })
+  }),
+  "claude.github.share.commit": Object.freeze({
+    required: Object.freeze(["inbox_id", "path", "task_id", "title", "body"]),
+    optional: Object.freeze(["repository", "base_branch", "allow_workflow_changes"]),
+    limits: Object.freeze({ repository: 202, inbox_id: Number.MAX_SAFE_INTEGER,
+      path: 500, task_id: 80, title: 180, body: 8000, base_branch: 120 })
   }),
   "claude.github.candidate.create": Object.freeze({
     required: Object.freeze(["task_id", "title", "body"]),
-    optional: Object.freeze(["base_branch", "allow_workflow_changes", "changes",
+    optional: Object.freeze(["repository", "base_branch", "allow_workflow_changes", "changes", "edits",
       "base_ref", "target_branch", "patch_base64"]),
     limits: Object.freeze({
       task_id: 80, title: 160, body: 8000, base_branch: 120, base_ref: 120,
       target_branch: 64, patch_base64: 44 * 1024,
-      files: 12, file_content: 24 * 1024, total_bytes: 36 * 1024
+      files: 100, file_content: 1024 * 1024, total_bytes: 5 * 1024 * 1024,
+      edit_instruction_bytes: 24 * 1024
     })
+  })
+});
+const CLAUDE_MCP_BUSINESS_ARGUMENT_CONTRACTS = Object.freeze({
+  "claude.business.site_file.write": Object.freeze({
+    required: Object.freeze(["site_id", "path", "mime_type", "content"]), optional: Object.freeze([]),
+    limits: Object.freeze({ site_id: Number.MAX_SAFE_INTEGER, path: 180, mime_type: 64, content: 16384 })
+  }),
+  "claude.business.site_file.list": Object.freeze({
+    required: Object.freeze(["site_id"]), optional: Object.freeze([]),
+    limits: Object.freeze({ site_id: Number.MAX_SAFE_INTEGER })
+  }),
+  "claude.business.site_file.read": Object.freeze({
+    required: Object.freeze(["site_id", "path"]), optional: Object.freeze([]),
+    limits: Object.freeze({ site_id: Number.MAX_SAFE_INTEGER, path: 180 })
+  }),
+  "claude.business.site_file.attach_inbox_media": Object.freeze({
+    required: Object.freeze(["site_id", "inbox_item_id", "path"]), optional: Object.freeze([]),
+    limits: Object.freeze({ site_id: Number.MAX_SAFE_INTEGER, inbox_item_id: Number.MAX_SAFE_INTEGER, path: 180 })
+  }),
+  "claude.business.site_file.delete": Object.freeze({
+    required: Object.freeze(["site_id", "path"]), optional: Object.freeze([]),
+    limits: Object.freeze({ site_id: Number.MAX_SAFE_INTEGER, path: 180 })
+  }),
+  "claude.business.site.preview": Object.freeze({
+    required: Object.freeze(["site_id"]), optional: Object.freeze([]),
+    limits: Object.freeze({ site_id: Number.MAX_SAFE_INTEGER })
+  }),
+  "claude.business.site.export": Object.freeze({
+    required: Object.freeze(["site_id"]), optional: Object.freeze([]),
+    limits: Object.freeze({ site_id: Number.MAX_SAFE_INTEGER })
   })
 });
 export const CLAUDE_MCP_ARGUMENT_CONTRACTS = Object.freeze({
   ...CLAUDE_COMPANION_ARGUMENT_CONTRACTS,
+  ...CLAUDE_MCP_BUSINESS_ARGUMENT_CONTRACTS,
   ...CLAUDE_FRIDAY_ARGUMENT_CONTRACTS,
   ...CLAUDE_GITHUB_ARGUMENT_CONTRACTS
 });
@@ -391,6 +531,62 @@ function validateClaudeCompanionArguments(operation, args, argumentKeys) {
         throw new Error("engineering_command_arguments_invalid");
       }
       break;
+    case "claude.business.snapshot":
+      break;
+    case "claude.business.lead.create":
+      text("name", 160, true); text("phone", 64); text("email", 254); text("notes", 8000);
+      break;
+    case "claude.business.site.create":
+      if (!Number.isSafeInteger(args.lead_id) || args.lead_id <= 0) throw new Error("engineering_command_arguments_invalid");
+      text("title", 120, true); text("url", 2048, true); text("platform", 20);
+      try {
+        const parsed = new URL(args.url);
+        if (!["https:", "http:"].includes(parsed.protocol) || !parsed.hostname ||
+            parsed.username || parsed.password) throw new Error("unsafe_url");
+      } catch {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+      break;
+    case "claude.business.message.create_draft":
+      if (Object.hasOwn(args, "lead_id") && (!Number.isSafeInteger(args.lead_id) || args.lead_id <= 0)) throw new Error("engineering_command_arguments_invalid");
+      text("channel", 24, true); text("recipient", 254, true); text("body", 16384, true);
+      break;
+    case "claude.business.followup.schedule":
+      if (!Number.isSafeInteger(args.lead_id) || args.lead_id <= 0 ||
+          !Number.isSafeInteger(args.due_at_epoch_ms) || args.due_at_epoch_ms <= 0) throw new Error("engineering_command_arguments_invalid");
+      text("note", 1000);
+      break;
+    case "claude.business.payment.record_pending":
+      if (!Number.isSafeInteger(args.amount_minor) || args.amount_minor <= 0) throw new Error("engineering_command_arguments_invalid");
+      for (const key of ["lead_id", "source_inbox_id"]) {
+        if (Object.hasOwn(args, key) && (!Number.isSafeInteger(args[key]) || args[key] <= 0)) throw new Error("engineering_command_arguments_invalid");
+      }
+      for (const [key, max] of [["currency", 3], ["provider", 100], ["reference", 160], ["notes", 2000]]) text(key, max);
+      break;
+    case "claude.business.site_content.create_draft":
+      if (!Number.isSafeInteger(args.site_id) || args.site_id <= 0 ||
+          !Number.isSafeInteger(args.inbox_item_id) || args.inbox_item_id <= 0) throw new Error("engineering_command_arguments_invalid");
+      text("caption", 2000);
+      break;
+    case "claude.business.site_file.write":
+      if (!Number.isSafeInteger(args.site_id) || args.site_id <= 0) throw new Error("engineering_command_arguments_invalid");
+      text("path", 180, true); text("mime_type", 64, true); text("content", 16384, true);
+      break;
+    case "claude.business.site_file.list":
+    case "claude.business.site.preview":
+    case "claude.business.site.export":
+      if (!Number.isSafeInteger(args.site_id) || args.site_id <= 0) throw new Error("engineering_command_arguments_invalid");
+      break;
+    case "claude.business.site_file.read":
+    case "claude.business.site_file.delete":
+      if (!Number.isSafeInteger(args.site_id) || args.site_id <= 0) throw new Error("engineering_command_arguments_invalid");
+      text("path", 180, true);
+      break;
+    case "claude.business.site_file.attach_inbox_media":
+      if (!Number.isSafeInteger(args.site_id) || args.site_id <= 0 ||
+          !Number.isSafeInteger(args.inbox_item_id) || args.inbox_item_id <= 0) throw new Error("engineering_command_arguments_invalid");
+      text("path", 180, true);
+      break;
     default:
       throw new Error("engineering_operation_not_allowlisted");
   }
@@ -437,6 +633,11 @@ function validateClaudeGitHubArguments(operation, args, argumentKeys) {
       throw new Error("engineering_command_arguments_invalid");
     }
   };
+  text("repository", 202);
+  if (Object.hasOwn(args, "repository") &&
+      !/^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/.test(args.repository)) {
+    throw new Error("engineering_command_arguments_invalid");
+  }
   switch (operation) {
     case "claude.github.status":
       break;
@@ -560,6 +761,118 @@ function validateClaudeGitHubArguments(operation, args, argumentKeys) {
     case "claude.github.actions.logs":
       number("job_id", Number.MAX_SAFE_INTEGER);
       break;
+    case "claude.github.branches.delete":
+      text("branch", 120, true);
+      if (!/^(?:claude|friday\/candidate)\/[A-Za-z0-9._/-]{1,100}$/.test(args.branch) ||
+          args.branch.split("/").some(part => !part || part === "." || part === "..")) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+      break;
+    case "claude.github.pulls.merge.request":
+      number("number", 2000000);
+      break;
+    case "claude.github.pulls.close":
+      number("number", 2000000);
+      break;
+    case "claude.github.candidate.copy_file":
+      text("source_repository", 202, true);
+      text("source_ref", 120);
+      text("source_path", 500, true);
+      text("path", 500, true);
+      text("task_id", 80, true);
+      text("title", 180, true);
+      text("body", 8000, true);
+      text("base_branch", 120);
+      if (!/^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/.test(args.source_repository) ||
+          !safeRepositoryPath(args.source_path) || !safeRepositoryPath(args.path) ||
+          isSensitiveGitHubPath(args.source_path) || isSensitiveGitHubPath(args.path) ||
+          !/^[A-Za-z0-9._-]{8,80}$/.test(args.task_id) ||
+          (args.path.startsWith(".github/workflows/") && args.allow_workflow_changes !== true)) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+      break;
+    case "claude.github.candidate.save_url":
+      text("url", 2048, true);
+      text("path", 500, true);
+      text("task_id", 80, true);
+      text("title", 180, true);
+      text("body", 8000, true);
+      text("base_branch", 120);
+      try {
+        const parsed = new URL(args.url);
+        if (parsed.protocol !== "https:" || !parsed.hostname || parsed.username || parsed.password ||
+            parsed.search || parsed.hash || (parsed.port && parsed.port !== "443")) {
+          throw new Error("unsafe_url");
+        }
+      } catch {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+      if (!safeRepositoryPath(args.path) || isSensitiveGitHubPath(args.path) ||
+          !/^[A-Za-z0-9._-]{8,80}$/.test(args.task_id) ||
+          (args.path.startsWith(".github/workflows/") && args.allow_workflow_changes !== true)) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+      break;
+    case "claude.github.branches.create":
+      text("branch", 120, true);
+      text("base_ref", 120);
+      if (!/^(?:claude|friday\/candidate)\/[A-Za-z0-9._/-]{1,100}$/.test(args.branch) ||
+          args.branch.split("/").some(part => !part || part === "." || part === "..") ||
+          (Object.hasOwn(args, "base_ref") &&
+           (!/^[A-Za-z0-9._/-]{1,120}$/.test(args.base_ref) ||
+            args.base_ref.split("/").some(part => !part || part === "." || part === "..")))) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+      break;
+    case "claude.github.issues.create":
+      text("title", 180, true); text("body", 20000, true);
+      break;
+    case "claude.github.issues.comment":
+    case "claude.github.pulls.comment":
+      number("number", 2000000); text("body", 8000, true);
+      break;
+    case "claude.github.pulls.create":
+      text("title", 180, true); text("body", 20000, true); text("head", 120, true); text("base", 120);
+      if (!/^(?:claude|friday\/candidate)\/[A-Za-z0-9._/-]{1,100}$/.test(args.head) ||
+          args.head.split("/").some(part => !part || part === "." || part === "..") ||
+          (Object.hasOwn(args, "base") &&
+           (!/^[A-Za-z0-9._/-]{1,120}$/.test(args.base) ||
+            args.base.split("/").some(part => !part || part === "." || part === "..")))) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+      break;
+    case "claude.github.actions.rerun":
+      number("run_id", Number.MAX_SAFE_INTEGER);
+      break;
+    case "claude.github.actions.dispatch_build":
+      text("ref", 120, true);
+      if (!/^(?:claude|friday\/candidate)\/[A-Za-z0-9._/-]{1,100}$/.test(args.ref) ||
+          args.ref.split("/").some(part => !part || part === "." || part === "..")) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+      break;
+    case "claude.github.share.list":
+      if (Object.hasOwn(args, "limit") &&
+          (!Number.isSafeInteger(args.limit) || args.limit < 1 || args.limit > 100)) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+      break;
+    case "claude.github.share.commit":
+      number("inbox_id", Number.MAX_SAFE_INTEGER);
+      text("path", 500, true);
+      text("task_id", 80, true);
+      text("title", 180, true);
+      text("body", 8000, true);
+      text("base_branch", 120);
+      if (!safeRepositoryPath(args.path) ||
+          !/^[A-Za-z0-9._-]{8,80}$/.test(args.task_id) ||
+          (Object.hasOwn(args, "base_branch") &&
+           (!/^[A-Za-z0-9._/-]{1,120}$/.test(args.base_branch) ||
+            args.base_branch.split("/").some(part => !part || part === "." || part === ".."))) ||
+          (Object.hasOwn(args, "allow_workflow_changes") && typeof args.allow_workflow_changes !== "boolean")) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+      break;
     case "claude.github.candidate.create": {
       text("task_id", 80, true);
       text("title", 160, true);
@@ -592,28 +905,50 @@ function validateClaudeGitHubArguments(operation, args, argumentKeys) {
             patchBytes.toString("base64") !== args.patch_base64) {
           throw new Error("engineering_command_arguments_invalid");
         }
+      } else if (Object.hasOwn(args, "edits")) {
+        if (Object.hasOwn(args, "changes") || !Array.isArray(args.edits) ||
+            args.edits.length < 1 || args.edits.length > 100) {
+          throw new Error("engineering_command_arguments_invalid");
+        }
+        let instructionBytes = 0;
+        for (const edit of args.edits) {
+          if (!edit || typeof edit !== "object" || Array.isArray(edit) ||
+              !["replace", "append", "create", "rename", "delete"].includes(edit.operation) ||
+              !safeRepositoryPath(edit.path) ||
+              (edit.path.startsWith(".github/workflows/") && args.allow_workflow_changes !== true) ||
+              isSensitiveGitHubPath(edit.path)) {
+            throw new Error("engineering_command_arguments_invalid");
+          }
+          for (const key of ["find", "replacement", "content", "new_path"]) {
+            if (Object.hasOwn(edit, key) && typeof edit[key] !== "string") {
+              throw new Error("engineering_command_arguments_invalid");
+            }
+            if (typeof edit[key] === "string") instructionBytes += Buffer.byteLength(edit[key], "utf8");
+          }
+          if (edit.operation === "rename" &&
+              (!safeRepositoryPath(edit.new_path) ||
+               (edit.new_path.startsWith(".github/workflows/") && args.allow_workflow_changes !== true) ||
+               isSensitiveGitHubPath(edit.new_path))) {
+            throw new Error("engineering_command_arguments_invalid");
+          }
+        }
+        if (instructionBytes > 24 * 1024) throw new Error("engineering_command_arguments_too_large");
       } else {
         if (!args.changes || typeof args.changes !== "object" || Array.isArray(args.changes)) {
           throw new Error("engineering_command_arguments_invalid");
         }
         const entries = Object.entries(args.changes);
-        if (entries.length < 1 || entries.length > 12) throw new Error("engineering_command_arguments_invalid");
+        if (entries.length < 1 || entries.length > 100) throw new Error("engineering_command_arguments_invalid");
         let totalBytes = 0;
         for (const [path, source] of entries) {
-          const allowedPath = path.startsWith("mobile/app/src/main/java/") ||
-            path.startsWith("mobile/app/src/test/java/") ||
-            path.startsWith("mobile/app/src/androidTest/java/") ||
-            path.startsWith("mobile/app/src/main/assets/friday/") ||
-            path.startsWith("services/friday-live-control-v2/src/") ||
-            path.startsWith("services/friday-live-control-v2/test/") ||
-            path.startsWith("docs/") || path.startsWith(".ralph/") ||
-            (args.allow_workflow_changes === true && path.startsWith(".github/workflows/"));
-          if (!safeRepositoryPath(path) || !allowedPath || typeof source !== "string" ||
-              source.length > 24 * 1024 || /(?:keystore|secret|\\.jks$|\\.p12$|\\.pem$)/i.test(path)) {
+          if (!safeRepositoryPath(path) ||
+              (path.startsWith(".github/workflows/") && args.allow_workflow_changes !== true) ||
+              isSensitiveGitHubPath(path) ||
+              typeof source !== "string" || Buffer.byteLength(source, "utf8") > 1024 * 1024) {
             throw new Error("engineering_command_arguments_invalid");
           }
           totalBytes += Buffer.byteLength(source, "utf8");
-          if (totalBytes > 36 * 1024) throw new Error("engineering_command_arguments_too_large");
+          if (totalBytes > 5 * 1024 * 1024) throw new Error("engineering_command_arguments_too_large");
         }
       }
       break;
@@ -621,6 +956,14 @@ function validateClaudeGitHubArguments(operation, args, argumentKeys) {
     default:
       throw new Error("engineering_operation_not_allowlisted");
   }
+}
+
+function isSensitiveGitHubPath(path) {
+  const normalized = String(path).toLowerCase();
+  const segments = normalized.split("/");
+  return segments.some(segment => segment.startsWith(".env")) ||
+    ["keystore", "secret", "credential", "signing"].some(part => normalized.includes(part)) ||
+    [".jks", ".p12", ".pem", ".key", ".p8"].some(suffix => normalized.endsWith(suffix));
 }
 
 function quoteEngineeringJsonString(value) {
@@ -644,6 +987,110 @@ export function canonicalEngineeringJson(value) {
     return "{" + keys.map(key => JSON.stringify(key) + ":" + canonicalEngineeringJson(value[key])).join(",") + "}";
   }
   throw new Error("engineering_argument_type_invalid");
+}
+
+function validateRemoteTabletBatch(args, argumentKeys) {
+  if (argumentKeys.length !== 1 || argumentKeys[0] !== "steps" ||
+      !Array.isArray(args.steps) || args.steps.length < 1 || args.steps.length > 12) {
+    throw new Error("engineering_command_arguments_invalid");
+  }
+  const hash = value => typeof value === "string" && /^[0-9a-f]{64}$/.test(value);
+  const text = (value, max = 96) => typeof value === "string" &&
+    value.trim().length > 0 && value.length <= max &&
+    ![...value].some(character => character.codePointAt(0) < 0x20);
+  const integer = (value, min = 0, max = 8191) =>
+    Number.isSafeInteger(value) && value >= min && value <= max;
+  let textBytes = 0;
+  let screenshots = 0;
+  for (const step of args.steps) {
+    if (!step || typeof step !== "object" || Array.isArray(step) ||
+        typeof step.kind !== "string") throw new Error("engineering_command_arguments_invalid");
+    const keys = Object.keys(step).sort();
+    const exact = expected => JSON.stringify(keys) === JSON.stringify([...expected].sort());
+    switch (step.kind) {
+      case "snapshot":
+        if (!exact(["kind"])) throw new Error("engineering_command_arguments_invalid");
+        break;
+      case "screenshot":
+        screenshots++;
+        if (!exact(["kind"])) throw new Error("engineering_command_arguments_invalid");
+        break;
+      case "open_url": {
+        if (!exact(["kind", "url", "expected_visible_text_after"]) ||
+            !text(step.expected_visible_text_after)) throw new Error("engineering_command_arguments_invalid");
+        let url;
+        try { url = new URL(step.url); } catch { throw new Error("engineering_command_arguments_invalid"); }
+        const blockedHost = url.hostname === "aistudio.google.com" ||
+          url.hostname.endsWith(".aistudio.google.com");
+        if (url.protocol !== "https:" || !url.hostname || blockedHost ||
+            url.username || url.password || (url.port && url.port !== "443")) {
+          throw new Error("engineering_command_arguments_invalid");
+        }
+        break;
+      }
+      case "tap":
+        if (!exact(["kind", "x", "y", "expected_tree_sha256", "expected_visible_text_after"]) ||
+            !integer(step.x) || !integer(step.y) || !hash(step.expected_tree_sha256) ||
+            !text(step.expected_visible_text_after)) throw new Error("engineering_command_arguments_invalid");
+        break;
+      case "tap_label":
+        if (!exact(["kind", "label", "expected_visible_text_after"]) ||
+            !text(step.label) || !text(step.expected_visible_text_after)) {
+          throw new Error("engineering_command_arguments_invalid");
+        }
+        break;
+      case "type":
+        if (!exact(["kind", "text", "expected_tree_sha256", "expected_focused_input_length_after"]) ||
+            typeof step.text !== "string" || step.text.length < 1 || step.text.length > 20_000 ||
+            [...step.text].some(character => character.codePointAt(0) === 0 ||
+              (character.codePointAt(0) < 0x20 && character !== "\n" && character !== "\t")) ||
+            !hash(step.expected_tree_sha256) ||
+            !integer(step.expected_focused_input_length_after, 0, 20_000)) {
+          throw new Error("engineering_command_arguments_invalid");
+        }
+        textBytes += Buffer.byteLength(step.text, "utf8");
+        break;
+      case "swipe":
+        if (!exact(["kind", "start_x", "start_y", "end_x", "end_y", "duration_ms",
+          "expected_tree_sha256", "expected_visible_text_after"]) ||
+            !integer(step.start_x) || !integer(step.start_y) || !integer(step.end_x) ||
+            !integer(step.end_y) || !integer(step.duration_ms, 80, 5000) ||
+            !hash(step.expected_tree_sha256) || !text(step.expected_visible_text_after)) {
+          throw new Error("engineering_command_arguments_invalid");
+        }
+        break;
+      case "type_focused":
+        if (!exact(["kind", "text", "expected_focused_input_length_after"]) ||
+            typeof step.text !== "string" || step.text.length < 1 || step.text.length > 20_000 ||
+            [...step.text].some(character => character.codePointAt(0) === 0 ||
+              (character.codePointAt(0) < 0x20 && character !== "\n" && character !== "\t")) ||
+            !integer(step.expected_focused_input_length_after, 0, 20_000)) {
+          throw new Error("engineering_command_arguments_invalid");
+        }
+        textBytes += Buffer.byteLength(step.text, "utf8");
+        break;
+      case "scroll":
+        if (!exact(["kind", "index", "direction", "duration_ms", "expected_tree_sha256",
+          "expected_visible_text_after"]) ||
+            !integer(step.index, 0, 79) || !["up", "down"].includes(step.direction) ||
+            !integer(step.duration_ms, 80, 5000) ||
+            !hash(step.expected_tree_sha256) || !text(step.expected_visible_text_after)) {
+          throw new Error("engineering_command_arguments_invalid");
+        }
+        break;
+      case "back":
+        if (!exact(["kind", "expected_tree_sha256", "expected_visible_text_after"]) ||
+            !hash(step.expected_tree_sha256) || !text(step.expected_visible_text_after)) {
+          throw new Error("engineering_command_arguments_invalid");
+        }
+        break;
+      default:
+        throw new Error("engineering_command_arguments_invalid");
+    }
+  }
+  if (screenshots > 1 || textBytes > 24_000) {
+    throw new Error("engineering_command_arguments_invalid");
+  }
 }
 
 export function buildEngineeringCommand(
@@ -672,13 +1119,24 @@ export function buildEngineeringCommand(
       new Set([
         "enable_accessibility", "second_screen_start", "second_screen_status",
         "second_screen_screenshot", "second_screen_tap", "second_screen_swipe",
-        "second_screen_type", "second_screen_key", "second_screen_stop"
+        "second_screen_type", "second_screen_key", "second_screen_stop", "launch_app",
+        "remote_tablet_status", "remote_tablet_batch"
       ]).has(args.action)) {
     const action = args.action;
-    if (args.expected_package !== "ai.friday.assistant") {
+    const remoteTabletAction = action === "remote_tablet_status" || action === "remote_tablet_batch";
+    if (remoteTabletAction) {
+      if (Object.hasOwn(args, "expected_package")) throw new Error("engineering_command_arguments_invalid");
+    } else if (action === "launch_app") {
+      if (typeof args.expected_package !== "string" ||
+          !/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/.test(args.expected_package)) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+    } else if (args.expected_package !== "ai.friday.assistant") {
       throw new Error("engineering_command_arguments_invalid");
     }
     const expectedKeys = {
+      remote_tablet_status: ["action"],
+      remote_tablet_batch: ["action", "steps"],
       enable_accessibility: ["action", "allow_existing_services", "expected_package"],
       second_screen_start: ["action", "expected_package"],
       second_screen_status: ["action", "expected_package"],
@@ -687,11 +1145,15 @@ export function buildEngineeringCommand(
       second_screen_swipe: ["action", "display_id", "duration_ms", "expected_package", "x1", "x2", "y1", "y2"],
       second_screen_type: ["action", "display_id", "expected_package", "text"],
       second_screen_key: ["action", "display_id", "expected_package", "key_code"],
-      second_screen_stop: ["action", "expected_package"]
+      second_screen_stop: ["action", "expected_package"],
+      launch_app: ["action", "expected_package"]
     }[action];
     if (argumentKeys.length !== expectedKeys.length ||
         argumentKeys.some((key, index) => key !== expectedKeys[index])) {
       throw new Error("engineering_command_arguments_invalid");
+    }
+    if (action === "remote_tablet_batch") {
+      validateRemoteTabletBatch({ steps: args.steps }, ["steps"]);
     }
     if (action === "enable_accessibility" && typeof args.allow_existing_services !== "boolean") {
       throw new Error("engineering_command_arguments_invalid");

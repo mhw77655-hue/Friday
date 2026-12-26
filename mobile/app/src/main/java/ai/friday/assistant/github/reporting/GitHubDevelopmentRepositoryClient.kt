@@ -29,8 +29,15 @@ class GitHubDevelopmentRepositoryClient(
         .writeTimeout(30, TimeUnit.SECONDS)
         .callTimeout(60, TimeUnit.SECONDS)
         .build(),
-    private val apiRoot: String = API_ROOT
+    apiRootOverride: String? = null,
+    private val repositoryFullName: String = REPOSITORY
 ) {
+    private val apiRoot: String = apiRootOverride ?: "https://api.github.com/repos/" + repositoryFullName
+    private val repositoryOwner: String = repositoryFullName.substringBefore('/').also {
+        require(repositoryFullName.matches(Regex("[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}"))) {
+            "GitHub repository must be an approved owner/name pair."
+        }
+    }
     init {
         require(GitHubCredentialStore.isPlausibleToken(token)) {
             "GitHub development credential is not configured."
@@ -43,6 +50,311 @@ class GitHubDevelopmentRepositoryClient(
         val url: String,
         val number: Int
     )
+
+    data class PullRequestResult(val url: String, val number: Int, val created: Boolean)
+    data class PullRequestMergeContext(
+        val number: Int,
+        val title: String,
+        val state: String,
+        val merged: Boolean,
+        val baseBranch: String,
+        val headSha: String,
+        val mergeable: Boolean?
+    )
+
+    data class FileEdit(
+        val operation: String,
+        val path: String,
+        val find: String = "",
+        val replacement: String = "",
+        val content: String = "",
+        val newPath: String = ""
+    )
+
+    fun copyFileToCandidate(
+        taskId: String,
+        title: String,
+        body: String,
+        sourceRepository: String,
+        sourceRef: String,
+        sourcePath: String,
+        destinationPath: String,
+        baseBranch: String = "main",
+        allowWorkflowChanges: Boolean = false
+    ): CandidatePullRequest {
+        require(sourceRepository.matches(Regex("[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}"))) {
+            "github_source_repository_invalid"
+        }
+        validatePath(sourcePath)
+        require(!isSensitiveRepositoryPath(sourcePath)) { "github_source_path_sensitive" }
+        val sourceApiRoot = if (sourceRepository.equals(repositoryFullName, ignoreCase = true)) apiRoot else null
+        val source = GitHubDevelopmentRepositoryClient(
+            token, http, sourceApiRoot, sourceRepository
+        )
+        val bytes = source.getFileBytes(sourcePath, sourceRef)
+            ?: throw IOException("GitHub source file was not found: " + sourcePath)
+        require(bytes.isNotEmpty() && bytes.size <= MAX_FILE_BYTES) {
+            "github_copy_source_exceeds_one_mib"
+        }
+        return publishCandidateBinaryFiles(
+            taskId, title, body, mapOf(destinationPath to bytes), baseBranch, allowWorkflowChanges
+        )
+    }
+
+    fun savePublicUrlToCandidate(
+        taskId: String,
+        title: String,
+        body: String,
+        url: String,
+        destinationPath: String,
+        baseBranch: String = "main",
+        allowWorkflowChanges: Boolean = false
+    ): CandidatePullRequest {
+        validatePath(destinationPath)
+        require(!isSensitiveRepositoryPath(destinationPath)) { "github_destination_path_sensitive" }
+        val bytes = downloadPublicHttpsFile(url)
+        return publishCandidateBinaryFiles(
+            taskId, title, body, mapOf(destinationPath to bytes), baseBranch, allowWorkflowChanges
+        )
+    }
+
+    private fun getFileBytes(path: String, ref: String): ByteArray? {
+        validatePath(path)
+        val response = request(apiRoot + "/contents/" + encodePath(path) + "?ref=" + encode(ref), "GET", null)
+        response.use {
+            if (it.code == 404) return null
+            if (!it.isSuccessful) throw IOException(apiError(it.code, "read copy source"))
+            val json = JSONObject(it.body?.string().orEmpty())
+            require(json.optString("encoding") == "base64") { "github_source_encoding_unsupported" }
+            val bytes = runCatching {
+                Base64.getDecoder().decode(json.optString("content").replace("\\n", "").replace("\\r", ""))
+            }.getOrElse { throw IOException("GitHub source file could not be decoded.") }
+            require(bytes.size <= MAX_FILE_BYTES) { "github_copy_source_exceeds_one_mib" }
+            return bytes
+        }
+    }
+
+    private fun downloadPublicHttpsFile(value: String): ByteArray {
+        val initial = runCatching { java.net.URI(value) }.getOrElse {
+            throw IllegalArgumentException("github_download_url_invalid")
+        }
+        require(initial.scheme.equals("https", ignoreCase = true) &&
+            !initial.host.isNullOrBlank() && initial.userInfo == null &&
+            initial.rawQuery == null && initial.rawFragment == null && initial.port in setOf(-1, 443)) {
+            "github_download_url_must_be_public_https_without_credentials_or_query"
+        }
+        var current = initial
+        repeat(4) { attempt ->
+            val requestHost = current.host
+            val pinnedAddresses = requirePublicHost(requestHost)
+            val client = http.newBuilder()
+                .followRedirects(false)
+                .followSslRedirects(false)
+                .dns(object : okhttp3.Dns {
+                    override fun lookup(hostname: String): List<java.net.InetAddress> {
+                        if (hostname.equals(requestHost, ignoreCase = true)) return pinnedAddresses
+                        throw java.net.UnknownHostException("Unvalidated redirect host")
+                    }
+                })
+                .build()
+            val request = Request.Builder().url(current.toString()).get()
+                .header("User-Agent", "Friday-Android-Development").build()
+            val response = client.newCall(request).execute()
+            response.use {
+                if (it.code in 300..399) {
+                    require(attempt < 3) { "github_download_redirect_limit" }
+                    val location = it.header("Location") ?: throw IOException("github_download_redirect_missing_location")
+                    current = current.resolve(location)
+                        ?: throw IOException("github_download_redirect_invalid")
+                    require(current.scheme.equals("https", ignoreCase = true) &&
+                        current.userInfo == null && current.rawQuery == null &&
+                        current.rawFragment == null && current.port in setOf(-1, 443)) {
+                        "github_download_redirect_not_public_https"
+                    }
+                    return@repeat
+                }
+                if (!it.isSuccessful) throw IOException("github_download_http_" + it.code)
+                val body = it.body ?: throw IOException("github_download_body_missing")
+                require(body.contentLength() in -1L..MAX_FILE_BYTES.toLong()) {
+                    "github_download_exceeds_one_mib"
+                }
+                val output = java.io.ByteArrayOutputStream()
+                body.byteStream().use { input ->
+                    val buffer = ByteArray(16 * 1024)
+                    var total = 0
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        require(total <= MAX_FILE_BYTES) { "github_download_exceeds_one_mib" }
+                        output.write(buffer, 0, count)
+                    }
+                }
+                val bytes = output.toByteArray()
+                require(bytes.isNotEmpty()) { "github_download_empty" }
+                return bytes
+            }
+        }
+        throw IOException("github_download_redirect_limit")
+    }
+
+    private fun requirePublicHost(host: String): List<java.net.InetAddress> {
+        require(host.isNotBlank() && !host.equals("localhost", true) &&
+            !host.endsWith(".localhost", true) && !host.endsWith(".local", true)) {
+            "github_download_private_host_blocked"
+        }
+        val addresses = runCatching { java.net.InetAddress.getAllByName(host).toList() }
+            .getOrElse { throw IOException("github_download_dns_failed") }
+        require(addresses.isNotEmpty() && addresses.all { address ->
+            val raw = address.address
+            !address.isAnyLocalAddress && !address.isLoopbackAddress &&
+                !address.isLinkLocalAddress && !address.isSiteLocalAddress &&
+                !address.isMulticastAddress &&
+                !(raw.size == 16 && (raw[0].toInt() and 0xfe) == 0xfc) &&
+                !(raw.size == 4 && (raw[0].toInt() and 0xff) == 100 &&
+                    (raw[1].toInt() and 0xff) in 64..127)
+        }) { "github_download_private_host_blocked" }
+        return addresses
+    }
+
+    fun createBranch(branchName: String, baseRef: String = "main"): String {
+        validateAgentBranchName(branchName)
+        require(baseRef.matches(Regex("[A-Za-z0-9._/-]{1,120}")) &&
+            baseRef.split("/").none { it.isBlank() || it == "." || it == ".." }) {
+            "github_base_ref_invalid"
+        }
+        val sha = getRef(baseRef)
+        createRef(branchName, sha)
+        return sha
+    }
+
+    fun createIssue(title: String, body: String): Pair<String, Int> {
+        require(title.isNotBlank() && title.length <= 180 && body.isNotBlank() && body.length <= 20_000)
+        require(!SECRET_PATTERN.containsMatchIn(title + "\\n" + body)) { "github_issue_content_looks_sensitive" }
+        val issue = postJson(apiRoot + "/issues", JSONObject().put("title", title).put("body", body), "create issue")
+        val url = issue.optString("html_url")
+        val number = issue.optInt("number", -1)
+        require(url.startsWith("https://github.com/") && number > 0) { "github_issue_metadata_invalid" }
+        return url to number
+    }
+
+    fun commentIssue(number: Int, body: String): String {
+        require(number > 0 && body.isNotBlank() && body.length <= 8_000)
+        require(!SECRET_PATTERN.containsMatchIn(body)) { "github_comment_content_looks_sensitive" }
+        val comment = postJson(apiRoot + "/issues/" + number + "/comments",
+            JSONObject().put("body", body), "comment on issue")
+        return comment.optString("html_url").takeIf { it.startsWith("https://github.com/") }
+            ?: throw IOException("GitHub returned incomplete issue-comment metadata.")
+    }
+
+    fun createPullRequestFromBranches(
+        title: String, body: String, head: String, base: String = "main"
+    ): PullRequestResult {
+        validateAgentBranchName(head)
+        require(base.matches(Regex("[A-Za-z0-9._/-]{1,120}")) &&
+            base.split("/").none { it.isBlank() || it == "." || it == ".." } && head != base) {
+            "github_pull_request_branch_invalid"
+        }
+        require(title.isNotBlank() && title.length <= 180 && body.isNotBlank() && body.length <= 20_000)
+        require(!SECRET_PATTERN.containsMatchIn(title + "\\n" + body)) { "github_pull_request_content_looks_sensitive" }
+        val existing = findExistingPullRequest(head, base)
+        if (existing != null) return PullRequestResult(existing.first, existing.second, false)
+        val created = createPullRequest(title, body, head, base)
+        return PullRequestResult(created.first, created.second, true)
+    }
+
+    fun getPullRequestMergeContext(number: Int): PullRequestMergeContext {
+        require(number > 0)
+        val json = getJson(apiRoot + "/pulls/" + number)
+        val headSha = json.optJSONObject("head")?.optString("sha").orEmpty()
+        val baseBranch = json.optJSONObject("base")?.optString("ref").orEmpty()
+        require(headSha.matches(Regex("^[0-9a-f]{40}$")) && baseBranch.isNotBlank()) {
+            "github_pull_request_merge_context_invalid"
+        }
+        return PullRequestMergeContext(
+            number = number,
+            title = json.optString("title"),
+            state = json.optString("state"),
+            merged = json.optBoolean("merged"),
+            baseBranch = baseBranch,
+            headSha = headSha,
+            mergeable = if (json.isNull("mergeable")) null else json.optBoolean("mergeable")
+        )
+    }
+
+    fun mergePullRequest(number: Int, expectedHeadSha: String): Boolean {
+        require(number > 0 && expectedHeadSha.matches(Regex("^[0-9a-f]{40}$")))
+        val response = request(
+            apiRoot + "/pulls/" + number + "/merge",
+            "PUT",
+            JSONObject().put("sha", expectedHeadSha).put("merge_method", "squash").toString()
+        )
+        response.use { result ->
+            if (!result.isSuccessful) throw IOException(apiError(result.code, "merge approved pull request"))
+            val json = JSONObject(result.body?.string().orEmpty())
+            require(json.optBoolean("merged")) { "github_pull_request_merge_not_confirmed" }
+            return true
+        }
+    }
+
+    fun closePullRequest(number: Int) {
+        require(number > 0)
+        val response = request(
+            apiRoot + "/pulls/" + number,
+            "PATCH",
+            JSONObject().put("state", "closed").toString()
+        )
+        response.use { result ->
+            if (result.isSuccessful) return
+            throw IOException(apiError(result.code, "close Claude-created pull request"))
+        }
+    }
+
+    fun deleteAgentBranch(branchName: String) {
+        validateAgentBranchName(branchName)
+        val response = request(
+            apiRoot + "/git/refs/heads/" + encodePath(branchName),
+            "DELETE",
+            null
+        )
+        response.use { result ->
+            if (result.code == 204 || result.code == 404) return
+            throw IOException(apiError(result.code, "delete Claude-created branch"))
+        }
+    }
+
+    fun commentPullRequest(number: Int, body: String): String = commentIssue(number, body)
+
+    fun rerunFailedWorkflowRun(runId: Long): Boolean {
+        require(runId > 0L)
+        val response = request(apiRoot + "/actions/runs/" + runId + "/rerun-failed-jobs", "POST", "{}")
+        response.use { result ->
+            if (result.code == 201 || result.code == 202 || result.code == 204) return true
+            throw IOException(apiError(result.code, "re-run failed workflow jobs"))
+        }
+    }
+
+    fun dispatchBuildWorkflow(ref: String): Boolean {
+        validateAgentBranchName(ref)
+        val response = request(
+            apiRoot + "/actions/workflows/build.yml/dispatches",
+            "POST",
+            JSONObject().put("ref", ref).toString()
+        )
+        response.use { result ->
+            if (result.code == 204) return true
+            throw IOException(apiError(result.code, "dispatch candidate build workflow"))
+        }
+    }
+
+    private fun validateAgentBranchName(value: String) {
+        require(value.length in 3..120 &&
+            (value.startsWith("claude/") || value.startsWith("friday/candidate/")) &&
+            value.split("/").none { it.isBlank() || it == "." || it == ".." } &&
+            !value.contains("@{") && !value.endsWith(".lock")) {
+            "github_agent_branch_name_invalid"
+        }
+    }
 
     fun verifyDevelopmentAccess(baseBranch: String = "main"): String {
         val head = getRef(baseBranch)
@@ -146,7 +458,8 @@ class GitHubDevelopmentRepositoryClient(
         body: String,
         changes: Map<String, String>,
         baseBranch: String = "main",
-        allowWorkflowChanges: Boolean = false
+        allowWorkflowChanges: Boolean = false,
+        deletions: Set<String> = emptySet()
     ): CandidatePullRequest {
         require(taskId.matches(Regex("[A-Za-z0-9._-]{3,80}"))) { "Task id is malformed." }
         require(title.isNotBlank() && title.length <= 180) { "Candidate title is invalid." }
@@ -154,21 +467,14 @@ class GitHubDevelopmentRepositoryClient(
         require(!SECRET_PATTERN.containsMatchIn(title + "\n" + body)) {
             "Candidate metadata was blocked because it resembles a credential."
         }
-        validateChanges(changes, allowWorkflowChanges)
+        validateChanges(changes, allowWorkflowChanges, deletions)
         val candidateBranch = "friday/candidate/" + taskId.lowercase()
             .replace(Regex("[^a-z0-9._/-]"), "-")
 
-        // Crash recovery: if a previous attempt created this task's branch,
-        // reuse its exact commit and existing PR rather than generating a new
-        // commit that conflicts with the immutable candidate ref.
+        // Continue from the current candidate branch head when it already exists.
+        // This is a fast-forward commit; it never silently drops a new change set.
         val existingCommit = runCatching { getRef(candidateBranch) }.getOrNull()
-        if (existingCommit != null) {
-            val existingPr = findExistingPullRequest(candidateBranch, baseBranch)
-                ?: createPullRequest(title, body, candidateBranch, baseBranch)
-            return CandidatePullRequest(candidateBranch, existingCommit, existingPr.first, existingPr.second)
-        }
-
-        val baseCommit = getRef(baseBranch)
+        val baseCommit = existingCommit ?: getRef(baseBranch)
         val baseTree = getCommitTree(baseCommit)
         val entries = JSONArray()
         changes.toSortedMap().forEach { (path, source) ->
@@ -180,11 +486,137 @@ class GitHubDevelopmentRepositoryClient(
                     .put("sha", createBlob(source))
             )
         }
+        deletions.sorted().forEach { path ->
+            entries.put(JSONObject().put("path", path).put("mode", "100644")
+                .put("type", "blob").put("sha", JSONObject.NULL))
+        }
         val tree = createTree(baseTree, entries)
         val commit = createCommit("Friday candidate: " + title, tree, baseCommit)
-        createRef(candidateBranch, commit)
-        val pr = createPullRequest(title, body, candidateBranch, baseBranch)
+        if (existingCommit == null) {
+            createRef(candidateBranch, commit)
+        } else {
+            updateRef(candidateBranch, commit, existingCommit)
+        }
+        val pr = findExistingPullRequest(candidateBranch, baseBranch)
+            ?: createPullRequest(title, body, candidateBranch, baseBranch)
         return CandidatePullRequest(candidateBranch, commit, pr.first, pr.second)
+    }
+
+    /** Commit owner-shared binary assets without routing their bytes through Claude. */
+    fun publishCandidateBinaryFiles(
+        taskId: String,
+        title: String,
+        body: String,
+        files: Map<String, ByteArray>,
+        baseBranch: String = "main",
+        allowWorkflowChanges: Boolean = false
+    ): CandidatePullRequest {
+        require(taskId.matches(Regex("[A-Za-z0-9._-]{3,80}"))) { "Task id is malformed." }
+        require(title.isNotBlank() && title.length <= 180 && body.isNotBlank() && body.length <= 20_000)
+        require(!SECRET_PATTERN.containsMatchIn(title + "\\n" + body)) {
+            "Candidate metadata was blocked because it resembles a credential."
+        }
+        require(baseBranch.matches(Regex("[A-Za-z0-9._/-]{1,120}")) &&
+            baseBranch.split("/").none { it.isBlank() || it == "." || it == ".." }) {
+            "Candidate base branch is invalid."
+        }
+        require(files.isNotEmpty() && files.size <= MAX_FILES) { "Candidate binary file count is invalid." }
+        var total = 0
+        files.forEach { (path, bytes) ->
+            validatePath(path)
+            require(allowWorkflowChanges || !path.startsWith(".github/workflows/")) {
+                "Workflow changes require the owner's explicit workflow-write grant."
+            }
+            require(!isSensitiveRepositoryPath(path)) { "This publisher cannot change signing or secret files." }
+            require(bytes.isNotEmpty() && bytes.size <= MAX_FILE_BYTES) { "Candidate binary file exceeds the 1 MiB limit: " + path }
+            total += bytes.size
+            require(total <= MAX_TOTAL_BYTES) { "Candidate exceeds the 5 MiB aggregate limit." }
+        }
+        val candidateBranch = "friday/candidate/" + taskId.lowercase()
+            .replace(Regex("[^a-z0-9._/-]"), "-")
+        val existingCommit = runCatching { getRef(candidateBranch) }.getOrNull()
+        val baseCommit = existingCommit ?: getRef(baseBranch)
+        val entries = JSONArray()
+        files.toSortedMap().forEach { (path, bytes) ->
+            entries.put(JSONObject().put("path", path).put("mode", "100644")
+                .put("type", "blob").put("sha", createBlob(bytes)))
+        }
+        val tree = createTree(getCommitTree(baseCommit), entries)
+        val commit = createCommit("Friday candidate: " + title, tree, baseCommit)
+        if (existingCommit == null) createRef(candidateBranch, commit)
+        else updateRef(candidateBranch, commit, existingCommit)
+        val pr = findExistingPullRequest(candidateBranch, baseBranch)
+            ?: createPullRequest(title, body, candidateBranch, baseBranch)
+        return CandidatePullRequest(candidateBranch, commit, pr.first, pr.second)
+    }
+
+    /**
+     * Apply small, reference-based edits against the current branch contents.
+     * Claude sends only edit instructions and snippets; Friday fetches and
+     * transforms the source file locally, then commits the resulting blobs.
+     */
+    fun publishCandidateEdits(
+        taskId: String,
+        title: String,
+        body: String,
+        edits: List<FileEdit>,
+        baseBranch: String = "main",
+        allowWorkflowChanges: Boolean = false
+    ): CandidatePullRequest {
+        require(edits.isNotEmpty() && edits.size <= MAX_FILES) { "Candidate edit count is invalid." }
+        val candidateBranch = "friday/candidate/" + taskId.lowercase()
+            .replace(Regex("[^a-z0-9._/-]"), "-")
+        val sourceRef = if (runCatching { getRef(candidateBranch) }.isSuccess) candidateBranch else baseBranch
+        val changes = linkedMapOf<String, String>()
+        val deletions = linkedSetOf<String>()
+        edits.forEach { edit ->
+            validatePath(edit.path)
+            val current = when {
+                edit.path in changes -> changes[edit.path]
+                edit.path in deletions -> null
+                else -> getFileIfExists(edit.path, sourceRef)
+            }
+            when (edit.operation) {
+                "replace" -> {
+                    require(current != null) { "github_edit_source_missing:" + edit.path }
+                    require(edit.find.isNotEmpty()) { "github_edit_find_required" }
+                    val matches = current.windowed(edit.find.length).count { it == edit.find }
+                    require(matches == 1) { "github_edit_expected_one_match:" + edit.path }
+                    changes[edit.path] = current.replaceFirst(edit.find, edit.replacement)
+                    deletions.remove(edit.path)
+                }
+                "append" -> {
+                    require(current != null) { "github_edit_source_missing:" + edit.path }
+                    changes[edit.path] = current + edit.content
+                    deletions.remove(edit.path)
+                }
+                "create" -> {
+                    require(current == null) { "github_edit_target_already_exists:" + edit.path }
+                    require(edit.content.isNotEmpty()) { "github_edit_content_required" }
+                    changes[edit.path] = edit.content
+                    deletions.remove(edit.path)
+                }
+                "rename" -> {
+                    require(current != null && edit.newPath.isNotBlank()) { "github_edit_rename_source_missing" }
+                    validatePath(edit.newPath)
+                    val destination = if (edit.newPath in changes) changes[edit.newPath]
+                        else if (edit.newPath in deletions) null else getFileIfExists(edit.newPath, sourceRef)
+                    require(destination == null) { "github_edit_rename_destination_exists:" + edit.newPath }
+                    changes[edit.newPath] = current
+                    deletions += edit.path
+                    changes.remove(edit.path)
+                }
+                "delete" -> {
+                    require(current != null) { "github_edit_delete_source_missing" }
+                    deletions += edit.path
+                    changes.remove(edit.path)
+                }
+                else -> throw IllegalArgumentException("github_edit_operation_unsupported")
+            }
+        }
+        return publishCandidate(
+            taskId, title, body, changes, baseBranch, allowWorkflowChanges, deletions
+        )
     }
 
     /**
@@ -207,7 +639,7 @@ class GitHubDevelopmentRepositoryClient(
                 if (!issue.optString("body").contains(marker)) continue
                 if (!issue.optString("title").startsWith("[Friday Task $taskId] ")) continue
                 val author = issue.optJSONObject("user")?.optString("login").orEmpty()
-                if (!author.equals(REPOSITORY_OWNER, ignoreCase = true)) continue
+                if (!author.equals(repositoryOwner, ignoreCase = true)) continue
                 val number = issue.optInt("number", -1)
                 val url = issue.optString("html_url")
                 if (number > 0 && url.startsWith("https://github.com/")) {
@@ -254,7 +686,7 @@ class GitHubDevelopmentRepositoryClient(
         val url = created.optString("html_url")
         val author = created.optJSONObject("user")?.optString("login").orEmpty()
         if (number <= 0 || !url.startsWith("https://github.com/") ||
-            !author.equals(REPOSITORY_OWNER, ignoreCase = true)
+            !author.equals(repositoryOwner, ignoreCase = true)
         ) {
             throw IOException("GitHub accepted a Friday task but returned incomplete issue metadata.")
         }
@@ -1582,24 +2014,44 @@ class GitHubDevelopmentRepositoryClient(
     /** Read a bounded repository source file for Friday's local Builder context. */
     fun readSourceFile(path: String, ref: String = "main"): String = getFile(path, ref)
 
-    private fun getFile(path: String, ref: String): String {
+    private fun getFile(path: String, ref: String): String =
+        getFileIfExists(path, ref) ?: throw IOException("GitHub source file was not found: " + path)
+
+    private fun getFileIfExists(path: String, ref: String): String? {
         validatePath(path)
         val url = apiRoot + "/contents/" + encodePath(path) + "?ref=" + encode(ref)
-        val json = getJson(url)
-        require(json.optString("encoding") == "base64") {
-            "GitHub did not return a base64 file payload."
+        val response = request(url, "GET", null)
+        response.use {
+            if (it.code == 404) return null
+            if (!it.isSuccessful) throw IOException(apiError(it.code, "read source file"))
+            val json = runCatching { JSONObject(it.body?.string().orEmpty()) }
+                .getOrElse { throw IOException("GitHub returned an unreadable source file.") }
+            require(json.optString("encoding") == "base64") {
+                "GitHub did not return a base64 file payload."
+            }
+            val encoded = json.optString("content").replace("\\n", "")
+            val bytes = runCatching {
+                Base64.getDecoder().decode(encoded.replace("\n", "").replace("\r", ""))
+            }.getOrElse { throw IOException("GitHub returned an unreadable source file.") }
+            require(bytes.size <= MAX_FILE_BYTES) {
+                "GitHub source file exceeds the 1 MiB edit limit: " + path
+            }
+            return String(bytes, StandardCharsets.UTF_8)
         }
-        val encoded = json.optString("content").replace("\\n", "")
-        val bytes = runCatching {
-            Base64.getDecoder().decode(encoded.replace("\n", "").replace("\r", ""))
-        }.getOrElse { throw IOException("GitHub returned an unreadable source file.") }
-        return String(bytes, StandardCharsets.UTF_8)
     }
 
     private fun createBlob(content: String): String {
         val json = postJson(
             apiRoot + "/git/blobs",
             JSONObject().put("content", content).put("encoding", "utf-8")
+        )
+        return validSha(json.optString("sha"), "blob")
+    }
+
+    private fun createBlob(bytes: ByteArray): String {
+        val json = postJson(
+            apiRoot + "/git/blobs",
+            JSONObject().put("content", Base64.getEncoder().encodeToString(bytes)).put("encoding", "base64")
         )
         return validSha(json.optString("sha"), "blob")
     }
@@ -1640,6 +2092,25 @@ class GitHubDevelopmentRepositoryClient(
         }
     }
 
+    private fun updateRef(branch: String, sha: String, expectedSha: String) {
+        val response = request(
+            apiRoot + "/git/refs/heads/" + encodePath(branch),
+            "PATCH",
+            JSONObject().put("sha", sha).put("force", false).toString()
+        )
+        response.use { result ->
+            if (result.isSuccessful) return
+            if (result.code == 422 || result.code == 409) {
+                val current = runCatching { getRef(branch) }.getOrNull()
+                if (current == sha) return
+                if (current != expectedSha) {
+                    throw IOException("Candidate branch moved concurrently; refusing to overwrite newer work.")
+                }
+            }
+            throw IOException(apiError(result.code, "advance candidate branch"))
+        }
+    }
+
     private fun createPullRequest(
         title: String,
         body: String,
@@ -1647,7 +2118,7 @@ class GitHubDevelopmentRepositoryClient(
         base: String
     ): Pair<String, Int> {
         val payload = JSONObject().put("title", title).put("body", body)
-            .put("head", REPOSITORY_OWNER + ":" + head).put("base", base)
+            .put("head", repositoryOwner + ":" + head).put("base", base)
         val response = request(apiRoot + "/pulls", "POST", payload.toString())
         response.use { result ->
             val text = result.body?.string().orEmpty()
@@ -1667,7 +2138,7 @@ class GitHubDevelopmentRepositoryClient(
 
     private fun findExistingPullRequest(head: String, base: String): Pair<String, Int>? {
         val query = apiRoot + "/pulls?state=open&base=" + encode(base) +
-            "&head=" + encode(REPOSITORY_OWNER + ":" + head)
+            "&head=" + encode(repositoryOwner + ":" + head)
         val json = getArray(query)
         for (index in 0 until json.length()) {
             val pr = json.optJSONObject(index) ?: continue
@@ -1721,29 +2192,35 @@ class GitHubDevelopmentRepositoryClient(
         .header("X-GitHub-Api-Version", "2022-11-28")
         .header("User-Agent", "Friday-Android-Development")
 
-    private fun validateChanges(changes: Map<String, String>, allowWorkflowChanges: Boolean = false) {
-        require(changes.isNotEmpty() && changes.size <= MAX_FILES) {
+    private fun validateChanges(
+        changes: Map<String, String>,
+        allowWorkflowChanges: Boolean = false,
+        deletions: Set<String> = emptySet()
+    ) {
+        require((changes.isNotEmpty() || deletions.isNotEmpty()) &&
+            changes.size + deletions.size <= MAX_FILES) {
             "A candidate must contain between 1 and " + MAX_FILES + " changed files."
         }
         var totalBytes = 0
-        changes.forEach { (path, source) ->
+        (changes.keys + deletions).forEach { path ->
             validatePath(path)
-            require(path.startsWith("mobile/app/src/main/java/") ||
-                path.startsWith("mobile/app/src/test/java/") ||
-                path.startsWith("mobile/app/src/androidTest/java/") ||
-                path.startsWith("mobile/app/src/main/assets/friday/") ||
-                path.startsWith("services/friday-live-control-v2/src/") ||
-                path.startsWith("services/friday-live-control-v2/test/") ||
-                path.startsWith("docs/") || path.startsWith(".ralph/") ||
-                (allowWorkflowChanges && path.startsWith(".github/workflows/"))
-            ) { "This publisher only accepts bounded Friday source, test, asset, documentation and explicitly approved workflow paths." }
-            require(!path.contains("keystore", ignoreCase = true) &&
+            require(allowWorkflowChanges || !path.startsWith(".github/workflows/")) {
+                "Workflow changes require the owner's explicit workflow-write grant."
+            }
+            require(!path.split('/').any { it.startsWith(".env", ignoreCase = true) } &&
+                !path.contains("keystore", ignoreCase = true) &&
                 !path.contains("secret", ignoreCase = true) &&
+                !path.contains("credential", ignoreCase = true) &&
+                !path.contains("signing", ignoreCase = true) &&
                 !path.endsWith(".jks", ignoreCase = true) &&
                 !path.endsWith(".p12", ignoreCase = true) &&
-                !path.endsWith(".pem", ignoreCase = true)
+                !path.endsWith(".pem", ignoreCase = true) &&
+                !path.endsWith(".key", ignoreCase = true) &&
+                !path.endsWith(".p8", ignoreCase = true)
             ) { "This publisher cannot change signing or secret files." }
-            require(source.length <= MAX_FILE_CHARS) { "Candidate file is too large: " + path }
+        }
+        changes.forEach { (path, source) ->
+            require(source.toByteArray(StandardCharsets.UTF_8).size <= MAX_FILE_BYTES) { "Candidate file exceeds the 1 MiB limit: " + path }
             require(!SECRET_PATTERN.containsMatchIn(source)) {
                 "Candidate source was blocked because it resembles a credential."
             }
@@ -1751,6 +2228,11 @@ class GitHubDevelopmentRepositoryClient(
         }
         require(totalBytes <= MAX_TOTAL_BYTES) { "Candidate exceeds the total patch size limit." }
     }
+
+    private fun isSensitiveRepositoryPath(path: String): Boolean =
+        path.split('/').any { it.startsWith(".env", ignoreCase = true) } ||
+            listOf("keystore", "secret", "credential", "signing").any { path.contains(it, ignoreCase = true) } ||
+            listOf(".jks", ".p12", ".pem", ".key", ".p8").any { path.endsWith(it, ignoreCase = true) }
 
     private fun validatePath(path: String) {
         require(path.isNotBlank() && !path.startsWith("/") &&
@@ -1781,14 +2263,13 @@ class GitHubDevelopmentRepositoryClient(
 
     companion object {
         const val REPOSITORY = "mhw77655-hue/Friday"
-        private const val REPOSITORY_OWNER = "mhw77655-hue"
         private const val API_ROOT = "https://api.github.com/repos/" + REPOSITORY
-        private const val MAX_FILES = 12
+        private const val MAX_FILES = 100
         private const val MAX_TASK_SEARCH_PAGES = 3
         private const val MAX_AGENT_TASK_BODY_CHARS = 18_000
         private const val MAX_AGENT_TASK_COMMENT_CHARS = 12_000
-        private const val MAX_FILE_CHARS = 160_000
-        private const val MAX_TOTAL_BYTES = 512 * 1024
+        private const val MAX_FILE_BYTES = 1024 * 1024
+        private const val MAX_TOTAL_BYTES = 5 * 1024 * 1024
         private const val MAX_REVIEW_DIFF_CHARS = 256_000
         private const val MAX_REA_ARCHIVE_BYTES = 20 * 1024 * 1024
         private const val MAX_REA_SUMMARY_BYTES = 2 * 1024 * 1024

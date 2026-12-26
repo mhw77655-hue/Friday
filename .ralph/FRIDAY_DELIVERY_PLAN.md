@@ -5384,3 +5384,79 @@ This objective extends section 50: Friday remains the only Android app and autho
 Hold findings while completing Phases 1–4; do not substitute progress narration or a plan for the work. After Phase 4, send one consolidated report in this order: (1) top 10 ranked findings with evidence, impact and cost; (2) coverage ledger summary with found/examined/not examined counts and explicit gaps; (3) the first Phase 5 objective being executed. Then begin Phase 5 immediately without waiting for another prompt.
 
 **Status at this revision:** PR #530 is still in verification; the original Claude screen compilation repair has passed a full PR CI run. The combined inventory/service revision has a passing Live Control v2 service test run, while its Android debug APK and disposable phone-twin gates are still running. The updater-state, repository metadata and full commit-history additions are in stacked PR #533 and are not yet merged or CI-verified. No signed release has been produced or installed. The live phone remains version 1.0.1516 / versionCode 2516 / source revision 8d4d127ff443ea2ead08c17008d1226f9a953bfb. The business skill remains deferred.
+
+
+## 52. Owner priority correction — Claude business capability first, then stronger models, then deepen Friday's individual core — 2026-12-23
+
+This section records the owner's latest execution priority. It does not split Friday into separate products and does not change the definition in `OWNER_WORDS.md`, `VISION.md` and `FRIDAY_VISION_CONTRACT.md`.
+
+### Unchanged product definition
+
+Friday is one continuing digital individual. Her human-world core owns identity, continuity, cognition, memory, self-model, goals, decisions, relationships, learning and behaviour. The machine-world is the full set of software/hardware capabilities she can use. Business operations, GitHub, voice, device control, model runtimes and other systems are capabilities of the same individual, not separate products or disconnected subsystems. The core must coordinate them through real production execution paths.
+
+### Current owner execution order
+
+1. **Equip Claude to operate Friday's business capability.** Claude is a reasoning client using Friday's authenticated, permissioned MCP capabilities; it is not a separate Friday core or a separate Android app. Connect Claude to the local Business Workspace, persistent business records, prospect research workflow, website/marketing package production, owner-reviewed outreach, follow-ups and pending payment records. The business workflow must use the Friday individual core's identity, memory, goals and decision boundaries where relevant.
+2. **Make the business workflow produce real, measurable value within zero-budget constraints.** The intended method is to identify up to ten qualified businesses per day with missing or weak websites, research each individually, build a complete personalized website and marketing package before outreach, then prepare a tailored proposal. The package includes Arabic-first RTL website copy/design, verified local SEO, lead magnet, email follow-up sequence where a real email channel exists, and WhatsApp drafts where appropriate. Ten is a target, not permission to scrape or spam. No fixed price or payment demand is implied by the example transcript; terms are decided with the owner and customer.
+3. **Complete the business artifact lifecycle.** Friday must let Claude persist bounded website source/assets, preview safely on-device, export a customer deliverable and support an owner-reviewed publishing path. No static-site artifact store, preview/export or deployment integration is currently accepted; this remains open work. Never claim a website is deployed merely because files or a site URL were saved.
+4. **After the business workflow is genuinely usable and producing evidence, improve access to stronger models using the resulting resources.** Do not assume a particular free tier, price, model entitlement or external API. Verify the actual available option and its cost before use. Preserve the zero-budget rule unless the owner explicitly changes it.
+5. **Then continue deepening Friday's individual core and machine capabilities** with the stronger resources where available. This includes neural cognition/model activation, memory/continuity, voice, learning, adaptive resource selection, device capabilities and safe self-development. The business priority changes execution order, not the unity of the product or the importance of these objectives.
+
+### Business safety and acceptance
+
+- Business Workspace data remains local-first in Friday's app-private storage; Claude access requires separate explicit on-device read and write grants.
+- Claude may research, create leads, sites, content/message drafts, follow-ups and pending payment records. Payment receipt confirmation, external message sending and website publishing remain explicit owner actions.
+- Prospect facts, contact details, prices, claims, testimonials, rankings and SEO assertions must be verified. Never invent a business fact or imply a contact, payment or publication occurred without evidence.
+- Prospecting is individualized and quality-controlled. No bulk spam, mass unsolicited messaging or fabricated lead details.
+- A business workflow is accepted only after a fresh Claude session discovers the live tools, reads/writes the real Friday ledger under grants, produces a complete site/marketing artifact, demonstrates safe preview/export, and records owner-approved outreach/follow-up evidence. A merged PR, skill file or green CI alone is not business acceptance.
+
+**Priority status:** the local Business Workspace is implemented in source, but Claude's business MCP bridge is in draft PR #553 and is not yet Android/phone accepted. Website artifact storage, preview, export and deployment remain unimplemented. The owner priority is business capability first, then verified stronger-model access, then continued individual-core completion.
+
+
+### PR #568 Settings instrumentation follow-up — 2026-12-24
+
+The failing test was `SettingsScreenInteractionInstrumentedTest.keepFridayAliveTogglePersistsTheOwnerSetting`, specifically the post-click wait for the Switch to become ON. The previous note correctly identified the assertion location but did not establish why the pointer action failed. `assertIsDisplayed()` only proves that a node intersects the viewport; it does not prove that the Switch's full hit target is visible. The test now waits until the Switch bounds are wholly contained by the root viewport before dispatching the pointer click. This is a targeted test-harness correction, not proof of the underlying cause. The fresh CI run on the new head must pass the same test; if it still fails, inspect pointer dispatch, overlapping semantics/hit targets and the persisted preference independently. The separate `VOICE_SUBSTRATE_DEMO_CRASH` is still not causally linked to this failure.
+
+
+## 2026-12-24 integrated tablet stack and compact perception update
+
+PR #568 is now stacked on PR #563. A two-parent Git merge commit combines the TLS-pinned Kadb transport, owner-only pairing and separate Claude remote-tablet grant with the PR #564 perception/action policy and PR #568 bounded parser/batch work. The production Live Control path remains the existing RemoteAdbClaudeOperations → RemoteAdbRuntime → RemoteAdbConnectionManager → RemoteAdbBatchExecutor → RemoteAdbKadbTransport chain; the transport-independent RemoteTabletBatchExecutor remains an isolated abstraction and is not presented as the production executor.
+
+Claude's tablet response now uses an actionable_compact projection of the bounded hierarchy, excluding non-actionable nodes and password nodes, while reporting node/control omission counts. A JVM fixture compares compact output against the previous full-node JSON for a 60-node sample. This verifies payload reduction on the fixture only; actual provider tokens and physical-device latency are not measured.
+
+CI evidence: PR #563 full run 51572314543 passed JVM shards, source inventory, embedded runtime preparation, debug APK assembly and disposable Android instrumentation. PR #567 full run 51568392116 passed the same gates including lint. PR #557 full run 51571572016 passed. PR #566 full run 51572314543 passed all CI gates, but b12971 JNI is still not production-wired. PR #568 integration-only run 51576629658 passed before compact-projection changes; fresh full run 51577198722 is queued for the compact-projection head.
+
+Still not accepted: physical Tab A7 pairing, pinned reconnect and wrong-certificate rejection, real Claude MCP invocation, end-to-end AI Studio website workflow, actual provider token accounting, installed phone version/revision, and real-device model load/generation/POINT embedding/streaming. No release is ready. PR #523 remains unmerged due to the memory-accounting issue.
+
+
+### CI diagnosis correction — Bouncy Castle dex transform (2026-12-24)
+
+The full CI run for PR #563, run 51570901562, did not pass. It failed at `:mobile:app:mergeExtDexDebug` because AGP's JaCoCoTransform failed while transforming `bcprov-jdk18on:1.86`. The earlier reference to run 51572314543 as PR #563 evidence was incorrect: that run belongs to PR #566's native-inference branch. The Kadb module now uses Bouncy Castle 1.86 `jdk15to18` artifacts, which target the JDK 17 compatibility range, and excludes the obsolete `bcprov-jdk18on` edge from the SPAKE2 dependency. Full CI run 51577581753 is pending on the transport branch. The same dependency repair is present in the integrated PR #568 branch; its full CI run 51577419811 started before the latest dependency repair and must not be used to verify that fix. A new full run on the latest integrated head is required.
+
+
+### Tablet integration merge correction — 2026-12-24
+
+The first PR #568 integration merge commit `10913cc` overlaid PR #568's own changed files on PR #563 but omitted six files that PR #568 inherited from sibling PR #564. Full CI run `51577419811` exposed this as unresolved `RemoteTabletPerceptionPolicy` and observation-model references in `RemoteUiHierarchyParser.kt`; this was a real source integration defect, not an environment failure. The corrected merge commit `2acd5119` explicitly combines the latest PR #563 head, all six PR #564 changed files, and all PR #568 changed files, preferring PR #568 versions for overlapping files. It also carries the Bouncy Castle 1.86 jdk15to18 repair. Fresh full CI is run `51578353971`; no success is claimed until its JVM shards, APK assembly and disposable instrumentation pass.
+
+
+## 2026-12-26 secure Galaxy Tab A7 integration — PR #597
+
+PR #597 (`feat(tablet): integrate secure Galaxy Tab control on current main`) carries the secure tablet stack onto the current mainline. The Android production path is `RemoteAdbClaudeOperations → RemoteAdbRuntime → RemoteAdbConnectionManager → RemoteAdbBatchExecutor → RemoteAdbKadbTransport`; the unused transport-independent `RemoteTablet*` prototype and its duplicate action limits were removed; `RemoteAdbBatchExecutor` is the sole production tablet executor.
+
+Implemented in the PR:
+- Apache-2.0 vendored Kadb host transport with mandatory `AdbPeerCertificateVerifier` inside the TLS trust decision for both SPAKE2 pairing and normal ADB reconnect. Missing verifier fails closed; no trust-all fallback.
+- Owner-approved pairing; certificate fingerprint persisted only after PAKE completion; Android Keystore-backed host identity and AES-GCM encrypted certificate pin; no silent pin rotation.
+- Explicit connect and TLS handshake deadlines; the pairing UI no longer depends on an unbounded socket connect/handshake.
+- Private-IP-only endpoint validation, saved host/connect port, explicit reconnect/disconnect/revoke, pairing code cleared after every attempt and never persisted.
+- Typed, bounded Chrome-first observation/action batches with fresh-tree preconditions, postcondition receipts, stop-on-first-failure, package grants, password/sensitive-screen redaction and no model-facing raw shell operation.
+- Temporary UI hierarchy dumps use `/data/local/tmp` and are removed even when dump/cat fails; regression test added.
+- Claude has a distinct remote-tablet permission; Live Control converts delayed screenshot results to MCP image content. Old unpinned `RemoteAndroidDeviceClient` and its settings UI are removed.
+
+Verification boundary:
+- Previous full PR CI run `51975668553` passed 149 Android instrumentation tests (0 failures, 1 skipped), all six JVM shards, Android Lint and the pinned ARMv8 worker build.
+- The current PR head `eebfbf287a58f5c8cc1892b783766cba2396a9f6` adds regression coverage for private UI-dump cleanup and stalled pairing-handshake timeout. Fresh full CI run `51997304523` is in progress; do not claim the current head is verified until it completes successfully.
+- Canonical and APK-packaged brain outcome brief now match exactly (4,754 characters); canonical and packaged delivery plans match exactly (769,476 characters). This repairs the content mismatch that stopped the previous signed-release run `51951681563`; its permanent-signing-secret check had passed.
+- The phone's live installed build remains version `1.0.1590` / versionCode `2590` / source `1945e651b43ad4313b62819d86d6bab6286af1b9`, which predates this PR. No physical tablet action is yet available on that installed build.
+- The mainline release workflow creates a production-signed candidate with versionCode `2590 + workflow run number`; publication remains owner-dispatched. A signed candidate must be built before installing over the existing app.
+
+**Still not accepted:** physical Galaxy Tab A7 pairing, real wrong-certificate handshake rejection, reconnect after Friday restart, screenshot correctness, tap/type/swipe/scroll receipts, unknown-outcome recovery, and at least 30 physical latency samples per action with p50/p95. Emulator CI is not physical-device acceptance. The physical acceptance runbook remains the required gate.

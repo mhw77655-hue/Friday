@@ -229,6 +229,7 @@ fun SettingsScreen(
     var anthropicExpanded by remember { mutableStateOf(true) }
     var updatesExpanded by remember { mutableStateOf(false) }
     var liveControlExpanded by remember { mutableStateOf(false) }
+    var remoteAdbExpanded by remember { mutableStateOf(false) }
     var chatGptExpanded by remember { mutableStateOf(true) }
     var personalExpanded by remember { mutableStateOf(false) }
     var deviceExpanded by remember { mutableStateOf(false) }
@@ -761,6 +762,14 @@ fun SettingsScreen(
             { liveControlExpanded = !liveControlExpanded }
         ) {
             FridayLiveControlSettingsSection(context)
+        }
+        SettingsGroup(
+            "Remote tablet control",
+            "Galaxy Tab A7 · owner pairing · TLS-pinned ADB · typed Claude actions",
+            remoteAdbExpanded,
+            { remoteAdbExpanded = !remoteAdbExpanded }
+        ) {
+            RemoteTabletSettingsSection(context)
         }
         SettingsGroup("OpenAI external reasoning", when {
             chatGptConnected -> "Resource enabled · " + chatGptAccountLabel
@@ -1555,7 +1564,6 @@ fun SettingsScreen(
             Text(text = shizukuAcceptanceReport, style = FridayType.Technical, modifier = Modifier.padding(vertical = 6.dp))
         }
 
-        RemoteAndroidDeviceSettingsSection(context)
         }
         SettingsGroup("GitHub and advanced development", "GitHub token, repository access, REA repair, memory and Builder controls", developmentExpanded, { developmentExpanded = !developmentExpanded }) {
             var antiGemExpanded by remember { mutableStateOf(false) }

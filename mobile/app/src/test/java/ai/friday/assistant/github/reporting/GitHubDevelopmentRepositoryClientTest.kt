@@ -7,8 +7,10 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import okio.Buffer
 import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -21,6 +23,7 @@ class GitHubDevelopmentRepositoryClientTest {
     private val sha2 = "2".repeat(40)
     private val sha3 = "3".repeat(40)
     private val sha4 = "4".repeat(40)
+    private val sha5 = "5".repeat(40)
 
     @Test fun `owner reviewed patch dispatch sends only bounded workflow inputs`() {
         val server = MockWebServer()
@@ -70,6 +73,25 @@ class GitHubDevelopmentRepositoryClientTest {
         }
     }
 
+    @Test fun `approved repository target derives its own API root and pull request owner`() {
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setResponseCode(200).setBody(
+            """{"full_name":"mhw77655-hue/sites","private":true,"default_branch":"main","permissions":{"push":true}}"""
+        ))
+        server.start()
+        try {
+            val apiRoot = server.url("/repos/mhw77655-hue/sites").toString().trimEnd('/')
+            val metadata = GitHubDevelopmentRepositoryClient(
+                token, OkHttpClient(), apiRoot, "mhw77655-hue/sites"
+            ).readRepositoryMetadata()
+            assertEquals("mhw77655-hue/sites", metadata.getString("full_name"))
+            assertTrue(metadata.getBoolean("private"))
+            assertEquals("/repos/mhw77655-hue/sites", server.takeRequest().path)
+        } finally {
+            server.shutdown()
+        }
+    }
+
     @Test fun `candidate is committed to an isolated branch and opened as a pull request`() {
         val server = MockWebServer()
         server.enqueue(MockResponse().setResponseCode(404).setBody("""{"message":"Not Found"}"""))
@@ -91,6 +113,7 @@ class GitHubDevelopmentRepositoryClientTest {
         server.enqueue(MockResponse().setResponseCode(201).setBody(
             """{"ref":"refs/heads/friday/candidate/phase0-test"}"""
         ))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("[]"))
         server.enqueue(MockResponse().setResponseCode(201).setBody(
             """{"html_url":"https://github.com/mhw77655-hue/Friday/pull/123","number":123}"""
         ))
@@ -111,24 +134,28 @@ class GitHubDevelopmentRepositoryClientTest {
             assertEquals(123, result.number)
             assertEquals("https://github.com/mhw77655-hue/Friday/pull/123", result.url)
 
-            val observed = (0 until 8).map { server.takeRequest() }
+            val observed = (0 until 9).map { server.takeRequest() }
             assertEquals(
-                listOf("GET", "GET", "GET", "POST", "POST", "POST", "POST", "POST"),
+                listOf("GET", "GET", "GET", "POST", "POST", "POST", "POST", "GET", "POST"),
                 observed.map { it.method }
             )
             assertTrue(observed.all { it.getHeader("Authorization") == "Bearer " + token })
             assertTrue(observed[6].body.readUtf8().contains("refs/heads/friday/candidate/phase0-test"))
-            assertTrue(observed[7].body.readUtf8().contains("mhw77655-hue:friday/candidate/phase0-test"))
+            assertTrue(observed[7].path.orEmpty().startsWith("/repos/mhw77655-hue/Friday/pulls?state=open"))
+            assertTrue(observed[8].body.readUtf8().contains("mhw77655-hue:friday/candidate/phase0-test"))
         } finally {
             server.shutdown()
         }
     }
 
-    @Test fun `retry reuses an existing candidate branch and pull request after process death`() {
+    @Test fun `retry appends changes to an existing candidate branch instead of dropping them`() {
         val server = MockWebServer()
-        server.enqueue(MockResponse().setResponseCode(200).setBody(
-            """{"object":{"sha":"$sha3"}}"""
-        ))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"object":{"sha":"$sha3"}}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"tree":{"sha":"$sha2"}}"""))
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha4"}"""))
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha1"}"""))
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha5"}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"ref":"refs/heads/friday/candidate/phase0-test"}"""))
         server.enqueue(MockResponse().setResponseCode(200).setBody(
             """[{"html_url":"https://github.com/mhw77655-hue/Friday/pull/123","number":123}]"""
         ))
@@ -137,18 +164,15 @@ class GitHubDevelopmentRepositoryClientTest {
             val apiRoot = server.url("/repos/mhw77655-hue/Friday").toString().trimEnd('/')
             val client = GitHubDevelopmentRepositoryClient(token, OkHttpClient(), apiRoot)
             val result = client.publishCandidate(
-                taskId = "phase0-test",
-                title = "Friday candidate: phase 0 evidence",
-                body = "Evidence and acceptance criteria.",
-                changes = mapOf(
-                    "mobile/app/src/main/java/ai/friday/assistant/Example.kt" to "class Example"
-                )
+                taskId = "phase0-test", title = "Friday candidate update", body = "Append evidence.",
+                changes = mapOf("README.md" to "new content")
             )
-            assertEquals(sha3, result.commitSha)
+            assertEquals(sha5, result.commitSha)
             assertEquals(123, result.number)
-            assertEquals(2, server.requestCount)
-            assertEquals("GET", server.takeRequest().method)
-            assertEquals("GET", server.takeRequest().method)
+            assertEquals(7, server.requestCount)
+            val requests = (0 until 7).map { server.takeRequest() }
+            assertEquals(listOf("GET", "GET", "POST", "POST", "POST", "PATCH", "GET"), requests.map { it.method })
+            assertTrue(requests[5].body.readUtf8().contains(sha5))
         } finally {
             server.shutdown()
         }
@@ -1111,35 +1135,177 @@ class GitHubDevelopmentRepositoryClientTest {
         }
     }
 
-    @Test fun `Claude candidate publisher accepts service source and workflow edits only with explicit grant`() {
+    @Test fun `copy file reads bytes by repository reference and commits them without Claude payload`() {
         val server = MockWebServer()
+        server.enqueue(MockResponse().setResponseCode(200).setBody(
+            """{"encoding":"base64","content":"AAECAwQ="}"""
+        ))
+        server.enqueue(MockResponse().setResponseCode(404).setBody("""{"message":"Not Found"}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"object":{"sha":"$sha1"}}"""))
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha3"}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"tree":{"sha":"$sha2"}}"""))
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha4"}"""))
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha5"}"""))
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"ref":"refs/heads/friday/candidate/copy-task-01"}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("[]"))
+        server.enqueue(MockResponse().setResponseCode(201).setBody(
+            """{"html_url":"https://github.com/mhw77655-hue/Friday/pull/237","number":237}"""
+        ))
+        server.start()
+        try {
+            val apiRoot = server.url("/repos/mhw77655-hue/Friday").toString().trimEnd('/')
+            val result = GitHubDevelopmentRepositoryClient(token, OkHttpClient(), apiRoot)
+                .copyFileToCandidate(
+                    "copy-task-01", "Copy logo", "Copy exact bytes.",
+                    "mhw77655-hue/Friday", "main", "assets/logo.png", "sites/demo/logo.png"
+                )
+            assertEquals(237, result.number)
+            val requests = (0 until 10).map { server.takeRequest() }
+            assertEquals("/repos/mhw77655-hue/Friday/contents/assets/logo.png?ref=main", requests[0].path)
+            assertTrue(requests[3].body.readUtf8().contains("AAECAwQ="))
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test fun `reference-based append fetches source in Friday and commits only the small edit instruction`() {
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setResponseCode(404).setBody("""{"message":"Not Found"}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setBody(
+            """{"encoding":"base64","content":"aGVsbG8K"}"""
+        ))
         server.enqueue(MockResponse().setResponseCode(404).setBody("""{"message":"Not Found"}"""))
         server.enqueue(MockResponse().setResponseCode(200).setBody("""{"object":{"sha":"$sha1"}}"""))
         server.enqueue(MockResponse().setResponseCode(200).setBody("""{"tree":{"sha":"$sha2"}}"""))
         server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha3"}"""))
         server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha4"}"""))
-        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha1"}"""))
-        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"ref":"refs/heads/friday/candidate/claude-task-0001"}"""))
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha5"}"""))
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"ref":"refs/heads/friday/candidate/edit-task-01"}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("[]"))
         server.enqueue(MockResponse().setResponseCode(201).setBody(
-            """{"html_url":"https://github.com/mhw77655-hue/Friday/pull/234","number":234}"""
+            """{"html_url":"https://github.com/mhw77655-hue/Friday/pull/236","number":236}"""
+        ))
+        server.start()
+        try {
+            val apiRoot = server.url("/repos/mhw77655-hue/Friday").toString().trimEnd('/')
+            val result = GitHubDevelopmentRepositoryClient(token, OkHttpClient(), apiRoot)
+                .publishCandidateEdits(
+                    "edit-task-01", "Append README", "Reference-based change.",
+                    listOf(GitHubDevelopmentRepositoryClient.FileEdit(
+                        operation = "append", path = "README.md", content = "appended"
+                    ))
+                )
+            assertEquals(236, result.number)
+            assertEquals(11, server.requestCount)
+            val requests = (0 until 11).map { server.takeRequest() }
+            assertEquals("/repos/mhw77655-hue/Friday/contents/README.md?ref=main", requests[1].path)
+            assertTrue(requests[5].body.readUtf8().contains("hello\\nappended"))
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test fun `shared binary assets are uploaded as base64 Git blobs without text conversion`() {
+        val server = MockWebServer()
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val path = request.path.orEmpty()
+                return when {
+                    request.method == "GET" && path.endsWith("/git/ref/heads/friday/candidate/binary-task-01") ->
+                        MockResponse().setResponseCode(404).setBody("""{"message":"Not Found"}""")
+                    request.method == "GET" && path.endsWith("/git/ref/heads/main") ->
+                        MockResponse().setResponseCode(200).setBody("""{"object":{"sha":"$sha1"}}""")
+                    request.method == "GET" && path.endsWith("/git/commits/$sha1") ->
+                        MockResponse().setResponseCode(200).setBody("""{"tree":{"sha":"$sha2"}}""")
+                    request.method == "POST" && path.endsWith("/git/blobs") ->
+                        MockResponse().setResponseCode(201).setBody("""{"sha":"$sha3"}""")
+                    request.method == "POST" && path.endsWith("/git/trees") ->
+                        MockResponse().setResponseCode(201).setBody("""{"sha":"$sha4"}""")
+                    request.method == "POST" && path.endsWith("/git/commits") ->
+                        MockResponse().setResponseCode(201).setBody("""{"sha":"$sha5"}""")
+                    request.method == "POST" && path.endsWith("/git/refs") ->
+                        MockResponse().setResponseCode(201).setBody("""{"ref":"refs/heads/friday/candidate/binary-task-01"}""")
+                    request.method == "GET" && path.contains("/pulls?state=open") ->
+                        MockResponse().setResponseCode(200).setBody("[]")
+                    request.method == "POST" && path.endsWith("/pulls") ->
+                        MockResponse().setResponseCode(201).setBody(
+                            """{"html_url":"https://github.com/mhw77655-hue/Friday/pull/235","number":235}"""
+                        )
+                    else -> MockResponse().setResponseCode(500).setBody("Unexpected request: ${request.method} $path")
+                }
+            }
+        }
+        server.start()
+        try {
+            val apiRoot = server.url("/repos/mhw77655-hue/Friday").toString().trimEnd('/')
+            val bytes = byteArrayOf(0, 1, 2, 127, -1)
+            val result = GitHubDevelopmentRepositoryClient(token, OkHttpClient(), apiRoot)
+                .publishCandidateBinaryFiles(
+                    "binary-task-01", "Add shared logo", "Owner-shared binary asset.",
+                    mapOf("sites/demo/logo.png" to bytes)
+                )
+            assertEquals(235, result.number)
+            val requests = (0 until 9).map { server.takeRequest() }
+            assertEquals(listOf("GET", "GET", "POST", "GET", "POST", "POST", "POST", "GET", "POST"),
+                requests.map { it.method })
+            val blob = requests[2].body.readUtf8()
+            assertTrue(blob.contains("\"encoding\":\"base64\""))
+            assertTrue(blob.contains(java.util.Base64.getEncoder().encodeToString(bytes)))
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test fun `Claude candidate publisher appends new root and workflow changes to an existing branch`() {
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"object":{"sha":"$sha3"}}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"tree":{"sha":"$sha2"}}"""))
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha4"}"""))
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha1"}"""))
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha2"}"""))
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"sha":"$sha5"}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"ref":"refs/heads/friday/candidate/claude-task-0001"}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setBody(
+            """[{"html_url":"https://github.com/mhw77655-hue/Friday/pull/234","number":234}]"""
         ))
         server.start()
         try {
             val apiRoot = server.url("/repos/mhw77655-hue/Friday").toString().trimEnd('/')
             val client = GitHubDevelopmentRepositoryClient(token, OkHttpClient(), apiRoot)
-            val failure = runCatching {
-                client.publishCandidate(
-                    taskId = "claude-task-0002", title = "Claude proposal", body = "Review",
-                    changes = mapOf(".github/workflows/build.yml" to "name: changed")
-                )
-            }.exceptionOrNull()
-            assertTrue(failure is IllegalArgumentException)
             val result = client.publishCandidate(
                 taskId = "claude-task-0001", title = "Claude proposal", body = "Review",
-                changes = mapOf("services/friday-live-control-v2/src/server.js" to "const safe = true;")
+                changes = mapOf(
+                    "README.md" to "new root content",
+                    ".github/workflows/build.yml" to "name: changed"
+                ),
+                allowWorkflowChanges = true
             )
+            assertEquals(sha5, result.commitSha)
             assertEquals(234, result.number)
             assertEquals(8, server.requestCount)
+            val requests = (0 until 8).map { server.takeRequest() }
+            assertEquals(listOf("GET", "GET", "POST", "POST", "POST", "POST", "PATCH", "GET"), requests.map { it.method })
+            assertTrue(requests[6].body.readUtf8().contains(sha5))
+        } finally {
+            server.shutdown()
+        }
+    }
+
+
+    @Test fun `custom repository owner is used when creating a durable task issue`() {
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setResponseCode(200).setBody("[]"))
+        server.enqueue(MockResponse().setResponseCode(201).setBody(
+            """{"number":12,"html_url":"https://github.com/venodev/sites/issues/12","state":"open","title":"[Friday Task owner-scope-01] Research","user":{"login":"venodev"}}"""
+        ))
+        server.start()
+        try {
+            val apiRoot = server.url("/repos/venodev/sites").toString().trimEnd('/')
+            val client = GitHubDevelopmentRepositoryClient(token, OkHttpClient(), apiRoot, "venodev/sites")
+            val issue = client.createOrFindAgentTaskIssue("owner-scope-01", "Research", "Reviewed task envelope")
+            assertEquals(12, issue.number)
+            assertEquals("/repos/venodev/sites/issues?state=all&per_page=100&page=1", server.takeRequest().path)
+            assertEquals("/repos/venodev/sites/issues", server.takeRequest().path)
         } finally {
             server.shutdown()
         }
