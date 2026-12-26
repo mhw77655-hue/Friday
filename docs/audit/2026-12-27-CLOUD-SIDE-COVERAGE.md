@@ -103,3 +103,5 @@ Scope: GitHub-hosted build/release automation, Railway Live Control v2, cloud-si
 - Post-merge `fetch_file` checks for all five removed archive paths on `main` returned 404; confirmed absent from current tree. Historical blobs remain as stated.
 
 - Final exact-head build run #8574 for PR #599 completed SUCCESS after merge; the disposable Android phone-twin instrumentation and debug APK packaging both passed. This remains CI-only evidence and does not replace physical tablet acceptance.
+
+- Post-deploy `diagnostics.status` engineering command completed successfully through the existing Live Control connector. The update channel still reports installed versionCode 2590 and no staged candidate; no install or device mutation was performed.
