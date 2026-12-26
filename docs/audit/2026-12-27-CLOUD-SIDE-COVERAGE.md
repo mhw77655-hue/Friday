@@ -99,3 +99,5 @@ Scope: GitHub-hosted build/release automation, Railway Live Control v2, cloud-si
 - Exact-head build #52024101589 was queued at ledger update. No merge yet.
 
 - PR #603's new zero-cloud regression test was also executed in an isolated local Python unittest harness: 3 tests passed, 0 failed. Exact-head GitHub CI remains the required repository verification.
+
+- Post-merge `fetch_file` checks for all five removed archive paths on `main` returned 404; confirmed absent from current tree. Historical blobs remain as stated.
