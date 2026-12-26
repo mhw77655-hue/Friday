@@ -5441,7 +5441,7 @@ The first PR #568 integration merge commit `10913cc` overlaid PR #568's own chan
 
 ## 2026-12-26 secure Galaxy Tab A7 integration — PR #597
 
-PR #597 (`feat(tablet): integrate secure Galaxy Tab control on current main`) carries the secure tablet stack onto the current mainline. The Android production path is `RemoteAdbClaudeOperations → RemoteAdbRuntime → RemoteAdbConnectionManager → RemoteAdbBatchExecutor → RemoteAdbKadbTransport`; the transport-independent `RemoteTabletBatchExecutor` remains an isolated policy prototype, not the production executor.
+PR #597 (`feat(tablet): integrate secure Galaxy Tab control on current main`) carries the secure tablet stack onto the current mainline. The Android production path is `RemoteAdbClaudeOperations → RemoteAdbRuntime → RemoteAdbConnectionManager → RemoteAdbBatchExecutor → RemoteAdbKadbTransport`; the unused transport-independent `RemoteTablet*` prototype and its duplicate action limits were removed; `RemoteAdbBatchExecutor` is the sole production tablet executor.
 
 Implemented in the PR:
 - Apache-2.0 vendored Kadb host transport with mandatory `AdbPeerCertificateVerifier` inside the TLS trust decision for both SPAKE2 pairing and normal ADB reconnect. Missing verifier fails closed; no trust-all fallback.
