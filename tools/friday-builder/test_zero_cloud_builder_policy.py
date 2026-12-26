@@ -10,7 +10,7 @@ PROXY_TEST = ROOT / "tools" / "friday-builder" / "test_ovh_paced_proxy.py"
 class ZeroCloudBuilderPolicyTests(unittest.TestCase):
     def test_hosted_agent_is_hard_disabled(self):
         source = WORKFLOW.read_text(encoding="utf-8")
-        self.assertIn("if: \${{ false }}", source)
+        self.assertIn("if: $" + "{{ false }}", source)
         self.assertIn("policy_notice:", source)
         self.assertIn("BLOCKED", source)
 
