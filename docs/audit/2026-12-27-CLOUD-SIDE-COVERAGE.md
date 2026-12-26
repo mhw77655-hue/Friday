@@ -102,4 +102,4 @@ Scope: GitHub-hosted build/release automation, Railway Live Control v2, cloud-si
 
 - Post-merge `fetch_file` checks for all five removed archive paths on `main` returned 404; confirmed absent from current tree. Historical blobs remain as stated.
 
-- Final exact-head build run #857? for PR #599 completed SUCCESS after merge; the disposable Android phone-twin instrumentation and debug APK packaging both passed. This remains CI-only evidence and does not replace physical tablet acceptance.
+- Final exact-head build run #8574 for PR #599 completed SUCCESS after merge; the disposable Android phone-twin instrumentation and debug APK packaging both passed. This remains CI-only evidence and does not replace physical tablet acceptance.
