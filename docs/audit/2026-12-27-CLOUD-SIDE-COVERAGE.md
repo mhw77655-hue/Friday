@@ -84,3 +84,10 @@ Scope: GitHub-hosted build/release automation, Railway Live Control v2, cloud-si
 - Five raw ZIP archives are removed from the current main tree (about 74.7 MB of compressed working-tree content).
 - Whole-repository source audit and all six JVM shards passed on the PR head. The separate OmniRoute runtime-preparation job was still running when merged; no Android source changed.
 - Historical Git blobs, public forks, and caches remain. No history rewrite or erasure is claimed.
+
+## Post-merge verification — PR #599
+
+- PR #599 merged as `3b62ae99b3fd85b13515318dfacd0ddb6e8c3fc1`.
+- The physical acceptance runbook now points to the production-signed candidate from source `4a04b8a7`, versionName `1.0.3191`, versionCode `4191`, APK SHA-256 `6742897f...`.
+- The runbook explicitly says this candidate has not been published as a GitHub Release and that physical tablet acceptance remains outstanding.
+- Source audit, all JVM shards, runtime preparation and debug APK passed on the documentation PR; disposable emulator instrumentation was still running when merged. No Android source changed.
