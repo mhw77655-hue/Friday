@@ -24,6 +24,7 @@ import java.io.Closeable
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.IOException
+import java.net.InetSocketAddress
 import java.net.Socket
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -44,8 +45,14 @@ internal class PairingConnectionCtx(
     pwd: ByteArray,
     keyPair: AdbKeyPair,
     peerCertificateVerifier: AdbPeerCertificateVerifier,
-    deviceName: String
+    deviceName: String,
+    private val mConnectTimeoutMs: Int,
+    private val mSocketTimeoutMs: Int
 ) : Closeable {
+    init {
+        require(mConnectTimeoutMs > 0) { "adb_pair_connect_timeout_invalid" }
+        require(mSocketTimeoutMs > 0) { "adb_pair_socket_timeout_invalid" }
+    }
     private val mHost: String = Objects.requireNonNull(host)
     private val mPwd: ByteArray = Objects.requireNonNull(pwd)
     private val mPeerInfo: PeerInfo = PeerInfo(
@@ -103,14 +110,20 @@ internal class PairingConnectionCtx(
     private fun setupTlsConnection() {
         val socket: Socket = if (mRole == Role.Server) {
             val sslServerSocket = mSslContext.serverSocketFactory.createServerSocket(mPort) as SSLServerSocket
+            sslServerSocket.soTimeout = mSocketTimeoutMs
             sslServerSocket.accept()
         } else { // role == Role.Client
-            Socket(mHost, mPort)
+            Socket().apply {
+                connect(InetSocketAddress(mHost, mPort), mConnectTimeoutMs)
+                soTimeout = mSocketTimeoutMs
+            }
         }
         socket.tcpNoDelay = true
+        socket.soTimeout = mSocketTimeoutMs
 
-        // We use custom SSLContext to allow any SSL certificates
+        // The supplied peer verifier runs inside the TLS trust decision before PAKE.
         val sslSocket = mSslContext.socketFactory.createSocket(socket, mHost, mPort, true) as SSLSocket
+        sslSocket.soTimeout = mSocketTimeoutMs
         sslSocket.startHandshake()
         mInputStream = DataInputStream(sslSocket.inputStream)
         mOutputStream = DataOutputStream(sslSocket.outputStream)
