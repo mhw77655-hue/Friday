@@ -117,9 +117,9 @@ plugins {
 
     packaging {
         resources {
-            // Multiple cryptography/metadata dependencies ship the same OSGi
-            // manifest entry. It is build metadata, not an Android runtime
-            // resource; exclude the duplicate path deterministically.
+            // Several JVM-only libraries carry the same OSGi manifest path.
+            // It is build metadata, not an Android runtime resource; exclude it
+            // rather than choosing one arbitrary library's manifest.
             excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
         }
         jniLibs {
@@ -183,6 +183,7 @@ kotlin {
 }
 
 dependencies {
+    implementation(project(":mobile:adb-host"))
     // Camera-based presence perception is optional at runtime but must compile.
     implementation("androidx.camera:camera-camera2:1.4.2")
     implementation("androidx.camera:camera-lifecycle:1.4.2")
@@ -203,8 +204,6 @@ dependencies {
 
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")
-    // Pure-Kotlin ADB host for authenticated Android Wireless Debugging TLS sessions.
-    implementation("com.flyfishxu:kadb:1.3.0")
     // Hidden framework types are compile-only; the UserService resolves the real boot-classpath classes.
     compileOnly(project(":mobile:shizuku-hidden-api-stub"))
 
@@ -247,19 +246,20 @@ dependencies {
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test:core-ktx:1.6.1")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
-    androidTestImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
-    androidTestImplementation("com.squareup.okhttp3:okhttp-tls:4.12.0")
-
-    // The app runtime's consistent-resolution baseline pins the legacy
-    // kotlin-stdlib-jdk7 module at 1.8.0. MockWebServer brings 1.8.21, which
-    // conflicts with AndroidX Test's metadata when the androidTest classpath
-    // is aligned to debugRuntimeClasspath. Keep the test-only legacy module
-    // aligned to the already-selected runtime version.
-    configurations.matching { it.name == "debugAndroidTestRuntimeClasspath" }.configureEach {
-        resolutionStrategy.force("org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.0")
+    androidTestImplementation("com.squareup.okhttp3:mockwebserver:4.12.0") {
+        // AndroidX Test's Kotlin 2.x runtime pins the legacy jdk7 bridge to 1.8.0.
+        // MockWebServer's old 1.8.21 bridge otherwise conflicts under consistent
+        // resolution. Kotlin 2.x stdlib already contains the jdk7 compatibility APIs.
+        exclude(group = "org.jetbrains.kotlin", module = "kotlin-stdlib-jdk7")
+    }
+    androidTestImplementation("com.squareup.okhttp3:okhttp-tls:4.12.0") {
+        exclude(group = "org.jetbrains.kotlin", module = "kotlin-stdlib-jdk7")
     }
     androidTestImplementation("junit:junit:4.13.2")
     androidTestImplementation(platform("androidx.compose:compose-bom:2024.09.00"))
+    configurations.matching { it.name == "debugAndroidTestRuntimeClasspath" }.configureEach {
+        resolutionStrategy.force("org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.0")
+    }
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

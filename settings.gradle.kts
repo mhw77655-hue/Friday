@@ -16,10 +16,7 @@ dependencyResolutionManagement {
         // from blocking clean test shards that do not have every artifact cached.
         maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
         mavenCentral()
-        // This Kadb transitive dependency is published on JitPack only.
-        // Route its group exclusively to JitPack so Maven Central cannot be
-        // queried for it (Central currently returns 429 for this nonexistent
-        // coordinate, which otherwise aborts Android runtime classpath resolution).
+        // Keep the ADB host's SPAKE2 dependency on JitPack only.
         exclusiveContent {
             forRepository {
                 maven { url = uri("https://jitpack.io") }
@@ -33,5 +30,6 @@ dependencyResolutionManagement {
 
 rootProject.name = "Friday"
 include(":mobile:app")
+include(":mobile:adb-host")
 
 include(":mobile:shizuku-hidden-api-stub")

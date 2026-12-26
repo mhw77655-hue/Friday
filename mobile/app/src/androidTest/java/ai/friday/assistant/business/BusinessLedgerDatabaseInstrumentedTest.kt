@@ -111,6 +111,24 @@ class BusinessLedgerDatabaseInstrumentedTest {
     }
 
     @Test
+    fun explicitlySharedNonImageFilesRemainInertAndAreTaggedAsFiles() {
+        val database = BusinessLedgerDatabase(context)
+        val mediaRoot = File(context.filesDir, "business-media").apply { mkdirs() }
+        val mediaFile = File(mediaRoot, "proposal.pdf").apply {
+            writeBytes("%PDF-1.4 inert test bytes".toByteArray())
+        }
+        val digest = MessageDigest.getInstance("SHA-256").digest(mediaFile.readBytes())
+            .joinToString("") { "%02x".format(it) }
+        val id = database.addInboxMedia(mediaFile.absolutePath, "application/pdf", digest, "Shared proposal")
+        val item = database.getInboxItem(id)!!
+        assertEquals("FILE", item.kind)
+        assertEquals("application/pdf", item.mimeType)
+        assertEquals(digest, item.sha256)
+        assertEquals(mediaFile.absolutePath, item.mediaPath)
+        database.close()
+    }
+
+    @Test
     fun paymentNotificationIsOnlyUnverifiedInboxEvidenceUntilOwnerConfirms() {
         val database = BusinessLedgerDatabase(context)
         database.addNotificationInbox(
@@ -167,6 +185,7 @@ class BusinessLedgerDatabaseInstrumentedTest {
         val database = BusinessLedgerDatabase(context)
         val leadId = database.createLead("Safe customer")
         assertTrue(runCatching { database.createSite(leadId, "Bad site", "javascript:alert(1)") }.isFailure)
+        assertTrue(runCatching { database.createSite(leadId, "Credential URL", "https://user:pass@example.test") }.isFailure)
         assertTrue(runCatching { database.createPayment(leadId, -1) }.isFailure)
         assertTrue(runCatching {
             database.updateLead(leadId, "Safe customer", "", "", "ADMIN", "")
