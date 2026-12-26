@@ -278,7 +278,14 @@ jobs:
           FRIDAY_SOURCE_REVISION: ${{ env.TARGET_SHA }}
         run: |
           set -euo pipefail
-          VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))
+          # The owner's installed production app is versionCode 2590.
+          # Keep every generated release strictly upgradeable from that baseline,
+          # independent of this workflow's historical run-number count.
+          VERSION_CODE=$((2590 + GITHUB_RUN_NUMBER))
+          if (( VERSION_CODE <= 2590 )); then
+            echo "::error::Refusing release with versionCode <= installed owner baseline 2590."
+            exit 1
+          fi
           VERSION_NAME="1.0.$GITHUB_RUN_NUMBER"
           echo "FRIDAY_VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
           echo "FRIDAY_VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
