@@ -134,3 +134,11 @@ Scope: GitHub-hosted build/release automation, Railway Live Control v2, cloud-si
 - Exact-head run #8578: all six JVM shards passed, embedded runtime preparation passed, and the debug job's all-workflow lint passed. The whole-repository source audit, debug APK build and disposable instrumentation were still in progress at merge; do not claim those finished.
 - The zero-cloud policy test passed in the isolated local harness (3/3) and exact branch structure was checked. Post-merge mainline build is required for final verification.
 - Builder remains honestly BLOCKED until an admitted on-device model/execution path exists; disabling hosted inference is policy enforcement, not an autonomous Builder implementation.
+
+## CI completion follow-up
+
+- PR #600 full build run #8575 completed SUCCESS after merge.
+- PR #601 full build run #8576 completed SUCCESS after merge.
+- PR #599 full build run #8574 completed SUCCESS.
+- PR #603 exact-head run #8578 remained in progress after merge; mainline build run #8581 was queued on commit `387b79ca`.
+- PR #604's mainline build run #8580 was still in progress; its Live Control service-specific workflow and Railway deployment were already verified successful.
