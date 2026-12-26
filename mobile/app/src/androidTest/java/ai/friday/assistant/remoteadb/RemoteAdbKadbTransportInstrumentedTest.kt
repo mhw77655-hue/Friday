@@ -1,7 +1,13 @@
 package ai.friday.assistant.remoteadb
 
+import com.flyfishxu.kadb.AdbPeerCertificateVerifier
 import com.flyfishxu.kadb.Kadb
+import java.net.ServerSocket
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -12,6 +18,38 @@ class RemoteAdbKadbTransportInstrumentedTest {
         assertTrue(REMOTE_ADB_UI_DUMP_COMMAND.contains("/data/local/tmp/friday-remote-window.xml"))
         assertTrue(REMOTE_ADB_UI_DUMP_COMMAND.contains("rm -f /data/local/tmp/friday-remote-window.xml"))
         org.junit.Assert.assertFalse(REMOTE_ADB_UI_DUMP_COMMAND.contains("/sdcard/"))
+    }
+
+    @Test
+    fun pairingHandshakeTimesOutWhenPeerAcceptsButNeverSendsTls() = runBlocking {
+        ServerSocket(0).use { server ->
+            val accepted = CountDownLatch(1)
+            val peer = Thread {
+                runCatching {
+                    server.accept().use {
+                        accepted.countDown()
+                        Thread.sleep(3_000)
+                    }
+                }
+            }
+            peer.start()
+            val started = System.nanoTime()
+            val failure = runCatching {
+                Kadb.pair(
+                    host = "127.0.0.1",
+                    port = server.localPort,
+                    pairingCode = "123456",
+                    peerCertificateVerifier = AdbPeerCertificateVerifier { _, _, _ -> true },
+                    connectTimeoutMs = 1_000,
+                    socketTimeoutMs = 750
+                )
+            }.exceptionOrNull()
+            val elapsedMs = (System.nanoTime() - started) / 1_000_000
+            assertTrue(accepted.await(1, TimeUnit.SECONDS))
+            assertNotNull(failure)
+            assertTrue("Pairing TLS handshake exceeded its deadline: ${elapsedMs}ms", elapsedMs < 5_000)
+            peer.interrupt()
+        }
     }
 
     @Test
