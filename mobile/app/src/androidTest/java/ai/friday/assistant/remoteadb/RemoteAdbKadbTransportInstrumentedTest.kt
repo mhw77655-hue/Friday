@@ -24,11 +24,16 @@ class RemoteAdbKadbTransportInstrumentedTest {
     fun pairingHandshakeTimesOutWhenPeerAcceptsButNeverSendsTls() = runBlocking {
         ServerSocket(0).use { server ->
             val accepted = CountDownLatch(1)
+            val peerClosed = CountDownLatch(1)
             val peer = Thread {
                 runCatching {
-                    server.accept().use {
+                    server.accept().use { socket ->
                         accepted.countDown()
-                        Thread.sleep(3_000)
+                        try {
+                            while (socket.getInputStream().read() != -1) { }
+                        } finally {
+                            peerClosed.countDown()
+                        }
                     }
                 }
             }
@@ -48,6 +53,7 @@ class RemoteAdbKadbTransportInstrumentedTest {
             assertTrue(accepted.await(1, TimeUnit.SECONDS))
             assertNotNull(failure)
             assertTrue("Pairing TLS handshake exceeded its deadline: ${elapsedMs}ms", elapsedMs < 5_000)
+            assertTrue("Pairing timeout did not close the peer socket", peerClosed.await(2, TimeUnit.SECONDS))
             peer.interrupt()
         }
     }
