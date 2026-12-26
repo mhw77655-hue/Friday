@@ -105,3 +105,10 @@ Scope: GitHub-hosted build/release automation, Railway Live Control v2, cloud-si
 - Final exact-head build run #8574 for PR #599 completed SUCCESS after merge; the disposable Android phone-twin instrumentation and debug APK packaging both passed. This remains CI-only evidence and does not replace physical tablet acceptance.
 
 - Post-deploy `diagnostics.status` engineering command completed successfully through the existing Live Control connector. The update channel still reports installed versionCode 2590 and no staged candidate; no install or device mutation was performed.
+
+## Additional dependency security finding
+
+- Live Control v2's CI log showed one low advisory: `hono@4.13.23`, fixed in `4.13.26` (GHSA-fchq-xxfc-3c5m / CVE-2026-154431). It affects AWS Lambda adapter Host/path construction; this service does not use that adapter, so direct exposure is limited, but the known vulnerable transitive package is unnecessary.
+- PR #604 pins the sole locked Hono copy to 4.13.26, updates the verified package integrity, and raises the audit threshold from critical to low: https://github.com/mhw77655-hue/Friday/pull/604
+- Exact-head Live Control v2 workflow #777 and full build #8579 were queued/running at ledger update. No merge or deploy yet.
+- Sources: Hono 4.13.26 release note and GHSA/CVE details: https://github.com/honojs/hono/releases/tag/v4.13.26 and https://github.com/advisories/GHSA-fchq-xxfc-3c5m
