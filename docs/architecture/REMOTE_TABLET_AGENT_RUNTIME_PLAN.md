@@ -1,7 +1,7 @@
 # Friday remote tablet agent — accuracy, capability and token-efficiency plan
 
-**Status:** active implementation branch  
-**Implementation branch:** `feat/tablet-agent-runtime-accuracy-token-efficiency`  
+**Status:** implementation integrated in PR #597; physical Galaxy Tab A7 acceptance remains pending  
+**Implementation branch:** `integrate/galaxy-tab-secure-control-mainline-2026-12-26` (PR #597)  
 **Parent:** PR #564 (`feat/remote-tablet-adb-20261223`)  
 **Date:** 2026-12-24  
 **Product boundary:** Claude is the reasoning authority; Friday is the secure, deterministic execution and perception layer; the Galaxy Tab A7 is the controlled device. No second agent identity or mandatory on-device LLM is introduced.
