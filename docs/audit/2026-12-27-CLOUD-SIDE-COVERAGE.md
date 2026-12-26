@@ -1,0 +1,64 @@
+# Friday cloud-side coverage ledger — 2026-12-27
+
+Scope: GitHub-hosted build/release automation, Railway Live Control v2, cloud-side Builder/supervisor infrastructure, repository hygiene, and release provenance. This is a bounded cloud-side audit, not the complete repository or physical-device audit.
+
+## Repository baseline
+
+- Default branch: `main`.
+- Inspected main source commit: `4a04b8a7a62dd96edb5da8b84ba5ca353bfcbea1`.
+- PR search returned 51 open PRs and issue search returned 48 open issues at the time of inspection; pagination and full discussion history remain incomplete.
+- First page of branch search returned 100 branch names; additional pages remain unexamined.
+- Canonical plan: `.ralph/FRIDAY_DELIVERY_PLAN.md` retrieved and structurally inspected (532 headings reported by the prior audit; not every paragraph re-read during this cloud-only pass).
+- The objective ledger is served from the enrolled phone runtime; current runtime reports stale task state and zero evidence references. Full source/ledger reconciliation remains open.
+
+## Cloud delivery state
+
+| Area | Status | Evidence |
+|---|---|---|
+| Mainline Android CI | Found / examined | Build #8573 passed on source `4a04b8a7`: https://github.com/mhw77655-hue/Friday/actions/runs/52013972868 |
+| Production signing | Found / examined | Signed release run #1601 passed signature, pinned certificate and checksum checks: https://github.com/mhw77655-hue/Friday/actions/runs/52017028565 |
+| Release artifact | Found / examined | Artifact `friday-signed-release-1601`, ID `17938358619`; APK SHA-256 `6742897ffae9494077e58710581908e12736a27f2e70096c00021cd93e29c5d3`; versionName `1.0.3191`, versionCode `4191` |
+| GitHub Release publication | Found / examined | Not published. Workflow default `PUBLISH_RELEASE=false`; one-time auto-publish path requires approved Live Control recovery source `b6645516...`, which target `4a04b8a7` does not contain. This is a deliberate safety gate, not a build failure. |
+| Railway Live Control v2 | Found / examined | Production deployment SUCCESS from source `6096c183`; latest deployment #3000b462-06e4-41b6-8660-59958e464af8; 500 MB volume mounted at `/data`; no staged changes or pending work. |
+| Railway state backups | Found / examined | Zero backups and zero backup schedules. Railway backup/schedule tools document these as Pro features; no paid operation attempted. |
+| Railway environment variables | Names examined only | Variables include legacy `CONTROL_PLANE_API_KEY` and `CONTROL_PLANE_TUNNEL_ID`; values withheld. Do not delete without verifying all live consumers and deployment config. |
+| Builder hosted inference | Found / examined | PR #590 explicitly disables obsolete OVH/OpenCode hosted inference to honor zero-cloud policy; its exact-head build failed on debug APK/emulator jobs. Not merged. |
+| Builder local execution | Found / examined via live status | No eligible cloud Builder resource; local Builder execution/source synthesis disabled; no active worker. Zero-budget constraint prevents claiming an unattended coding worker exists. |
+| Supervisor consultation | Found / examined | PR #581 adds durable bounded ChatGPT/Claude consultations tied to exact repair SHA; its CI and Live Control service tests passed on its candidate head, but it remains unmerged and requires refreshed integration/review. |
+| Cloud state integrity | Found / actively repairing | Current main server had fail-open state loading and a poisonable persistence chain. Mainline port PR #600 adds fail-closed loading, durable marker, exclusive temp file + fsync + atomic rename + directory fsync, queue recovery and tests. Live Control v2 CI passed 92/92 tests; full Android/repository CI was still running at ledger creation. |
+| Public raw evidence archives | Found / actively repairing | Five ZIPs (about 74.7 MB) existed in current public tree. PR #601 removes them from current tree; history/forks/caches remain and are not erased. Exact-head CI was running at ledger creation. |
+| Tablet acceptance runbook | Found / actively updating | PR #599 updates the exact production candidate identity/checksums; full CI was still running. It does not claim physical acceptance. |
+| Duplicate release-brief PR | Examined / closed | PR #593 closed as superseded because canonical and bundled brief have identical blob SHA `7609144b...` on main. |
+
+## New cloud-side work opened in this pass
+
+- PR #600 — fail-closed and durable Live Control state persistence: https://github.com/mhw77655-hue/Friday/pull/600
+  - Live Control v2 workflow #775 passed; 92 Node tests passed, 0 failed.
+  - Full Android/repository build #8575 was in progress at ledger creation.
+  - Not merged or deployed.
+- PR #601 — remove raw public device-evidence ZIPs from current tree: https://github.com/mhw77655-hue/Friday/pull/601
+  - Exact-head full CI was in progress at ledger creation.
+  - Not merged; no history rewrite.
+- PR #599 — update physical acceptance runbook to signed candidate: https://github.com/mhw77655-hue/Friday/pull/599
+  - Exact-head full CI was in progress at ledger creation.
+  - Not merged; documentation only.
+
+## Not examined / blocked
+
+- Full branch pagination and classification.
+- All closed PRs, reviews, comments, and issue timelines.
+- Every GitHub Actions workflow/job log and artifact contents.
+- Full source-level audit of all cloud services, all environment configuration, and every connected external service.
+- Railway volume contents, backup restore, and historical service state (not exposed by read-only metadata).
+- Pro-only Railway volume backups/schedules: unavailable under the zero-budget constraint.
+- Physical phone/tablet install, pairing, and action acceptance: not part of this cloud-only pass.
+- Full dependency/SBOM/license and Git-history secret scan.
+- Full VisionQuest council consumer-app relay implementation.
+
+## Safety invariants
+
+- Do not publish the signed candidate automatically; release publication remains owner-dispatched.
+- Do not deploy PR #600 to Railway until exact-head tests pass, merge is reviewed, and the existing `/data/state.json` continuity behavior is confirmed.
+- Do not weaken memory reserves or enable hosted inference to make Builder appear operational.
+- Do not rewrite public Git history without explicit owner approval and a coordinated clone/fork/cache plan.
+- Do not claim physical acceptance from CI.
