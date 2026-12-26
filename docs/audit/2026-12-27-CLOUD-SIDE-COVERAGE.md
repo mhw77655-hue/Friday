@@ -126,3 +126,11 @@ Scope: GitHub-hosted build/release automation, Railway Live Control v2, cloud-si
 - Re-read all 18 current `.github/workflows/*.yml` files for hosted inference/provider endpoints. Only `opencode-builder.yml` contains the OVH/OpenCode hosted inference route; PR #603 removes it. Other matches were identifiers/docs about model inference, not network calls to a hosted model provider. This is a workflow-directory scan, not a whole-repository secret scan.
 
 - PR #603 candidate was re-read on its exact branch: hosted agent has `if: ${{ false }}`, `policy_notice` remains, no OVH endpoint/proxy strings remain, and both obsolete proxy files are absent. This structural check and the isolated 3/3 Python regression harness pass; exact-head source-audit CI is still running.
+
+## Post-merge verification — PR #603 zero-cloud Builder policy
+
+- PR #603 merged as `387b79cafa4fa18b6aa4a1fda0f32f6ef208981e`.
+- Main no longer contains the OVH/OpenCode hosted inference workflow or proxy. GitHub Actions remains available for source validation/build/test execution only; it is not an LLM inference provider.
+- Exact-head run #8578: all six JVM shards passed, embedded runtime preparation passed, and the debug job's all-workflow lint passed. The whole-repository source audit, debug APK build and disposable instrumentation were still in progress at merge; do not claim those finished.
+- The zero-cloud policy test passed in the isolated local harness (3/3) and exact branch structure was checked. Post-merge mainline build is required for final verification.
+- Builder remains honestly BLOCKED until an admitted on-device model/execution path exists; disabling hosted inference is policy enforcement, not an autonomous Builder implementation.
