@@ -32,7 +32,7 @@ class RemoteAdbKadbTransportInstrumentedTest {
                 SSLSocket::class.java,
                 String::class.java,
                 ByteArray::class.java,
-                Int::class.javaPrimitiveType
+                Int::class.javaPrimitiveType!!
             )
             assertTrue(Modifier.isPublic(method.modifiers))
             assertTrue(Modifier.isStatic(method.modifiers))
