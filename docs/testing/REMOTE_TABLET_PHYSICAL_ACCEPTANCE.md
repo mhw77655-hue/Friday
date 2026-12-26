@@ -10,11 +10,13 @@ First test only a benign public page and synthetic text. Do not test login, pass
 
 ## Build under test
 
-- PR: #568, branch `feat/tablet-agent-runtime-accuracy-token-efficiency`
-- Verified source commit at the time this runbook was prepared: `fa100e5a5945fdd90948dcfccf68b63c13c4a316`
-- CI run: [#51806721222](https://github.com/mhw77655-hue/Friday/actions/runs/51806721222)
-- Artifact: `friday-verified-debug-test-apk` (GitHub Actions artifact ID `17868655664`)
-- This is a CI debug/test APK artifact, not a production-signed release. Confirm the package/version and installability before using it. Do not overwrite the current installed Friday app until the owner has backed up anything needed and accepts the test build.
+- PR: [#597](https://github.com/mhw77655-hue/Friday/pull/597), branch `integrate/galaxy-tab-secure-control-mainline-2026-12-26`
+- Verified source commit: `09e7bfbb46482ff24a6c948b7e4cbb19f0c39b7e`
+- CI run: [#51975668553](https://github.com/mhw77655-hue/Friday/actions/runs/51975668553) — successful.
+- Android instrumentation: 149 tests, 0 failures, 1 skipped; all six JVM shards passed; Android Lint passed; pinned ARMv8 worker built.
+- Artifact: [friday-verified-debug-test-apk](https://github.com/mhw77655-hue/Friday/actions/runs/51975668553/artifacts/17924297823) (artifact ID `17924297823`, ZIP SHA-256 `f02651d90bb422f0963a814eed0e070ea0a4a47ea88b5a8d4b2afceac639f824`, expires 2027-01-25).
+- Build identity: package `ai.friday.assistant`, versionName `1.0.1463`, versionCode `2463`.
+- This is a CI debug/test APK artifact, not a production-signed release. It cannot be assumed update-compatible with the installed production-signed app. Confirm signing identity and back up local data before any uninstall/replacement. Physical tablet acceptance remains outstanding.
 
 ## Prerequisites
 
