@@ -62,3 +62,8 @@ Scope: GitHub-hosted build/release automation, Railway Live Control v2, cloud-si
 - Do not weaken memory reserves or enable hosted inference to make Builder appear operational.
 - Do not rewrite public Git history without explicit owner approval and a coordinated clone/fork/cache plan.
 - Do not claim physical acceptance from CI.
+
+- PR #602 — disable prohibited hosted OpenCode/OVH Builder inference on current main: https://github.com/mhw77655-hue/Friday/pull/602
+  - Removes the 939-line hosted inference workflow/proxy path, adds a zero-cloud policy regression test and removes its obsolete tests.
+  - Exact-head build was queued at ledger update; no merge.
+- Release publication gate diagnosis: run #1601 had `PUBLISH_RELEASE=false`; the one-time auto-publish path also requires the approved recovery commit `b6645516...` to be an ancestor of the target. Main source `4a04b8a7` does not include it, so the artifact was intentionally retained as an Actions artifact and not published. This is expected policy, not a broken signing step.
