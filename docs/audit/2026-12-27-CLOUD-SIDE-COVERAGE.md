@@ -77,3 +77,10 @@ Scope: GitHub-hosted build/release automation, Railway Live Control v2, cloud-si
 - Full Android/repository build #8575 was still in progress at the time of this post-merge check. It is not evidence against the service-only merge; its Android runtime-preparation gate is independent of the Node service suite.
 
 - Railway deployment log check for `72b72e5a-5009-4b8a-839c-caad49f339f7`: server started and logged `Friday Live Control v2 listening on port 8080`; query for deployment-scoped error logs returned zero rows. Older deployment SIGTERM lines were from the prior container being retired during rollout, not a new deployment failure.
+
+## Post-merge verification — PR #601
+
+- PR #601 merged as `76daf0320976b6486c7ce960146d572c80762493`.
+- Five raw ZIP archives are removed from the current main tree (about 74.7 MB of compressed working-tree content).
+- Whole-repository source audit and all six JVM shards passed on the PR head. The separate OmniRoute runtime-preparation job was still running when merged; no Android source changed.
+- Historical Git blobs, public forks, and caches remain. No history rewrite or erasure is claimed.
