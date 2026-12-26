@@ -64,7 +64,11 @@ internal class RemoteAdbConnectionManager(context: Context) {
                 }
             }
             withContext(Dispatchers.IO) {
-                Kadb.pair(host, pairingPort, pairingCode, pairingVerifier)
+                Kadb.pair(
+                    host, pairingPort, pairingCode, pairingVerifier,
+                    connectTimeoutMs = CONNECT_TIMEOUT_MS,
+                    socketTimeoutMs = SOCKET_TIMEOUT_MS
+                )
             }
             pinPolicy.completePairing(attempt)
             pairingCommitted = true
