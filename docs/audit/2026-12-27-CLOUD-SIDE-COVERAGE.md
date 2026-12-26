@@ -162,3 +162,8 @@ The packaged capability manifest received from the connected phone still declare
 - `arbitrary_android_source_rebuild=false` and `autonomous_native_apk_replacement=false`.
 
 This is a packaged source declaration, not runtime proof. It confirms the cloud service fixes did not magically activate cloud reasoning, consumer ChatGPT/Claude relay, local inference, or physical install acceptance. The objective ledger remains runtime-owned; no safe typed operation to rewrite its objective/evidence records was exposed in the read-only capability/status interface.
+
+## Updated mainline baseline
+
+- Current main after the cloud hardening merges: `387b79cafa4fa18b6aa4a1fda0f32f6ef208981e` (PR #603). Earlier source commit `4a04b8a7...` remains the signed APK candidate's Android source baseline.
+- Latest production Live Control service commit: `eb6ac19e722c21a3fe0e3af86d0fb8a4e5deade7` (PR #604), deployed successfully as `aa6c2f6a-1fe0-47a5-b68e-fe5cacc07103`.
