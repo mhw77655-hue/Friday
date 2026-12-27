@@ -398,8 +398,10 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Configure Gradle dependency and build-output cache
+      - name: Configure open-source Gradle dependency and build-output cache
         uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
 
       # Writable SDK root for this job. MUST be exported inside a step (not in
       # a job-level env block): the runner context is not allowed there and
@@ -819,8 +821,10 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Configure Gradle dependency and build-output cache
+      - name: Configure open-source Gradle dependency and build-output cache
         uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
 
       - name: Create isolated writable Android SDK
         run: |
