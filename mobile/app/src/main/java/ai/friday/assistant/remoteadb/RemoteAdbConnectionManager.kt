@@ -24,7 +24,7 @@ internal data class RemoteAdbConnectionStatus(
 
 /**
  * Owns the one approved Galaxy Tab session. Pairing is a local owner action;
- * Claude can only execute typed batches after the pairing screen has connected.
+ * Connected chat and local voice clients can only execute typed batches after owner pairing and per-app approval.
  */
 internal class RemoteAdbConnectionManager(context: Context) {
     private val appContext = context.applicationContext
