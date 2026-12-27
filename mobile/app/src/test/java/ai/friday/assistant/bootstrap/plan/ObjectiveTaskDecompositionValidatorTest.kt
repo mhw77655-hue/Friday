@@ -69,8 +69,6 @@ class ObjectiveTaskDecompositionValidatorTest {
             )
         }
     }
-}
-
     @Test fun `rejects medium-risk work without owner approval`() {
         assertThrows(IllegalArgumentException::class.java) {
             ObjectiveTaskDecompositionValidator.validate(
@@ -84,3 +82,4 @@ class ObjectiveTaskDecompositionValidatorTest {
             JSONArray().put(item("medium-risk-change", risk = "MEDIUM", approval = true))
         )
     }
+}
