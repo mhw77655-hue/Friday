@@ -260,4 +260,38 @@ class BusinessLedgerDatabaseInstrumentedTest {
         }.isFailure)
         database.close()
     }
+    @Test
+    fun versionTwoLedgerMigratesContactAuthorizationWithoutLosingLeads() {
+        context.deleteDatabase("friday-business-ledger.db")
+        context.openOrCreateDatabase("friday-business-ledger.db", Context.MODE_PRIVATE, null).use { legacy ->
+            legacy.execSQL(
+                "CREATE TABLE leads (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, phone TEXT NOT NULL DEFAULT '', email TEXT NOT NULL DEFAULT '', stage TEXT NOT NULL DEFAULT 'LEAD', notes TEXT NOT NULL DEFAULT '', next_follow_up_at INTEGER, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)"
+            )
+            legacy.execSQL(
+                "INSERT INTO leads (id, name, phone, email, stage, notes, created_at, updated_at) VALUES (7, 'Existing v2 lead', '', '', 'LEAD', '', 1, 1)"
+            )
+            legacy.version = 2
+        }
+
+        val database = BusinessLedgerDatabase(context)
+        try {
+            assertEquals("Existing v2 lead", database.getLead(7)?.name)
+            assertTrue(
+                database.recordContactAuthorization(
+                    7,
+                    setOf("WHATSAPP"),
+                    "test://prior-consent",
+                    System.currentTimeMillis() - 60_000,
+                    "test://permit-or-exemption",
+                    ownerConfirmed = true
+                )
+            )
+            assertTrue(database.canContactLead(7, "WHATSAPP"))
+        } finally {
+            database.close()
+            context.deleteDatabase("friday-business-ledger.db")
+        }
+    }
+
+
 }
