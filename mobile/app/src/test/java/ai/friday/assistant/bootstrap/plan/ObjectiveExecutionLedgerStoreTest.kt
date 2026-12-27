@@ -7,6 +7,39 @@ import org.junit.Test
 
 class ObjectiveExecutionLedgerStoreTest {
     @Test
+    fun ownerApprovalRequiredBuilderTaskStaysQueuedAndIsNeverAutoEligible() {
+        val waitingForOwner = org.json.JSONObject()
+            .put("task_type", "BOUNDED_DEVELOPMENT_STEP")
+            .put("status", "QUEUED")
+            .put("reversible", true)
+            .put("risk", "LOW")
+            .put("requires_owner_approval", true)
+
+        assertFalse(isEligibleForAutomaticBuilderExecution(waitingForOwner))
+        assertEquals("QUEUED", waitingForOwner.getString("status"))
+    }
+
+    @Test
+    fun onlyLowRiskReversibleTasksWithoutOwnerApprovalAreAutoEligible() {
+        val safe = org.json.JSONObject()
+            .put("task_type", "BOUNDED_DEVELOPMENT_STEP")
+            .put("status", "QUEUED")
+            .put("reversible", true)
+            .put("risk", "LOW")
+            .put("requires_owner_approval", false)
+        val missingApprovalFlag = org.json.JSONObject(safe.toString()).apply {
+            remove("requires_owner_approval")
+        }
+        val highRisk = org.json.JSONObject(safe.toString()).put("risk", "HIGH")
+        val irreversible = org.json.JSONObject(safe.toString()).put("reversible", false)
+
+        assertTrue(isEligibleForAutomaticBuilderExecution(safe))
+        assertFalse(isEligibleForAutomaticBuilderExecution(missingApprovalFlag))
+        assertFalse(isEligibleForAutomaticBuilderExecution(highRisk))
+        assertFalse(isEligibleForAutomaticBuilderExecution(irreversible))
+    }
+
+    @Test
     fun executionStateReflectsQueuedParentTasksInsteadOfClaimingAllAreDecomposed() {
         val queuedParents = org.json.JSONArray()
             .put(org.json.JSONObject()
@@ -29,15 +62,31 @@ class ObjectiveExecutionLedgerStoreTest {
                 .put("status", "DECOMPOSED"))
             .put(org.json.JSONObject()
                 .put("task_type", "BOUNDED_DEVELOPMENT_STEP")
-                .put("status", "QUEUED"))
+                .put("status", "QUEUED")
+                .put("reversible", true)
+                .put("risk", "LOW")
+                .put("requires_owner_approval", false))
         assertEquals("WORK_BREAKDOWN_READY_CLOUD_BUILDER", deriveObjectiveExecutionState(tasks))
         tasks.getJSONObject(1).put("status", "EXECUTING")
         assertEquals("BUILDER_CHILD_EXECUTION_IN_PROGRESS", deriveObjectiveExecutionState(tasks))
     }
 
     @Test
-    fun publicCloudDecompositionNeverLabelsChildrenAsLocalBuilder() {
-        assertEquals("CLOUD_OMNIROUTE", ObjectiveExecutionLedgerStore.PUBLIC_CLOUD_BUILDER_EXECUTOR)
+    fun executionStateSurfacesOwnerGatedTasksAsWaitingInsteadOfBuilderReady() {
+        val tasks = org.json.JSONArray()
+            .put(org.json.JSONObject()
+                .put("task_type", "BOUNDED_DEVELOPMENT_STEP")
+                .put("status", "QUEUED")
+                .put("reversible", true)
+                .put("risk", "LOW")
+                .put("requires_owner_approval", true))
+
+        assertEquals("WAITING_FOR_OWNER_APPROVAL", deriveObjectiveExecutionState(tasks))
+    }
+
+    @Test
+    fun publicCloudDecompositionUsesProviderNeutralNoAdditionalPaymentExecutor() {
+        assertEquals("CLOUD_NO_ADDITIONAL_PAYMENT", ObjectiveExecutionLedgerStore.PUBLIC_CLOUD_BUILDER_EXECUTOR)
     }
 
     @Test
