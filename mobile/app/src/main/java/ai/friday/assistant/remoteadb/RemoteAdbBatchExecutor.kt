@@ -12,6 +12,7 @@ import java.util.Base64
 /** Claude can request only these semantic actions; there is deliberately no shell step. */
 internal sealed interface RemoteAdbStep {
     data object Snapshot : RemoteAdbStep
+    data class LaunchApp(val packageName: String) : RemoteAdbStep
     data object Screenshot : RemoteAdbStep
     data class OpenUrl(
         val url: String,
@@ -101,6 +102,7 @@ internal interface RemoteAdbTransport {
     val screenWidth: Int get() = 1
     val screenHeight: Int get() = 1
     suspend fun snapshot(): RemoteAdbUiSnapshot
+    suspend fun launchApp(packageName: String)
     suspend fun screenshot(): ByteArray
     suspend fun openUrl(url: String)
     suspend fun tap(x: Int, y: Int)
@@ -163,6 +165,17 @@ internal class RemoteAdbBatchExecutor(
             try {
                 var receipt = withTimeout(STEP_TIMEOUT_MS) {
                     when (step) {
+                        is RemoteAdbStep.LaunchApp -> {
+                            val packageName = RemoteAdbAppScopePolicy.validate(step.packageName)
+                            require(RemoteAdbAppScopePolicy.isAllowed(packageName, approvedPackages)) {
+                                "remote_adb_app_not_owner_approved"
+                            }
+                            transport.launchApp(packageName)
+                            val observed = waitForAppPackage(packageName)
+                            current = observed
+                            RemoteAdbStepReceipt(index, "launch_app", "completed",
+                                observed.packageName, observed.treeSha256)
+                        }
                         RemoteAdbStep.Snapshot -> {
                             val observed = transport.snapshot().also(::validateSnapshot)
                             requireApprovedContext(observed)
@@ -368,6 +381,16 @@ internal class RemoteAdbBatchExecutor(
         throw IllegalStateException("remote_adb_visible_text_postcondition_failed")
     }
 
+    private suspend fun waitForAppPackage(expectedPackage: String): RemoteAdbUiSnapshot {
+        repeat(16) {
+            val after = transport.snapshot().also(::validateSnapshot)
+            requireApprovedContext(after)
+            if (after.packageName == expectedPackage) return after
+            delay(250)
+        }
+        throw IllegalStateException("remote_adb_app_launch_not_verified")
+    }
+
     private suspend fun waitForBrowserPage(
         expectedHost: String,
         expectedVisibleText: String
@@ -511,6 +534,12 @@ internal class RemoteAdbBatchExecutor(
         steps.forEach { step ->
             when (step) {
                 RemoteAdbStep.Snapshot, RemoteAdbStep.Screenshot -> Unit
+                is RemoteAdbStep.LaunchApp -> {
+                    val packageName = RemoteAdbAppScopePolicy.validate(step.packageName)
+                    require(RemoteAdbAppScopePolicy.isAllowed(packageName, approvedPackages)) {
+                        "remote_adb_app_not_owner_approved"
+                    }
+                }
                 is RemoteAdbStep.OpenUrl -> {
                     validateHttpsUrl(step.url)
                     require(step.expectedVisibleTextAfter.isNotBlank() &&
@@ -576,6 +605,7 @@ internal class RemoteAdbBatchExecutor(
 
     private fun actionName(step: RemoteAdbStep): String = when (step) {
         RemoteAdbStep.Snapshot -> "snapshot"
+        is RemoteAdbStep.LaunchApp -> "launch_app"
         RemoteAdbStep.Screenshot -> "screenshot"
         is RemoteAdbStep.OpenUrl -> "open_url"
         is RemoteAdbStep.Tap -> "tap"
