@@ -85,8 +85,8 @@ class ObjectiveExecutionLedgerStoreTest {
     }
 
     @Test
-    fun publicCloudDecompositionNeverLabelsChildrenAsLocalBuilder() {
-        assertEquals("CLOUD_OMNIROUTE", ObjectiveExecutionLedgerStore.PUBLIC_CLOUD_BUILDER_EXECUTOR)
+    fun publicCloudDecompositionUsesProviderNeutralNoAdditionalPaymentExecutor() {
+        assertEquals("CLOUD_NO_ADDITIONAL_PAYMENT", ObjectiveExecutionLedgerStore.PUBLIC_CLOUD_BUILDER_EXECUTOR)
     }
 
     @Test
