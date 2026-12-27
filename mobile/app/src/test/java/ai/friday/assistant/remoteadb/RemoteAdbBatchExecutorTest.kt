@@ -14,6 +14,11 @@ class RemoteAdbBatchExecutorTest {
         var nextAfterType: RemoteAdbUiSnapshot? = null
         var failTap = false
 
+        override suspend fun launchApp(packageName: String) {
+            events += "launch:$packageName"
+            current = current.copy(packageName = packageName, treeSha256 = hash("b"))
+        }
+
         override suspend fun snapshot(): RemoteAdbUiSnapshot {
             events += "snapshot"
             return current
@@ -346,6 +351,28 @@ class RemoteAdbBatchExecutorTest {
         ).execute(listOf(RemoteAdbStep.Tap(20, 30, hash("a"), "Saved")))
         assertEquals("completed", result.status)
         assertEquals(1, transport.events.count { it.startsWith("tap:") })
+    }
+
+    @Test fun appLaunchRequiresOwnerApprovalAndVerifiesTheForegroundPackage() = runBlocking {
+        val transport = FakeTransport()
+        val denied = RemoteAdbBatchExecutor(transport).execute(listOf(
+            RemoteAdbStep.LaunchApp("com.example.notes")
+        ))
+        assertEquals("failed", denied.status)
+        assertEquals("remote_adb_app_not_owner_approved", denied.receipts.single().failureCode)
+        assertEquals(0, transport.events.count { it.startsWith("launch:") })
+
+        val approvedTransport = FakeTransport()
+        val approved = RemoteAdbBatchExecutor(
+            approvedTransport,
+            approvedPackages = setOf("com.android.chrome", "com.example.notes")
+        ).execute(listOf(
+            RemoteAdbStep.LaunchApp("com.example.notes"),
+            RemoteAdbStep.Snapshot
+        ))
+        assertEquals("completed", approved.status)
+        assertEquals("com.example.notes", approved.receipts.first().packageName)
+        assertEquals("launch:com.example.notes", approvedTransport.events.first())
     }
 
     @Test fun nonHttpsNavigationIsRejected() = runBlocking {
