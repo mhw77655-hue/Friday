@@ -421,6 +421,9 @@ async function executeWorkflowEngineeringCommand(deviceId, operation, commandArg
 
 function engineeringAuthorization(operation, actor = "CHATGPT") {
   if (actor === "CLAUDE") {
+    if (operation === "claude.friday.ui.act") {
+      return "CLAUDE_REMOTE_TABLET_GRANT_FOR_TABLET_ACTIONS; CLAUDE_FRIDAY_UI_GRANT_FOR_PHONE_UI_ACTIONS";
+    }
     return CLAUDE_MCP_READ_ONLY_OPERATIONS.has(operation)
       ? "CLAUDE_COMPANION_READ_GRANT"
       : "CLAUDE_COMPANION_MUTATION_GRANT";
@@ -503,6 +506,11 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
         argument_contracts: isClaude ? CLAUDE_MCP_ARGUMENT_CONTRACTS : ENGINEERING_ARGUMENT_CONTRACTS_V4,
         source_revision: connection?.capabilityManifestSourceRevision ?? null,
         runtime_availability_verified: false,
+        specialized_tools: [{
+          id: "friday_tablet_control",
+          actions: ["status", "execute"],
+          authorization: isClaude ? "remote_tablet_owner_grant" : "remote_tablet_owner_grant"
+        }],
         operations: [...operationSet].map(id => ({
           id,
           authorization: engineeringAuthorization(id, actor)
