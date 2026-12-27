@@ -1093,6 +1093,19 @@ function validateRemoteTabletBatch(args, argumentKeys) {
   }
 }
 
+export function buildTabletControlArguments(action, steps) {
+  if (action === "status") {
+    if (steps !== undefined) throw new Error("engineering_command_arguments_invalid");
+    return { action: "remote_tablet_status" };
+  }
+  if (action === "execute") {
+    const argumentsValue = { steps };
+    validateRemoteTabletBatch(argumentsValue, ["steps"]);
+    return { action: "remote_tablet_batch", steps };
+  }
+  throw new Error("engineering_command_arguments_invalid");
+}
+
 export function buildEngineeringCommand(
   operation, argumentsValue, idempotencyKey, sourceRevision, now = Date.now(), actor = null
 ) {
