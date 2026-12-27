@@ -12,6 +12,13 @@ import java.security.MessageDigest
  * Syncing a newer plan must never reset accepted work, checkpoints or task
  * history. A changed phase is explicitly returned to reassessment instead.
  */
+internal fun isEligibleForAutomaticBuilderExecution(task: JSONObject): Boolean =
+    task.optString("task_type") == "BOUNDED_DEVELOPMENT_STEP" &&
+        task.optString("status") == "QUEUED" &&
+        task.optBoolean("reversible", false) &&
+        task.optString("risk") == "LOW" &&
+        !task.optBoolean("requires_owner_approval", true)
+
 class ObjectiveExecutionLedgerStore(context: Context) {
     private val directory = File(context.filesDir, "friday-development/plan")
     private val planFile = File(directory, "canonical-delivery-plan.md")
@@ -323,11 +330,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
         val tasks = snapshot()?.optJSONArray("tasks") ?: return null
         val eligible = (0 until tasks.length()).mapNotNull { index ->
             tasks.optJSONObject(index)?.takeIf { task ->
-                task.optString("task_type") == "BOUNDED_DEVELOPMENT_STEP" &&
-                    task.optString("status") == "QUEUED" &&
-                    task.optBoolean("reversible", false) &&
-                    task.optString("risk") == "LOW" &&
-                    !task.optBoolean("requires_owner_approval", true) &&
+                isEligibleForAutomaticBuilderExecution(task) &&
                     ObjectiveTaskDependencyGate.areSatisfied(task, tasks)
             }
         }
@@ -825,7 +828,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
     companion object {
         private val TERMINAL_TASK_STATES = setOf("ACCEPTED", "REJECTED", "CANCELLED", "STALE_PLAN_CHANGED", "DECOMPOSED")
         private val PARENT_TASK_TYPES = setOf("PHASE_EVIDENCE_ASSESSMENT", "OBJECTIVE_SCOPE_ASSESSMENT")
-        internal const val PUBLIC_CLOUD_BUILDER_EXECUTOR = "CLOUD_OMNIROUTE"
+        internal const val PUBLIC_CLOUD_BUILDER_EXECUTOR = "CLOUD_NO_ADDITIONAL_PAYMENT"
         internal const val MAX_AUTOMATIC_BUILDER_ATTEMPTS = 3
         internal const val MAX_AUTOMATIC_DECOMPOSITION_ATTEMPTS = 6
         internal const val MAX_REMOTE_AGENT_POLL_ATTEMPTS = 40
@@ -851,6 +854,7 @@ internal fun deriveObjectiveExecutionState(tasks: JSONArray): String {
     val entries = (0 until tasks.length()).mapNotNull { tasks.optJSONObject(it) }
     val parents = entries.filter { it.optString("task_type") in parentTypes }
     val children = entries.filter { it.optString("task_type") == "BOUNDED_DEVELOPMENT_STEP" }
+    val queuedChildren = children.filter { it.optString("status") == "QUEUED" }
     return when {
         entries.any { it.optString("status") == "CANDIDATE_PUBLISHED" } ->
             "CANDIDATE_PUBLISHED_AWAITING_INDEPENDENT_VERIFICATION"
@@ -860,8 +864,10 @@ internal fun deriveObjectiveExecutionState(tasks: JSONArray): String {
             "OBJECTIVE_ASSESSMENTS_QUEUED_AWAITING_DECOMPOSITION"
         parents.any { it.optString("status") == "BLOCKED" } ->
             "OBJECTIVE_DECOMPOSITION_BLOCKED"
-        children.any { it.optString("status") == "QUEUED" } ->
+        queuedChildren.any(::isEligibleForAutomaticBuilderExecution) ->
             "WORK_BREAKDOWN_READY_CLOUD_BUILDER"
+        queuedChildren.isNotEmpty() ->
+            "WAITING_FOR_OWNER_APPROVAL"
         children.any { it.optString("status") == "BLOCKED" } ->
             "BUILDER_CHILD_EXECUTION_BLOCKED"
         else -> "ALL_OBJECTIVES_DECOMPOSED_AWAITING_EXECUTOR"
