@@ -31,7 +31,7 @@ internal sealed interface RemoteAdbStep {
     ) : RemoteAdbStep
     data class TapLabel(
         val label: String,
-        val expectedVisibleTextAfter: String
+        val expectedVisibleTextAfter: String? = null
     ) : RemoteAdbStep
     data class Type(
         val text: String,
@@ -40,7 +40,15 @@ internal sealed interface RemoteAdbStep {
     ) : RemoteAdbStep
     data class TypeFocused(
         val text: String,
-        val expectedFocusedInputLengthAfter: Int
+        val expectedFocusedInputLengthAfter: Int? = null
+    ) : RemoteAdbStep
+    data class ScrollAuto(
+        val direction: String,
+        val durationMs: Int = 350
+    ) : RemoteAdbStep
+    data class SwipeAuto(
+        val direction: String,
+        val durationMs: Int = 350
     ) : RemoteAdbStep
     data class Scroll(
         val index: Int,
@@ -60,8 +68,8 @@ internal sealed interface RemoteAdbStep {
         val expectedVisibleTextAfter: String
     ) : RemoteAdbStep
     data class Back(
-        val expectedTreeSha256: String,
-        val expectedVisibleTextAfter: String
+        val expectedTreeSha256: String? = null,
+        val expectedVisibleTextAfter: String? = null
     ) : RemoteAdbStep
 }
 
@@ -241,7 +249,9 @@ internal class RemoteAdbBatchExecutor(
                             requireApprovedContext(before)
                             val point = resolveUniqueActionableLabel(before, step.label)
                             transport.tap(point.first, point.second)
-                            val after = waitForPostcondition(before, step.expectedVisibleTextAfter)
+                            val after = step.expectedVisibleTextAfter?.let {
+                                waitForPostcondition(before, it)
+                            } ?: waitForTreeChange(before)
                             current = after
                             RemoteAdbStepReceipt(index, "tap_label", "completed",
                                 after.packageName, after.treeSha256)
@@ -279,10 +289,14 @@ internal class RemoteAdbBatchExecutor(
                             require(!ADDRESS_BAR_PATTERN.containsMatchIn(focused.resourceId.orEmpty())) {
                                 "remote_adb_address_bar_control_blocked"
                             }
+                            val expectedLength = step.expectedFocusedInputLengthAfter
+                                ?: ((before.focusedEditableTextLength
+                                    ?: throw IllegalStateException("remote_adb_focused_input_length_unavailable")) + step.text.length)
+                            require(expectedLength in 0..MAX_TEXT_CHARS) { "remote_adb_type_arguments_invalid" }
                             transport.type(step.text)
                             val after = transport.snapshot().also(::validateSnapshot)
                             requireApprovedContext(after)
-                            require(after.focusedEditableTextLength == step.expectedFocusedInputLengthAfter &&
+                            require(after.focusedEditableTextLength == expectedLength &&
                                 after.focusedEditableTextLength != before.focusedEditableTextLength) {
                                 "remote_adb_type_postcondition_failed"
                             }
@@ -302,6 +316,44 @@ internal class RemoteAdbBatchExecutor(
                             RemoteAdbStepReceipt(index, "scroll", "completed",
                                 after.packageName, after.treeSha256)
                         }
+                        is RemoteAdbStep.ScrollAuto -> {
+                            val before = transport.snapshot().also(::validateSnapshot)
+                            requireApprovedContext(before)
+                            val scrollables = before.nodes.filter { it.scrollable && it.enabled }
+                            require(scrollables.size == 1) {
+                                if (scrollables.isEmpty()) "remote_adb_scroll_target_not_scrollable"
+                                else "remote_adb_scroll_target_ambiguous"
+                            }
+                            val gesture = resolveScrollGesture(before, scrollables.single().index, step.direction)
+                            transport.swipe(gesture[0], gesture[1], gesture[2], gesture[3], step.durationMs)
+                            val after = waitForTreeChange(before)
+                            current = after
+                            RemoteAdbStepReceipt(index, "scroll_auto", "completed",
+                                after.packageName, after.treeSha256)
+                        }
+                        is RemoteAdbStep.SwipeAuto -> {
+                            val before = transport.snapshot().also(::validateSnapshot)
+                            requireApprovedContext(before)
+                            val width = before.screenWidth
+                            val height = before.screenHeight
+                            require(width in 1..8192 && height in 1..8192) { "remote_adb_screen_size_invalid" }
+                            val midX = width / 2
+                            val midY = height / 2
+                            val insetX = (width * 0.2f).toInt().coerceIn(1, width - 1)
+                            val insetY = (height * 0.2f).toInt().coerceIn(1, height - 1)
+                            val gesture = when (step.direction) {
+                                "left" -> intArrayOf(width - insetX, midY, insetX, midY)
+                                "right" -> intArrayOf(insetX, midY, width - insetX, midY)
+                                "up" -> intArrayOf(midX, height - insetY, midX, insetY)
+                                "down" -> intArrayOf(midX, insetY, midX, height - insetY)
+                                else -> throw IllegalArgumentException("remote_adb_swipe_direction_invalid")
+                            }
+                            transport.swipe(gesture[0], gesture[1], gesture[2], gesture[3], step.durationMs)
+                            val after = waitForTreeChange(before)
+                            current = after
+                            RemoteAdbStepReceipt(index, "swipe_auto", "completed",
+                                after.packageName, after.treeSha256)
+                        }
                         is RemoteAdbStep.Swipe -> {
                             val before = requireFreshSnapshot(step.expectedTreeSha256)
                             requireApprovedContext(before)
@@ -312,10 +364,13 @@ internal class RemoteAdbBatchExecutor(
                                 after.packageName, after.treeSha256)
                         }
                         is RemoteAdbStep.Back -> {
-                            val before = requireFreshSnapshot(step.expectedTreeSha256)
+                            val before = step.expectedTreeSha256?.let { requireFreshSnapshot(it) }
+                                ?: transport.snapshot().also(::validateSnapshot)
                             requireApprovedContext(before)
                             transport.back()
-                            val after = waitForPostcondition(before, step.expectedVisibleTextAfter)
+                            val after = step.expectedVisibleTextAfter?.let {
+                                waitForPostcondition(before, it)
+                            } ?: waitForTreeChange(before)
                             current = after
                             RemoteAdbStepReceipt(index, "back", "completed",
                                 after.packageName, after.treeSha256)
@@ -365,6 +420,16 @@ internal class RemoteAdbBatchExecutor(
         val observed = transport.snapshot().also(::validateSnapshot)
         require(observed.treeSha256 == expectedHash) { "remote_adb_tree_precondition_stale" }
         return observed
+    }
+
+    private suspend fun waitForTreeChange(before: RemoteAdbUiSnapshot): RemoteAdbUiSnapshot {
+        repeat(16) {
+            val after = transport.snapshot().also(::validateSnapshot)
+            requireApprovedContext(after)
+            if (after.treeSha256 != before.treeSha256) return after
+            delay(250)
+        }
+        throw IllegalStateException("remote_adb_tree_change_postcondition_failed")
     }
 
     private suspend fun waitForPostcondition(
@@ -558,8 +623,8 @@ internal class RemoteAdbBatchExecutor(
                 ) { "remote_adb_tap_node_arguments_invalid" }
                 is RemoteAdbStep.TapLabel -> require(
                     step.label.isNotBlank() && step.label.length <= 96 &&
-                        step.expectedVisibleTextAfter.isNotBlank() &&
-                        step.expectedVisibleTextAfter.length <= 96
+                        (step.expectedVisibleTextAfter == null ||
+                            step.expectedVisibleTextAfter.isNotBlank() && step.expectedVisibleTextAfter.length <= 96)
                 ) { "remote_adb_tap_label_arguments_invalid" }
                 is RemoteAdbStep.Type -> {
                     require(step.text.isNotEmpty() && step.text.length <= MAX_TEXT_CHARS &&
@@ -577,7 +642,8 @@ internal class RemoteAdbBatchExecutor(
                         step.text.none { it == '\u0000' || it.isISOControl() && it != '\n' && it != '\t' }) {
                         "remote_adb_type_text_invalid"
                     }
-                    require(step.expectedFocusedInputLengthAfter in 0..MAX_TEXT_CHARS) {
+                    require(step.expectedFocusedInputLengthAfter == null ||
+                        step.expectedFocusedInputLengthAfter in 0..MAX_TEXT_CHARS) {
                         "remote_adb_type_arguments_invalid"
                     }
                     totalText += step.text.length
@@ -587,13 +653,21 @@ internal class RemoteAdbBatchExecutor(
                         step.durationMs in 80..5_000 && HASH_PATTERN.matches(step.expectedTreeSha256) &&
                         step.expectedVisibleTextAfter.isNotBlank() && step.expectedVisibleTextAfter.length <= 96
                 ) { "remote_adb_scroll_arguments_invalid" }
+                is RemoteAdbStep.ScrollAuto -> require(
+                    step.direction in setOf("up", "down") && step.durationMs in 80..5_000
+                ) { "remote_adb_scroll_arguments_invalid" }
+                is RemoteAdbStep.SwipeAuto -> require(
+                    step.direction in setOf("left", "right", "up", "down") && step.durationMs in 80..5_000
+                ) { "remote_adb_swipe_arguments_invalid" }
                 is RemoteAdbStep.Swipe -> require(
                     listOf(step.startX, step.startY, step.endX, step.endY).all { it >= 0 } &&
                         step.durationMs in 80..5_000 && HASH_PATTERN.matches(step.expectedTreeSha256) &&
                         step.expectedVisibleTextAfter.isNotBlank()
                 ) { "remote_adb_swipe_arguments_invalid" }
                 is RemoteAdbStep.Back -> require(
-                    HASH_PATTERN.matches(step.expectedTreeSha256) && step.expectedVisibleTextAfter.isNotBlank()
+                    (step.expectedTreeSha256 == null || HASH_PATTERN.matches(step.expectedTreeSha256)) &&
+                        (step.expectedVisibleTextAfter == null || step.expectedVisibleTextAfter.isNotBlank() &&
+                            step.expectedVisibleTextAfter.length <= 96)
                 ) { "remote_adb_back_arguments_invalid" }
             }
         }
@@ -614,7 +688,9 @@ internal class RemoteAdbBatchExecutor(
         is RemoteAdbStep.Type -> "type"
         is RemoteAdbStep.TypeFocused -> "type_focused"
         is RemoteAdbStep.Scroll -> "scroll"
+        is RemoteAdbStep.ScrollAuto -> "scroll_auto"
         is RemoteAdbStep.Swipe -> "swipe"
+        is RemoteAdbStep.SwipeAuto -> "swipe_auto"
         is RemoteAdbStep.Back -> "back"
     }
 
