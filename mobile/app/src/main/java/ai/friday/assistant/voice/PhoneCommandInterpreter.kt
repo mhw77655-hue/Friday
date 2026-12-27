@@ -112,6 +112,7 @@ object PhoneCommandInterpreter {
     fun isTabletCommandIntent(utterance: String): Boolean {
         val value = normalizeSpokenCommand(utterance)
         return value.contains("tablet", ignoreCase = true) ||
+            Regex("\\btab\\b", RegexOption.IGNORE_CASE).containsMatchIn(value) ||
             value.contains("تابلت") || value.contains("التاب")
     }
 
