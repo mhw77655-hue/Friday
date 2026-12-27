@@ -401,6 +401,9 @@ class ObjectiveExecutionLedgerStore(context: Context) {
             .put("owner_approval_digest", digest)
             .put("owner_approval_generation", generation)
             .put("owner_approval_status", "PENDING")
+            .put("owner_approval_decision", "")
+            .put("owner_approval_decision_id", "")
+            .put("owner_approval_decided_at_epoch_ms", 0L)
             .put("owner_approval_requested_at_epoch_ms", System.currentTimeMillis())
         ledger.put("updated_at_epoch_ms", System.currentTimeMillis())
         writeAtomically(ledgerFile, ledger.toString(2))
@@ -424,7 +427,8 @@ class ObjectiveExecutionLedgerStore(context: Context) {
             builderTaskApprovalDigest(task) != digest
         ) return false
         val expectedDecision = if (approved) "APPROVE" else "DENY"
-        if (task.optString("owner_approval_decision") == expectedDecision &&
+        if (task.optString("owner_approval_decision_id") == approvalInboxId &&
+            task.optString("owner_approval_decision") == expectedDecision &&
             task.optLong("owner_approval_decided_at_epoch_ms", 0L) > 0L
         ) return true
         val existing = task.optString("owner_approval_status")
@@ -434,6 +438,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
         val now = System.currentTimeMillis()
         task.put("owner_approval_status", if (approved) "APPROVED" else "DENIED")
             .put("owner_approval_decision", if (approved) "APPROVE" else "DENY")
+            .put("owner_approval_decision_id", approvalInboxId)
             .put("owner_approval_decided_at_epoch_ms", now)
         if (!approved) {
             task.put("status", "BLOCKED")
