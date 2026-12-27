@@ -16,9 +16,11 @@ async function publishFailureFamily({ github, owner, repo, serverUrl, run }) {
 
   // Never check out or execute failed source, download untrusted artifacts,
   // or copy raw device logs into this privileged issue-writing job.
-  const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
-    owner, repo, run_id: run.id, per_page: 100
-  });
+  const jobs = await github.paginate(
+    github.rest.actions.listJobsForWorkflowRun,
+    { owner, repo, run_id: run.id, per_page: 100 },
+    response => response.data.jobs
+  );
   const failedJobs = jobs
     .filter(job => ["failure", "timed_out", "action_required"].includes(job.conclusion))
     .map(job => ({
