@@ -91,14 +91,14 @@ jobs:
             const failedJobText = failedJobs.length ? failedJobs.map(job =>
               "- **" + job.name + "** — " + job.conclusion +
               (job.url ? " ([job log](" + job.url + "))" : "") +
-              (job.failedSteps.length ? "\\n" + job.failedSteps.map(step =>
+              (job.failedSteps.length ? "\n" + job.failedSteps.map(step =>
                 "  - " + step.name + " — " + step.conclusion
-              ).join("\\n") : "")
-            ).join("\\n") : "No failed job metadata was returned; inspect the run directly.";
+              ).join("\n") : "")
+            ).join("\n") : "No failed job metadata was returned; inspect the run directly.";
 
             const artifactText = artifacts.length ? artifacts.map(item =>
               "- " + item.name + " (" + item.sizeBytes + " bytes; expired: " + item.expired + ")"
-            ).join("\\n") : "- No workflow artifacts were retained.";
+            ).join("\n") : "- No workflow artifacts were retained.";
 
             const body = [
               marker,
@@ -135,7 +135,7 @@ jobs:
               "- Never paste credentials, raw private device logs, screenshots containing personal data, or conversation history here.",
               "- A model recommendation, green unit test, or successful build alone is not proof that the app works.",
               "- Do not close this case until the failure is reproduced or explained with evidence, the fix is independently verified, and required runtime/device checks are recorded."
-            ].join("\\n");
+            ].join("\n");
 
             const created = await github.rest.issues.create({ owner, repo, title, body });
             core.info(`Created repair case #${created.data.number} for failure fingerprint ${fingerprint}.`);
