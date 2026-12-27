@@ -112,15 +112,6 @@ test("untrusted branch and workflow names are escaped before issue publication",
 });
 
 test("scheduled reconciliation does not reopen a failure run resolved by a later issue close", async () => {
-  const { github, state } = fakeGitHub({
-    jobs: [{ name: "Lint", conclusion: "failure", steps: [{ name: "Run actionlint", conclusion: "failure" }] }],
-    issues: [{
-      number: 99,
-      state: "closed",
-      closed_at: "2026-12-27T10:00:00Z",
-      body: "<!-- friday-failure-family:placeholder -->"
-    }]
-  });
   const first = fakeGitHub({
     jobs: [{ name: "Lint", conclusion: "failure", steps: [{ name: "Run actionlint", conclusion: "failure" }] }]
   });
