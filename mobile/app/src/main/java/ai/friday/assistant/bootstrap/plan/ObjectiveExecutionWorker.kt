@@ -76,12 +76,12 @@ class ObjectiveExecutionWorker(
                     ObjectiveCloudDecompositionWorker.enqueue(applicationContext, parent.getString("task_id"))
                     android.util.Log.i(
                         TAG,
-                        "Dispatched a PUBLIC objective projection to OmniRoute's subscription-only Builder planner; local model availability is not consulted."
+                        "Dispatched a PUBLIC objective projection to authorized no-additional-payment Builder planner; local model availability is not consulted."
                     )
                 } else {
                     android.util.Log.i(
                         TAG,
-                        "Cloud-only Builder planner is waiting for a configured OmniRoute subscription route; the durable parent task remains queued."
+                        "Cloud-only Builder planner is waiting for a configured authorized no-additional-payment Builder resource; the durable parent task remains queued."
                     )
                 }
                 return@withContext Result.success()
@@ -299,7 +299,7 @@ class ObjectiveExecutionWorker(
             if (!cloudReady) {
                 android.util.Log.i(
                     TAG,
-                    "Builder candidate is waiting for verified public repository visibility and an available OmniRoute subscription route; local models are never a Builder fallback."
+                    "Builder candidate is waiting for verified public repository visibility and an available authorized no-additional-payment Builder resource; local models are never a Builder fallback."
                 )
                 return@withContext Result.success()
             }
@@ -339,13 +339,13 @@ class ObjectiveExecutionWorker(
             } catch (rateLimited: BuilderCloudRateLimitedException) {
                 val attempts = store.recordChildTaskFailure(
                     taskId,
-                    "OmniRoute subscription quota is temporarily unavailable; durable work was deferred without billed fallback."
+                    "no-additional-payment Builder resource quota is temporarily unavailable; durable work was deferred without billed fallback."
                 )
                 if (attempts in 1 until ObjectiveExecutionLedgerStore.MAX_AUTOMATIC_BUILDER_ATTEMPTS) {
                     val delaySeconds = 600L * (1L shl (attempts - 1).coerceAtMost(2))
                     android.util.Log.i(
                         TAG,
-                        "OmniRoute subscription route unavailable; scheduling bounded retry $attempts/${ObjectiveExecutionLedgerStore.MAX_AUTOMATIC_BUILDER_ATTEMPTS} after $delaySeconds seconds."
+                        "authorized no-additional-payment Builder resource unavailable; scheduling bounded retry $attempts/${ObjectiveExecutionLedgerStore.MAX_AUTOMATIC_BUILDER_ATTEMPTS} after $delaySeconds seconds."
                     )
                     enqueueFollowUp(applicationContext, taskId, initialDelaySeconds = delaySeconds)
                 } else {
