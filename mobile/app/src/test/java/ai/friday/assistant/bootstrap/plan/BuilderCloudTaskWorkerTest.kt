@@ -24,7 +24,7 @@ class BuilderCloudTaskWorkerTest {
     }
 
     @Test
-    fun OmniRouteStartsOnlyWhenItIsTheEligiblePrimaryResource() {
+    fun omniRouteStartsOnlyWhenItIsTheEligiblePrimaryResource() {
         assertEquals(
             true,
             shouldStartOmniRouteBeforeBuilderRequest(listOf("omniroute-subscription-builder"))
