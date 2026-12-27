@@ -7,22 +7,22 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class RemoteAdbClaudeOperationsTest {
+class RemoteTabletOperationsTest {
     @Test
     fun parsesOnlyTheTypedSnapshotAndScreenshotSteps() {
         assertEquals(
             RemoteAdbStep.Snapshot,
-            RemoteAdbClaudeOperations.parseStep(JSONObject().put("kind", "snapshot"))
+            RemoteTabletOperations.parseStep(JSONObject().put("kind", "snapshot"))
         )
         assertEquals(
             RemoteAdbStep.Screenshot,
-            RemoteAdbClaudeOperations.parseStep(JSONObject().put("kind", "screenshot"))
+            RemoteTabletOperations.parseStep(JSONObject().put("kind", "screenshot"))
         )
     }
 
     @Test
     fun parsesMutationArgumentsWithoutAcceptingUnknownFields() {
-        val tap = RemoteAdbClaudeOperations.parseStep(
+        val tap = RemoteTabletOperations.parseStep(
             JSONObject()
                 .put("kind", "tap")
                 .put("x", 10)
@@ -35,7 +35,7 @@ class RemoteAdbClaudeOperationsTest {
             tap
         )
         assertThrows(IllegalArgumentException::class.java) {
-            RemoteAdbClaudeOperations.parseStep(
+            RemoteTabletOperations.parseStep(
                 JSONObject().put("kind", "tap").put("x", 10).put("y", 20)
                     .put("expected_tree_sha256", "a".repeat(64))
                     .put("expected_visible_text_after", "Continue")
@@ -48,17 +48,17 @@ class RemoteAdbClaudeOperationsTest {
     fun parsesAppLaunchOnlyForAValidPackageName() {
         assertEquals(
             RemoteAdbStep.LaunchApp("com.example.notes"),
-            RemoteAdbClaudeOperations.parseStep(
+            RemoteTabletOperations.parseStep(
                 JSONObject().put("kind", "launch_app").put("package_name", "com.example.notes")
             )
         )
         assertThrows(IllegalArgumentException::class.java) {
-            RemoteAdbClaudeOperations.parseStep(
+            RemoteTabletOperations.parseStep(
                 JSONObject().put("kind", "launch_app").put("package_name", "com.example.notes;id")
             )
         }
         assertThrows(IllegalArgumentException::class.java) {
-            RemoteAdbClaudeOperations.parseStep(
+            RemoteTabletOperations.parseStep(
                 JSONObject().put("kind", "launch_app").put("package_name", "com.android.systemui")
             )
         }
@@ -67,12 +67,12 @@ class RemoteAdbClaudeOperationsTest {
     @Test
     fun rejectsRawShellAndUnknownActionKinds() {
         assertThrows(IllegalArgumentException::class.java) {
-            RemoteAdbClaudeOperations.parseStep(
+            RemoteTabletOperations.parseStep(
                 JSONObject().put("kind", "shell").put("command", "input tap 1 2")
             )
         }
         assertThrows(IllegalArgumentException::class.java) {
-            RemoteAdbClaudeOperations.parseStep(JSONObject().put("kind", "app_list"))
+            RemoteTabletOperations.parseStep(JSONObject().put("kind", "app_list"))
         }
     }
 
@@ -85,7 +85,7 @@ class RemoteAdbClaudeOperationsTest {
             .put("expected_tree_sha256", "a".repeat(64))
             .put("expected_visible_text_after", "Continue")
         assertThrows(IllegalArgumentException::class.java) {
-            RemoteAdbClaudeOperations.parseStep(value)
+            RemoteTabletOperations.parseStep(value)
         }
     }
     @Test
@@ -221,7 +221,7 @@ class RemoteAdbClaudeOperationsTest {
         val expected = RemoteAdbStep.TapNode(7, "b".repeat(64), "Continue")
         assertEquals(
             expected,
-            RemoteAdbClaudeOperations.parseStep(
+            RemoteTabletOperations.parseStep(
                 JSONObject()
                     .put("kind", "tap_node")
                     .put("index", 7)
@@ -230,7 +230,7 @@ class RemoteAdbClaudeOperationsTest {
             )
         )
         assertThrows(IllegalArgumentException::class.java) {
-            RemoteAdbClaudeOperations.parseStep(
+            RemoteTabletOperations.parseStep(
                 JSONObject()
                     .put("kind", "tap_node")
                     .put("index", 7)
