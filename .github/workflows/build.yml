@@ -132,7 +132,10 @@ jobs:
         run: |
           set -euo pipefail
           echo "reused=false" >> "$GITHUB_OUTPUT"
-          RUNS="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow build.yml --branch main --status success --limit 10 --json databaseId,headSha)"
+          if ! RUNS="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow build.yml --branch main --status success --limit 10 --json databaseId,headSha)"; then
+            echo "::warning::Could not list successful main builds; falling back to a fresh pinned runtime build."
+            RUNS="[]"
+          fi
           while read -r RUN_ID RUN_SHA; do
             [[ -n "$RUN_ID" && -n "$RUN_SHA" ]] || continue
             if ! git cat-file -e "$RUN_SHA^{commit}" 2>/dev/null; then
@@ -141,6 +144,16 @@ jobs:
             fi
             if ! git diff --quiet "$RUN_SHA" HEAD -- scripts/prepare_omniroute_android.sh scripts/patch_omniroute_android.py; then
               echo "Skipping main run $RUN_ID: pinned runtime builder inputs differ."
+              continue
+            fi
+            BASE_BUILD_WORKFLOW="$(git show "$RUN_SHA:.github/workflows/build.yml")"
+            BASE_NODE_VERSION="$(printf '%s\n' "$BASE_BUILD_WORKFLOW" | awk '/- name: Set up Node.js build host/ { found=1; next } found && /node-version:/ { print $2; exit }')"
+            CURRENT_NODE_VERSION="$(awk '/- name: Set up Node.js build host/ { found=1; next } found && /node-version:/ { print $2; exit }' .github/workflows/build.yml)"
+            BASE_NDK_VERSION="$(printf '%s\n' "$BASE_BUILD_WORKFLOW" | grep -oE 'ndk;[0-9.]+' | head -1 || true)"
+            CURRENT_NDK_VERSION="$(grep -oE 'ndk;[0-9.]+' .github/workflows/build.yml | head -1 || true)"
+            if [[ -z "$BASE_NODE_VERSION" || "$BASE_NODE_VERSION" != "$CURRENT_NODE_VERSION" ||
+                  -z "$BASE_NDK_VERSION" || "$BASE_NDK_VERSION" != "$CURRENT_NDK_VERSION" ]]; then
+              echo "Skipping main run $RUN_ID: runtime host Node/NDK versions differ."
               continue
             fi
 
