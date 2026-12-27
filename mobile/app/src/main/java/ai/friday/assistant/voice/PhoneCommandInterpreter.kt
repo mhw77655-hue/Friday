@@ -40,6 +40,9 @@ object PhoneCommandInterpreter {
             ?.lowercase()?.let { return PhoneControlCommand.TabletSwipe(it) }
         Regex("^اسحب التابلت (شمال|يمين|فوق|تحت)$").matchEntire(cleaned)?.groupValues?.get(1)
             ?.let { return PhoneControlCommand.TabletSwipe(mapOf("شمال" to "left", "يمين" to "right", "فوق" to "up", "تحت" to "down").getValue(it)) }
+        // An unrecognized tablet request must never fall through to phone-only actions.
+        if (isTabletCommandIntent(cleaned)) return null
+
         when (text) {
             "ارجع", "ارجع للخلف", "رجعني", "ارجع خطوة" -> return PhoneControlCommand.Back
             "الرئيسية", "روح للرئيسية", "افتح الشاشة الرئيسية" -> return PhoneControlCommand.Home
