@@ -3,7 +3,6 @@ package ai.friday.assistant.bootstrap.plan
 import ai.friday.assistant.FridayEngine
 import android.content.Context
 import androidx.work.Constraints
-import androidx.work.NetworkType
 import androidx.work.CoroutineWorker
 import androidx.work.Data
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -27,7 +26,7 @@ import org.json.JSONObject
  *
  * It imports canonical objectives, maintains durable evidence packets, delegates
  * public plan decomposition and bounded candidate synthesis through Friday's
- * subscription-only OmniRoute gateway. Phone models are not prerequisites for
+ * provider-neutral no-additional-payment Builder pool. Phone models are not prerequisites for
  * engineering work and are never public-cloud fallbacks.
  * It never marks an objective complete or claims verification without evidence.
  */
@@ -76,12 +75,12 @@ class ObjectiveExecutionWorker(
                     ObjectiveCloudDecompositionWorker.enqueue(applicationContext, parent.getString("task_id"))
                     android.util.Log.i(
                         TAG,
-                        "Dispatched a PUBLIC objective projection to OmniRoute's subscription-only Builder planner; local model availability is not consulted."
+                        "Dispatched a PUBLIC objective projection to authorized no-additional-payment Builder planner; local model availability is not consulted."
                     )
                 } else {
                     android.util.Log.i(
                         TAG,
-                        "Cloud-only Builder planner is waiting for a configured OmniRoute subscription route; the durable parent task remains queued."
+                        "Cloud-only Builder planner is waiting for a configured authorized no-additional-payment Builder resource; the durable parent task remains queued."
                     )
                 }
                 return@withContext Result.success()
@@ -240,7 +239,7 @@ class ObjectiveExecutionWorker(
             }
 
             // A green CI result is not the final review. Inspect the exact
-            // published diff with a separate OmniRoute second-pass model request.
+            // published diff with a separate no-additional-payment Builder second-pass request.
             // This is advisory, not independent; owner review is still required before merge.
             val pendingReview = store.nextCandidateForReview()
             if (pendingReview != null) {
@@ -284,7 +283,7 @@ class ObjectiveExecutionWorker(
             }
 
             // Builder candidate synthesis is cloud-only and requires verified
-            // public repository visibility plus a configured OmniRoute resource.
+            // public repository visibility plus a configured no-additional-payment Builder resource.
             // Local conversational models are never consulted or used as fallback.
             val child = nextEligibleChild ?: return@withContext Result.success()
             if (token == null) {
@@ -299,7 +298,7 @@ class ObjectiveExecutionWorker(
             if (!cloudReady) {
                 android.util.Log.i(
                     TAG,
-                    "Builder candidate is waiting for verified public repository visibility and an available OmniRoute subscription route; local models are never a Builder fallback."
+                    "Builder candidate is waiting for verified public repository visibility and an available authorized no-additional-payment Builder resource; local models are never a Builder fallback."
                 )
                 return@withContext Result.success()
             }
@@ -339,13 +338,13 @@ class ObjectiveExecutionWorker(
             } catch (rateLimited: BuilderCloudRateLimitedException) {
                 val attempts = store.recordChildTaskFailure(
                     taskId,
-                    "OmniRoute subscription quota is temporarily unavailable; durable work was deferred without billed fallback."
+                    "no-additional-payment Builder resource quota is temporarily unavailable; durable work was deferred without billed fallback."
                 )
                 if (attempts in 1 until ObjectiveExecutionLedgerStore.MAX_AUTOMATIC_BUILDER_ATTEMPTS) {
                     val delaySeconds = 600L * (1L shl (attempts - 1).coerceAtMost(2))
                     android.util.Log.i(
                         TAG,
-                        "OmniRoute subscription route unavailable; scheduling bounded retry $attempts/${ObjectiveExecutionLedgerStore.MAX_AUTOMATIC_BUILDER_ATTEMPTS} after $delaySeconds seconds."
+                        "authorized no-additional-payment Builder resource unavailable; scheduling bounded retry $attempts/${ObjectiveExecutionLedgerStore.MAX_AUTOMATIC_BUILDER_ATTEMPTS} after $delaySeconds seconds."
                     )
                     enqueueFollowUp(applicationContext, taskId, initialDelaySeconds = delaySeconds)
                 } else {
@@ -397,7 +396,7 @@ class ObjectiveExecutionWorker(
         val request = OneTimeWorkRequestBuilder<ObjectiveExecutionWorker>()
             .setInitialDelay(initialDelaySeconds, TimeUnit.SECONDS)
             .setConstraints(
-                Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+                cloudNetworkConstraints()
             )
             .setBackoffCriteria(androidx.work.BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES)
             .addTag(UNIQUE_FOLLOWUP_TAG)
@@ -439,7 +438,7 @@ class ObjectiveExecutionWorker(
 
         fun enqueue(context: Context) {
             val manager = WorkManager.getInstance(context)
-            val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+            val constraints = cloudNetworkConstraints()
             val initial = initialRequest(constraints)
             enqueueUniqueWorkReplacingBlocked(manager, UNIQUE_INITIAL_WORK, initial)
             val periodic = PeriodicWorkRequestBuilder<ObjectiveExecutionWorker>(
@@ -472,7 +471,7 @@ class ObjectiveExecutionWorker(
          * saved just after a worker checked its old state cannot be lost.
          */
         fun wakeAfterResourceChange(context: Context) {
-            val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+            val constraints = cloudNetworkConstraints()
             enqueueUniqueWorkReplacingBlocked(
                 WorkManager.getInstance(context),
                 UNIQUE_INITIAL_WORK,
