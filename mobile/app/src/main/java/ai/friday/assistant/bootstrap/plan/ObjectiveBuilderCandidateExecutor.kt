@@ -9,7 +9,6 @@ import ai.friday.assistant.github.reporting.GitHubDevelopmentRepositoryClient
 import ai.friday.assistant.cloud.CloudResourceRouter
 import ai.friday.assistant.cloud.CloudResult
 import ai.friday.assistant.FridayEngine
-import ai.friday.assistant.runtime.OmniRouteRuntimeService
 import ai.friday.assistant.integration.antigem.AntiGemDiagnosticReportStore
 import org.json.JSONArray
 import org.json.JSONObject
@@ -18,7 +17,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Cloud-first Builder candidate executor.
- * Verified public repositories use Friday's subscription-only OmniRoute resource.
+ * Verified public repositories use an explicitly authorized no-additional-payment Builder resource.
  * Local conversational models are never a Builder dependency or fallback. Private and
  * unknown-visibility repositories remain blocked from cloud transmission. Friday owns
  * durable task state and CI/sandbox verification. No task merges or releases.
@@ -117,17 +116,10 @@ internal class ObjectiveBuilderCandidateExecutor(
                 !repositoryPublic ->
                     "This Builder route is cloud-only for public repositories. Private source is not sent to cloud without its own explicit sharing authorization; no local model fallback is used."
                 else ->
-                    "OmniRoute has no configured subscription route. The task remains queued; no local model or billed API fallback is used."
+                    "No authorized no-additional-payment Builder resource is available. The task remains queued; no local model or billed API fallback is used."
             }
         }
         requirePublicRepositoryForCloud(repository)
-
-        val embeddedRuntimeReady = withContext(Dispatchers.IO) {
-            OmniRouteRuntimeService.ensureStarted(androidContext.applicationContext)
-        }
-        require(embeddedRuntimeReady) {
-            "Friday's embedded OmniRoute runtime is unavailable. Builder did not use a local-model or billed API fallback."
-        }
 
         val baseContextFiles = listOf(
             ".ralph/FRIDAY_DELIVERY_PLAN.md",
@@ -162,7 +154,7 @@ internal class ObjectiveBuilderCandidateExecutor(
         }
         require(context.isNotBlank()) { "Friday could not obtain public repository source context." }
         require(!SECRET_PATTERN.containsMatchIn(context)) {
-            "Repository context resembles a credential; no source was sent to OmniRoute."
+            "Repository context resembles a credential; no source was sent to any cloud resource."
         }
 
         val sourceRevision = ai.friday.assistant.BuildConfig.SOURCE_REVISION
@@ -181,7 +173,7 @@ internal class ObjectiveBuilderCandidateExecutor(
             criteria + "\n" + prompt.take(12_000)
         )
         val (generatedContent, candidateModelLabel) = when (val cloudResult = requireNotNull(builderCloudRouter).generate(prompt, "builder_candidate")) {
-            is CloudResult.Success -> cloudResult.text to ("omniroute:" + (cloudResult.model ?: "auto/subscription"))
+            is CloudResult.Success -> cloudResult.text to (cloudResult.providerId + ":" + (cloudResult.model ?: "unknown-model"))
             is CloudResult.Failure -> if (cloudResult.rateLimited) {
                 throw BuilderCloudRateLimitedException(listOf(cloudResult.providerId))
             } else {
@@ -221,8 +213,8 @@ internal class ObjectiveBuilderCandidateExecutor(
         }
         val effectiveGuestReplies = listOf(
             SeatReply(
-                seatId = "omniroute-post-ci-review",
-                provider = "OmniRoute subscription route",
+                seatId = "builder-post-ci-review",
+                provider = "authorized no-additional-payment Builder provider",
                 model = "pending-exact-commit-review",
                 utterance = null,
                 passed = false,
@@ -292,10 +284,10 @@ internal class ObjectiveBuilderCandidateExecutor(
 
         internal fun validateCloudTaskEnvelope(goal: String, instructions: String, criteria: String) {
             require(goal.isNotBlank() && instructions.isNotBlank() && criteria.isNotBlank()) {
-                "OmniRoute task envelope is incomplete."
+                "Builder task envelope is incomplete."
             }
             require(!SECRET_PATTERN.containsMatchIn(goal + "\n" + instructions + "\n" + criteria)) {
-                "OmniRoute task envelope resembles a credential; no remote coding task was dispatched."
+                "Builder task envelope resembles a credential; no remote coding task was dispatched."
             }
         }
 
@@ -353,9 +345,9 @@ internal class ObjectiveBuilderCandidateExecutor(
     /** Subscription-only second-pass review of the exact published commit diff after CI. */
     suspend fun reviewCandidate(task: JSONObject, commitSha: String): SeatReply {
         if (!runCatching { repository.isRepositoryPublic() }.getOrDefault(false)) {
-            return unavailableOmniRouteReview(
+            return unavailableBuilderReview(
                 transport = "not-sent-private-repository",
-                reason = "Repository is not verified public; no source diff was sent to OmniRoute."
+                reason = "Repository is not verified public; no source diff was sent to any cloud resource."
             )
         }
         val diff = repository.readCommitDiff(commitSha)
@@ -366,13 +358,13 @@ internal class ObjectiveBuilderCandidateExecutor(
             appendLine(diff)
         }
         if (reviewContext.length > 7_500 || SECRET_PATTERN.containsMatchIn(reviewContext)) {
-            return unavailableOmniRouteReview(
+            return unavailableBuilderReview(
                 transport = "diff-rejected-by-share-boundary",
                 reason = "Exact diff exceeds the review budget or resembles a credential; it was not sent."
             )
         }
         val router = builderCloudRouter
-            ?: return unavailableOmniRouteReview("omniroute-unavailable", "OmniRoute is not configured.")
+            ?: return unavailableBuilderReview("builder-resource-unavailable", "No authorized Builder resource is configured.")
         return when (val result = router.generate(
             reviewContext + "\nReview correctness, regressions and missing tests. Return ONLY JSON with fields stance (AGREE, DISPUTE or ADD) and reason.",
             "builder_candidate_review"
@@ -388,27 +380,27 @@ internal class ObjectiveBuilderCandidateExecutor(
                 }
                 val reason = parsed?.optString("reason")?.take(1_000)?.takeIf { it.isNotBlank() }
                 SeatReply(
-                    seatId = "omniroute-subscription",
-                    provider = "OmniRoute subscription route",
-                    model = result.model ?: "auto/subscription",
+                    seatId = result.providerId,
+                    provider = "authorized no-additional-payment Builder provider",
+                    model = result.model ?: "unknown-model",
                     utterance = result.text.take(3_000),
                     passed = stance == SeatStance.AGREE,
                     presence = SeatPresence.HERE,
-                    transport = "omniroute-subscription-post-ci",
+                    transport = result.providerId + "-post-ci",
                     receivedAtEpochMs = System.currentTimeMillis(),
-                    error = if (stance == SeatStance.UNSPECIFIED) "OmniRoute review did not return a valid stance." else null,
+                    error = if (stance == SeatStance.UNSPECIFIED) "Builder review did not return a valid stance." else null,
                     stance = stance,
                     stanceReason = reason
                 )
             }
             is CloudResult.Failure -> SeatReply(
-                seatId = "omniroute-subscription",
-                provider = "OmniRoute subscription route",
+                seatId = result.providerId,
+                provider = "authorized no-additional-payment Builder provider",
                 model = "unavailable",
                 utterance = null,
                 passed = false,
                 presence = if (result.rateLimited) SeatPresence.RATE_LIMITED else SeatPresence.AWAY,
-                transport = "omniroute-review-failed",
+                transport = result.providerId + "-review-failed",
                 receivedAtEpochMs = System.currentTimeMillis(),
                 error = result.reason
             )
@@ -446,13 +438,13 @@ internal class ObjectiveBuilderCandidateExecutor(
             .trim()
         val start = cleaned.indexOf('{')
         val end = cleaned.lastIndexOf('}')
-        require(start >= 0 && end > start) { "OmniRoute Builder did not return JSON." }
+        require(start >= 0 && end > start) { "Builder provider did not return JSON." }
         return JSONObject(cleaned.substring(start, end + 1))
     }
 
-    private fun unavailableOmniRouteReview(transport: String, reason: String): SeatReply = SeatReply(
-        seatId = "omniroute-subscription",
-        provider = "OmniRoute subscription route",
+    private fun unavailableBuilderReview(transport: String, reason: String): SeatReply = SeatReply(
+        seatId = "builder-resource-unavailable",
+        provider = "authorized no-additional-payment Builder provider",
         model = "not-available",
         utterance = null,
         passed = false,
