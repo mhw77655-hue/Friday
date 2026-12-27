@@ -37,6 +37,10 @@ test("real CLAUDE MCP server initializes and lists tools over Streamable HTTP", 
     "friday_inspection_snapshot",
     "friday_connection_diagnostics"
   ]);
+  assert.equal(output.chatgptInitializeStatus, 200);
+  assert.ok([200, 202, 204].includes(output.chatgptInitializedNotificationStatus));
+  assert.equal(output.chatgptToolsListStatus, 200);
+  assert.deepEqual(output.chatgptToolNames, output.toolNames);
 });
 
 
