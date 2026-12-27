@@ -397,7 +397,7 @@ class ObjectiveExecutionWorker(
         val request = OneTimeWorkRequestBuilder<ObjectiveExecutionWorker>()
             .setInitialDelay(initialDelaySeconds, TimeUnit.SECONDS)
             .setConstraints(
-                Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+                cloudNetworkConstraints()
             )
             .setBackoffCriteria(androidx.work.BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES)
             .addTag(UNIQUE_FOLLOWUP_TAG)
@@ -439,7 +439,7 @@ class ObjectiveExecutionWorker(
 
         fun enqueue(context: Context) {
             val manager = WorkManager.getInstance(context)
-            val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+            val constraints = cloudNetworkConstraints()
             val initial = initialRequest(constraints)
             enqueueUniqueWorkReplacingBlocked(manager, UNIQUE_INITIAL_WORK, initial)
             val periodic = PeriodicWorkRequestBuilder<ObjectiveExecutionWorker>(
