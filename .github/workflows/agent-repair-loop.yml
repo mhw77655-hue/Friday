@@ -7,6 +7,10 @@ on:
       - Friday signed release
       - Friday Live Control v2
     types: [completed]
+  # Reconcile recent failures if GitHub ever misses or delays a workflow_run delivery.
+  # This is independent of owner presence and never escalates unanswered approvals.
+  schedule:
+    - cron: "17 */6 * * *"
 
 permissions: {}
 
@@ -37,112 +41,63 @@ jobs:
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
-            const helperPath = require("path").join(process.env.GITHUB_WORKSPACE, ".github/scripts/failure-family.cjs");
-            const { failureFamilyFingerprint, safeBranchName, escapeMarkdownText } = require(helperPath);
+            const helperPath = require("path").join(process.env.GITHUB_WORKSPACE, ".github/scripts/publish-failure-family.cjs");
+            const { publishFailureFamily } = require(helperPath);
             const run = context.payload.workflow_run;
+            const result = await publishFailureFamily({
+              github,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              serverUrl: context.serverUrl,
+              run
+            });
+            core.info(`Failure-family ${result.status}: ${result.fingerprint}${result.issueNumber ? " (#" + result.issueNumber + ")" : ""}`);
+
+  reconcile-missed-failure-cases:
+    if: ${{ github.event_name == 'schedule' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout trusted default-branch diagnostic helpers
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      - name: Reconcile recent failed workflow runs without paging the owner
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const helperPath = require("path").join(process.env.GITHUB_WORKSPACE, ".github/scripts/publish-failure-family.cjs");
+            const { publishFailureFamily } = require(helperPath);
             const owner = context.repo.owner;
             const repo = context.repo.repo;
-            const runUrl = run.html_url || `${context.serverUrl}/${owner}/${repo}/actions/runs/${run.id}`;
-
-            // Metadata only: never check out or execute failed source, download
-            // untrusted artifacts, or copy raw device logs into this privileged job.
-            const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
-              owner, repo, run_id: run.id, per_page: 100
-            });
-            const failedJobs = jobs
-              .filter(job => ["failure", "timed_out", "action_required"].includes(job.conclusion))
-              .map(job => ({
-                name: job.name,
-                conclusion: job.conclusion,
-                url: job.html_url,
-                failedSteps: (job.steps || [])
-                  .filter(step => ["failure", "timed_out", "action_required"].includes(step.conclusion))
-                  .map(step => ({ name: step.name, conclusion: step.conclusion }))
-                  .sort((a, b) => a.name.localeCompare(b.name))
-              }))
-              .sort((a, b) => a.name.localeCompare(b.name));
-
-            const artifactResponse = await github.rest.actions.listWorkflowRunArtifacts({
-              owner, repo, run_id: run.id, per_page: 100
-            });
-            const artifacts = (artifactResponse.data.artifacts || []).map(item => ({
-              name: item.name,
-              sizeBytes: item.size_in_bytes,
-              expired: item.expired
-            }));
-
-            // One open case per stable failure family, independent of SHA.
-            const fingerprint = failureFamilyFingerprint({
-              workflow: run.path || run.name,
-              failedJobs
-            });
-            const marker = `<!-- friday-failure-family:${fingerprint} -->`;
-            const title = `Friday failure family: ${escapeMarkdownText(run.name)} ${String(run.head_sha || "").slice(0, 12)}`;
-
-            const existing = await github.paginate(github.rest.issues.listForRepo, {
-              owner, repo, state: "open", per_page: 100
-            });
-            const match = existing.find(issue =>
-              !issue.pull_request && (issue.body || "").includes(marker)
-            );
-
-            if (match) {
-              // Deliberately do not create a second issue, comment, @mention, or
-              // escalation for a repeat. The individual run and its artifacts remain
-              // available in Actions; owner absence is not a health failure.
-              core.info(`Correlated repeat run ${run.id} (SHA ${run.head_sha}) with open failure-family case #${match.number}; no duplicate issue, comment, or @mention created.`);
-              return;
+            const lookbackMs = 72 * 60 * 60 * 1000;
+            const created = `>=${new Date(Date.now() - lookbackMs).toISOString()}`;
+            const workflows = [
+              "build.yml",
+              "release.yml",
+              "friday-live-control-v2.yml"
+            ];
+            let inspected = 0;
+            let failures = 0;
+            for (const workflow_id of workflows) {
+              const runs = await github.paginate(github.rest.actions.listWorkflowRuns, {
+                owner, repo, workflow_id, status: "completed", created, per_page: 100
+              });
+              for (const run of runs) {
+                if (!["failure", "timed_out"].includes(run.conclusion)) continue;
+                failures++;
+                const result = await publishFailureFamily({
+                  github, owner, repo, serverUrl: context.serverUrl, run
+                });
+                inspected++;
+                core.info(`Reconciled run ${run.id}: ${result.status} ${result.fingerprint}`);
+              }
             }
-
-            const failedJobText = failedJobs.length ? failedJobs.map(job =>
-              "- **" + escapeMarkdownText(job.name) + "** — " + job.conclusion +
-              (job.url ? " ([job log](" + job.url + "))" : "") +
-              (job.failedSteps.length ? "\n" + job.failedSteps.map(step =>
-                "  - " + escapeMarkdownText(step.name) + " — " + step.conclusion
-              ).join("\n") : "")
-            ).join("\n") : "No failed job metadata was returned; inspect the run directly.";
-
-            const artifactText = artifacts.length ? artifacts.map(item =>
-              "- " + escapeMarkdownText(item.name) + " (" + item.sizeBytes + " bytes; expired: " + item.expired + ")"
-            ).join("\n") : "- No workflow artifacts were retained.";
-
-            const safeBranch = safeBranchName(run.head_branch);
-            const body = [
-              marker,
-              "## Reproducible failure packet",
-              "",
-              "- **Workflow:** " + escapeMarkdownText(run.name),
-              "- **Conclusion:** " + run.conclusion,
-              "- **First observed commit:** `" + run.head_sha + "`",
-              "- **Ref:** `" + safeBranch + "`",
-              "- **Event:** " + run.event,
-              "- **First observed run:** " + runUrl,
-              "- **Run attempt:** " + run.run_attempt,
-              "",
-              "### Failed jobs and steps",
-              failedJobText,
-              "",
-              "### Retained artifacts",
-              artifactText,
-              "",
-              "### Owner availability and quiet operation",
-              "- This case is a durable engineering record, not an emergency page.",
-              "- No owner heartbeat, online check, acknowledgement deadline, or absence-based failure is used.",
-              "- Owner unavailability never triggers a retry, repair, escalation, permission change, merge, or release.",
-              "- Repeated identical failures on this exact SHA are correlated to this case; separate run logs/artifacts remain in Actions.",
-              "- Work requiring owner approval remains queued until approval is available; it is not treated as a failed worker.",
-              "",
-              "### Independent agent review",
-              "Authorized reviewers may add evidence-based comments using [the repair protocol](https://github.com/" + owner + "/" + repo + "/blob/main/docs/cooperation/FAILURE_REPAIR_PROTOCOL.md).",
-              "",
-              "Each reviewer must distinguish observed facts from hypotheses, inspect this exact SHA, and propose a regression test before a fix.",
-              "",
-              "### Safety and completion rules",
-              "- This issue is a diagnostic mailbox, not permission to change protected files, secrets, permissions, release settings, or production data.",
-              "- Never paste credentials, raw private device logs, screenshots containing personal data, or conversation history here.",
-              "- A model recommendation, green unit test, or successful build alone is not proof that the app works.",
-              "- Do not close this case until the failure is reproduced or explained with evidence, the fix is independently verified, and required runtime/device checks are recorded."
-            ].join("\n");
-
-            const created = await github.rest.issues.create({ owner, repo, title, body });
-            core.info(`Created repair case #${created.data.number} for failure fingerprint ${fingerprint}.`);
+            core.info(`Reconciliation complete: ${inspected} failure runs examined from ${failures} recent failed runs; owner presence was not queried.`);
