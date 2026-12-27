@@ -88,6 +88,8 @@ class PhoneCommandInterpreterTest {
             PhoneCommandInterpreter.parse("tablet open package com.whatsapp"))
         assertEquals(PhoneControlCommand.TabletTapText("Continue"),
             PhoneCommandInterpreter.parse("tablet tap Continue"))
+        assertEquals(PhoneControlCommand.TabletTypeText("Send this Now"),
+            PhoneCommandInterpreter.parse("tablet type Send this Now"))
         assertEquals(PhoneControlCommand.TabletTypeText("hello world"),
             PhoneCommandInterpreter.parse("tablet type hello world"))
         assertEquals(PhoneControlCommand.TabletScroll("down"),
@@ -103,6 +105,12 @@ class PhoneCommandInterpreterTest {
         assertEquals(PhoneControlCommand.TabletScroll("down"),
             PhoneCommandInterpreter.parse("اسكرول التابلت لتحت"))
         assertEquals(PhoneControlCommand.TabletBack, PhoneCommandInterpreter.parse("ارجع في التابلت"))
+    }
+
+    @Test fun `ambiguous tablet requests are not confused with ordinary phone commands`() {
+        assertTrue(PhoneCommandInterpreter.isTabletCommandIntent("open WhatsApp on the tablet"))
+        assertTrue(PhoneCommandInterpreter.isTabletCommandIntent("افتح واتساب على التابلت"))
+        assertFalse(PhoneCommandInterpreter.isTabletCommandIntent("open WhatsApp"))
     }
 
     @Test fun `tablet typing and consequential taps remain confirmation gated`() {
