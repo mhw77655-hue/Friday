@@ -906,6 +906,15 @@ class BodyCoordinator(
             return
         }
 
+        if (ai.friday.assistant.voice.PhoneCommandInterpreter.isTabletCommandIntent(text)) {
+            handlePhoneFeedback(
+                text,
+                "I couldn't safely parse that tablet command. Use tablet status, tablet open package <package.name>, tablet tap <label>, tablet type <text>, tablet scroll up/down, tablet swipe left/right/up/down, or tablet back.",
+                voiceTurnId
+            )
+            return
+        }
+
         if (phoneActionPlanner.shouldHandle(text)) {
             val accessibilityScreen = withContext(Dispatchers.Main.immediate) {
                 ai.friday.assistant.voice.FridayAccessibilityService.activeScreenSummary()
