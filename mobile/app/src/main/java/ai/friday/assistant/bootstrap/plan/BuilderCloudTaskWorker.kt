@@ -32,8 +32,16 @@ class BuilderCloudTaskWorker internal constructor(
         AndroidBuilderCloudTaskJournal(context),
         nowMs,
         {
-            check(OmniRouteRuntimeService.ensureStarted(context.applicationContext)) {
-                "Friday's embedded OmniRoute runtime is unavailable. No local-model or billed API fallback was attempted."
+            // The configured pool prefers ChatGPT when its explicit background
+            // consent and direct plan scope are present. Do not start OmniRoute
+            // just because it is a fallback. If only OmniRoute is eligible, start
+            // it before consuming the one-shot approval so a startup failure leaves
+            // the durable task safely replayable. Its provider adapter also starts
+            // it if quota failover reaches OmniRoute later in the same request.
+            if (shouldStartOmniRouteBeforeBuilderRequest(router.resourceIds())) {
+                check(OmniRouteRuntimeService.ensureStarted(context.applicationContext)) {
+                    "Friday's embedded OmniRoute runtime is unavailable. No local-model or billed API fallback was attempted."
+                }
             }
         }
     )
@@ -157,6 +165,9 @@ class BuilderCloudTaskWorker internal constructor(
             requireNotNull(journal.checkpoint(projection.taskId, digest))
         }
 }
+
+internal fun shouldStartOmniRouteBeforeBuilderRequest(resourceIds: List<String>): Boolean =
+    "openai-chatgpt-plan" !in resourceIds && "omniroute-subscription-builder" in resourceIds
 
 interface BuilderCloudTaskJournal {
     fun authorizeOnce(taskId: String, digest: String, expiresAtEpochMs: Long)
