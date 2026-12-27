@@ -174,7 +174,7 @@ export const CLAUDE_FRIDAY_OPERATIONS = new Set(Object.keys(CLAUDE_FRIDAY_OPERAT
 
 export const CLAUDE_GITHUB_OPERATIONS = new Set([
   "claude.github.status", "claude.github.tree", "claude.github.read_file",
-  "claude.github.read_commit", "claude.github.inventory",
+  "claude.github.read_commit", "claude.github.inventory", "claude.github.api",
   "claude.github.issues.list", "claude.github.issues.read",
   "claude.github.issues.create", "claude.github.issues.comment",
   "claude.github.pulls.list", "claude.github.pulls.read", "claude.github.pulls.create",
@@ -220,6 +220,11 @@ const CLAUDE_FRIDAY_ARGUMENT_CONTRACTS = Object.freeze(Object.fromEntries(
   ])
 ));
 const CLAUDE_GITHUB_ARGUMENT_CONTRACTS = Object.freeze({
+  "claude.github.api": Object.freeze({
+    required: Object.freeze(["method", "endpoint"]),
+    optional: Object.freeze(["repository", "query", "body"]),
+    limits: Object.freeze({ repository: 202, method: 4, endpoint: 512, query: 20, body_bytes: 128 * 1024 })
+  }),
   "claude.github.status": Object.freeze({ required: Object.freeze([]), optional: Object.freeze(["repository", ]) }),
   "claude.github.tree": Object.freeze({
     required: Object.freeze([]), optional: Object.freeze(["repository", "ref", "path", "limit", "page"]),
@@ -645,6 +650,51 @@ function validateClaudeGitHubArguments(operation, args, argumentKeys) {
     throw new Error("engineering_command_arguments_invalid");
   }
   switch (operation) {
+    case "claude.github.api": {
+      text("method", 4, true);
+      text("endpoint", 512, true);
+      if (!["GET", "POST"].includes(args.method) ||
+          args.endpoint.startsWith("/") || args.endpoint.includes("?") ||
+          args.endpoint.includes("#") || args.endpoint.includes("\\\\") ||
+          args.endpoint.includes("%") ||
+          !/^[A-Za-z0-9._~/-]*$/.test(args.endpoint) ||
+          args.endpoint.split("/").some(part => !part || part === "." || part === "..")) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+      const endpoint = args.endpoint.toLowerCase();
+      if (args.method === "POST" && !(
+        endpoint === "issues" ||
+        /^issues\/[0-9]+\/comments$/.test(endpoint) ||
+        /^pulls\/[0-9]+\/comments$/.test(endpoint) ||
+        /^actions\/workflows\/[a-z0-9_.-]+\/dispatches$/.test(endpoint) ||
+        /^actions\/runs\/[0-9]+\/(rerun|cancel)$/.test(endpoint)
+      )) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+      if (args.method === "POST" && !Object.hasOwn(args, "body")) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+      if (args.method === "GET" && Object.hasOwn(args, "body")) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+      if (Object.hasOwn(args, "query")) {
+        if (!args.query || typeof args.query !== "object" || Array.isArray(args.query) ||
+            Object.keys(args.query).length > 20 ||
+            Object.entries(args.query).some(([key, value]) =>
+              !/^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(key) ||
+              !(typeof value === "string" || typeof value === "number" || typeof value === "boolean") ||
+              String(value).length > 500)) {
+          throw new Error("engineering_command_arguments_invalid");
+        }
+      }
+      if (Object.hasOwn(args, "body")) {
+        if (!args.body || typeof args.body !== "object" || Array.isArray(args.body) ||
+            Buffer.byteLength(JSON.stringify(args.body), "utf8") > 128 * 1024) {
+          throw new Error("engineering_command_arguments_invalid");
+        }
+      }
+      break;
+    }
     case "claude.github.status":
       break;
     case "claude.github.tree":
