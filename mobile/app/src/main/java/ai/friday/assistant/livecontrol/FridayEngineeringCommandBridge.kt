@@ -335,6 +335,13 @@ internal object FridayEngineeringCommandBridge {
         return expiresAt > 0L && expiresAt <= nowEpochMs
     }
 
+    internal fun isActorOperationAllowed(actor: String, operation: String): Boolean =
+        when (actor) {
+            "CLAUDE" -> operation.startsWith("claude.")
+            "CHATGPT" -> !operation.startsWith("claude.")
+            else -> false
+        }
+
     internal fun requiresStandingEngineeringAuthorization(operation: String): Boolean =
         operation !in READ_ONLY_OPERATION_ALLOWLIST
 
@@ -395,8 +402,8 @@ internal object FridayEngineeringCommandBridge {
         val operation = request.optString("operation")
         val actor = request.optString("actor", "CHATGPT")
         require(actor == "CHATGPT" || actor == "CLAUDE") { "command_actor_invalid" }
-        if (actor == "CLAUDE") {
-            require(operation.startsWith("claude.")) { "command_actor_operation_mismatch" }
+        require(isActorOperationAllowed(actor, operation)) {
+            "command_actor_operation_mismatch"
         }
         require(idempotencyKey.matches(Regex("^[A-Za-z0-9._:-]{8,128}$"))) {
             "command_idempotency_invalid"
