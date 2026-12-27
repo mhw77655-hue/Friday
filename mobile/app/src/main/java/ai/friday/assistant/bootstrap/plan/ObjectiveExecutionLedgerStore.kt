@@ -855,6 +855,17 @@ internal fun deriveObjectiveExecutionState(tasks: JSONArray): String {
     val parents = entries.filter { it.optString("task_type") in parentTypes }
     val children = entries.filter { it.optString("task_type") == "BOUNDED_DEVELOPMENT_STEP" }
     val queuedChildren = children.filter { it.optString("status") == "QUEUED" }
+    val eligibleChildren = queuedChildren.filter { task ->
+        isEligibleForAutomaticBuilderExecution(task) &&
+            ObjectiveTaskDependencyGate.areSatisfied(task, tasks)
+    }
+    val ownerApprovalRequired = queuedChildren.any {
+        it.optBoolean("requires_owner_approval", true)
+    }
+    val waitingForDependencies = queuedChildren.any { task ->
+        isEligibleForAutomaticBuilderExecution(task) &&
+            !ObjectiveTaskDependencyGate.areSatisfied(task, tasks)
+    }
     return when {
         entries.any { it.optString("status") == "CANDIDATE_PUBLISHED" } ->
             "CANDIDATE_PUBLISHED_AWAITING_INDEPENDENT_VERIFICATION"
@@ -864,10 +875,14 @@ internal fun deriveObjectiveExecutionState(tasks: JSONArray): String {
             "OBJECTIVE_ASSESSMENTS_QUEUED_AWAITING_DECOMPOSITION"
         parents.any { it.optString("status") == "BLOCKED" } ->
             "OBJECTIVE_DECOMPOSITION_BLOCKED"
-        queuedChildren.any(::isEligibleForAutomaticBuilderExecution) ->
+        eligibleChildren.isNotEmpty() ->
             "WORK_BREAKDOWN_READY_CLOUD_BUILDER"
-        queuedChildren.isNotEmpty() ->
+        ownerApprovalRequired ->
             "WAITING_FOR_OWNER_APPROVAL"
+        waitingForDependencies ->
+            "WAITING_FOR_TASK_DEPENDENCIES"
+        queuedChildren.isNotEmpty() ->
+            "BUILDER_CHILD_EXECUTION_BLOCKED"
         children.any { it.optString("status") == "BLOCKED" } ->
             "BUILDER_CHILD_EXECUTION_BLOCKED"
         else -> "ALL_OBJECTIVES_DECOMPOSED_AWAITING_EXECUTOR"
