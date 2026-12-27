@@ -532,7 +532,8 @@ class BusinessLedgerDatabase(context: Context) :
         require(body.isNotBlank() && body.toByteArray(Charsets.UTF_8).size <= MAX_MESSAGE_BYTES)
         val authorizedLeadId = requireNotNull(leadId) { "business_message_lead_required" }
         require(getLead(authorizedLeadId) != null) { "business_lead_not_found" }
-        require(canContactLead(authorizedLeadId, channel)) { "business_outbound_contact_not_authorized" }
+        // Creating a local draft is not outbound contact. Consent and permit
+        // evidence are rechecked atomically before opening the external channel.
         return writableDatabase.insertOrThrow("message_queue", null, ContentValues().apply {
             put("lead_id", authorizedLeadId)
             put("channel", channel)
