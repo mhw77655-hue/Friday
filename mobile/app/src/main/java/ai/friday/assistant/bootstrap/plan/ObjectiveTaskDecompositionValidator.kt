@@ -46,14 +46,19 @@ internal object ObjectiveTaskDecompositionValidator {
             }
 
             val risk = item.optString("risk")
-            require(risk in setOf("LOW", "MEDIUM", "HIGH")) { "A work item has an unknown risk level." }
+            require(risk in setOf("LOW", "MEDIUM")) {
+                "Only LOW or MEDIUM reversible work may enter the bounded Builder queue."
+            }
             require(item.has("reversible") && item.has("requires_owner_approval")) {
                 "A work item omitted its authority controls."
             }
             val reversible = item.getBoolean("reversible")
             val approval = item.getBoolean("requires_owner_approval")
-            require((risk == "LOW" && reversible) || approval) {
-                "Non-low-risk or irreversible work must require owner approval."
+            require(reversible) {
+                "Irreversible work must remain outside the bounded Builder executor."
+            }
+            require(risk == "LOW" || approval) {
+                "MEDIUM-risk work must require an explicit owner approval."
             }
 
             val dependencies = item.optJSONArray("dependencies") ?: JSONArray()
