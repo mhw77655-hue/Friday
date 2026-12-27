@@ -58,6 +58,7 @@ Local Friday voice commands (after pairing and the separate voice grant) include
 - `tablet scroll up/down`
 - `tablet swipe left/right/up/down`
 - `tablet back`
+- `tablet cancel` (out-of-band cancellation of an active local voice batch)
 
 Arabic equivalents include:
 - `حالة التابلت`
