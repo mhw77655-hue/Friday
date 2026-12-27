@@ -239,8 +239,8 @@ class ObjectiveCloudDecompositionWorker(
                 instructions = """
                     Decompose this canonical objective assessment into 1-4 bounded work items.
                     Return only JSON with this exact shape:
-                    {"work_items":[{"id":"short-lowercase-id","goal":"one bounded outcome","acceptance_criteria":["observable criterion"],"evidence_needed":["specific proof"],"risk":"LOW|MEDIUM|HIGH","reversible":true,"requires_owner_approval":false,"dependencies":[],"dependency_state":"UNRESOLVED"}]}
-                    Do not claim implementation, testing, acceptance or device evidence. Do not invent dependencies. Use dependencies only when explicitly stated in the supplied canonical scope. High-risk or irreversible work must require owner approval. No source patches, shell commands, secrets, permission changes, signing, releases, merges or execution.
+                    {"work_items":[{"id":"short-lowercase-id","goal":"one bounded outcome","acceptance_criteria":["observable criterion"],"evidence_needed":["specific proof"],"risk":"LOW|MEDIUM","reversible":true,"requires_owner_approval":false,"dependencies":[],"dependency_state":"UNRESOLVED"}]}
+                    Only return reversible LOW-risk work without owner approval, or reversible MEDIUM-risk work that explicitly requires owner approval. Never return HIGH-risk or irreversible work to this bounded executor; leave it for a separate owner-only workflow. Do not claim implementation, testing, acceptance or device evidence. Do not invent dependencies. Use dependencies only when explicitly stated in the supplied canonical scope. No source patches, shell commands, secrets, permission changes, signing, releases, merges or execution.
                 """.trimIndent(),
                 context = publicContext.toString(),
                 sourceRevision = sourceRevision.take(160).ifBlank { "unknown" },
