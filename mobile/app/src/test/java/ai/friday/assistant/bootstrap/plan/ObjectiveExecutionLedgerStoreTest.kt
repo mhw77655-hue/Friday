@@ -101,4 +101,37 @@ class ObjectiveExecutionLedgerStoreTest {
         assertFalse(registerObjectiveAssessmentScope("F", "canonical-hash", activeHashes))
         assertEquals(1, activeHashes.size)
     }
+    @Test
+    fun executionStateWaitsForAcceptedDependenciesBeforeClaimingBuilderReady() {
+        val tasks = org.json.JSONArray()
+            .put(org.json.JSONObject()
+                .put("task_id", "prerequisite")
+                .put("status", "CANDIDATE_PUBLISHED"))
+            .put(org.json.JSONObject()
+                .put("task_id", "dependent")
+                .put("task_type", "BOUNDED_DEVELOPMENT_STEP")
+                .put("status", "QUEUED")
+                .put("reversible", true)
+                .put("risk", "LOW")
+                .put("requires_owner_approval", false)
+                .put("dependencies", org.json.JSONArray().put("prerequisite")))
+
+        assertEquals("WAITING_FOR_TASK_DEPENDENCIES", deriveObjectiveExecutionState(tasks))
+        tasks.getJSONObject(0).put("status", "ACCEPTED")
+        assertEquals("WORK_BREAKDOWN_READY_CLOUD_BUILDER", deriveObjectiveExecutionState(tasks))
+    }
+
+    @Test
+    fun nonLowRiskTaskWithoutExplicitOwnerApprovalIsBlockedNotMislabelledAsWaitingForOwner() {
+        val tasks = org.json.JSONArray()
+            .put(org.json.JSONObject()
+                .put("task_type", "BOUNDED_DEVELOPMENT_STEP")
+                .put("status", "QUEUED")
+                .put("reversible", true)
+                .put("risk", "MEDIUM")
+                .put("requires_owner_approval", false))
+
+        assertEquals("BUILDER_CHILD_EXECUTION_BLOCKED", deriveObjectiveExecutionState(tasks))
+    }
+
 }
