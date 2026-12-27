@@ -9,13 +9,17 @@ class FridayLiveControlTabletGrantTest {
     fun remoteTabletGrantDefaultsOffAndRequiresLiveControlEnrollmentAndConnection() {
         val store = FridayLiveControlStore(FakeSharedPreferences(), null, null)
         assertFalse(store.isRemoteTabletControlEnabled())
+        assertFalse(store.isVoiceRemoteTabletControlEnabled())
         assertFalse(store.setRemoteTabletControlEnabled(true))
+        assertFalse(store.setVoiceRemoteTabletControlEnabled(true))
 
         store.saveEnrollment("https://friday.example", "device-001")
         assertFalse(store.setRemoteTabletControlEnabled(true))
         assertTrue(store.setEnabled(true))
         assertTrue(store.setRemoteTabletControlEnabled(true))
+        assertTrue(store.setVoiceRemoteTabletControlEnabled(true))
         assertTrue(store.isRemoteTabletControlEnabled())
+        assertTrue(store.isVoiceRemoteTabletControlEnabled())
     }
 
     @Test
@@ -24,12 +28,16 @@ class FridayLiveControlTabletGrantTest {
         store.saveEnrollment("https://friday.example", "device-001")
         store.setEnabled(true)
         store.setRemoteTabletControlEnabled(true)
+        store.setVoiceRemoteTabletControlEnabled(true)
         assertTrue(store.isRemoteTabletControlEnabled())
+        assertTrue(store.isVoiceRemoteTabletControlEnabled())
 
         store.setEnabled(false)
 
         assertFalse(store.isRemoteTabletControlEnabled())
+        assertFalse(store.isVoiceRemoteTabletControlEnabled())
         assertFalse(store.setRemoteTabletControlEnabled(true))
+        assertFalse(store.setVoiceRemoteTabletControlEnabled(true))
     }
 
     @Test
