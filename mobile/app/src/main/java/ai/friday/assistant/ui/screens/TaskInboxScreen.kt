@@ -155,7 +155,7 @@ private fun BuilderTaskApprovalCard(task: InboxTask, taskInbox: LocalTaskInbox) 
         )
         Text(goal, style = FridayType.Label, color = FridayColors.TextPrimary)
         Text(
-            "Risk $risk · Reversible \${task.arguments["reversible"] == true} · Objective \${task.arguments["objective_id"] ?: "unknown"}",
+            "Risk $risk · Reversible ${task.arguments["reversible"] == true} · Objective ${task.arguments["objective_id"] ?: "unknown"}",
             style = FridayType.Technical.copy(color = FridayColors.TextSecondary)
         )
         criteria.forEach { Text("Acceptance · $it", style = FridayType.Label, color = FridayColors.TextSecondary) }
@@ -167,7 +167,7 @@ private fun BuilderTaskApprovalCard(task: InboxTask, taskInbox: LocalTaskInbox) 
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
-                modifier = Modifier.weight(1f).testTag("builder-task-approve-\${task.id}"),
+                modifier = Modifier.weight(1f).testTag("builder-task-approve-${task.id}"),
                 enabled = !busy,
                 onClick = {
                     scope.launch {
@@ -183,7 +183,7 @@ private fun BuilderTaskApprovalCard(task: InboxTask, taskInbox: LocalTaskInbox) 
                 }
             ) { Text(if (busy) "Saving…" else "Approve bounded task", maxLines = 2) }
             Button(
-                modifier = Modifier.weight(1f).testTag("builder-task-decline-\${task.id}"),
+                modifier = Modifier.weight(1f).testTag("builder-task-decline-${task.id}"),
                 enabled = !busy,
                 onClick = {
                     scope.launch {
