@@ -43,7 +43,7 @@ concurrency:
 
 jobs:
   publish-failure-case:
-    if: ${{ github.event.workflow_run.name != 'Friday evidence-first agent repair loop' && (github.event.workflow_run.conclusion == 'failure' || github.event.workflow_run.conclusion == 'timed_out') }}
+    if: ${{ github.event.workflow_run.name != 'Friday evidence-first agent repair loop' && (github.event.workflow_run.conclusion == 'failure' || github.event.workflow_run.conclusion == 'timed_out' || github.event.workflow_run.conclusion == 'startup_failure') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -120,7 +120,7 @@ jobs:
                 response => response.data.workflow_runs
               );
               for (const run of runs) {
-                if (!["failure", "timed_out"].includes(run.conclusion)) continue;
+                if (!["failure", "timed_out", "startup_failure"].includes(run.conclusion)) continue;
                 if (Date.parse(run.created_at || "") < cutoffMs) continue;
                 failures++;
                 const result = await publishFailureFamily({
