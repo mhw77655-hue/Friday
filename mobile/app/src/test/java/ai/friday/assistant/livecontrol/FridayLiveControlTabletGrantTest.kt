@@ -55,5 +55,6 @@ class FridayLiveControlTabletGrantTest {
         assertTrue(store.isEnabled())
         assertTrue(store.isEngineeringControlEnabled())
         assertFalse(store.isRemoteTabletControlEnabled())
+        assertFalse(store.isVoiceRemoteTabletControlEnabled())
     }
 }
