@@ -82,6 +82,44 @@ class PhoneCommandInterpreterTest {
         assertTrue(PhoneActionPlanner.isLikelyDeviceRequest(request))
     }
 
+    @Test fun `recognizes bounded tablet voice commands in English and Arabic`() {
+        assertEquals(PhoneControlCommand.TabletStatus, PhoneCommandInterpreter.parse("tablet status"))
+        assertEquals(PhoneControlCommand.TabletOpenApp("com.whatsapp"),
+            PhoneCommandInterpreter.parse("tablet open package com.whatsapp"))
+        assertEquals(PhoneControlCommand.TabletTapText("Continue"),
+            PhoneCommandInterpreter.parse("tablet tap Continue"))
+        assertEquals(PhoneControlCommand.TabletTypeText("hello world"),
+            PhoneCommandInterpreter.parse("tablet type hello world"))
+        assertEquals(PhoneControlCommand.TabletScroll("down"),
+            PhoneCommandInterpreter.parse("tablet scroll down"))
+        assertEquals(PhoneControlCommand.TabletSwipe("left"),
+            PhoneCommandInterpreter.parse("tablet swipe left"))
+        assertEquals(PhoneControlCommand.TabletBack, PhoneCommandInterpreter.parse("tablet back"))
+        assertEquals(PhoneControlCommand.TabletStatus, PhoneCommandInterpreter.parse("حالة التابلت"))
+        assertEquals(PhoneControlCommand.TabletTapText("استمرار"),
+            PhoneCommandInterpreter.parse("اضغط على التابلت استمرار"))
+        assertEquals(PhoneControlCommand.TabletTypeText("مرحبا"),
+            PhoneCommandInterpreter.parse("اكتب على التابلت مرحبا"))
+        assertEquals(PhoneControlCommand.TabletScroll("down"),
+            PhoneCommandInterpreter.parse("اسكرول التابلت لتحت"))
+        assertEquals(PhoneControlCommand.TabletBack, PhoneCommandInterpreter.parse("ارجع في التابلت"))
+    }
+
+    @Test fun `tablet typing and consequential taps remain confirmation gated`() {
+        assertTrue(PhoneCommandInterpreter.requiresExplicitConfirmation(
+            PhoneCommandInterpreter.parse("tablet type send this message")!!
+        ))
+        assertTrue(PhoneCommandInterpreter.requiresExplicitConfirmation(
+            PhoneCommandInterpreter.parse("tablet tap Delete")!!
+        ))
+        assertFalse(PhoneCommandInterpreter.requiresExplicitConfirmation(
+            PhoneCommandInterpreter.parse("tablet status")!!
+        ))
+        assertFalse(PhoneCommandInterpreter.requiresExplicitConfirmation(
+            PhoneCommandInterpreter.parse("tablet open package com.whatsapp")!!
+        ))
+    }
+
     @Test fun `does not guess complex or ambiguous commands`() {
         assertNull(PhoneCommandInterpreter.parse("send the message to my friend"))
         assertNull(PhoneCommandInterpreter.parse("do something"))
