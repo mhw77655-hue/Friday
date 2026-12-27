@@ -12,6 +12,13 @@ import java.security.MessageDigest
  * Syncing a newer plan must never reset accepted work, checkpoints or task
  * history. A changed phase is explicitly returned to reassessment instead.
  */
+internal fun isEligibleForAutomaticBuilderExecution(task: JSONObject): Boolean =
+    task.optString("task_type") == "BOUNDED_DEVELOPMENT_STEP" &&
+        task.optString("status") == "QUEUED" &&
+        task.optBoolean("reversible", false) &&
+        task.optString("risk") == "LOW" &&
+        !task.optBoolean("requires_owner_approval", true)
+
 class ObjectiveExecutionLedgerStore(context: Context) {
     private val directory = File(context.filesDir, "friday-development/plan")
     private val planFile = File(directory, "canonical-delivery-plan.md")
@@ -323,11 +330,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
         val tasks = snapshot()?.optJSONArray("tasks") ?: return null
         val eligible = (0 until tasks.length()).mapNotNull { index ->
             tasks.optJSONObject(index)?.takeIf { task ->
-                task.optString("task_type") == "BOUNDED_DEVELOPMENT_STEP" &&
-                    task.optString("status") == "QUEUED" &&
-                    task.optBoolean("reversible", false) &&
-                    task.optString("risk") == "LOW" &&
-                    !task.optBoolean("requires_owner_approval", true) &&
+                isEligibleForAutomaticBuilderExecution(task) &&
                     ObjectiveTaskDependencyGate.areSatisfied(task, tasks)
             }
         }
