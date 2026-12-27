@@ -1,5 +1,7 @@
 package ai.friday.assistant.remoteadb
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -13,6 +15,8 @@ class RemoteAdbBatchExecutorTest {
         var nextAfterTap: RemoteAdbUiSnapshot? = null
         var nextAfterType: RemoteAdbUiSnapshot? = null
         var failTap = false
+        var swipeStarted: CompletableDeferred<Unit>? = null
+        var swipeGate: CompletableDeferred<Unit>? = null
 
         override suspend fun launchApp(packageName: String) {
             events += "launch:$packageName"
@@ -46,6 +50,8 @@ class RemoteAdbBatchExecutorTest {
 
         override suspend fun swipe(startX: Int, startY: Int, endX: Int, endY: Int, durationMs: Int) {
             events += "swipe"
+            swipeStarted?.complete(Unit)
+            swipeGate?.await()
             current = snapshot("b", setOf("Scrolled"))
         }
 
@@ -351,6 +357,23 @@ class RemoteAdbBatchExecutorTest {
         ).execute(listOf(RemoteAdbStep.Tap(20, 30, hash("a"), "Saved")))
         assertEquals("completed", result.status)
         assertEquals(1, transport.events.count { it.startsWith("tap:") })
+    }
+
+    @Test fun cancellationInterruptsAnActiveGestureBeforeItCanReportSuccess() = runBlocking {
+        val started = CompletableDeferred<Unit>()
+        val gate = CompletableDeferred<Unit>()
+        val transport = FakeTransport().apply {
+            swipeStarted = started
+            swipeGate = gate
+        }
+        val job = launch {
+            RemoteAdbBatchExecutor(transport).execute(listOf(RemoteAdbStep.SwipeAuto("left")))
+        }
+        started.await()
+        job.cancel()
+        job.join()
+        assertTrue(job.isCancelled)
+        assertFalse(transport.events.contains("back"))
     }
 
     @Test fun appLaunchRequiresOwnerApprovalAndVerifiesTheForegroundPackage() = runBlocking {
