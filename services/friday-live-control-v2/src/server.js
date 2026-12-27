@@ -532,7 +532,25 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
       description: "Control the paired Galaxy Tab A7 with owner-approved app scopes, typed actions and verified receipts.",
       keywords: ["tablet", "android", "tap", "type", "swipe", "scroll", "voice", "remote screen"],
       authorization: "remote_tablet_owner_grant",
-      actions: ["status", "execute"]
+      actions: ["status", "execute"],
+      receipt: "Every mutation must return a verified receipt after a UI-tree change or explicit postcondition.",
+      app_scope_required: true,
+      step_schema: {
+        snapshot: ["kind"],
+        screenshot: ["kind"],
+        launch_app: ["kind", "package_name"],
+        open_url: ["kind", "url", "expected_visible_text_after"],
+        tap: ["kind", "x", "y", "expected_tree_sha256", "expected_visible_text_after"],
+        tap_node: ["kind", "index", "expected_tree_sha256", "expected_visible_text_after"],
+        tap_label: ["kind", "label", "expected_visible_text_after?"],
+        type: ["kind", "text", "expected_focused_input_length_after"],
+        type_focused: ["kind", "text", "expected_focused_input_length_after?"],
+        scroll: ["kind", "index", "direction", "duration_ms", "expected_tree_sha256", "expected_visible_text_after"],
+        scroll_auto: ["kind", "direction", "duration_ms?"],
+        swipe: ["kind", "start_x", "start_y", "end_x", "end_y", "duration_ms", "expected_tree_sha256", "expected_visible_text_after"],
+        swipe_auto: ["kind", "direction", "duration_ms?"],
+        back: ["kind", "expected_tree_sha256?", "expected_visible_text_after?"]
+      }
     },
     {
       id: "friday_engineering_batch",
