@@ -250,7 +250,11 @@ class LocalTaskInbox(
                     startedAt = null,
                     history = review.history + TaskHistoryEntry(
                         timestamp = System.currentTimeMillis(),
-                        action = "REVIEW_ONLY_TASK_QUARANTINED",
+                        action = if (isExternalProposal(review)) {
+                            "EXTERNAL_PROPOSAL_QUARANTINED"
+                        } else {
+                            "BUILDER_APPROVAL_REVIEW_QUARANTINED"
+                        },
                         detail = "Review-only records cannot enter the executable queue."
                     )
                 ))
