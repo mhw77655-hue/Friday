@@ -17,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -49,6 +50,7 @@ fun CouncilRelayScreen() {
     var provider by remember { mutableStateOf(CouncilProvider.CHATGPT) }
     var task by remember { mutableStateOf("") }
     var response by remember { mutableStateOf("") }
+    var includeLatestResponse by remember { mutableStateOf(false) }
     var events by remember { mutableStateOf<List<CouncilEvent>>(emptyList()) }
     var activeHandoffId by remember { mutableStateOf("") }
     var activeHandoffProvider by remember { mutableStateOf<CouncilProvider?>(null) }
@@ -77,9 +79,13 @@ fun CouncilRelayScreen() {
         applyTimeline(snapshot)
     }
 
-    val preview = remember(provider, task) {
+    val selectedPriorResponse = if (includeLatestResponse) latestResponse else ""
+    val selectedPriorProvider = if (includeLatestResponse) latestResponseProvider else null
+    val preview = remember(provider, task, selectedPriorResponse, selectedPriorProvider) {
         runCatching {
-            if (task.isBlank()) "" else ConsumerCouncilRelay.buildCouncilPrompt(provider, task)
+            if (task.isBlank()) "" else ConsumerCouncilRelay.buildCouncilPrompt(
+                provider, task, selectedPriorResponse, selectedPriorProvider
+            )
         }.getOrDefault("")
     }
 
@@ -89,7 +95,14 @@ fun CouncilRelayScreen() {
         status = "Preparing a local, owner-approved handoff…"
         scope.launch {
             val result = withContext(Dispatchers.IO) {
-                runCatching { relay.prepareHandoff(provider, task) }
+                runCatching {
+                    relay.prepareHandoff(
+                        provider = provider,
+                        task = task,
+                        priorResponse = selectedPriorResponse.takeIf { it.isNotBlank() },
+                        priorProvider = selectedPriorProvider
+                    )
+                }
             }
             result.fold(
                 onSuccess = { handoff ->
@@ -175,8 +188,22 @@ fun CouncilRelayScreen() {
                     minLines = 3,
                     maxLines = 6
                 )
+                if (latestResponse.isNotBlank() && latestResponseProvider != null) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Checkbox(
+                            checked = includeLatestResponse,
+                            onCheckedChange = { includeLatestResponse = it }
+                        )
+                        Text(
+                            "Include latest returned ${latestResponseProvider!!.displayName} answer in this prompt",
+                            style = FridayType.Technical,
+                            color = FridayColors.TextSecondary,
+                            modifier = Modifier.padding(top = 10.dp)
+                        )
+                    }
+                }
                 Text(
-                    "Only this task is copied. Friday attaches no other local context; review your text for secrets or sensitive information before opening the provider.",
+                    "Only this task is copied unless you explicitly select the prior answer above. Friday attaches no other local context; review every included item for secrets or sensitive information before opening the provider.",
                     style = FridayType.Technical,
                     color = FridayColors.TextSecondary
                 )
