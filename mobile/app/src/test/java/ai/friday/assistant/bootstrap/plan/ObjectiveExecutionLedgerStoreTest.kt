@@ -197,6 +197,19 @@ class ObjectiveExecutionLedgerStoreTest {
     }
 
     @Test
+    fun highRiskWorkIsBlockedInsteadOfWaitingForUnsupportedApproval() {
+        val tasks = org.json.JSONArray()
+            .put(org.json.JSONObject()
+                .put("task_type", "BOUNDED_DEVELOPMENT_STEP")
+                .put("status", "QUEUED")
+                .put("reversible", true)
+                .put("risk", "HIGH")
+                .put("requires_owner_approval", true))
+
+        assertEquals("BUILDER_CHILD_EXECUTION_BLOCKED", deriveObjectiveExecutionState(tasks))
+    }
+
+    @Test
     fun candidateVerificationRemainsVisibleWhenNoQueuedWorkMasksIt() {
         val tasks = org.json.JSONArray()
             .put(org.json.JSONObject()
