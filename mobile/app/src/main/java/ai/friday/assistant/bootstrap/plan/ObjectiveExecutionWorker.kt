@@ -52,6 +52,16 @@ class ObjectiveExecutionWorker(
                 )
             }
             store.reconcile()
+            val availableBuilderResources = FridayEngine.builderCloudModelRouter?.resourceIds().orEmpty()
+            if (availableBuilderResources.isNotEmpty()) {
+                val resumed = store.resumeBlockedParentsForResourceChange(availableBuilderResources)
+                if (resumed > 0) {
+                    android.util.Log.i(
+                        TAG,
+                        "Resumed $resumed previously resource-blocked objective(s) once for a newly eligible Builder provider pool."
+                    )
+                }
+            }
             val recoveredTasks = store.recoverInterruptedTasks(PROCESS_INSTANCE_ID)
             if (recoveredTasks > 0) {
                 android.util.Log.i(TAG, "Recovered $recoveredTasks interrupted Builder task(s) from durable checkpoints.")
