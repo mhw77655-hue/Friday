@@ -70,7 +70,8 @@ internal class ChatGPTPlanBuilderCloudProvider(
                         rateLimited = false,
                         fallbackAllowed = false
                     )
-                } else result
+                } else if (result.rateLimited) result.copy(fallbackAllowed = true)
+                else result.copy(fallbackAllowed = false)
             }
         }
     }
