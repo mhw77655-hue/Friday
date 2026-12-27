@@ -99,6 +99,7 @@ jobs:
               "- " + item.name + " (" + item.sizeBytes + " bytes; expired: " + item.expired + ")"
             ).join("\n") : "- No workflow artifacts were retained.";
 
+            const safeBranch = String(run.head_branch || "").replaceAll("`", "").replaceAll(String.fromCharCode(10), " ").replaceAll(String.fromCharCode(13), " ");
             const body = [
               marker,
               "## Reproducible failure packet",
@@ -106,8 +107,7 @@ jobs:
               "- **Workflow:** " + run.name,
               "- **Conclusion:** " + run.conclusion,
               "- **First observed commit:** `" + run.head_sha + "`",
-              "- **Ref:** `" + String(run.head_branch || "").replace(/[`\\]/g, "\\              "- **Exact commit:** `" + run.head_sha + "`",
-              "- **Ref:** `" + run.head_branch + "`",").replace(/[\r\n]/g, " ") + "`",
+              "- **Ref:** `" + safeBranch + "`",
               "- **Event:** " + run.event,
               "- **First observed run:** " + runUrl,
               "- **Run attempt:** " + run.run_attempt,
