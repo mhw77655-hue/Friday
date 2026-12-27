@@ -20,7 +20,7 @@ class ConsumerCouncilRelayTest {
         assertTrue(prompt.contains("sends only the task text above"))
         assertTrue(prompt.contains("review it for sensitive content"))
         assertTrue(prompt.contains("manually return your response"))
-        assertTrue(prompt.contains("does not claim access to private Friday memory"))
+        assertTrue(prompt.contains("Do not claim access to private Friday memory"))
     }
 
     @Test
