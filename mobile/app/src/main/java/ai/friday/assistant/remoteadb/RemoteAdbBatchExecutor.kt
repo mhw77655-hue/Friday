@@ -336,7 +336,7 @@ internal class RemoteAdbBatchExecutor(
                             requireApprovedContext(before)
                             val width = before.screenWidth
                             val height = before.screenHeight
-                            require(width in 1..8192 && height in 1..8192) { "remote_adb_screen_size_invalid" }
+                            require(width in 5..8192 && height in 5..8192) { "remote_adb_screen_size_invalid" }
                             val midX = width / 2
                             val midY = height / 2
                             val insetX = (width * 0.2f).toInt().coerceIn(1, width - 1)
