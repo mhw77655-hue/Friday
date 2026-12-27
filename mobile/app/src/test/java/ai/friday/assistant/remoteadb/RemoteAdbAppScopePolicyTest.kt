@@ -24,6 +24,13 @@ class RemoteAdbAppScopePolicyTest {
     }
 
     @Test
+    fun rejectsPackageIdentifiersLongerThanTheAndroidPackageBound() {
+        assertThrows(IllegalArgumentException::class.java) {
+            RemoteAdbAppScopePolicy.validate("a." + "b".repeat(256))
+        }
+    }
+
+    @Test
     fun blocksAndroidSecurityAndSystemUiPackagesEvenIfListed() {
         listOf(
             "com.android.systemui",
