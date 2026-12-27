@@ -636,12 +636,18 @@ test("Claude can operate the local business ledger only through bounded, typed o
   );
   const draft = buildEngineeringCommand(
     "claude.business.message.create_draft",
-    { channel: "WHATSAPP", recipient: "+201001234567", body: "A reviewed draft only." },
+    { lead_id: 1, channel: "WHATSAPP", recipient: "+201001234567", body: "A reviewed draft only." },
     "claude-business-draft-create-01", revision, 1_800_000_000_000, "CLAUDE"
   );
   assert.equal(snapshot.manifest_hash, CLAUDE_MCP_MANIFEST_HASH);
   assert.equal(lead.arguments.name, "Example workshop");
   assert.equal(draft.arguments.body, "A reviewed draft only.");
+  assert.equal(draft.arguments.lead_id, 1);
+  assert.throws(() => buildEngineeringCommand(
+    "claude.business.message.create_draft",
+    { channel: "WHATSAPP", recipient: "+201001234567", body: "Missing lead." },
+    "claude-business-draft-missing-lead-01", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
   assert.ok(CLAUDE_MCP_READ_ONLY_OPERATIONS.has("claude.business.snapshot"));
   assert.ok(!CLAUDE_MCP_READ_ONLY_OPERATIONS.has("claude.business.lead.create"));
   assert.ok(!CLAUDE_MCP_OPERATIONS.has("claude.business.payment.confirm"));
