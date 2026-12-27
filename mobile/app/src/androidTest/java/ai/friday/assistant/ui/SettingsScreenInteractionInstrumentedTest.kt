@@ -276,21 +276,16 @@ class SettingsScreenInteractionInstrumentedTest {
         // preceding expansion/recomposition; Compose may otherwise tap a clipped
         // switch without dispatching its checked-change callback.
         compose.onNodeWithTag("friday_runtime_toggle").performScrollTo()
-        // Scrolling a deeply nested SettingsGroup can complete before the
-        // semantics tree publishes the final viewport bounds on slower devices.
-        // Wait for actual visibility rather than treating the intermediate
-        // clipped frame as a product failure.
+        // Root bounds do not include every ancestor's clipping viewport.
+        // Comparing the switch with the root can report visibility while a
+        // nested scroll container still clips it. Wait for Compose's effective
+        // visibility calculation before sending a real pointer event.
         compose.waitUntil(5_000) {
             runCatching {
-                val toggle = compose.onNodeWithTag("friday_runtime_toggle").fetchSemanticsNode().boundsInRoot
-                val viewport = compose.onRoot().fetchSemanticsNode().boundsInRoot
-                // isDisplayed() only guarantees intersection. A partially clipped
-                // Switch can have its center outside the viewport, so a synthetic
-                // center tap may never reach its pointer input.
-                toggle.left >= viewport.left &&
-                    toggle.top >= viewport.top &&
-                    toggle.right <= viewport.right &&
-                    toggle.bottom <= viewport.bottom
+                compose.onNodeWithTag("friday_runtime_toggle")
+                    .assertIsDisplayed()
+                    .assertIsOff()
+                true
             }.getOrDefault(false)
         }
         compose.onNodeWithTag("friday_runtime_toggle")
