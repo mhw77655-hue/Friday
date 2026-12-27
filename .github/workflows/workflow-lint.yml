@@ -26,10 +26,10 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: "1.24.0"
+          go-version: "1.26.1"
 
       - name: Install pinned actionlint
-        run: go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
+        run: go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
 
       - name: Lint workflow files changed in this commit or pull request
         env:
@@ -44,4 +44,6 @@ jobs:
           fi
           mapfile -t workflows < "$RUNNER_TEMP/workflows.txt"
           printf 'Linting %s\n' "${workflows[@]}"
-          "$HOME/go/bin/actionlint" -color "${workflows[@]}"
+          # actionlint v1.7.12 still lacks GitHub's documented concurrency.queue schema.
+          # Ignore only that exact parser diagnostic; retain all other actionlint checks.
+          "$HOME/go/bin/actionlint" -color -ignore 'unexpected key "queue" for "concurrency" section' "${workflows[@]}"
