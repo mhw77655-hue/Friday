@@ -44,7 +44,11 @@ internal class ChatGPTPlanBuilderCloudProvider(
                 fallbackAllowed = false
             )
         }
-        val result = runCatching(request).getOrElse { failure ->
+        val result = try {
+            request()
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
             return CloudResult.Failure(
                 providerId = id,
                 reason = failure.message?.take(300) ?: "ChatGPT plan Builder request failed.",
