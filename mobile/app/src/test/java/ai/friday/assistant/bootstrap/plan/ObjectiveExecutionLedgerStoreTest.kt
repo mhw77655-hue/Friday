@@ -102,6 +102,32 @@ class ObjectiveExecutionLedgerStoreTest {
         assertEquals(1, activeHashes.size)
     }
     @Test
+    fun automaticBuilderClaimRechecksSafetyAndAcceptedDependenciesAtomically() {
+        val prerequisite = org.json.JSONObject()
+            .put("task_id", "prerequisite")
+            .put("status", "CANDIDATE_PUBLISHED")
+        val child = org.json.JSONObject()
+            .put("task_type", "BOUNDED_DEVELOPMENT_STEP")
+            .put("status", "QUEUED")
+            .put("reversible", true)
+            .put("risk", "LOW")
+            .put("requires_owner_approval", false)
+            .put("dependencies", org.json.JSONArray().put("prerequisite"))
+        val tasks = org.json.JSONArray().put(prerequisite).put(child)
+
+        assertFalse(isClaimableAutomaticBuilderTask(child, tasks))
+
+        prerequisite.put("status", "ACCEPTED")
+        assertTrue(isClaimableAutomaticBuilderTask(child, tasks))
+
+        child.put("requires_owner_approval", true)
+        assertFalse(isClaimableAutomaticBuilderTask(child, tasks))
+
+        child.put("requires_owner_approval", false).put("risk", "MEDIUM")
+        assertFalse(isClaimableAutomaticBuilderTask(child, tasks))
+    }
+
+    @Test
     fun executionStateWaitsForAcceptedDependenciesBeforeClaimingBuilderReady() {
         val tasks = org.json.JSONArray()
             .put(org.json.JSONObject()
