@@ -382,7 +382,7 @@ function requestEngineeringCommandStatus(deviceId, commandId) {
   });
 }
 
-async function executeWorkflowEngineeringCommand(deviceId, operation, commandArguments, actor = null) {
+async function executeWorkflowEngineeringCommand(deviceId, operation, commandArguments, actor = null, idempotencyKey = null) {
   const connection = connectedDevices.get(deviceId);
   if (!connection || connection.socket.readyState !== 1) {
     throw new Error("Friday disconnected before the device-intelligence workflow could run.");
@@ -392,7 +392,7 @@ async function executeWorkflowEngineeringCommand(deviceId, operation, commandArg
   const command = buildEngineeringCommand(
     operation,
     commandArguments,
-    "cloud-device-intelligence-" + randomUUID(),
+    idempotencyKey || "cloud-device-intelligence-" + randomUUID(),
     sourceRevision,
     Date.now(),
     actor
@@ -663,10 +663,15 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
     description: "Operate the owner-paired Galaxy Tab A7 through Friday's bounded, typed remote-tablet executor. Use action=status to inspect the paired connection, or action=execute with 1–12 typed steps for snapshot, screenshot, tap, text entry, swipe, scroll or back. Every mutation is checked against the current UI tree and requires a verified receipt. ChatGPT and Claude use the same tool and executor; each has a separate owner-controlled tablet grant. Wireless Debugging pairing, TLS certificate pinning and per-app scope approvals remain local owner actions. No shell, arbitrary ADB command, credential capture or hidden screen access is exposed.",
     inputSchema: {
       action: z.enum(["status", "execute"]),
-      steps: z.array(z.record(z.string(), z.unknown())).max(12).optional()
+      steps: z.array(z.record(z.string(), z.unknown())).max(12).optional(),
+      idempotency_key: z.string().min(8).max(128).optional()
     },
     _meta: { securitySchemes: [{ type: "oauth2", scopes: ["openid", "email", "offline_access"] }] }
-  }, async ({ action, steps }) => {
+  }, async ({ action, steps, idempotency_key }) => {
+    if (action === "execute" && !idempotency_key) return {
+      isError: true,
+      content: [{ type: "text", text: "idempotency_key_required_for_tablet_mutation" }]
+    };
     const deviceId = activeConnectedDeviceId();
     if (!deviceId) return {
       isError: true,
@@ -678,7 +683,8 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
         deviceId,
         isClaude ? "claude.friday.ui.act" : "ui.act",
         commandArguments,
-        isClaude ? "CLAUDE" : null
+        isClaude ? "CLAUDE" : null,
+        idempotency_key ?? null
       );
       audit("remote_tablet_command_completed", deviceId);
       return engineeringResultToMcpContent(result);
