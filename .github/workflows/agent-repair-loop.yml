@@ -6,6 +6,7 @@ on:
       - build
       - Friday signed release
       - Friday Live Control v2
+      - Friday isolated candidate sandbox
     types: [completed]
   # Reconcile recent failures if GitHub ever misses or delays a workflow_run delivery.
   # This is independent of owner presence and never escalates unanswered approvals.
@@ -82,7 +83,8 @@ jobs:
             const workflows = [
               "build.yml",
               "release.yml",
-              "friday-live-control-v2.yml"
+              "friday-live-control-v2.yml",
+              "candidate-sandbox.yml"
             ];
             let inspected = 0;
             let failures = 0;
