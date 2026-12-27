@@ -419,6 +419,10 @@ class ObjectiveExecutionLedgerStore(context: Context) {
             task.optString("owner_approval_digest") != digest ||
             builderTaskApprovalDigest(task) != digest
         ) return false
+        val expectedDecision = if (approved) "APPROVE" else "DENY"
+        if (task.optString("owner_approval_decision") == expectedDecision &&
+            task.optLong("owner_approval_decided_at_epoch_ms", 0L) > 0L
+        ) return true
         val existing = task.optString("owner_approval_status")
         if (existing == "APPROVED") return approved && isBuilderOwnerApprovalValid(task)
         if (existing == "DENIED") return !approved && task.optString("status") == "BLOCKED"
