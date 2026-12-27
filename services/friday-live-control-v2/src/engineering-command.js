@@ -40,6 +40,12 @@ const CLAUDE_MCP_BUSINESS_OPERATIONS = new Set([
 export const ENGINEERING_OPERATIONS = new Set([
   ...ENGINEERING_V3_OPERATIONS, ...CLAUDE_COMPANION_OPERATIONS
 ]);
+// ChatGPT receives only the provider-neutral engineering surface. Claude's
+// companion operations remain isolated behind the Claude MCP actor and its
+// separate owner-grant store.
+export const CHATGPT_ENGINEERING_OPERATIONS = new Set(ENGINEERING_V3_OPERATIONS);
+export const CHATGPT_ENGINEERING_READ_ONLY_OPERATIONS = new Set(ENGINEERING_V3_READ_ONLY_OPERATIONS);
+
 export const ENGINEERING_READ_ONLY_OPERATIONS = new Set([
   ...ENGINEERING_V3_READ_ONLY_OPERATIONS, ...CLAUDE_COMPANION_READ_ONLY_OPERATIONS
 ]);
@@ -1147,7 +1153,7 @@ export function buildEngineeringCommand(
   operation, argumentsValue, idempotencyKey, sourceRevision, now = Date.now(), actor = null
 ) {
   if (actor !== null && actor !== "CLAUDE") throw new Error("engineering_command_actor_invalid");
-  const allowedOperations = actor === "CLAUDE" ? CLAUDE_MCP_OPERATIONS : ENGINEERING_OPERATIONS;
+  const allowedOperations = actor === "CLAUDE" ? CLAUDE_MCP_OPERATIONS : CHATGPT_ENGINEERING_OPERATIONS;
   if (!allowedOperations.has(operation)) throw new Error("engineering_operation_not_allowlisted");
   if (typeof idempotencyKey !== "string" || !/^[A-Za-z0-9._:-]{8,128}$/.test(idempotencyKey)) {
     throw new Error("engineering_command_idempotency_invalid");
