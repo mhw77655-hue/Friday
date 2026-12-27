@@ -72,15 +72,15 @@ jobs:
               failedJobs.length ? failedJobs.map(job =>
                 "- **" + job.name + "** — " + job.conclusion +
                 (job.url ? " ([job log](" + job.url + "))" : "") +
-                (job.failedSteps.length ? "\\n" + job.failedSteps.map(step =>
+                (job.failedSteps.length ? "\n" + job.failedSteps.map(step =>
                   "  - " + step.name + " — " + step.conclusion
-                ).join("\\n") : "")
-              ).join("\\n") : "No failed job metadata was returned; inspect the run directly.",
+                ).join("\n") : "")
+              ).join("\n") : "No failed job metadata was returned; inspect the run directly.",
               "",
               "### Retained artifacts",
               artifacts.length ? artifacts.map(item =>
                 "- " + item.name + " (" + item.sizeBytes + " bytes; expired: " + item.expired + ")"
-              ).join("\\n") : "- No workflow artifacts were retained.",
+              ).join("\n") : "- No workflow artifacts were retained.",
               "",
               "### Independent agent review",
               "ChatGPT, Claude and Gemini may each add a separate comment using the response contract in [the repair protocol](https://github.com/" + owner + "/" + repo + "/blob/main/docs/cooperation/FAILURE_REPAIR_PROTOCOL.md).",
@@ -93,7 +93,7 @@ jobs:
               "- Never paste credentials, raw private device logs, screenshots containing personal data, or conversation history here.",
               "- A model's recommendation, a green unit test, or a successful build alone is not proof that the app works.",
               "- Do not close this case until the exact failure is reproduced or explained with evidence, the fix is independently verified, and the required runtime/device checks are recorded."
-            ].join("\\n");
+            ].join("\n");
 
             const existing = await github.paginate(github.rest.issues.listForRepo, {
               owner, repo, state: "open", per_page: 100
