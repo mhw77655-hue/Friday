@@ -274,8 +274,11 @@ fun CouncilRelayScreen() {
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            "${event.provider.displayName} · " +
-                                if (event.kind == CouncilEventKind.HANDOFF_PREPARED) "HANDOFF PREPARED" else "ANSWER RETURNED",
+                            "${event.provider.displayName} · " + when (event.kind) {
+                                CouncilEventKind.HANDOFF_PREPARED -> "HANDOFF PREPARED"
+                                CouncilEventKind.EXTERNAL_RESPONSE -> "ANSWER RETURNED"
+                                CouncilEventKind.HANDOFF_ABANDONED -> "HANDOFF ABANDONED"
+                            },
                             style = FridayType.Label,
                             color = FridayColors.TextSecondary
                         )
