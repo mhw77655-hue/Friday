@@ -1015,6 +1015,19 @@ function validateRemoteTabletBatch(args, argumentKeys) {
         screenshots++;
         if (!exact(["kind"])) throw new Error("engineering_command_arguments_invalid");
         break;
+      case "launch_app": {
+        const blockedPackages = new Set([
+          "com.android.systemui", "com.android.permissioncontroller",
+          "com.google.android.permissioncontroller", "com.android.packageinstaller"
+        ]);
+        if (!exact(["kind", "package_name"]) ||
+            typeof step.package_name !== "string" ||
+            !/^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+$/.test(step.package_name) ||
+            step.package_name.length > 255 || blockedPackages.has(step.package_name)) {
+          throw new Error("engineering_command_arguments_invalid");
+        }
+        break;
+      }
       case "open_url": {
         if (!exact(["kind", "url", "expected_visible_text_after"]) ||
             !text(step.expected_visible_text_after)) throw new Error("engineering_command_arguments_invalid");
@@ -1032,6 +1045,13 @@ function validateRemoteTabletBatch(args, argumentKeys) {
         if (!exact(["kind", "x", "y", "expected_tree_sha256", "expected_visible_text_after"]) ||
             !integer(step.x) || !integer(step.y) || !hash(step.expected_tree_sha256) ||
             !text(step.expected_visible_text_after)) throw new Error("engineering_command_arguments_invalid");
+        break;
+      case "tap_node":
+        if (!exact(["kind", "index", "expected_tree_sha256", "expected_visible_text_after"]) ||
+            !integer(step.index, 0, 79) || !hash(step.expected_tree_sha256) ||
+            !text(step.expected_visible_text_after)) {
+          throw new Error("engineering_command_arguments_invalid");
+        }
         break;
       case "tap_label":
         if (!exact(["kind", "label", "expected_visible_text_after"]) ||
