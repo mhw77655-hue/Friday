@@ -81,10 +81,10 @@ jobs:
             const repo = context.repo.repo;
             const cutoffMs = Date.now() - 72 * 60 * 60 * 1000;
             const created = `>=${new Date(cutoffMs).toISOString().slice(0, 10)}`;
-            const listed = await github.paginate(github.rest.actions.listRepoWorkflows, {
+            const listed = await github.rest.actions.listRepoWorkflows({
               owner, repo, per_page: 100
             });
-            const workflows = listed.filter(workflow =>
+            const workflows = (listed.data.workflows || []).filter(workflow =>
               workflow.state === "active" &&
               workflow.path !== ".github/workflows/agent-repair-loop.yml"
             );
