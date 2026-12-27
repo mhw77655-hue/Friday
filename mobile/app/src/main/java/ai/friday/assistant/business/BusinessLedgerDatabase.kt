@@ -59,6 +59,7 @@ data class BusinessInboxItem(
 data class BusinessContactAuthorization(
     val leadId: Long,
     val channels: Set<String>,
+    val recipientByChannel: Map<String, String>,
     val consentEvidenceReference: String,
     val consentAtEpochMs: Long,
     val permitEvidenceReference: String,
@@ -145,6 +146,12 @@ class BusinessLedgerDatabase(context: Context) :
             }
             if (oldVersion < 2) db.execSQL(SITE_ARTIFACTS_SCHEMA)
             if (oldVersion < 3) db.execSQL(CONTACT_AUTHORIZATION_SCHEMA)
+            else if (oldVersion < 4) {
+                // Existing v3 authorizations were not bound to an exact address.
+                // Empty recipient bindings deliberately fail closed until the owner
+                // re-confirms the current number/email.
+                db.execSQL("ALTER TABLE contact_authorizations ADD COLUMN recipients_json TEXT NOT NULL DEFAULT '{}' ")
+            }
             // Future schema changes must add forward-only ALTER TABLE migrations.
             db.setTransactionSuccessful()
         } finally {
@@ -457,9 +464,14 @@ class BusinessLedgerDatabase(context: Context) :
         permitEvidenceReference: String,
         ownerConfirmed: Boolean
     ): Boolean {
-        require(getLead(leadId) != null) { "business_lead_not_found" }
+        val lead = getLead(leadId) ?: throw IllegalArgumentException("business_lead_not_found")
         require(channels.isNotEmpty() && channels.all { it in MESSAGE_CHANNELS }) {
             "business_contact_channels_invalid"
+        }
+        val recipients = channels.associateWith { channel ->
+            val raw = if (channel == "EMAIL") lead.email else lead.phone
+            normalizeContactRecipient(channel, raw)
+                ?: throw IllegalArgumentException("business_contact_recipient_missing_or_invalid:$channel")
         }
         val consentRef = consentEvidenceReference.trim()
         val permitRef = permitEvidenceReference.trim()
@@ -469,12 +481,14 @@ class BusinessLedgerDatabase(context: Context) :
         require(consentAtEpochMs > 0 && consentAtEpochMs < now) { "business_consent_must_precede_contact" }
         require(ownerConfirmed) { "business_contact_owner_confirmation_required" }
         val channelsJson = org.json.JSONArray(channels.sorted()).toString()
+        val recipientsJson = org.json.JSONObject(recipients).toString()
         writableDatabase.insertWithOnConflict(
             "contact_authorizations",
             null,
             ContentValues().apply {
                 put("lead_id", leadId)
                 put("channels", channelsJson)
+                put("recipients_json", recipientsJson)
                 put("consent_evidence_reference", consentRef)
                 put("consent_at", consentAtEpochMs)
                 put("permit_evidence_reference", permitRef)
@@ -493,7 +507,7 @@ class BusinessLedgerDatabase(context: Context) :
 
     fun getContactAuthorization(leadId: Long): BusinessContactAuthorization? =
         readableDatabase.rawQuery(
-            "SELECT channels,consent_evidence_reference,consent_at,permit_evidence_reference,permit_confirmed_at,owner_confirmed,updated_at " +
+            "SELECT channels,recipients_json,consent_evidence_reference,consent_at,permit_evidence_reference,permit_confirmed_at,owner_confirmed,updated_at " +
                 "FROM contact_authorizations WHERE lead_id = ?",
             arrayOf(leadId.toString())
         ).use { cursor ->
@@ -502,17 +516,45 @@ class BusinessLedgerDatabase(context: Context) :
                 val array = org.json.JSONArray(cursor.getString(0))
                 (0 until array.length()).mapNotNull { array.optString(it).takeIf(String::isNotBlank) }.toSet()
             }.getOrDefault(emptySet())
+            val recipients = runCatching {
+                val json = org.json.JSONObject(cursor.getString(1))
+                channels.mapNotNull { channel ->
+                    json.optString(channel).takeIf(String::isNotBlank)?.let { channel to it }
+                }.toMap()
+            }.getOrDefault(emptyMap())
             BusinessContactAuthorization(
                 leadId = leadId,
                 channels = channels,
-                consentEvidenceReference = cursor.getString(1),
-                consentAtEpochMs = cursor.getLong(2),
-                permitEvidenceReference = cursor.getString(3),
-                permitConfirmedAtEpochMs = cursor.getLong(4),
-                ownerConfirmed = cursor.getInt(5) == 1,
-                updatedAtEpochMs = cursor.getLong(6)
+                recipientByChannel = recipients,
+                consentEvidenceReference = cursor.getString(2),
+                consentAtEpochMs = cursor.getLong(3),
+                permitEvidenceReference = cursor.getString(4),
+                permitConfirmedAtEpochMs = cursor.getLong(5),
+                ownerConfirmed = cursor.getInt(6) == 1,
+                updatedAtEpochMs = cursor.getLong(7)
             )
         }
+
+    fun canContactLead(leadId: Long, channel: String, recipient: String? = null): Boolean {
+        if (channel !in MESSAGE_CHANNELS) return false
+        val lead = getLead(leadId) ?: return false
+        val authorization = getContactAuthorization(leadId) ?: return false
+        val currentRecipient = normalizeContactRecipient(
+            channel,
+            if (channel == "EMAIL") lead.email else lead.phone
+        ) ?: return false
+        val requestedRecipient = normalizeContactRecipient(channel, recipient ?: currentRecipient) ?: return false
+        val authorizedRecipient = authorization.recipientByChannel[channel] ?: return false
+        val now = System.currentTimeMillis()
+        return authorization.ownerConfirmed &&
+            channel in authorization.channels &&
+            authorizedRecipient == currentRecipient &&
+            requestedRecipient == currentRecipient &&
+            authorization.consentEvidenceReference.isNotBlank() &&
+            authorization.consentAtEpochMs > 0 && authorization.consentAtEpochMs < now &&
+            authorization.permitEvidenceReference.isNotBlank() &&
+            authorization.permitConfirmedAtEpochMs in 1..now
+    }
 
     fun canContactLead(leadId: Long, channel: String): Boolean {
         if (channel !in MESSAGE_CHANNELS) return false
@@ -552,7 +594,7 @@ class BusinessLedgerDatabase(context: Context) :
             arrayOf(limit.toString())
         ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.toMessageDraft()) } }
         return drafts.map { draft ->
-            draft.copy(contactAllowed = draft.leadId?.let { canContactLead(it, draft.channel) } == true)
+            draft.copy(contactAllowed = draft.leadId?.let { canContactLead(it, draft.channel, draft.recipient) } == true)
         }
     }
 
@@ -562,13 +604,13 @@ class BusinessLedgerDatabase(context: Context) :
         db.beginTransaction()
         try {
             val draft = db.rawQuery(
-                "SELECT lead_id,channel FROM message_queue WHERE id = ? AND status = 'DRAFT'",
+                "SELECT lead_id,channel,recipient FROM message_queue WHERE id = ? AND status = 'DRAFT'",
                 arrayOf(draftId.toString())
             ).use { cursor ->
                 if (!cursor.moveToFirst() || cursor.isNull(0)) null
-                else cursor.getLong(0) to cursor.getString(1)
+                else Triple(cursor.getLong(0), cursor.getString(1), cursor.getString(2))
             } ?: return false
-            if (!canContactLead(draft.first, draft.second)) return false
+            if (!canContactLead(draft.first, draft.second, draft.third)) return false
             val updated = db.update(
                 "message_queue",
                 ContentValues().apply {
@@ -776,9 +818,9 @@ class BusinessLedgerDatabase(context: Context) :
         private const val SITE_ARTIFACTS_SCHEMA =
             "CREATE TABLE site_artifacts (id INTEGER PRIMARY KEY AUTOINCREMENT, site_id INTEGER NOT NULL REFERENCES sites(id) ON DELETE CASCADE, relative_path TEXT NOT NULL, mime_type TEXT NOT NULL, sha256 TEXT NOT NULL, bytes INTEGER NOT NULL CHECK(bytes > 0), updated_at INTEGER NOT NULL, UNIQUE(site_id, relative_path))"
         private const val CONTACT_AUTHORIZATION_SCHEMA =
-            "CREATE TABLE contact_authorizations (lead_id INTEGER PRIMARY KEY REFERENCES leads(id) ON DELETE CASCADE, channels TEXT NOT NULL, consent_evidence_reference TEXT NOT NULL, consent_at INTEGER NOT NULL, permit_evidence_reference TEXT NOT NULL, permit_confirmed_at INTEGER NOT NULL, owner_confirmed INTEGER NOT NULL CHECK(owner_confirmed IN (0,1)), updated_at INTEGER NOT NULL)"
+            "CREATE TABLE contact_authorizations (lead_id INTEGER PRIMARY KEY REFERENCES leads(id) ON DELETE CASCADE, channels TEXT NOT NULL, recipients_json TEXT NOT NULL DEFAULT '{}', consent_evidence_reference TEXT NOT NULL, consent_at INTEGER NOT NULL, permit_evidence_reference TEXT NOT NULL, permit_confirmed_at INTEGER NOT NULL, owner_confirmed INTEGER NOT NULL CHECK(owner_confirmed IN (0,1)), updated_at INTEGER NOT NULL)"
         private const val DATABASE_NAME = "friday-business-ledger.db"
-        private const val SCHEMA_VERSION = 3
+        private const val SCHEMA_VERSION = 4
         const val MAX_INBOX_TEXT_BYTES = 32 * 1024
         const val MAX_NOTIFICATION_BYTES = 8 * 1024
         const val MAX_MESSAGE_BYTES = 8 * 1024
@@ -788,6 +830,18 @@ class BusinessLedgerDatabase(context: Context) :
         private val LEAD_STAGES = setOf("LEAD", "CONTACTED", "PROPOSAL", "CUSTOMER", "PAUSED", "CLOSED")
         private val SITE_PLATFORMS = setOf("CUSTOM", "WIX", "WORDPRESS", "GITHUB_PAGES", "OTHER")
         private val MESSAGE_CHANNELS = setOf("WHATSAPP", "SMS", "EMAIL")
+        private fun normalizeContactRecipient(channel: String, value: String): String? {
+            val clean = value.trim()
+            return when (channel) {
+                "WHATSAPP", "SMS" -> {
+                    val digits = clean.filter(Char::isDigit).let { if (it.startsWith("00")) it.drop(2) else it }
+                    digits.takeIf { it.length in 8..15 }
+                }
+                "EMAIL" -> clean.lowercase(java.util.Locale.ROOT)
+                    .takeIf { it.length <= 254 && it.matches(Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) }
+                else -> null
+            }
+        }
         private val ALLOWED_SHARE_MIME_TYPES = setOf(
             "image/jpeg", "image/jpg", "image/png", "image/webp", "image/gif",
             "image/heic", "image/heif", "image/avif",
