@@ -7,10 +7,16 @@ import com.flyfishxu.kadb.KadbOptions
 import com.flyfishxu.kadb.cert.AndroidKadbPrivateKeyStore
 import com.flyfishxu.kadb.cert.KadbCert
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.Locale
+import java.util.concurrent.CancellationException
 
 private const val DEVICE_ID = "galaxy-tab-a7"
 
