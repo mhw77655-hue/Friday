@@ -78,6 +78,7 @@ class FridayAccessibilityService : AccessibilityService() {
         is PhoneControlCommand.TypeText -> typeText(command.text)
         is PhoneControlCommand.OpenApp -> openApp(command.label)
         is PhoneControlCommand.TabletStatus,
+        PhoneControlCommand.TabletCancel,
         is PhoneControlCommand.TabletOpenApp,
         is PhoneControlCommand.TabletTapText,
         is PhoneControlCommand.TabletTypeText,
@@ -802,6 +803,7 @@ sealed interface PhoneControlCommand {
     data class TypeText(val text: String) : PhoneControlCommand
     data class OpenApp(val label: String) : PhoneControlCommand
     data object TabletStatus : PhoneControlCommand
+    data object TabletCancel : PhoneControlCommand
     data class TabletOpenApp(val packageName: String) : PhoneControlCommand
     data class TabletTapText(val text: String) : PhoneControlCommand
     data class TabletTypeText(val text: String) : PhoneControlCommand
