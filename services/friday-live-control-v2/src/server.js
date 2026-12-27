@@ -509,7 +509,7 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
         specialized_tools: [{
           id: "friday_tablet_control",
           actions: ["status", "execute"],
-          authorization: isClaude ? "remote_tablet_owner_grant" : "remote_tablet_owner_grant"
+          authorization: "remote_tablet_owner_grant"
         }],
         operations: [...operationSet].map(id => ({
           id,
@@ -541,7 +541,7 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
         isClaude ? "CLAUDE" : null
       );
       audit("remote_tablet_command_completed", deviceId);
-      return { content: [{ type: "text", text: JSON.stringify(result) }] };
+      return engineeringResultToMcpContent(result);
     } catch (error) {
       audit("remote_tablet_command_failed", deviceId);
       return {
