@@ -161,6 +161,7 @@ class BodyCoordinator(
             execute = { command ->
                 when (command) {
                     ai.friday.assistant.voice.PhoneControlCommand.TabletStatus,
+                    ai.friday.assistant.voice.PhoneControlCommand.TabletCancel,
                     is ai.friday.assistant.voice.PhoneControlCommand.TabletOpenApp,
                     is ai.friday.assistant.voice.PhoneControlCommand.TabletTapText,
                     is ai.friday.assistant.voice.PhoneControlCommand.TabletTypeText,
@@ -898,9 +899,18 @@ class BodyCoordinator(
         val voiceTurnId = currentVoiceTurnId()
         beginTurn(text)
 
-        val hasPhoneIntent =
-            ai.friday.assistant.voice.PhoneCommandInterpreter.parse(text) != null ||
-                phoneCommandOrchestrator.hasPendingConfirmation()
+        val parsedPhoneCommand = ai.friday.assistant.voice.PhoneCommandInterpreter.parse(text)
+        if (parsedPhoneCommand == ai.friday.assistant.voice.PhoneControlCommand.TabletCancel) {
+            val cancelled = ai.friday.assistant.remoteadb.RemoteAdbRuntime.get(context).cancelActiveBatch()
+            handlePhoneFeedback(
+                text,
+                if (cancelled) "Cancellation requested. The active tablet batch is stopping."
+                else "There is no active tablet action to cancel.",
+                voiceTurnId
+            )
+            return
+        }
+        val hasPhoneIntent = parsedPhoneCommand != null || phoneCommandOrchestrator.hasPendingConfirmation()
         if (hasPhoneIntent) {
             handlePhoneOutcome(phoneCommandOrchestrator.handle(text), text, voiceTurnId)
             return
@@ -966,6 +976,12 @@ class BodyCoordinator(
                     ai.friday.assistant.remoteadb.RemoteTabletOperations.execute(
                         context, "remote_tablet.status", org.json.JSONObject()
                     )
+                ai.friday.assistant.voice.PhoneControlCommand.TabletCancel ->
+                    return if (ai.friday.assistant.remoteadb.RemoteAdbRuntime.get(context).cancelActiveBatch()) {
+                        ai.friday.assistant.voice.PhoneControlResult.Success
+                    } else {
+                        ai.friday.assistant.voice.PhoneControlResult.Unavailable("There is no active tablet action to cancel.")
+                    }
                 is ai.friday.assistant.voice.PhoneControlCommand.TabletOpenApp ->
                     tabletVoiceBatch(org.json.JSONObject().put("kind", "launch_app")
                         .put("package_name", command.packageName))
