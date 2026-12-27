@@ -61,6 +61,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.math.BigDecimal
 import java.text.SimpleDateFormat
+import java.text.ParsePosition
 import java.util.Locale
 import org.json.JSONObject
 
@@ -635,9 +636,13 @@ fun BusinessWorkspaceScreen() {
                         consentOwnerConfirmed,
                     onClick = {
                         val consentAt = runCatching {
-                            SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).apply {
+                            val parser = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).apply {
                                 isLenient = false
-                            }.parse(consentDateTime.trim())?.time
+                            }
+                            val value = consentDateTime.trim()
+                            val position = ParsePosition(0)
+                            val parsed = parser.parse(value, position)
+                            parsed?.takeIf { position.index == value.length }?.time
                         }.getOrNull()
                         if (consentAt == null || consentAt >= System.currentTimeMillis()) {
                             Toast.makeText(context, "Enter a valid consent date/time in the past.", Toast.LENGTH_LONG).show()
