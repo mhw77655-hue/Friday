@@ -19,6 +19,11 @@ internal fun isEligibleForAutomaticBuilderExecution(task: JSONObject): Boolean =
         task.optString("risk") == "LOW" &&
         !task.optBoolean("requires_owner_approval", true)
 
+/** Recheck the complete policy and dependency gate at the atomic claim boundary. */
+internal fun isClaimableAutomaticBuilderTask(task: JSONObject, allTasks: JSONArray): Boolean =
+    isEligibleForAutomaticBuilderExecution(task) &&
+        ObjectiveTaskDependencyGate.areSatisfied(task, allTasks)
+
 class ObjectiveExecutionLedgerStore(context: Context) {
     private val directory = File(context.filesDir, "friday-development/plan")
     private val planFile = File(directory, "canonical-delivery-plan.md")
@@ -330,8 +335,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
         val tasks = snapshot()?.optJSONArray("tasks") ?: return null
         val eligible = (0 until tasks.length()).mapNotNull { index ->
             tasks.optJSONObject(index)?.takeIf { task ->
-                isEligibleForAutomaticBuilderExecution(task) &&
-                    ObjectiveTaskDependencyGate.areSatisfied(task, tasks)
+                isClaimableAutomaticBuilderTask(task, tasks)
             }
         }
         val selected = if (preferredObjectiveId == null) eligible.firstOrNull()
@@ -585,7 +589,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
         val tasks = ledger.optJSONArray("tasks") ?: return false
         val task = (0 until tasks.length()).map { tasks.getJSONObject(it) }
             .firstOrNull { it.optString("task_id") == taskId } ?: return false
-        if (task.optString("status") != "QUEUED") return false
+        if (!isClaimableAutomaticBuilderTask(task, tasks)) return false
         require(processInstanceId.isNotBlank())
         task.put("status", "EXECUTING")
             .put("execution_process_id", processInstanceId)
@@ -856,8 +860,7 @@ internal fun deriveObjectiveExecutionState(tasks: JSONArray): String {
     val children = entries.filter { it.optString("task_type") == "BOUNDED_DEVELOPMENT_STEP" }
     val queuedChildren = children.filter { it.optString("status") == "QUEUED" }
     val eligibleChildren = queuedChildren.filter { task ->
-        isEligibleForAutomaticBuilderExecution(task) &&
-            ObjectiveTaskDependencyGate.areSatisfied(task, tasks)
+        isClaimableAutomaticBuilderTask(task, tasks)
     }
     val ownerApprovalRequired = queuedChildren.any {
         it.optBoolean("requires_owner_approval", true)
