@@ -213,10 +213,17 @@ fun CouncilRelayScreen() {
                 }
                 Button(
                     onClick = ::prepareAndOpenProvider,
-                    enabled = !busy && task.isNotBlank(),
+                    enabled = !busy && task.isNotBlank() && activeHandoffId.isBlank(),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(if (busy) "Preparing…" else "Copy prompt and open ${provider.displayName}")
+                }
+                if (activeHandoffId.isNotBlank()) {
+                    Text(
+                        "Finish or abandon the pending handoff before starting another provider round.",
+                        style = FridayType.Technical,
+                        color = FridayColors.CoreIdle
+                    )
                 }
                 Text(
                     "No auto-send and no access to the provider's private session. Review the copied prompt and press Send yourself.",
