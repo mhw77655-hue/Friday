@@ -67,3 +67,11 @@ Rule: owner decisions outrank assistant proposals. Assistant recommendations are
 ## Change-control rule
 
 Every decision records: owner/assistant author, date, source conversation/PR, problem, alternatives, chosen decision, rejected alternatives, constraints, affected docs/code, verification required, supersedes/superseded-by, and status. No AI-generated proposal becomes owner policy by being committed.
+
+
+## Live repository corrections verified 2026-12-27
+
+- PR #597 is CLOSED and MERGED into main. Merge commit: `6096c18383af43340acd40fcc6ea8949c61f08e7`. The tablet implementation is integrated; actual Galaxy Tab A7 physical acceptance remains unverified.
+- PR #556 remains OPEN and DRAFT. Its head is `7d63dede6e40d5e12ce97e12052adb8a7bf51ea8`; it diverged from current main by 207 commits ahead and 49 behind. Do not merge blindly or assume its older CI results certify current main.
+- PR #556's generic GitHub REST gateway has a confirmed authorization-policy defect documented in its latest owner comment (2026-12-27): generic writes can target contents on main through the branch query, PATCH arbitrary PRs, and mutate Git refs under an overbroad workflow-write grant. The remedy is endpoint + method + normalized path + query-aware policy, with negative tests, or route these operations exclusively through typed provenance-checked operations. PR #556 is not secure or ready to merge until repaired and reverified on a reconciled current-main candidate.
+- PR #605 audit branch exact-head build run `52029570398` completed successfully for head `0120c1910745ba1c3ce28a3e5b44b4521a125143`. This verifies its configured build workflow only; it is documentation-only and does not validate Android runtime behavior.
