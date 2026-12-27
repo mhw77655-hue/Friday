@@ -514,7 +514,8 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
         specialized_tools: [
           { id: "friday_tool_search", actions: ["search"], authorization: "read_only" },
           { id: "friday_engineering_batch", actions: ["batch_read"], authorization: "read_only_operations_only" },
-          { id: "friday_tablet_control", actions: ["status", "execute"], authorization: "remote_tablet_owner_grant" }
+          { id: "friday_tablet_control", actions: ["status", "execute"], authorization: "remote_tablet_owner_grant" },
+          { id: "skill:friday-project-fastlane", kind: "skill", source: "skills/friday-project-fastlane/SKILL.md", authorization: "read_only" }
         ],
         operations: [...operationSet].map(id => ({
           id,
@@ -553,6 +554,14 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
       keywords: ["device", "packages", "inventory", "android", "apps"],
       authorization: "owner_engineering_grant",
       actions: ["scan"]
+    },
+    {
+      id: "skill:friday-project-fastlane",
+      kind: "skill",
+      description: "Reusable Superpowers-inspired workflow for test-first changes, systematic debugging, code review and evidence-based verification.",
+      source: "skills/friday-project-fastlane/SKILL.md",
+      keywords: ["superpowers", "TDD", "test first", "systematic debugging", "code review", "verification", "engineering workflow"],
+      authorization: "read_only"
     }
   ];
   const operationSearchMetadata = {
