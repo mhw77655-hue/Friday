@@ -97,6 +97,8 @@ class PhoneCommandInterpreterTest {
         assertEquals(PhoneControlCommand.TabletSwipe("left"),
             PhoneCommandInterpreter.parse("tablet swipe left"))
         assertEquals(PhoneControlCommand.TabletBack, PhoneCommandInterpreter.parse("tablet back"))
+        assertEquals(PhoneControlCommand.TabletCancel, PhoneCommandInterpreter.parse("tablet cancel"))
+        assertEquals(PhoneControlCommand.TabletCancel, PhoneCommandInterpreter.parse("الغاء التابلت"))
         assertEquals(PhoneControlCommand.TabletStatus, PhoneCommandInterpreter.parse("حالة التابلت"))
         assertEquals(PhoneControlCommand.TabletTapText("استمرار"),
             PhoneCommandInterpreter.parse("اضغط على التابلت استمرار"))
