@@ -128,6 +128,55 @@ class ObjectiveExecutionLedgerStoreTest {
     }
 
     @Test
+    fun mediumRiskBuilderTaskRequiresDigestBoundOwnerApprovalBeforeClaim() {
+        val task = org.json.JSONObject()
+            .put("task_id", "medium-risk-task")
+            .put("objective_id", "F")
+            .put("task_type", "BOUNDED_DEVELOPMENT_STEP")
+            .put("status", "QUEUED")
+            .put("goal", "Change a reversible bounded component")
+            .put("risk", "MEDIUM")
+            .put("reversible", true)
+            .put("requires_owner_approval", true)
+            .put("acceptance_criteria", org.json.JSONArray().put("A regression test passes"))
+            .put("evidence_needed", org.json.JSONArray().put("Exact test report"))
+            .put("dependencies", org.json.JSONArray())
+
+        val digest = builderTaskApprovalDigest(task)
+        assertFalse(isEligibleForAutomaticBuilderExecution(task))
+        task.put("owner_approval_id", "builder-approval-12345678")
+            .put("owner_approval_digest", digest)
+            .put("owner_approval_status", "APPROVED")
+        assertTrue(isEligibleForAutomaticBuilderExecution(task))
+
+        task.put("goal", "A changed task after approval")
+        assertFalse("Approval must not survive a changed task digest.", isEligibleForAutomaticBuilderExecution(task))
+    }
+
+    @Test
+    fun ownerApprovalIsConsumedAtClaimAndCannotBeReused() {
+        val task = org.json.JSONObject()
+            .put("task_id", "medium-risk-task")
+            .put("objective_id", "F")
+            .put("task_type", "BOUNDED_DEVELOPMENT_STEP")
+            .put("status", "QUEUED")
+            .put("goal", "A reversible task")
+            .put("risk", "MEDIUM")
+            .put("reversible", true)
+            .put("requires_owner_approval", true)
+            .put("acceptance_criteria", org.json.JSONArray().put("A test passes"))
+            .put("evidence_needed", org.json.JSONArray().put("Test report"))
+            .put("dependencies", org.json.JSONArray())
+        val digest = builderTaskApprovalDigest(task)
+        task.put("owner_approval_id", "builder-approval-12345678")
+            .put("owner_approval_digest", digest)
+            .put("owner_approval_status", "APPROVED")
+        assertTrue(isEligibleForAutomaticBuilderExecution(task))
+        task.put("owner_approval_status", "CONSUMED")
+        assertFalse(isEligibleForAutomaticBuilderExecution(task))
+    }
+
+    @Test
     fun executionStateWaitsForAcceptedDependenciesBeforeClaimingBuilderReady() {
         val tasks = org.json.JSONArray()
             .put(org.json.JSONObject()
