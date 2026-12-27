@@ -12,7 +12,7 @@ import java.io.StringReader
 import java.net.URI
 import java.security.MessageDigest
 
-/** ADB-backed, typed UI transport. Claude never receives a shell-command field. */
+/** ADB-backed, typed UI transport. Remote-control clients never receive a shell-command field. */
 internal const val REMOTE_ADB_UI_DUMP_COMMAND =
     "uiautomator dump /data/local/tmp/friday-remote-window.xml >/dev/null 2>&1 && " +
         "cat /data/local/tmp/friday-remote-window.xml; result=$?; " +
