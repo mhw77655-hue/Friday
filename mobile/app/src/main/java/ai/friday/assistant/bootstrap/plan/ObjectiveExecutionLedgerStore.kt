@@ -12,12 +12,41 @@ import java.security.MessageDigest
  * Syncing a newer plan must never reset accepted work, checkpoints or task
  * history. A changed phase is explicitly returned to reassessment instead.
  */
-internal fun isEligibleForAutomaticBuilderExecution(task: JSONObject): Boolean =
-    task.optString("task_type") == "BOUNDED_DEVELOPMENT_STEP" &&
-        task.optString("status") == "QUEUED" &&
-        task.optBoolean("reversible", false) &&
-        task.optString("risk") == "LOW" &&
-        !task.optBoolean("requires_owner_approval", true)
+internal fun builderTaskApprovalDigest(task: JSONObject): String {
+    val canonical = JSONObject()
+        .put("task_id", task.optString("task_id"))
+        .put("objective_id", task.optString("objective_id"))
+        .put("goal", task.optString("goal"))
+        .put("instructions", task.optString("instructions"))
+        .put("risk", task.optString("risk"))
+        .put("reversible", task.optBoolean("reversible", false))
+        .put("requires_owner_approval", task.optBoolean("requires_owner_approval", true))
+        .put("acceptance_criteria", task.optJSONArray("acceptance_criteria")?.toString() ?: "[]")
+        .put("evidence_needed", task.optJSONArray("evidence_needed")?.toString() ?: "[]")
+        .put("dependencies", task.optJSONArray("dependencies")?.toString() ?: "[]")
+    return MessageDigest.getInstance("SHA-256")
+        .digest(canonical.toString().toByteArray(Charsets.UTF_8))
+        .joinToString("") { "%02x".format(it) }
+}
+
+internal fun isBuilderOwnerApprovalValid(task: JSONObject): Boolean =
+    task.optString("owner_approval_status") == "APPROVED" &&
+        task.optString("owner_approval_id").isNotBlank() &&
+        task.optString("owner_approval_digest") == builderTaskApprovalDigest(task)
+
+internal fun isEligibleForAutomaticBuilderExecution(task: JSONObject): Boolean {
+    if (task.optString("task_type") != "BOUNDED_DEVELOPMENT_STEP" ||
+        task.optString("status") != "QUEUED" ||
+        !task.optBoolean("reversible", false)
+    ) return false
+    val approvalRequired = task.optBoolean("requires_owner_approval", true)
+    val approved = isBuilderOwnerApprovalValid(task)
+    return when (task.optString("risk")) {
+        "LOW" -> !approvalRequired || approved
+        "MEDIUM" -> approvalRequired && approved
+        else -> false
+    }
+}
 
 /** Recheck the complete policy and dependency gate at the atomic claim boundary. */
 internal fun isClaimableAutomaticBuilderTask(task: JSONObject, allTasks: JSONArray): Boolean =
@@ -331,6 +360,79 @@ class ObjectiveExecutionLedgerStore(context: Context) {
 
 
     @Synchronized
+    fun ownerApprovalTasks(): List<JSONObject> {
+        val tasks = snapshot()?.optJSONArray("tasks") ?: return emptyList()
+        return (0 until tasks.length()).mapNotNull { tasks.optJSONObject(it) }
+            .filter { task ->
+                task.optString("task_type") == "BOUNDED_DEVELOPMENT_STEP" &&
+                    task.optString("status") == "QUEUED" &&
+                    task.optBoolean("requires_owner_approval", true) &&
+                    task.optBoolean("reversible", false) &&
+                    task.optString("risk") in setOf("LOW", "MEDIUM") &&
+                    !isBuilderOwnerApprovalValid(task)
+            }
+            .map { JSONObject(it.toString()) }
+    }
+
+    @Synchronized
+    fun recordOwnerApprovalRequest(taskId: String, digest: String, approvalInboxId: String): Boolean {
+        require(taskId.isNotBlank() && digest.matches(Regex("[a-f0-9]{64}")) && approvalInboxId.isNotBlank())
+        val ledger = snapshot() ?: return false
+        val tasks = ledger.optJSONArray("tasks") ?: return false
+        val task = (0 until tasks.length()).mapNotNull { tasks.optJSONObject(it) }
+            .firstOrNull { it.optString("task_id") == taskId } ?: return false
+        if (task.optString("status") != "QUEUED" ||
+            !task.optBoolean("requires_owner_approval", true) ||
+            !task.optBoolean("reversible", false) ||
+            task.optString("risk") !in setOf("LOW", "MEDIUM") ||
+            builderTaskApprovalDigest(task) != digest
+        ) return false
+        if (isBuilderOwnerApprovalValid(task)) return false
+        task.put("owner_approval_id", approvalInboxId)
+            .put("owner_approval_digest", digest)
+            .put("owner_approval_status", "PENDING")
+            .put("owner_approval_requested_at_epoch_ms", System.currentTimeMillis())
+        ledger.put("updated_at_epoch_ms", System.currentTimeMillis())
+        writeAtomically(ledgerFile, ledger.toString(2))
+        return true
+    }
+
+    @Synchronized
+    fun recordOwnerApprovalDecision(
+        taskId: String,
+        digest: String,
+        approvalInboxId: String,
+        approved: Boolean
+    ): Boolean {
+        val ledger = snapshot() ?: return false
+        val tasks = ledger.optJSONArray("tasks") ?: return false
+        val task = (0 until tasks.length()).mapNotNull { tasks.optJSONObject(it) }
+            .firstOrNull { it.optString("task_id") == taskId } ?: return false
+        if (task.optString("status") != "QUEUED" ||
+            !task.optBoolean("requires_owner_approval", true) ||
+            task.optString("owner_approval_id") != approvalInboxId ||
+            task.optString("owner_approval_digest") != digest ||
+            builderTaskApprovalDigest(task) != digest
+        ) return false
+        val existing = task.optString("owner_approval_status")
+        if (existing == "APPROVED") return approved && isBuilderOwnerApprovalValid(task)
+        if (existing == "DENIED") return !approved
+        if (existing != "PENDING") return false
+        val now = System.currentTimeMillis()
+        task.put("owner_approval_status", if (approved) "APPROVED" else "DENIED")
+            .put("owner_approval_decision", if (approved) "APPROVE" else "DENY")
+            .put("owner_approval_decided_at_epoch_ms", now)
+        if (!approved) {
+            task.put("status", "BLOCKED")
+                .put("resume_requires_owner_action", false)
+                .put("last_builder_error", "Owner declined this bounded Builder task.")
+        }
+        ledger.put("updated_at_epoch_ms", now)
+        writeAtomically(ledgerFile, ledger.toString(2))
+        return true
+    }
+
+    @Synchronized
     fun nextQueuedChildTask(preferredObjectiveId: String? = null): JSONObject? {
         val tasks = snapshot()?.optJSONArray("tasks") ?: return null
         val eligible = (0 until tasks.length()).mapNotNull { index ->
@@ -591,6 +693,10 @@ class ObjectiveExecutionLedgerStore(context: Context) {
             .firstOrNull { it.optString("task_id") == taskId } ?: return false
         if (!isClaimableAutomaticBuilderTask(task, tasks)) return false
         require(processInstanceId.isNotBlank())
+        if (task.optBoolean("requires_owner_approval", true)) {
+            task.put("owner_approval_status", "CONSUMED")
+                .put("owner_approval_consumed_at_epoch_ms", System.currentTimeMillis())
+        }
         task.put("status", "EXECUTING")
             .put("execution_process_id", processInstanceId)
             .put("checkpoint", JSONObject()
@@ -862,8 +968,9 @@ internal fun deriveObjectiveExecutionState(tasks: JSONArray): String {
     val eligibleChildren = queuedChildren.filter { task ->
         isClaimableAutomaticBuilderTask(task, tasks)
     }
-    val ownerApprovalRequired = queuedChildren.any {
-        it.optBoolean("requires_owner_approval", true)
+    val ownerApprovalRequired = queuedChildren.any { task ->
+        task.optBoolean("requires_owner_approval", true) &&
+            !isBuilderOwnerApprovalValid(task)
     }
     val waitingForDependencies = queuedChildren.any { task ->
         isEligibleForAutomaticBuilderExecution(task) &&
