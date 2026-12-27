@@ -12,7 +12,7 @@ Use this skill whenever changing Friday, its Android runtime, cloud services, Gi
 1. Call `friday_tool_search` with the narrow capability needed. Do not load the entire capability inventory unless doing a full audit.
 2. Use `friday_engineering_batch` for up to eight independent read-only operations. It is sequential on the phone and returns compact results. Never put mutations in a batch.
 3. Use `friday_engineering_command` for one owner-authorized mutation.
-4. Use `friday_tablet_control` for Galaxy Tab A7 status and bounded typed actions.
+4. Use `friday_tablet_control` for Galaxy Tab A7 status and bounded typed actions. Local voice can cancel an active tablet batch out of band; chat-side cancellation is not yet exposed.
 5. Keep ChatGPT, Claude and local voice permissions separate. Never infer a grant from tool visibility.
 
 ## Implementation discipline
