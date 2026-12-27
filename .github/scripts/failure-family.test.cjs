@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { failureFamilyFingerprint, safeBranchName } = require("./failure-family.cjs");
+const { failureFamilyFingerprint, safeBranchName, escapeMarkdownText } = require("./failure-family.cjs");
 
 test("same workflow and failed job/step remain one family across commit SHAs", () => {
   const first = failureFamilyFingerprint({
@@ -55,4 +55,11 @@ test("missing job metadata has a deterministic fallback family", () => {
 
 test("branch names cannot inject markdown code fences or new lines", () => {
   assert.equal(safeBranchName("feature-`@everyone`\nnext"), "feature-@everyone next");
+});
+
+test("untrusted diagnostic names cannot inject Markdown or notify mentioned users", () => {
+  assert.equal(
+    escapeMarkdownText("**alert** [link](x)\n@owner"),
+    "\\*\\*alert\\*\\* \\[link\\]\\(x\\) &#64;owner"
+  );
 });
