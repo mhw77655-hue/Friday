@@ -5,4 +5,6 @@
     <exclude domain="database" path="friday-business-ledger.db-wal" />
     <exclude domain="database" path="friday-business-ledger.db-shm" />
     <exclude domain="file" path="business-media/" />
+    <!-- Consumer AI council prompts and returned answers stay private to this device. -->
+    <exclude domain="file" path="council/" />
 </full-backup-content>
