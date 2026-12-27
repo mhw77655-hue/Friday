@@ -445,37 +445,39 @@ class LocalTaskInbox(
      * record in PENDING. The execution ledger remains the task authority.
      */
     suspend fun reviewBuilderTask(taskId: String, accepted: Boolean): Result<Unit> = withContext(Dispatchers.IO) {
-        val task = _tasks.value.find { it.id == taskId }
-            ?: return@withContext Result.failure(IllegalArgumentException("Builder approval not found"))
-        if (!isBuilderApprovalReview(task)) {
-            return@withContext Result.failure(IllegalArgumentException("Task is not a Builder approval review"))
-        }
-        val decision = if (accepted) "owner_approved_bounded_builder_task" else "owner_declined_bounded_builder_task"
-        if (task.status == InboxTaskStatus.COMPLETED || task.status == InboxTaskStatus.FAILED) {
-            return@withContext if (task.result?.get("decision") == decision) Result.success(Unit)
-            else Result.failure(IllegalStateException("Builder approval already has a different decision"))
-        }
-        if (task.status != InboxTaskStatus.WAITING_APPROVAL) {
-            return@withContext Result.failure(IllegalStateException("Builder task is no longer awaiting owner review"))
-        }
-        val now = System.currentTimeMillis()
-        val updated = task.copy(
-            status = if (accepted) InboxTaskStatus.COMPLETED else InboxTaskStatus.FAILED,
-            completedAt = now,
-            requiresApproval = false,
-            result = mapOf(
-                "decision" to decision,
-                "executed" to false,
-                "reviewed_at_epoch_ms" to now
-            ),
-            history = task.history + TaskHistoryEntry(
-                timestamp = now,
-                action = if (accepted) "OWNER_APPROVED_BUILDER_TASK" else "OWNER_DECLINED_BUILDER_TASK",
-                detail = "Decision recorded against the exact Builder task digest; this review record did not execute code."
+        mutationMutex.withLock {
+            val task = _tasks.value.find { it.id == taskId }
+                ?: return@withLock Result.failure(IllegalArgumentException("Builder approval not found"))
+            if (!isBuilderApprovalReview(task)) {
+                return@withLock Result.failure(IllegalArgumentException("Task is not a Builder approval review"))
+            }
+            val decision = if (accepted) "owner_approved_bounded_builder_task" else "owner_declined_bounded_builder_task"
+            if (task.status == InboxTaskStatus.COMPLETED || task.status == InboxTaskStatus.FAILED) {
+                return@withLock if (task.result?.get("decision") == decision) Result.success(Unit)
+                else Result.failure(IllegalStateException("Builder approval already has a different decision"))
+            }
+            if (task.status != InboxTaskStatus.WAITING_APPROVAL) {
+                return@withLock Result.failure(IllegalStateException("Builder task is no longer awaiting owner review"))
+            }
+            val now = System.currentTimeMillis()
+            val updated = task.copy(
+                status = if (accepted) InboxTaskStatus.COMPLETED else InboxTaskStatus.FAILED,
+                completedAt = now,
+                requiresApproval = false,
+                result = mapOf(
+                    "decision" to decision,
+                    "executed" to false,
+                    "reviewed_at_epoch_ms" to now
+                ),
+                history = task.history + TaskHistoryEntry(
+                    timestamp = now,
+                    action = if (accepted) "OWNER_APPROVED_BUILDER_TASK" else "OWNER_DECLINED_BUILDER_TASK",
+                    detail = "Decision recorded against the exact Builder task digest; this review record did not execute code."
+                )
             )
-        )
-        updateTask(updated)
-        Result.success(Unit)
+            updateTaskLocked(updated)
+            Result.success(Unit)
+        }
     }
 
     /**
