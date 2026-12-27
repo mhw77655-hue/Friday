@@ -49,6 +49,9 @@ test("engineering batch accepts bounded read-only operations only", () => {
   assert.throws(() => validateEngineeringBatch([
     { operation: "device.status", arguments: { payload: "x".repeat(17_000) } }
   ], operations, readOnly), /arguments_invalid/);
+  assert.throws(() => validateEngineeringBatch([
+    { operation: "device.status", arguments: JSON.parse('{"__proto__":{"polluted":true}}') }
+  ], operations, readOnly), /arguments_invalid/);
 });
 
 test("result compaction strips screenshots and bounds long arrays and strings", () => {
@@ -60,5 +63,6 @@ test("result compaction strips screenshots and bounds long arrays and strings", 
   });
   assert.equal(compact.screenshot_base64, undefined);
   assert.equal(compact.items.length, 12);
+  assert.equal(compact.items.at(-1).__omitted_items, 9);
   assert.ok(compact.message.length < 1_700);
 });
