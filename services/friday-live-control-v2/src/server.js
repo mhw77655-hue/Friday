@@ -600,7 +600,10 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
       specializedTools: fastlaneSpecializedTools,
       operationMetadata: operationSearchMetadata,
       limit
-    });
+    }).map(item => ({
+      ...item,
+      arguments_contract: compactEngineeringResult(item.arguments_contract)
+    }));
     return { content: [{ type: "text", text: JSON.stringify({
       query,
       results,
