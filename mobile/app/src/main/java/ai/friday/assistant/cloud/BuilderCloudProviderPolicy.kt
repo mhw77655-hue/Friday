@@ -16,7 +16,7 @@ internal object BuilderCloudProviderPolicy {
         val omniRoute = OmniRouteCloudProvider(
             OmniRouteCredentialStore(app),
             runtimeReady = {
-                ai.friday.assistant.runtime.OmniRouteRuntimeService.isReady(app)
+                ai.friday.assistant.runtime.OmniRouteRuntimeService.ensureStarted(app)
             }
         )
         return composeProviders(
