@@ -1,0 +1,86 @@
+name: Friday instrumented candidate sandbox contract
+run-name: Friday instrumented sandbox contract ${{ github.run_id }}
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - ".github/workflows/candidate-sandbox.yml"
+      - ".github/workflows/candidate-sandbox-instrumented-contract.yml"
+      - "tools/friday-builder/run_virtual_phone_tests.sh"
+      - "tools/rea/inspect-candidate-apk.mjs"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: friday-instrumented-sandbox-contract-${{ github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  instrumented-candidate-sandbox:
+    name: Execute reusable exact-candidate Android instrumentation sandbox
+    uses: ./.github/workflows/candidate-sandbox.yml
+    with:
+      task_id: sandbox-instrumented-contract-${{ github.run_id }}
+      candidate_sha: ${{ github.sha }}
+      test_profile: android-instrumented
+      ci_failed: false
+    permissions:
+      contents: read
+
+  verify-evidence:
+    name: Independently verify exact instrumented sandbox evidence
+    if: always()
+    needs: instrumented-candidate-sandbox
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Download exact instrumented sandbox evidence
+        uses: actions/download-artifact@v4
+        with:
+          name: friday-candidate-sandbox-${{ github.run_id }}
+          path: ${{ runner.temp }}/friday-instrumented-sandbox-contract
+
+      - name: Validate candidate, emulator and JUnit provenance
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+          SUMMARY_DIR: ${{ runner.temp }}/friday-instrumented-sandbox-contract
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os, pathlib, re
+          summary_path = pathlib.Path(os.environ["SUMMARY_DIR"]) / "summary.json"
+          if not summary_path.is_file():
+              raise SystemExit("Instrumented sandbox did not upload summary.json.")
+          summary = json.loads(summary_path.read_text())
+          expected_sha = os.environ["EXPECTED_SHA"]
+          checks = {
+              "expected candidate SHA": summary.get("expected_commit_sha") == expected_sha,
+              "checked-out candidate SHA": summary.get("checked_out_commit_sha") == expected_sha,
+              "instrumented profile": summary.get("test_profile") == "android-instrumented",
+              "sandbox pass": summary.get("status") == "PASS",
+              "verification pass": summary.get("verification_step") == "success",
+              "KVM available": summary.get("instrumented_kvm_outcome") == "success",
+              "emulator instrumentation pass": summary.get("instrumented_outcome") == "success",
+              "JUnit test cases present": int(summary.get("instrumented_test_case_count", 0)) > 0,
+              "APK digest present": bool(re.fullmatch(r"[0-9a-f]{64}", summary.get("apk_sha256", ""))),
+              "no production signing": summary.get("signing") == "debug-only; no production signing secrets are available to this runner",
+          }
+          failed = [name for name, passed in checks.items() if not passed]
+          if failed:
+              raise SystemExit("Instrumented sandbox contract failed: " + ", ".join(failed))
+          print(json.dumps({
+              "candidate_sha": expected_sha,
+              "profile": summary["test_profile"],
+              "instrumented_test_case_count": summary["instrumented_test_case_count"],
+              "apk_sha256": summary["apk_sha256"],
+              "checks": checks,
+          }, indent=2))
+          PY
