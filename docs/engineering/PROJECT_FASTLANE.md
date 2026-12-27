@@ -68,6 +68,7 @@ Arabic equivalents include:
 - `اسكرول التابلت لفوق/لتحت`
 - `اسحب التابلت شمال/يمين/فوق/تحت`
 - `ارجع في التابلت`
+- `الغاء التابلت` (cancel an active local voice batch)
 
 Typing and consequential taps require confirmation. App launch requires a separately owner-approved package. Scroll auto fails closed if the UI has zero or multiple scrollable targets. Every gesture requires a verified UI-tree change or explicit postcondition.
 
