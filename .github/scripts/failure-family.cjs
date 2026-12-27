@@ -32,4 +32,20 @@ function safeBranchName(value) {
     .replaceAll(String.fromCharCode(13), " ");
 }
 
-module.exports = { failureFamilyFingerprint, safeBranchName };
+/** Escape untrusted run/job/step/artifact names before placing them in Markdown. */
+function escapeMarkdownText(value) {
+  return String(value ?? "")
+    .replace(/[\\`*_{}\[\]()#+\-.!|>~]/g, "\\/** Keep untrusted branch names on one safe inline-code line in issue markdown. */
+function safeBranchName(value) {
+  return String(value || "")
+    .replaceAll("`", "")
+    .replaceAll(String.fromCharCode(10), " ")
+    .replaceAll(String.fromCharCode(13), " ");
+}
+
+module.exports = { failureFamilyFingerprint, safeBranchName };")
+    .replaceAll(String.fromCharCode(10), " ")
+    .replaceAll(String.fromCharCode(13), " ");
+}
+
+module.exports = { failureFamilyFingerprint, safeBranchName, escapeMarkdownText };
