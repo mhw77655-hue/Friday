@@ -218,4 +218,76 @@ class BusinessSiteArtifactStoreInstrumentedTest {
             testRoot.deleteRecursively()
         }
     }
+    @Test
+    fun staticSiteAuditChecksEveryHtmlPageAndInlineCssResources() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.deleteDatabase("friday-business-ledger.db")
+        File(context.filesDir, "business-sites").deleteRecursively()
+        val ledger = BusinessLedgerDatabase(context)
+        val leadId = ledger.createLead("Multi-page QA fixture")
+        val siteId = ledger.createSite(leadId, "Multi-page QA fixture", "https://qa.example.test")
+        val store = BusinessSiteArtifactStore(context)
+        try {
+            store.writeTextFile(
+                siteId,
+                "index.html",
+                "text/html",
+                """<!doctype html><html lang="en" dir="ltr"><head><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Home"><title>Home</title></head><body><h1>Home</h1></body></html>"""
+            )
+            store.writeTextFile(
+                siteId,
+                "pages/services.html",
+                "text/html",
+                """<!doctype html><html lang="en" dir="ltr"><head><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Services"><title>Services</title><style>.hero { background-image: url(https://cdn.example.test/hero.png); }</style></head><body><h1>Services</h1><div style="background-image:url(//cdn.example.test/inline.png)"></div><img src="../assets/missing.webp" alt=""></body></html>"""
+            )
+
+            val report = store.auditStaticSite(siteId)
+            assertEquals("FAIL", report.getString("status"))
+            val codes = (0 until report.getJSONArray("issues").length()).map {
+                report.getJSONArray("issues").getJSONObject(it).getString("code")
+            }
+            assertTrue("External resources in style blocks and attributes must be rejected", codes.count { it == "resource_not_local" } >= 2)
+            assertTrue("Nested pages must be checked for missing local resources", codes.contains("resource_missing"))
+            assertEquals(2, report.getInt("checked_text_files"))
+        } finally {
+            store.close()
+            ledger.close()
+            context.deleteDatabase("friday-business-ledger.db")
+            File(context.filesDir, "business-sites/$siteId").deleteRecursively()
+        }
+    }
+
+    @Test
+    fun staticSiteAuditRejectsTamperedUnreferencedPackageAssets() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.deleteDatabase("friday-business-ledger.db")
+        File(context.filesDir, "business-sites").deleteRecursively()
+        val ledger = BusinessLedgerDatabase(context)
+        val leadId = ledger.createLead("Tamper QA fixture")
+        val siteId = ledger.createSite(leadId, "Tamper QA fixture", "https://qa.example.test")
+        val store = BusinessSiteArtifactStore(context)
+        try {
+            store.writeTextFile(
+                siteId,
+                "index.html",
+                "text/html",
+                """<!doctype html><html lang="en" dir="ltr"><head><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Integrity"><title>Integrity</title></head><body><h1>Integrity</h1></body></html>"""
+            )
+            store.writeTextFile(siteId, "assets/unused.svg", "image/svg+xml", "<svg></svg>")
+            File(context.filesDir, "business-sites/$siteId/assets/unused.svg").writeText("<xvg></xvg>")
+
+            val report = store.auditStaticSite(siteId)
+            assertEquals("FAIL", report.getString("status"))
+            assertTrue((0 until report.getJSONArray("issues").length()).any {
+                report.getJSONArray("issues").getJSONObject(it).getString("code") == "artifact_unverified"
+            })
+        } finally {
+            store.close()
+            ledger.close()
+            context.deleteDatabase("friday-business-ledger.db")
+            File(context.filesDir, "business-sites/$siteId").deleteRecursively()
+        }
+    }
+
+
 }
