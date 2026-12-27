@@ -136,10 +136,8 @@ private fun BuilderTaskApprovalCard(task: InboxTask, taskInbox: LocalTaskInbox) 
     var resultMessage by remember(task.id) { mutableStateOf("") }
     val goal = task.arguments["goal"] as? String ?: task.description
     val risk = task.arguments["risk"] as? String ?: "UNKNOWN"
-    val criteria = (task.arguments["acceptance_criteria"] as? List<*>)
-        ?.filterIsInstance<String>().orEmpty()
-    val evidence = (task.arguments["evidence_needed"] as? List<*>)
-        ?.filterIsInstance<String>().orEmpty()
+    val criteria = inboxStringList(task.arguments["acceptance_criteria"])
+    val evidence = inboxStringList(task.arguments["evidence_needed"])
 
     Column(
         modifier = Modifier
@@ -203,6 +201,14 @@ private fun BuilderTaskApprovalCard(task: InboxTask, taskInbox: LocalTaskInbox) 
             Text(resultMessage, style = FridayType.Technical, color = FridayColors.TextSecondary)
         }
     }
+}
+
+private fun inboxStringList(value: Any?): List<String> = when (value) {
+    is List<*> -> value.filterIsInstance<String>().filter { it.isNotBlank() }
+    is JSONArray -> (0 until value.length()).mapNotNull { index ->
+        value.optString(index).takeIf { it.isNotBlank() }
+    }
+    else -> emptyList()
 }
 
 @Composable
