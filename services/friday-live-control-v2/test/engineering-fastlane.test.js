@@ -25,10 +25,12 @@ test("tool search progressively reveals only relevant capabilities and contracts
       description: "Operate paired Android tablet",
       keywords: ["tablet", "android", "tap", "scroll"],
       authorization: "tablet_owner_grant",
-      actions: ["status", "execute"]
+      actions: ["status", "execute"],
+      step_schema: { launch_app: ["kind", "package_name"], tap_label: ["kind", "label"] }
     }]
   });
   assert.equal(result[0].id, "friday_tablet_control");
+  assert.deepEqual(result[0].step_schema.launch_app, ["kind", "package_name"]);
   assert.equal(result[1].id, "ui.act");
   assert.equal(result[1].arguments_contract.required[0], "action");
 });
