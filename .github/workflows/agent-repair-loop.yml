@@ -38,7 +38,7 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
             const helperPath = require("path").join(process.env.GITHUB_WORKSPACE, ".github/scripts/failure-family.cjs");
-            const { failureFamilyFingerprint, safeBranchName } = require(helperPath);
+            const { failureFamilyFingerprint, safeBranchName, escapeMarkdownText } = require(helperPath);
             const run = context.payload.workflow_run;
             const owner = context.repo.owner;
             const repo = context.repo.repo;
@@ -77,7 +77,7 @@ jobs:
               failedJobs
             });
             const marker = `<!-- friday-failure-family:${fingerprint} -->`;
-            const title = `Friday failure family: ${run.name} ${String(run.head_sha || "").slice(0, 12)}`;
+            const title = `Friday failure family: ${escapeMarkdownText(run.name)} ${String(run.head_sha || "").slice(0, 12)}`;
 
             const existing = await github.paginate(github.rest.issues.listForRepo, {
               owner, repo, state: "open", per_page: 100
@@ -95,15 +95,15 @@ jobs:
             }
 
             const failedJobText = failedJobs.length ? failedJobs.map(job =>
-              "- **" + job.name + "** — " + job.conclusion +
+              "- **" + escapeMarkdownText(job.name) + "** — " + job.conclusion +
               (job.url ? " ([job log](" + job.url + "))" : "") +
               (job.failedSteps.length ? "\n" + job.failedSteps.map(step =>
-                "  - " + step.name + " — " + step.conclusion
+                "  - " + escapeMarkdownText(step.name) + " — " + step.conclusion
               ).join("\n") : "")
             ).join("\n") : "No failed job metadata was returned; inspect the run directly.";
 
             const artifactText = artifacts.length ? artifacts.map(item =>
-              "- " + item.name + " (" + item.sizeBytes + " bytes; expired: " + item.expired + ")"
+              "- " + escapeMarkdownText(item.name) + " (" + item.sizeBytes + " bytes; expired: " + item.expired + ")"
             ).join("\n") : "- No workflow artifacts were retained.";
 
             const safeBranch = safeBranchName(run.head_branch);
@@ -111,7 +111,7 @@ jobs:
               marker,
               "## Reproducible failure packet",
               "",
-              "- **Workflow:** " + run.name,
+              "- **Workflow:** " + escapeMarkdownText(run.name),
               "- **Conclusion:** " + run.conclusion,
               "- **First observed commit:** `" + run.head_sha + "`",
               "- **Ref:** `" + safeBranch + "`",
