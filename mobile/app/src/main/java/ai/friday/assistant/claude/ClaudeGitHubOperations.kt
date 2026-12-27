@@ -27,6 +27,52 @@ internal object ClaudeGitHubPatchPolicy {
  * The GitHub token is read from Android Keystore-backed storage and is never
  * returned in a tool result, log message, or exception payload.
  */
+/**
+ * Authorization boundary for the generic repository REST gateway.
+ *
+ * High-impact operations stay on typed, provenance-checked APIs. Generic REST
+ * is intentionally narrower than the token's GitHub permissions.
+ */
+internal object ClaudeGitHubApiPolicy {
+    fun validate(method: String, endpoint: String, query: JSONObject, workflowWrite: Boolean) {
+        require(method in setOf("GET", "POST", "PUT", "PATCH", "DELETE")) {
+            "github_api_method_invalid"
+        }
+        require(endpoint.length <= 512 && !endpoint.startsWith("/") &&
+            !endpoint.contains('?') && !endpoint.contains('#') && !endpoint.contains('\\') &&
+            !endpoint.contains('%') &&
+            endpoint.split('/').none { it.isBlank() || it == "." || it == ".." } &&
+            endpoint.matches(Regex("^[A-Za-z0-9._~/-]*$"))) {
+            "github_api_endpoint_invalid"
+        }
+        if (method == "GET") return
+
+        val path = endpoint.lowercase()
+        require(!path.startsWith("git/")) { "github_git_ref_mutation_requires_typed_operation" }
+        require(!path.startsWith("releases")) { "github_release_publication_requires_owner_approval" }
+        require(!path.matches(Regex("^pulls/[0-9]+(/.*)?$")) ||
+            !(method == "PATCH" || path.endsWith("/merge") || path.endsWith("/reviews"))) {
+            "github_pull_request_mutation_requires_typed_operation"
+        }
+        require(method !in setOf("PATCH", "DELETE")) {
+            "github_generic_mutation_method_not_allowed"
+        }
+        val workflowPath = path.startsWith("actions/") ||
+            (path.startsWith("contents/.github/workflows/") && method != "GET")
+        require(!workflowPath || workflowWrite) { "claude_workflow_edit_permission_denied" }
+
+        if (path.startsWith("contents/")) {
+            require(method == "PUT") { "github_contents_mutation_method_not_allowed" }
+            val branch = query.optString("branch")
+            require(branch.startsWith("claude/") || branch.startsWith("friday/candidate/")) {
+                "github_contents_write_requires_candidate_branch"
+            }
+        } else {
+            require(method == "POST") { "github_generic_mutation_method_not_allowed" }
+        }
+    }
+}
+
 internal object ClaudeGitHubOperations {
     suspend fun execute(context: Context, operation: String, args: JSONObject): JSONObject =
         withContext(Dispatchers.IO) {
@@ -53,23 +99,14 @@ internal object ClaudeGitHubOperations {
             when (operation) {
                 "claude.github.api" -> {
                     val method = args.optString("method")
-                    require(method in setOf("GET", "POST", "PUT", "PATCH", "DELETE")) {
-                        "github_api_method_invalid"
-                    }
                     val endpoint = args.optString("endpoint")
-                    require(!endpoint.contains("/merges") && !endpoint.endsWith("/merge")) {
-                        "github_merge_requires_owner_approval"
-                    }
-                    require(!endpoint.startsWith("releases") || method == "GET") {
-                        "github_release_publication_requires_owner_approval"
-                    }
-                    val workflowPath = endpoint.startsWith("actions/") ||
-                        endpoint.startsWith("git/") ||
-                        (endpoint.startsWith("contents/.github/workflows/") && method != "GET")
-                    require(!workflowPath || store.isGitHubWorkflowWriteEnabled() || method == "GET") {
-                        "claude_workflow_edit_permission_denied"
-                    }
                     val query = args.optJSONObject("query") ?: JSONObject()
+                    ClaudeGitHubApiPolicy.validate(
+                        method = method,
+                        endpoint = endpoint,
+                        query = query,
+                        workflowWrite = store.isGitHubWorkflowWriteEnabled()
+                    )
                     val body = args.optJSONObject("body")
                     client.executeRepositoryApi(method, endpoint, query, body)
                 }
