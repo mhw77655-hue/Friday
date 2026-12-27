@@ -70,7 +70,7 @@ Arabic equivalents include:
 - `ارجع في التابلت`
 - `الغاء التابلت` (cancel an active local voice batch)
 
-Typing and consequential taps require confirmation. App launch requires a separately owner-approved package. Scroll auto fails closed if the UI has zero or multiple scrollable targets. Every gesture requires a verified UI-tree change or explicit postcondition.
+Chat-side cancellation is not yet exposed; local voice `tablet cancel` can cancel an active tablet batch out of band. Typing and consequential taps require confirmation. App launch requires a separately owner-approved package. Scroll auto fails closed if the UI has zero or multiple scrollable targets. Every gesture requires a verified UI-tree change or explicit postcondition.
 
 ## Completion evidence
 
