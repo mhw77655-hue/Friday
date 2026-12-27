@@ -33,6 +33,23 @@ test("tool search progressively reveals only relevant capabilities and contracts
   assert.equal(result[1].arguments_contract.required[0], "action");
 });
 
+test("Superpowers-style project skill is discoverable as a stored resource", () => {
+  const result = searchEngineeringTools({
+    query: "superpowers TDD",
+    operations,
+    readOnlyOperations: readOnly,
+    specializedTools: [{
+      id: "skill:friday-project-fastlane",
+      kind: "skill",
+      description: "Test-first engineering and verification workflow",
+      source: "skills/friday-project-fastlane/SKILL.md",
+      keywords: ["superpowers", "TDD", "debugging"]
+    }]
+  });
+  assert.equal(result[0].kind, "skill");
+  assert.equal(result[0].source, "skills/friday-project-fastlane/SKILL.md");
+});
+
 test("engineering batch accepts bounded read-only operations only", () => {
   const batch = validateEngineeringBatch([
     { operation: "device.status", arguments: {} },
