@@ -364,7 +364,7 @@ internal class ObjectiveBuilderCandidateExecutor(
             )
         }
         val router = builderCloudRouter
-            ?: return unavailableBuilderReview("omniroute-unavailable", "No authorized Builder resource is configured.")
+            ?: return unavailableBuilderReview("builder-resource-unavailable", "No authorized Builder resource is configured.")
         return when (val result = router.generate(
             reviewContext + "\nReview correctness, regressions and missing tests. Return ONLY JSON with fields stance (AGREE, DISPUTE or ADD) and reason.",
             "builder_candidate_review"
@@ -443,7 +443,7 @@ internal class ObjectiveBuilderCandidateExecutor(
     }
 
     private fun unavailableBuilderReview(transport: String, reason: String): SeatReply = SeatReply(
-        seatId = result.providerId,
+        seatId = "builder-resource-unavailable",
         provider = "authorized no-additional-payment Builder provider",
         model = "not-available",
         utterance = null,
