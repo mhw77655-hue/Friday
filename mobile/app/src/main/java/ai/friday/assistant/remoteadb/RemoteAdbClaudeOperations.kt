@@ -5,7 +5,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Narrow Live Control adapter. Pairing stays in the local owner-only settings UI. */
-internal object RemoteAdbClaudeOperations {
+internal object RemoteTabletOperations {
     suspend fun execute(context: Context, operation: String, args: JSONObject): JSONObject =
         when (operation) {
             "remote_tablet.status" -> status(context, args)
