@@ -3,7 +3,7 @@ package ai.friday.assistant.remoteadb
 /**
  * Token-conscious projection of a full ADB observation.
  *
- * The transport keeps the full bounded hierarchy locally for policy checks. Claude receives
+ * The transport keeps the full bounded hierarchy locally for policy checks. Remote-control clients receive
  * only actionable/scrollable controls, with compact geometry and one combined safe label.
  */
 internal object RemoteAdbUiProjection {
