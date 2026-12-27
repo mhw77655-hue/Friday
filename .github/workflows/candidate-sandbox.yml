@@ -32,11 +32,12 @@ on:
         required: true
         type: string
       test_profile:
-        description: Owner-authorized build/lint-only verification profile; no test suites or emulator
+        description: Fixed verification profile; android-instrumented uses a disposable emulator and runs the instrumented suite
         required: true
         type: choice
         options:
           - android-debug
+          - android-instrumented
       ci_failed:
         description: Original pull-request CI failed; run REA even if this isolated profile passes
         required: false
@@ -424,6 +425,20 @@ jobs:
                                       "detail": detail[:600]
                                   })
               return failures
+          def count_test_cases(root_dir):
+              if not root_dir.exists():
+                  return 0
+              total = 0
+              for report in root_dir.rglob("*.xml"):
+                  try:
+                      root = ET.parse(report).getroot()
+                  except (ET.ParseError, OSError):
+                      continue
+                  if root.tag == "testsuite":
+                      total += int(root.attrib.get("tests", "0"))
+                  elif root.tag == "testsuites":
+                      total += sum(int(suite.attrib.get("tests", "0")) for suite in root.findall("testsuite"))
+              return total
           first_test_root = report_root / "first-test-run"
           second_test_root = report_root / "second-test-run"
           if not first_test_root.exists():
@@ -445,6 +460,7 @@ jobs:
           instrumented_test_failures, unconfirmed_instrumented_failures = select_reproduced_failures(
               instrumented_first_failures, instrumented_second_failures
           )
+          instrumented_test_case_count = count_test_cases(report_root / "instrumented-first-run")
           test_failures = unit_test_failures + instrumented_test_failures
           unconfirmed_test_failures = unconfirmed_unit_test_failures + unconfirmed_instrumented_failures
           lint_errors = []
@@ -540,6 +556,7 @@ jobs:
               "failure_evidence_kind": failure_evidence_kind,
               "failure_classification_reasons": reasons[:12],
               "test_failure_count": len(test_failures),
+              "instrumented_test_case_count": instrumented_test_case_count,
               "test_failures": test_failures[:20],
               "unconfirmed_test_failure_count": len(unconfirmed_test_failures),
               "unconfirmed_test_failures": unconfirmed_test_failures[:20],
@@ -584,13 +601,23 @@ jobs:
               raise SystemExit("Summary checked-out SHA does not match the dispatched candidate.")
           if summary.get("test_profile") != expected_profile:
               raise SystemExit("Summary test profile does not match the dispatched profile.")
-          if expected_profile != "android-debug":
-              raise SystemExit("Only the owner-authorized build/lint profile is permitted.")
+          if expected_profile not in ("android-debug", "android-instrumented"):
+              raise SystemExit("Unsupported candidate sandbox verification profile.")
           if summary.get("status") == "PASS":
               if summary.get("verification_step") != "success":
                   raise SystemExit("A passing summary lacks a successful verification result.")
               if not re.fullmatch(r"[0-9a-f]{64}", summary.get("apk_sha256", "")):
                   raise SystemExit("A passing summary lacks a valid candidate APK digest.")
+              if expected_profile == "android-debug":
+                  if summary.get("instrumented_kvm_outcome") != "skipped" or summary.get("instrumented_outcome") != "skipped":
+                      raise SystemExit("Build/lint profile unexpectedly claims emulator execution.")
+              if expected_profile == "android-instrumented":
+                  if summary.get("instrumented_kvm_outcome") != "success":
+                      raise SystemExit("Instrumented profile lacks verified KVM availability.")
+                  if summary.get("instrumented_outcome") != "success":
+                      raise SystemExit("Instrumented profile lacks a successful emulator test run.")
+                  if int(summary.get("instrumented_test_case_count", 0)) < 1:
+                      raise SystemExit("Instrumented profile lacks JUnit test-case evidence.")
           elif summary.get("status") != "FAIL":
               raise SystemExit("Summary status must be PASS or FAIL.")
           print("Candidate sandbox summary identity/profile provenance is valid.")
