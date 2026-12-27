@@ -100,7 +100,7 @@ internal data class RemoteAdbUiSnapshot(
     val nodes: List<RemoteAdbUiNode> = emptyList(),
     val screenWidth: Int = 1,
     val screenHeight: Int = 1,
-    /** Host only; never expose the full URL or query string to Claude. */
+    /** Host only; never expose the full URL or query string to a remote-control client. */
     val browserHost: String? = null,
     /** True even when a password node falls beyond the bounded exported-node list. */
     val passwordFieldPresent: Boolean = false
