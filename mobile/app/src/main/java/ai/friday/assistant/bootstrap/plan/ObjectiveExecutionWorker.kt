@@ -57,6 +57,14 @@ class ObjectiveExecutionWorker(
                 android.util.Log.i(TAG, "Recovered $recoveredTasks interrupted Builder task(s) from durable checkpoints.")
             }
             store.ensurePhaseAssessmentPackets()
+            val publishedOwnerApprovals = runCatching {
+                ObjectiveTaskApprovalCoordinator.publishPendingApprovals(applicationContext)
+            }.onFailure { failure ->
+                android.util.Log.e(TAG, "Could not publish durable Builder owner-review requests; no protected task will be claimed.", failure)
+            }.getOrDefault(0)
+            if (publishedOwnerApprovals > 0) {
+                android.util.Log.i(TAG, "Published $publishedOwnerApprovals digest-bound Builder owner-review request(s). They do not expire while the owner is offline.")
+            }
             // Objective F is the Builder's own capability-acquisition milestone.
             // Finish its ready child work before spending provider quota decomposing
             // unrelated roadmap objectives.
