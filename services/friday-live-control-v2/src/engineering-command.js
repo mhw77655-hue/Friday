@@ -125,8 +125,8 @@ export const CLAUDE_COMPANION_ARGUMENT_CONTRACTS = Object.freeze({
     limits: Object.freeze({ lead_id: Number.MAX_SAFE_INTEGER, title: 120, url: 2048, platform: 20 })
   }),
   "claude.business.message.create_draft": Object.freeze({
-    required: Object.freeze(["channel", "recipient", "body"]), optional: Object.freeze(["lead_id"]),
-    limits: Object.freeze({ channel: 24, recipient: 254, body: 16384, lead_id: Number.MAX_SAFE_INTEGER })
+    required: Object.freeze(["lead_id", "channel", "recipient", "body"]), optional: Object.freeze([]),
+    limits: Object.freeze({ lead_id: Number.MAX_SAFE_INTEGER, channel: 24, recipient: 254, body: 16384 })
   }),
   "claude.business.followup.schedule": Object.freeze({
     required: Object.freeze(["lead_id", "due_at_epoch_ms"]), optional: Object.freeze(["note"]),
