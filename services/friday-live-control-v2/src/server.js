@@ -525,7 +525,7 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
     };
   });
 
-  const readOnlySet = isClaude ? CLAUDE_MCP_READ_ONLY_OPERATIONS : ENGINEERING_READ_ONLY_OPERATIONS;
+  const readOnlySet = isClaude ? CLAUDE_MCP_READ_ONLY_OPERATIONS : CHATGPT_ENGINEERING_READ_ONLY_OPERATIONS;
   const fastlaneSpecializedTools = [
     {
       id: "friday_tablet_control",
