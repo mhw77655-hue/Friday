@@ -1054,8 +1054,9 @@ function validateRemoteTabletBatch(args, argumentKeys) {
         }
         break;
       case "tap_label":
-        if (!exact(["kind", "label", "expected_visible_text_after"]) ||
-            !text(step.label) || !text(step.expected_visible_text_after)) {
+        if (!(exact(["kind", "label"]) || exact(["kind", "label", "expected_visible_text_after"])) ||
+            !text(step.label) ||
+            (step.expected_visible_text_after !== undefined && !text(step.expected_visible_text_after))) {
           throw new Error("engineering_command_arguments_invalid");
         }
         break;
@@ -1080,11 +1081,12 @@ function validateRemoteTabletBatch(args, argumentKeys) {
         }
         break;
       case "type_focused":
-        if (!exact(["kind", "text", "expected_focused_input_length_after"]) ||
+        if (!(exact(["kind", "text"]) || exact(["kind", "text", "expected_focused_input_length_after"])) ||
             typeof step.text !== "string" || step.text.length < 1 || step.text.length > 20_000 ||
             [...step.text].some(character => character.codePointAt(0) === 0 ||
               (character.codePointAt(0) < 0x20 && character !== "\n" && character !== "\t")) ||
-            !integer(step.expected_focused_input_length_after, 0, 20_000)) {
+            (step.expected_focused_input_length_after !== undefined &&
+              !integer(step.expected_focused_input_length_after, 0, 20_000))) {
           throw new Error("engineering_command_arguments_invalid");
         }
         textBytes += Buffer.byteLength(step.text, "utf8");
@@ -1098,7 +1100,22 @@ function validateRemoteTabletBatch(args, argumentKeys) {
           throw new Error("engineering_command_arguments_invalid");
         }
         break;
+      case "scroll_auto":
+        if (!(exact(["kind", "direction"]) || exact(["kind", "direction", "duration_ms"])) ||
+            !["up", "down"].includes(step.direction) ||
+            (step.duration_ms !== undefined && !integer(step.duration_ms, 80, 5000))) {
+          throw new Error("engineering_command_arguments_invalid");
+        }
+        break;
+      case "swipe_auto":
+        if (!(exact(["kind", "direction"]) || exact(["kind", "direction", "duration_ms"])) ||
+            !["left", "right", "up", "down"].includes(step.direction) ||
+            (step.duration_ms !== undefined && !integer(step.duration_ms, 80, 5000))) {
+          throw new Error("engineering_command_arguments_invalid");
+        }
+        break;
       case "back":
+        if (exact(["kind"])) break;
         if (!exact(["kind", "expected_tree_sha256", "expected_visible_text_after"]) ||
             !hash(step.expected_tree_sha256) || !text(step.expected_visible_text_after)) {
           throw new Error("engineering_command_arguments_invalid");
