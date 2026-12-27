@@ -62,6 +62,7 @@ import java.io.File
 import java.math.BigDecimal
 import java.text.SimpleDateFormat
 import java.util.Locale
+import org.json.JSONObject
 
 private val BusinessHeading = FridayType.Display.copy(fontSize = 20.sp, lineHeight = 26.sp)
 
@@ -103,6 +104,7 @@ fun BusinessWorkspaceScreen() {
     var drafts by remember { mutableStateOf(emptyList<BusinessMessageDraft>()) }
     var payments by remember { mutableStateOf(emptyList<BusinessPayment>()) }
     var sites by remember { mutableStateOf(emptyList<BusinessSite>()) }
+    var siteQualityReports by remember { mutableStateOf(emptyMap<Long, JSONObject>()) }
     var followUps by remember { mutableStateOf(emptyList<BusinessFollowUp>()) }
     var contentDrafts by remember { mutableStateOf(emptyList<ai.friday.assistant.business.BusinessSiteContentDraft>()) }
     var observedPackages by remember { mutableStateOf(captureStore.observedPackages()) }
@@ -443,16 +445,42 @@ fun BusinessWorkspaceScreen() {
                                 }) { Text("Preview draft") }
                                 TextButton(onClick = {
                                     runTask {
+                                        val report = withContext(Dispatchers.IO) {
+                                            artifactStore.auditStaticSite(site.id)
+                                        }
+                                        siteQualityReports = siteQualityReports + (site.id to report)
+                                    }
+                                }) { Text("Run QA") }
+                                TextButton(onClick = {
+                                    runTask {
                                         val export = withContext(Dispatchers.IO) { artifactStore.exportZip(site.id) }
                                         pendingExportFile = export.file
                                         exportLauncher.launch(export.fileName)
                                     }
                                 }) { Text("Export ZIP") }
                             }
+                            siteQualityReports[site.id]?.let { report ->
+                                Text(
+                                    "QA ${report.optString("status")} · ${report.optInt("error_count")} errors · ${report.optInt("warning_count")} warnings",
+                                    style = FridayType.Label.copy(
+                                        color = if (report.optString("status") == "PASS") FridayColors.Success else FridayColors.Error
+                                    )
+                                )
+                                val issues = report.optJSONArray("issues")
+                                if (issues != null) {
+                                    for (index in 0 until minOf(issues.length(), 8)) {
+                                        val issue = issues.optJSONObject(index) ?: continue
+                                        Text(
+                                            "${issue.optString("severity")} · ${issue.optString("code")}: ${issue.optString("message")}",
+                                            style = FridayType.Technical.copy(color = FridayColors.TextSecondary)
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
-                Text("Claude can save static HTML, CSS and approved image assets here. Local preview disables JavaScript and remote subresources; ZIP export is a source package, not a published website.", style = FridayType.Technical.copy(color = FridayColors.TextSecondary))
+                Text("Run QA before export. ZIP export is blocked until the local package passes deterministic checks. Local preview disables JavaScript and remote subresources; export is a source package, not a published website.", style = FridayType.Technical.copy(color = FridayColors.TextSecondary))
                 Text("Prepared site updates", style = BusinessHeading)
                 if (contentDrafts.isEmpty()) EmptyBusinessState("Share an image, link it to a customer, then prepare a draft from Inbox.")
                 contentDrafts.forEach { draft ->
