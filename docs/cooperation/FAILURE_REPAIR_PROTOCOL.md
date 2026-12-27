@@ -17,8 +17,8 @@
 - Tasks requiring owner approval stay durably queued and resume only after the required authorization is actually received. Do not repeatedly ask, retry the protected action, or escalate merely because time passed.
 - Diagnostics may continue only within existing permissions and resource budgets. They record evidence and queue safe work; they do not expand permissions or perform owner-only actions.
 - Use bounded retry/backoff and a circuit breaker for worker/network failures. A retry is allowed only when its preconditions changed or a transient failure is classified; never spin on an unchanged failure.
-- The workflow creates one issue per stable fingerprint (workflow + exact SHA + failed jobs/steps). Repeated identical failures on that SHA are correlated to the existing case without creating duplicate issues, comments, @mentions, or absence-based escalation. Each individual run remains inspectable in GitHub Actions.
-- A new SHA or materially different failed step is a new diagnostic case. A failure case is not automatically a release blocker until its impact is classified.
+- The workflow creates one issue per stable failure family (workflow + failed jobs/steps), independent of commit SHA. Repeated failures across later commits are correlated to the same open case without duplicate issues, comments, @mentions, or absence-based escalation. Each exact run and SHA remains inspectable in GitHub Actions.
+- A materially different failed job/step or a previously closed case can create a new diagnostic case. A failure case is not automatically a release blocker until its impact is classified.
 - GitHub's own notification preferences remain under the owner's control; this workflow does not @mention the owner or implement a paging channel.
 
 ## Required reviewer response
