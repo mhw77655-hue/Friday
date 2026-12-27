@@ -778,7 +778,7 @@ fun SettingsScreen(
         }, chatGptExpanded, { chatGptExpanded = !chatGptExpanded }) {
         SectionLabel("EXTERNAL REASONING — OPENAI CHATGPT PLAN")
         Text(
-            text = "Connect your ChatGPT account as an optional external reasoning resource for bounded research and analysis tasks. This resource is not Friday’s everyday voice or cognition runtime: ordinary Presence, memory and continuity remain local and network-independent. When an authorized research task selects this provider, only the supplied task prompt and selected context are sent to OpenAI’s Responses API with store=false. Friday retains her identity, local continuity, memory authority and action permissions. Plan limits never trigger a silent paid-provider fallback. Restart Friday after connecting to refresh external-reasoning availability. Friday Builder uses the separate OmniRoute gateway and does not depend on this account or its background-consent setting.",
+            text = "Connect your ChatGPT account as an optional external reasoning resource for bounded research and analysis tasks. This resource is not Friday’s everyday voice or cognition runtime: ordinary Presence, memory and continuity remain local and network-independent. When an authorized research task selects this provider, only the supplied task prompt and selected context are sent to OpenAI’s Responses API with store=false. Friday retains her identity, local continuity, memory authority and action permissions. Plan limits never trigger a silent paid-provider fallback. Restart Friday after connecting to refresh external-reasoning availability. When both the direct plan-use permission and separate background consent are enabled, Friday Builder may use this plan for bounded cloud engineering on verified public repositories. The existing OmniRoute subscription resource is used only if the ChatGPT plan explicitly reports quota exhaustion.",
             style = FridayType.Label,
             modifier = Modifier.padding(bottom = 8.dp)
         )
@@ -852,7 +852,7 @@ fun SettingsScreen(
             Column(modifier = Modifier.weight(1f)) {
                 Text("Allow background ChatGPT reasoning", style = FridayType.Body)
                 Text(
-                    "This consent only permits bounded background research and analysis tasks to use your connected ChatGPT plan. Friday Builder uses OmniRoute instead and does not read this setting. Private phone data, personal memories and files are not sent.",
+                    "This consent permits bounded background research and, when the direct plan-use permission is also granted, bounded Builder work on verified public repositories. Builder receives only the approved public task context; private phone data, personal memories and private files are not sent.",
                     style = FridayType.Label
                 )
             }
@@ -868,9 +868,9 @@ fun SettingsScreen(
                         result.onSuccess {
                             chatGptBackgroundConsent = enabled
                             chatGptStatus = if (enabled) {
-                                "Background ChatGPT reasoning consent enabled. Friday Builder is unaffected."
+                                "Background ChatGPT consent enabled. Eligible Builder tasks may now use the connected plan on verified public repositories."
                             } else {
-                                "Background ChatGPT reasoning consent disabled. Friday Builder is unaffected."
+                                "Background ChatGPT consent disabled. ChatGPT plan use for Builder is now blocked; no task is silently switched to a paid provider."
                             }
                         }.onFailure { failure ->
                             chatGptStatus = "Background-use consent could not be saved: ${failure.javaClass.simpleName}."
@@ -881,7 +881,7 @@ fun SettingsScreen(
             )
         }
         Text(
-            text = "Friday does not access your ChatGPT account history or saved memories. External reasoning receives only the bounded task prompt and context selected for that task. Background ChatGPT reasoning is separately consented and receives only bounded research context selected for that task. Friday Builder uses OmniRoute and is independent of this setting. Friday’s everyday voice, cognition and continuity do not depend on this connection. Usage limits apply; no paid fallback is attempted.",
+            text = "Friday does not access your ChatGPT account history or saved memories. External reasoning receives only the bounded task prompt and context selected for that task. Background ChatGPT reasoning and Builder use the same explicit background-consent switch. Builder additionally requires the direct plan-use OAuth permission, a verified public repository, and its normal task safety gates. OmniRoute is eligible only under its own subscription authorization and may be used as quota-only fallback. Friday’s everyday voice, cognition and continuity do not depend on this connection. Usage limits apply; no paid fallback is attempted.",
             style = FridayType.Label,
             modifier = Modifier.padding(vertical = 8.dp)
         )
