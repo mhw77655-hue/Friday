@@ -10,7 +10,7 @@ import kotlinx.coroutines.withContext
 import java.util.UUID
 
 /**
- * Provider-neutral durable task worker for Friday's subscription-routed Builder resources.
+ * Provider-neutral durable task worker for Friday's explicitly authorized no-additional-payment Builder resources.
  *
  * The encrypted journal and digest-bound one-shot approval stores predate this
  * worker and retain their on-disk identity for migration safety. Their contents
@@ -32,8 +32,16 @@ class BuilderCloudTaskWorker internal constructor(
         AndroidBuilderCloudTaskJournal(context),
         nowMs,
         {
-            check(OmniRouteRuntimeService.ensureStarted(context.applicationContext)) {
-                "Friday's embedded OmniRoute runtime is unavailable. No local-model or billed API fallback was attempted."
+            // The configured pool prefers ChatGPT when its explicit background
+            // consent and direct plan scope are present. Do not start OmniRoute
+            // just because it is a fallback. If only OmniRoute is eligible, start
+            // it before consuming the one-shot approval so a startup failure leaves
+            // the durable task safely replayable. Its provider adapter also starts
+            // it if quota failover reaches OmniRoute later in the same request.
+            if (shouldStartOmniRouteBeforeBuilderRequest(router.resourceIds())) {
+                check(OmniRouteRuntimeService.ensureStarted(context.applicationContext)) {
+                    "Friday's embedded OmniRoute runtime is unavailable. No local-model or billed API fallback was attempted."
+                }
             }
         }
     )
@@ -158,6 +166,9 @@ class BuilderCloudTaskWorker internal constructor(
         }
 }
 
+internal fun shouldStartOmniRouteBeforeBuilderRequest(resourceIds: List<String>): Boolean =
+    "openai-chatgpt-plan" !in resourceIds && "omniroute-subscription-builder" in resourceIds
+
 interface BuilderCloudTaskJournal {
     fun authorizeOnce(taskId: String, digest: String, expiresAtEpochMs: Long)
     fun consume(taskId: String, digest: String, nowEpochMs: Long): Boolean
@@ -237,6 +248,6 @@ data class BuilderCloudTaskProjection(
 
 class BuilderCloudRateLimitedException(
     val providers: List<String>
-) : Exception("OmniRoute subscription quota is unavailable; the durable task will resume after bounded backoff without billed fallback.")
+) : Exception("The no-additional-payment Builder resource is temporarily unavailable; the durable task remains resumable under bounded backoff without billed fallback.")
 
 class BuilderCloudTaskException(message: String) : Exception(message)
