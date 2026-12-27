@@ -25,6 +25,26 @@ class PhoneCommandOrchestratorTest {
         assertEquals(1, executions)
     }
 
+    @Test fun `tablet status and app launch use local policy without Jev while text entry requires confirmation`() = runBlocking {
+        var executions = 0
+        val router = PhoneCommandOrchestrator(
+            decisionTool = { FridayPhoneDecisionTool { _, _, _ -> null } },
+            remoteConfigured = { false },
+            execute = { executions++; PhoneControlResult.Success }
+        )
+
+        val status = router.handle("tablet status")
+        assertTrue(status is PhoneCommandOrchestrator.Outcome.ActionResult)
+        val launch = router.handle("tablet open package com.whatsapp")
+        assertTrue(launch is PhoneCommandOrchestrator.Outcome.ActionResult)
+        assertEquals(2, executions)
+
+        val typing = router.handle("tablet type Send this message")
+        assertTrue(typing is PhoneCommandOrchestrator.Outcome.ConfirmationNeeded)
+        assertEquals(2, executions)
+        assertTrue(router.hasPendingConfirmation())
+    }
+
     @Test fun `arbitrary screen tap requires confirmation when Jev is not configured`() = runBlocking {
         var executions = 0
         val router = PhoneCommandOrchestrator(
