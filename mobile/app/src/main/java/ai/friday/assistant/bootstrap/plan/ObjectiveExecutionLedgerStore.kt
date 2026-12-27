@@ -375,8 +375,13 @@ class ObjectiveExecutionLedgerStore(context: Context) {
     }
 
     @Synchronized
-    fun recordOwnerApprovalRequest(taskId: String, digest: String, approvalInboxId: String): Boolean {
-        require(taskId.isNotBlank() && digest.matches(Regex("[a-f0-9]{64}")) && approvalInboxId.isNotBlank())
+    fun recordOwnerApprovalRequest(
+        taskId: String,
+        digest: String,
+        approvalInboxId: String,
+        generation: Int
+    ): Boolean {
+        require(taskId.isNotBlank() && digest.matches(Regex("[a-f0-9]{64}")) && approvalInboxId.isNotBlank() && generation >= 0)
         val ledger = snapshot() ?: return false
         val tasks = ledger.optJSONArray("tasks") ?: return false
         val task = (0 until tasks.length()).mapNotNull { tasks.optJSONObject(it) }
@@ -390,6 +395,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
         if (isBuilderOwnerApprovalValid(task)) return false
         task.put("owner_approval_id", approvalInboxId)
             .put("owner_approval_digest", digest)
+            .put("owner_approval_generation", generation)
             .put("owner_approval_status", "PENDING")
             .put("owner_approval_requested_at_epoch_ms", System.currentTimeMillis())
         ledger.put("updated_at_epoch_ms", System.currentTimeMillis())
@@ -879,11 +885,15 @@ class ObjectiveExecutionLedgerStore(context: Context) {
             if (task.optString("status") != "BLOCKED" ||
                 !task.optBoolean("resume_requires_owner_action", false)
             ) continue
-            if (task.optString("task_type") == "BOUNDED_DEVELOPMENT_STEP" &&
-                (!task.optBoolean("reversible", false) ||
-                    task.optString("risk") != "LOW" ||
-                    task.optBoolean("requires_owner_approval", true))
-            ) continue
+            if (task.optString("task_type") == "BOUNDED_DEVELOPMENT_STEP") {
+                val risk = task.optString("risk")
+                val requiresApproval = task.optBoolean("requires_owner_approval", true)
+                if (!task.optBoolean("reversible", false) ||
+                    risk !in setOf("LOW", "MEDIUM") ||
+                    (risk == "MEDIUM" && !requiresApproval) ||
+                    (requiresApproval && task.optString("owner_approval_status") != "CONSUMED")
+                ) continue
+            }
             task.put("status", "QUEUED")
                 .put(
                     "decomposition_generation",
