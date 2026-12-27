@@ -1,9 +1,31 @@
 name: Friday evidence-first agent repair loop
 
 on:
-  # Observe every workflow completion. The intake job explicitly excludes
-  # itself to avoid recursive failure-case creation.
+  # Keep this list synchronized with active production/verification workflows.
+  # The scheduled reconciler discovers every active workflow dynamically.
   workflow_run:
+    workflows:
+      - "build"
+      - "Friday signed release"
+      - "Friday Live Control v2"
+      - "Friday isolated candidate sandbox"
+      - "Friday Builder — on-device only"
+      - "Apply owner-reviewed patch"
+      - "Friday REA Android investigation"
+      - "Friday REA Neomas website investigation"
+      - "Friday device report archive"
+      - "AntiGem bridge regression"
+      - "Friday formal contracts"
+      - "Validate changed GitHub Actions workflows"
+      - "Test Friday diagnostic failure-family helpers"
+      - "Analyze uploaded Friday and Shizuku device logs"
+      - "Friday build/lint-only candidate sandbox contract"
+      - "Friday instrumented candidate sandbox contract"
+      - "Friday REA assimilation contract"
+      - "Extract Friday 1.0.1463 forensic report archive"
+      - "Extract Arabic textbook for exam guide"
+      - "Inspect uploaded app screenshots"
+      - "One-time Friday identity migration"
     types: [completed]
   # Reconcile recent failures if GitHub ever misses or delays a workflow_run delivery.
   # This is independent of owner presence and never escalates unanswered approvals.
