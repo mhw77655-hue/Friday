@@ -3,7 +3,6 @@ package ai.friday.assistant.bootstrap.plan
 import ai.friday.assistant.FridayEngine
 import android.content.Context
 import androidx.work.Constraints
-import androidx.work.NetworkType
 import androidx.work.CoroutineWorker
 import androidx.work.Data
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -472,7 +471,7 @@ class ObjectiveExecutionWorker(
          * saved just after a worker checked its old state cannot be lost.
          */
         fun wakeAfterResourceChange(context: Context) {
-            val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+            val constraints = cloudNetworkConstraints()
             enqueueUniqueWorkReplacingBlocked(
                 WorkManager.getInstance(context),
                 UNIQUE_INITIAL_WORK,
