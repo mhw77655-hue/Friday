@@ -511,11 +511,11 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
         argument_contracts: isClaude ? CLAUDE_MCP_ARGUMENT_CONTRACTS : ENGINEERING_ARGUMENT_CONTRACTS_V4,
         source_revision: connection?.capabilityManifestSourceRevision ?? null,
         runtime_availability_verified: false,
-        specialized_tools: [{
-          id: "friday_tablet_control",
-          actions: ["status", "execute"],
-          authorization: "remote_tablet_owner_grant"
-        }],
+        specialized_tools: [
+          { id: "friday_tool_search", actions: ["search"], authorization: "read_only" },
+          { id: "friday_engineering_batch", actions: ["batch_read"], authorization: "read_only_operations_only" },
+          { id: "friday_tablet_control", actions: ["status", "execute"], authorization: "remote_tablet_owner_grant" }
+        ],
         operations: [...operationSet].map(id => ({
           id,
           authorization: engineeringAuthorization(id, actor)
@@ -734,6 +734,9 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
     const sourceRevision = connection.capabilityManifestSourceRevision;
     if (!sourceRevision) {
       return { isError: true, content: [{ type: "text", text: "Friday has not supplied a source revision in this live session. No command was sent." }] };
+    }
+    if (!operationSet.has(operation)) {
+      return { isError: true, content: [{ type: "text", text: "engineering_operation_not_allowlisted_for_actor" }] };
     }
     let command;
     try {
