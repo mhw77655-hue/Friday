@@ -103,6 +103,10 @@ internal object RemoteAdbClaudeOperations {
         }
         return when (kind) {
             "snapshot" -> { exactKeys("kind"); RemoteAdbStep.Snapshot }
+            "launch_app" -> {
+                exactKeys("kind", "package_name")
+                RemoteAdbStep.LaunchApp(RemoteAdbAppScopePolicy.validate(string("package_name")))
+            }
             "screenshot" -> { exactKeys("kind"); RemoteAdbStep.Screenshot }
             "open_url" -> {
                 exactKeys("kind", "url", "expected_visible_text_after")
