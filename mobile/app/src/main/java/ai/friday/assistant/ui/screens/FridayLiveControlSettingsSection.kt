@@ -43,6 +43,7 @@ internal fun FridayLiveControlSettingsSection(context: Context) {
     var enabled by remember { mutableStateOf(FridayLiveControlRuntime.isEnabled(appContext)) }
     var engineeringEnabled by remember { mutableStateOf(FridayLiveControlRuntime.isEngineeringControlEnabled(appContext)) }
     var remoteTabletEnabled by remember { mutableStateOf(FridayLiveControlRuntime.isRemoteTabletControlEnabled(appContext)) }
+    var voiceRemoteTabletEnabled by remember { mutableStateOf(FridayLiveControlRuntime.isVoiceRemoteTabletControlEnabled(appContext)) }
     var status by remember { mutableStateOf(FridayLiveControlRuntime.status(appContext)) }
     var message by remember { mutableStateOf("") }
     var liveInventory by remember { mutableStateOf(LiveCapabilityInventory.capture(sourceRevision = BuildConfig.SOURCE_REVISION)) }
@@ -56,6 +57,7 @@ internal fun FridayLiveControlSettingsSection(context: Context) {
         enabled = FridayLiveControlRuntime.isEnabled(appContext)
         engineeringEnabled = FridayLiveControlRuntime.isEngineeringControlEnabled(appContext)
         remoteTabletEnabled = FridayLiveControlRuntime.isRemoteTabletControlEnabled(appContext)
+        voiceRemoteTabletEnabled = FridayLiveControlRuntime.isVoiceRemoteTabletControlEnabled(appContext)
         status = FridayLiveControlRuntime.status(appContext)
         if (enabled) FridayLiveControlRuntime.start(appContext)
     }
@@ -232,6 +234,27 @@ internal fun FridayLiveControlSettingsSection(context: Context) {
                 enabled = enrolled && enabled && !busy,
                 onCheckedChange = { next ->
                     FridayLiveControlRuntime.setRemoteTabletControlEnabled(appContext, next)
+                    refresh()
+                }
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Allow Friday voice to control Galaxy Tab A7", style = FridayType.Body)
+                Text(
+                    "Lets spoken commands such as tablet status, open package, tap, type, scroll, swipe and back reach the paired tablet. Text entry and consequential taps still require spoken confirmation.",
+                    style = FridayType.Label
+                )
+            }
+            Switch(
+                checked = voiceRemoteTabletEnabled,
+                enabled = enrolled && enabled && !busy,
+                onCheckedChange = { next ->
+                    FridayLiveControlRuntime.setVoiceRemoteTabletControlEnabled(appContext, next)
                     refresh()
                 }
             )
