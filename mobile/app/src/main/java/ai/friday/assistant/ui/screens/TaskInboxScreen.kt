@@ -138,6 +138,7 @@ private fun BuilderTaskApprovalCard(task: InboxTask, taskInbox: LocalTaskInbox) 
     val risk = task.arguments["risk"] as? String ?: "UNKNOWN"
     val criteria = inboxStringList(task.arguments["acceptance_criteria"])
     val evidence = inboxStringList(task.arguments["evidence_needed"])
+    val dependencies = inboxStringList(task.arguments["dependencies"])
 
     Column(
         modifier = Modifier
@@ -153,11 +154,16 @@ private fun BuilderTaskApprovalCard(task: InboxTask, taskInbox: LocalTaskInbox) 
         )
         Text(goal, style = FridayType.Label, color = FridayColors.TextPrimary)
         Text(
+            "Task ${task.arguments["builder_task_id"] ?: task.id} · Digest ${(task.arguments["approval_digest"] as? String)?.take(12) ?: "unavailable"}",
+            style = FridayType.Technical.copy(color = FridayColors.TextSecondary)
+        )
+        Text(
             "Risk $risk · Reversible ${task.arguments["reversible"] == true} · Objective ${task.arguments["objective_id"] ?: "unknown"}",
             style = FridayType.Technical.copy(color = FridayColors.TextSecondary)
         )
         criteria.forEach { Text("Acceptance · $it", style = FridayType.Label, color = FridayColors.TextSecondary) }
         evidence.forEach { Text("Evidence · $it", style = FridayType.Technical, color = FridayColors.TextSecondary) }
+        dependencies.forEach { Text("Depends on · $it", style = FridayType.Technical, color = FridayColors.TextSecondary) }
         Text(
             "Approval is bound to this exact task digest. It authorizes only this bounded reversible task; dependency, network, public-repository and verification gates still apply. It does not approve a merge, release, permission change or device action. This request does not expire while you are offline.",
             style = FridayType.Label,
