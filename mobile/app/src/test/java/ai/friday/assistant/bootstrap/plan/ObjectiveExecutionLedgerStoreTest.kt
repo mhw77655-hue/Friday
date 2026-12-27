@@ -62,10 +62,26 @@ class ObjectiveExecutionLedgerStoreTest {
                 .put("status", "DECOMPOSED"))
             .put(org.json.JSONObject()
                 .put("task_type", "BOUNDED_DEVELOPMENT_STEP")
-                .put("status", "QUEUED"))
+                .put("status", "QUEUED")
+                .put("reversible", true)
+                .put("risk", "LOW")
+                .put("requires_owner_approval", false))
         assertEquals("WORK_BREAKDOWN_READY_CLOUD_BUILDER", deriveObjectiveExecutionState(tasks))
         tasks.getJSONObject(1).put("status", "EXECUTING")
         assertEquals("BUILDER_CHILD_EXECUTION_IN_PROGRESS", deriveObjectiveExecutionState(tasks))
+    }
+
+    @Test
+    fun executionStateSurfacesOwnerGatedTasksAsWaitingInsteadOfBuilderReady() {
+        val tasks = org.json.JSONArray()
+            .put(org.json.JSONObject()
+                .put("task_type", "BOUNDED_DEVELOPMENT_STEP")
+                .put("status", "QUEUED")
+                .put("reversible", true)
+                .put("risk", "LOW")
+                .put("requires_owner_approval", true))
+
+        assertEquals("WAITING_FOR_OWNER_APPROVAL", deriveObjectiveExecutionState(tasks))
     }
 
     @Test
