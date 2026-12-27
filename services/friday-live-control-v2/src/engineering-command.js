@@ -1022,7 +1022,7 @@ function validateRemoteTabletBatch(args, argumentKeys) {
         ]);
         if (!exact(["kind", "package_name"]) ||
             typeof step.package_name !== "string" ||
-            !/^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+$/.test(step.package_name) ||
+            !/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$/.test(step.package_name) ||
             step.package_name.length > 255 || blockedPackages.has(step.package_name)) {
           throw new Error("engineering_command_arguments_invalid");
         }
