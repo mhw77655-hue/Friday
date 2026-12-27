@@ -22,6 +22,7 @@ on:
       - "Friday build/lint-only candidate sandbox contract"
       - "Friday instrumented candidate sandbox contract"
       - "Friday REA assimilation contract"
+      - "Friday exact-candidate REA consumption contract"
       - "Extract Friday 1.0.1463 forensic report archive"
       - "Extract Arabic textbook for exam guide"
       - "Inspect uploaded app screenshots"
