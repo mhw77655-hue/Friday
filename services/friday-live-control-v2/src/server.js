@@ -10,7 +10,7 @@ import {
   ENGINEERING_MANIFEST_HASH, LEGACY_ENGINEERING_MANIFEST_HASH, CLAUDE_COMPANION_MANIFEST_HASH,
   CLAUDE_MCP_MANIFEST_HASH, CLAUDE_MCP_OPERATIONS, CLAUDE_MCP_READ_ONLY_OPERATIONS,
   CLAUDE_MCP_ARGUMENT_CONTRACTS, ENGINEERING_OPERATIONS, ENGINEERING_READ_ONLY_OPERATIONS,
-  ENGINEERING_ARGUMENT_CONTRACTS_V4, buildEngineeringCommand, validateEngineeringCommandResult
+  ENGINEERING_ARGUMENT_CONTRACTS_V4, buildEngineeringCommand, buildTabletControlArguments, validateEngineeringCommandResult
 } from "./engineering-command.js";
 import { validateCapabilityManifestEnvelope } from "./capability-manifest.js";
 import { createSerialPersistenceQueue, loadState, persistStateFile } from "./state-store.js";
@@ -426,7 +426,8 @@ function engineeringAuthorization(operation, actor = "CHATGPT") {
       : "CLAUDE_COMPANION_MUTATION_GRANT";
   }
   if (READ_ONLY_ENGINEERING_OPERATIONS.has(operation)) return "LIVE_CONTROL_SESSION";
-  if (operation === "ui.snapshot" || operation === "ui.act" || operation === "ui.enable_accessibility" || operation.startsWith("ui.second_screen.")) return "ENGINEERING_CONTROL_AND_FRIDAY_PACKAGE_SCOPE";
+  if (operation === "ui.act") return "REMOTE_TABLET_CONTROL_GRANT_FOR_TABLET_ACTIONS; ENGINEERING_CONTROL_AND_FRIDAY_PACKAGE_SCOPE_FOR_FRIDAY_UI";
+  if (operation === "ui.snapshot" || operation === "ui.enable_accessibility" || operation.startsWith("ui.second_screen.")) return "ENGINEERING_CONTROL_AND_FRIDAY_PACKAGE_SCOPE";
   if (operation === "builder.kick") return "ENGINEERING_CONTROL_AND_BUILDER_READINESS";
   return "ENGINEERING_CONTROL";
 }
@@ -508,6 +509,38 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
         }))
       }) }]
     };
+  });
+
+  mcp.registerTool("friday_tablet_control", {
+    description: "Operate the owner-paired Galaxy Tab A7 through Friday's bounded, typed remote-tablet executor. Use action=status to inspect the paired connection, or action=execute with 1–12 typed steps for snapshot, screenshot, tap, text entry, swipe, scroll or back. Every mutation is checked against the current UI tree and requires a verified receipt. ChatGPT and Claude use the same tool and executor; each has a separate owner-controlled tablet grant. Wireless Debugging pairing, TLS certificate pinning and per-app scope approvals remain local owner actions. No shell, arbitrary ADB command, credential capture or hidden screen access is exposed.",
+    inputSchema: {
+      action: z.enum(["status", "execute"]),
+      steps: z.array(z.record(z.string(), z.unknown())).max(12).optional()
+    },
+    _meta: { securitySchemes: [{ type: "oauth2", scopes: ["openid", "email", "offline_access"] }] }
+  }, async ({ action, steps }) => {
+    const deviceId = activeConnectedDeviceId();
+    if (!deviceId) return {
+      isError: true,
+      content: [{ type: "text", text: "Friday is not connected to Live Control v2. No tablet command was sent." }]
+    };
+    try {
+      const commandArguments = buildTabletControlArguments(action, steps);
+      const result = await executeWorkflowEngineeringCommand(
+        deviceId,
+        isClaude ? "claude.friday.ui.act" : "ui.act",
+        commandArguments,
+        isClaude ? "CLAUDE" : null
+      );
+      audit("remote_tablet_command_completed", deviceId);
+      return { content: [{ type: "text", text: JSON.stringify(result) }] };
+    } catch (error) {
+      audit("remote_tablet_command_failed", deviceId);
+      return {
+        isError: true,
+        content: [{ type: "text", text: error instanceof Error ? error.message : "Remote tablet command failed." }]
+      };
+    }
   });
 
   mcp.registerTool("friday_device_intelligence_scan", {
