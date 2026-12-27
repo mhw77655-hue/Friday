@@ -7,6 +7,7 @@ Reduce model round-trips, tool-schema context, duplicated repository inspection 
 ## Available MCP tools
 
 - `friday_tool_search`: progressively discover operation IDs, argument contracts, read-only status and authorization requirements. Search narrowly (for example `tablet`, `github`, `builder`, `memory`).
+- `skill:friday-project-fastlane`: stored Superpowers-inspired workflow at `skills/friday-project-fastlane/SKILL.md`; discovery does not automatically import or execute it.
 - `friday_engineering_batch`: execute 1–8 allowlisted read-only operations sequentially inside the server, compacting results into one response. It rejects every mutation.
 - `friday_engineering_command`: execute one operation. Use for mutations and any operation that needs its own receipt or owner grant.
 - `friday_tablet_control`: shared Galaxy Tab A7 status and typed action interface for ChatGPT and Claude.
