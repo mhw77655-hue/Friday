@@ -991,7 +991,9 @@ internal fun deriveObjectiveExecutionState(tasks: JSONArray): String {
         isClaimableAutomaticBuilderTask(task, tasks)
     }
     val ownerApprovalRequired = queuedChildren.any { task ->
-        task.optBoolean("requires_owner_approval", true) &&
+        task.optBoolean("reversible", false) &&
+            task.optString("risk") in setOf("LOW", "MEDIUM") &&
+            task.optBoolean("requires_owner_approval", true) &&
             !isBuilderOwnerApprovalValid(task)
     }
     val waitingForDependencies = queuedChildren.any { task ->
