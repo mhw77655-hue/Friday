@@ -120,7 +120,8 @@ Exit: deployed manifest matches main; authenticated Claude can perform every gra
 Exit: one real customer-ready website package is previewed/exported, owner approves the action, delivery evidence is stored, and revenue is counted only after verified receipt.
 
 ### Phase 3 — Secure Galaxy Tab A7 embodiment
-- Rebase and integrate only the complete PR #597 tablet stack after exact-head CI and source audit.
+- PR #597 was merged into main at 6096c18383af43340acd40fcc6ea8949c61f08e7 on 2026-12-26. This establishes source integration, not physical acceptance.
+- Audit the merged production path and exact main-head CI before device acceptance.
 - Prove TLS certificate validation during PAKE and reconnect, wrong-certificate rejection, revocation, stale-session rejection, fresh observation, typed action, receipt and postcondition.
 - Physical acceptance on actual Tab A7: screenshot correctness; tap, text, swipe, scroll; unknown-outcome recovery; at least 30 latency samples/action with p50/p95.
 - Start with benign public content and synthetic text. No password, purchase, payment or destructive workflow.
