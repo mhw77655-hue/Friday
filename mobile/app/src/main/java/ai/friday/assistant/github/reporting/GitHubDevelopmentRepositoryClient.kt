@@ -2223,10 +2223,23 @@ class GitHubDevelopmentRepositoryClient(
         }
         val response = request(url, method, bodyText)
         response.use {
-            val responseText = it.body?.string().orEmpty()
-            require(responseText.toByteArray(StandardCharsets.UTF_8).size <= 256 * 1024) {
-                "github_api_response_too_large"
-            }
+            // Enforce the response cap while streaming. Checking after
+            // ResponseBody.string() would already have allocated an unbounded
+            // repository-controlled response in memory.
+            val maxResponseBytes = 256 * 1024
+            val responseText = it.body?.byteStream()?.use { input ->
+                val output = ByteArrayOutputStream()
+                val buffer = ByteArray(8 * 1024)
+                var total = 0
+                while (true) {
+                    val read = input.read(buffer, 0, minOf(buffer.size, maxResponseBytes + 1 - total))
+                    if (read < 0) break
+                    total += read
+                    require(total <= maxResponseBytes) { "github_api_response_too_large" }
+                    output.write(buffer, 0, read)
+                }
+                String(output.toByteArray(), StandardCharsets.UTF_8)
+            }.orEmpty()
             val parsedObject = runCatching { JSONObject(responseText) }.getOrNull()
             val parsedArray = runCatching { JSONArray(responseText) }.getOrNull()
             val parsed = parsedObject ?: parsedArray
