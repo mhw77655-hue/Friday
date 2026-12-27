@@ -5,6 +5,8 @@ import {
   ENGINEERING_MANIFEST_HASH,
   LEGACY_ENGINEERING_MANIFEST_HASH,
   ENGINEERING_READ_ONLY_OPERATIONS,
+  CHATGPT_ENGINEERING_OPERATIONS,
+  CHATGPT_ENGINEERING_READ_ONLY_OPERATIONS,
   ENGINEERING_ARGUMENT_CONTRACTS,
   CLAUDE_MCP_OPERATIONS,
   CLAUDE_MCP_MANIFEST_HASH,
@@ -16,6 +18,25 @@ import {
 } from "../src/engineering-command.js";
 
 const revision = "166b3ecfb4609005446e7476cee5062d3adf7dac";
+
+test("ChatGPT and Claude companion operation surfaces are isolated", () => {
+  assert.ok(CHATGPT_ENGINEERING_OPERATIONS.has("memory.query"));
+  assert.ok(!CHATGPT_ENGINEERING_OPERATIONS.has("claude.obsidian.read"));
+  assert.ok(!CHATGPT_ENGINEERING_OPERATIONS.has("claude.business.snapshot"));
+  assert.ok(!CHATGPT_ENGINEERING_READ_ONLY_OPERATIONS.has("claude.obsidian.read"));
+
+  assert.throws(() => buildEngineeringCommand(
+    "claude.obsidian.read", { path: "Friday Council/README.md" },
+    "chatgpt-cannot-claude-01", revision, 1_800_000_000_000
+  ), /not_allowlisted/);
+
+  const claudeRead = buildEngineeringCommand(
+    "claude.obsidian.read", { path: "Friday Council/README.md" },
+    "claude-can-obsidian-001", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  assert.equal(claudeRead.actor, "CLAUDE");
+  assert.ok(CLAUDE_MCP_OPERATIONS.has(claudeRead.operation));
+});
 
 test("builds the exact Android-compatible command identity and stable command id", () => {
   const command = buildEngineeringCommand(
