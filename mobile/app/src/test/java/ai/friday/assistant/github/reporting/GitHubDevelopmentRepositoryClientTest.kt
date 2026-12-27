@@ -1311,6 +1311,27 @@ class GitHubDevelopmentRepositoryClientTest {
         }
     }
 
+    @Test fun `repository REST bridge rejects oversized response while streaming`() {
+        val server = MockWebServer()
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setBody("x".repeat(256 * 1024 + 1))
+        )
+        server.start()
+        try {
+            val apiRoot = server.url("/repos/mhw77655-hue/Friday").toString().trimEnd('/')
+            val client = GitHubDevelopmentRepositoryClient(token, OkHttpClient(), apiRoot)
+            val failure = runCatching {
+                client.executeRepositoryApi("GET", "contents/README.md")
+            }.exceptionOrNull()
+            assertEquals("github_api_response_too_large", failure?.message)
+            assertEquals(1, server.requestCount)
+        } finally {
+            server.shutdown()
+        }
+    }
+
     @Test fun `repository REST bridge stays inside approved repo and never returns credential`() {
         val server = MockWebServer()
         server.enqueue(MockResponse().setResponseCode(200).setBody("""{"name":"README.md","path":"README.md"}"""))
