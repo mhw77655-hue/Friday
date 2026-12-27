@@ -10,8 +10,10 @@ class ChatGPTPlanBuilderCloudProviderTest {
         override var isAvailable: Boolean = true
     ) : CloudProvider {
         var calls = 0
+        var thrown: Exception? = null
         override fun generate(prompt: String): CloudResult {
             calls++
+            thrown?.let { throw it }
             return result
         }
     }
@@ -62,6 +64,21 @@ class ChatGPTPlanBuilderCloudProviderTest {
         assertFalse(provider.isAvailable)
         assertTrue(provider.generate("public task") is CloudResult.Failure)
         assertEquals(0, delegate.calls)
+    }
+
+    @Test
+    fun cancellationIsNotConvertedIntoAProviderFailure() {
+        val delegate = FakeProvider().apply {
+            thrown = kotlinx.coroutines.CancellationException("cancelled")
+        }
+        val provider = ChatGPTPlanBuilderCloudProvider(delegate, { true }, { true })
+
+        try {
+            provider.generate("public task")
+            fail("Expected cancellation to propagate")
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            assertEquals("cancelled", cancelled.message)
+        }
     }
 
     @Test
