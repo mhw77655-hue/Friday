@@ -375,6 +375,76 @@ class RemoteAdbBatchExecutorTest {
         assertEquals("launch:com.example.notes", approvedTransport.events.first())
     }
 
+    @Test fun voiceFriendlyTapLabelVerifiesFreshTreeChangeWithoutGuessingTheNextScreen() = runBlocking {
+        val target = RemoteAdbUiNode(
+            index = 4, className = "android.widget.Button", text = "Continue",
+            left = 10, top = 20, right = 110, bottom = 120, clickable = true
+        )
+        val transport = FakeTransport().apply {
+            current = snapshot("a", setOf("Continue"), nodes = listOf(target))
+            nextAfterTap = snapshot("b", setOf("Next screen"))
+        }
+        val result = RemoteAdbBatchExecutor(transport).execute(listOf(
+            RemoteAdbStep.TapLabel("Continue")
+        ))
+        assertEquals("completed", result.status)
+        assertEquals("tap_label", result.receipts.single().action)
+        assertEquals("b".padEnd(64, '0'), result.receipts.single().treeSha256)
+    }
+
+    @Test fun voiceFriendlyTypeFocusedComputesItsOwnLengthPostconditionButStillBlocksPasswords() = runBlocking {
+        val transport = FakeTransport().apply {
+            current = snapshot("a", emptySet(), focusedLength = 0)
+            nextAfterType = snapshot("b", setOf("Typed"), focusedLength = 5)
+        }
+        val result = RemoteAdbBatchExecutor(transport).execute(listOf(
+            RemoteAdbStep.TypeFocused("hello")
+        ))
+        assertEquals("completed", result.status)
+        assertEquals("type_focused", result.receipts.single().action)
+
+        val password = RemoteAdbUiNode(
+            index = 0, className = "android.widget.EditText", resourceId = "com.example:id/password",
+            left = 0, top = 0, right = 100, bottom = 60,
+            editable = true, focused = true, password = true
+        )
+        val blocked = FakeTransport().apply {
+            current = snapshot("a", emptySet(), focusedLength = 0, nodes = listOf(password))
+        }
+        val blockedResult = RemoteAdbBatchExecutor(blocked).execute(listOf(
+            RemoteAdbStep.TypeFocused("secret")
+        ))
+        assertEquals("remote_adb_password_input_blocked", blockedResult.receipts.single().failureCode)
+        assertEquals(0, blocked.events.count { it.startsWith("type:") })
+    }
+
+    @Test fun voiceFriendlyScrollSwipeAndBackVerifyThatTheScreenTreeChanged() = runBlocking {
+        val scrollable = RemoteAdbUiNode(
+            index = 7, className = "android.widget.ScrollView",
+            left = 10, top = 20, right = 210, bottom = 420, scrollable = true
+        )
+        val scrollTransport = FakeTransport().apply {
+            current = snapshot("a", emptySet(), nodes = listOf(scrollable))
+        }
+        val scroll = RemoteAdbBatchExecutor(scrollTransport).execute(listOf(
+            RemoteAdbStep.ScrollAuto("down")
+        ))
+        assertEquals("completed", scroll.status)
+        assertEquals("swipe", scrollTransport.events.first { it == "swipe" })
+
+        val swipeTransport = FakeTransport()
+        val swipe = RemoteAdbBatchExecutor(swipeTransport).execute(listOf(
+            RemoteAdbStep.SwipeAuto("left")
+        ))
+        assertEquals("completed", swipe.status)
+        assertEquals("swipe", swipeTransport.events.first { it == "swipe" })
+
+        val backTransport = FakeTransport()
+        val back = RemoteAdbBatchExecutor(backTransport).execute(listOf(RemoteAdbStep.Back()))
+        assertEquals("completed", back.status)
+        assertEquals("back", backTransport.events.first { it == "back" })
+    }
+
     @Test fun nonHttpsNavigationIsRejected() = runBlocking {
         val result = RemoteAdbBatchExecutor(FakeTransport()).execute(listOf(
             RemoteAdbStep.OpenUrl("http://example.org", "Ready")
