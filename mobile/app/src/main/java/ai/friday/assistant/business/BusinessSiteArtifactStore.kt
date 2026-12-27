@@ -160,6 +160,8 @@ class BusinessSiteArtifactStore(context: Context) {
 
     fun exportZip(siteId: Long): BusinessSiteExport = lock.withLock {
         require(database.getSite(siteId) != null) { "business_site_not_found" }
+        val quality = auditStaticSite(siteId)
+        require(quality.optString("status") == "PASS") { "business_site_quality_gate_failed" }
         val artifacts = database.listSiteArtifacts(siteId)
         require(artifacts.any { it.relativePath == "index.html" }) {
             "business_site_index_html_missing"
