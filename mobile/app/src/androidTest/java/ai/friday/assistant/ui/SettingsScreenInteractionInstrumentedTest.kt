@@ -283,10 +283,11 @@ class SettingsScreenInteractionInstrumentedTest {
         compose.waitUntil(5_000) {
             runCatching {
                 val toggle = compose.onNodeWithTag("friday_runtime_toggle").fetchSemanticsNode().boundsInRoot
-                val viewport = compose.onRoot().fetchSemanticsNode().boundsInRoot
-                // isDisplayed() only guarantees intersection. A partially clipped
-                // Switch can have its center outside the viewport, so a synthetic
-                // center tap may never reach its pointer input.
+                // Compare against the actual vertically scrollable Settings viewport,
+                // not the full Compose root. The root can include regions outside the
+                // scroll container's clip and falsely classify a clipped child as visible.
+                val viewport = compose.onNodeWithTag("settings_scroll_container")
+                    .fetchSemanticsNode().boundsInRoot
                 toggle.left >= viewport.left &&
                     toggle.top >= viewport.top &&
                     toggle.right <= viewport.right &&
@@ -302,7 +303,7 @@ class SettingsScreenInteractionInstrumentedTest {
         val runtimeRootNode = compose.onRoot().fetchSemanticsNode()
         android.util.Log.i(
             "FRIDAY_RUNTIME_TOGGLE_VISIBILITY",
-            "toggleBoundsInRoot=${runtimeToggleNode.boundsInRoot}, rootBoundsInRoot=${runtimeRootNode.boundsInRoot}"
+            "toggleBoundsInRoot=${runtimeToggleNode.boundsInRoot}, rootBoundsInRoot=${runtimeRootNode.boundsInRoot}, scrollViewportBoundsInRoot=${compose.onNodeWithTag("settings_scroll_container").fetchSemanticsNode().boundsInRoot}"
         )
         compose.onNodeWithTag("friday_runtime_toggle")
             .assertIsDisplayed()
