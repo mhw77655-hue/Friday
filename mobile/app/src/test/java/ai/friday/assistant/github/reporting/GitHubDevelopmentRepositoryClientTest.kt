@@ -353,7 +353,10 @@ class GitHubDevelopmentRepositoryClientTest {
     @Test fun `failed Actions workflow run blocks candidate promotion even if combined status is green`() {
         val server = MockWebServer()
         server.enqueue(MockResponse().setResponseCode(200).setBody(
-            """{"total_count":1,"workflow_runs":[{"name":"Android emulator","status":"completed","conclusion":"failure"}]}"""
+            """{"total_count":1,"workflow_runs":[{"id":321,"name":"build","status":"completed","conclusion":"failure"}]}"""
+        ))
+        server.enqueue(MockResponse().setResponseCode(200).setBody(
+            """{"jobs":[{"name":"Disposable Android phone twin (instrumented)","conclusion":"failure","steps":[{"name":"Run exact candidate on a disposable Android phone","conclusion":"failure"}]}]}"""
         ))
         server.enqueue(MockResponse().setResponseCode(200).setBody(
             """{"state":"success","statuses":[]}"""
@@ -366,6 +369,8 @@ class GitHubDevelopmentRepositoryClientTest {
             assertEquals("/repos/mhw77655-hue/Friday/actions/runs?head_sha=$sha1&per_page=100", server.takeRequest().path)
             assertEquals("FAILURE", checks.state)
             assertEquals(1, checks.failed)
+            assertTrue(checks.details.any { it.contains("failed-job:Disposable Android phone twin (instrumented):failure") })
+            assertTrue(checks.details.any { it.contains("failed-step:Run exact candidate on a disposable Android phone:failure") })
         } finally {
             server.shutdown()
         }
@@ -506,36 +511,41 @@ class GitHubDevelopmentRepositoryClientTest {
         }
     }
 
-    @Test fun `candidate sandbox dispatch rejects instrumented profile before network access`() {
+    @Test fun `candidate sandbox dispatch accepts the fixed instrumented profile`() {
         val server = MockWebServer()
+        server.enqueue(MockResponse().setResponseCode(204))
         server.start()
         try {
             val apiRoot = server.url("/repos/mhw77655-hue/Friday").toString().trimEnd('/')
             val client = GitHubDevelopmentRepositoryClient(token, OkHttpClient(), apiRoot)
-            assertTrue(runCatching {
-                client.dispatchCandidateSandbox("task-abc123", sha1, testProfile = "android-instrumented")
-            }.isFailure)
-            assertEquals(0, server.requestCount)
+            client.dispatchCandidateSandbox("task-abc123", sha1, ciFailed = true, testProfile = "android-instrumented")
+            val request = server.takeRequest()
+            val inputs = JSONObject(request.body.readUtf8()).getJSONObject("inputs")
+            assertEquals("android-instrumented", inputs.getString("test_profile"))
+            assertTrue(inputs.getBoolean("ci_failed"))
         } finally {
             server.shutdown()
         }
     }
 
-    @Test fun `candidate sandbox selection remains build only for every failed check type`() {
+    @Test fun `candidate sandbox selects instrumentation only for failed emulator evidence`() {
         val server = MockWebServer()
         server.start()
         try {
             val apiRoot = server.url("/repos/mhw77655-hue/Friday").toString().trimEnd('/')
             val client = GitHubDevelopmentRepositoryClient(token, OkHttpClient(), apiRoot)
             assertEquals("android-debug", client.selectCandidateSandboxProfile(listOf("JVM unit tests:completed:failure")))
-            assertEquals("android-debug", client.selectCandidateSandboxProfile(
-                listOf("Disposable Android phone twin (instrumented):completed:failure")
+            assertEquals("android-instrumented", client.selectCandidateSandboxProfile(
+                listOf("failed-job:Disposable Android phone twin (instrumented):failure")
+            ))
+            assertEquals("android-instrumented", client.selectCandidateSandboxProfile(
+                listOf("failed-step:Run exact candidate on a disposable Android phone:failure")
             ))
             assertEquals("android-debug", client.selectCandidateSandboxProfile(
-                listOf("android-emulator:completed:failure")
+                listOf("failed-job:Disposable Android phone twin (instrumented):success")
             ))
             assertEquals("android-debug", client.selectCandidateSandboxProfile(
-                listOf("Disposable Android phone twin (instrumented):completed:success")
+                listOf("failed-job:Gradle build:failure", "failed-step:Run JVM unit tests:failure")
             ))
         } finally {
             server.shutdown()
