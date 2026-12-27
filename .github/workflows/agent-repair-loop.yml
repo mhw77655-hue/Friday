@@ -17,13 +17,21 @@ jobs:
     timeout-minutes: 5
     permissions:
       actions: read
+      contents: read
       issues: write
     steps:
+      - name: Checkout trusted default-branch diagnostic helpers
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
       - name: Publish a quiet, deduplicated repair case
         uses: actions/github-script@v7
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
+            const { failureFamilyFingerprint, safeBranchName } = require("./.github/scripts/failure-family.cjs");
             const run = context.payload.workflow_run;
             const owner = context.repo.owner;
             const repo = context.repo.repo;
@@ -56,19 +64,11 @@ jobs:
               expired: item.expired
             }));
 
-            // Dedupe by failure family, not commit SHA: repeated failures on each
-            // push must not create an issue storm while the owner is away. The first
-            // issue records its first SHA; every exact run remains in Actions history.
-            const crypto = require("crypto");
-            const fingerprintInput = JSON.stringify({
+            // One open case per stable failure family, independent of SHA.
+            const fingerprint = failureFamilyFingerprint({
               workflow: run.path || run.name,
-              failures: failedJobs.length ? failedJobs.map(job => ({
-                name: job.name,
-                failedSteps: job.failedSteps.map(step => step.name)
-              })) : [{ name: "no-failed-job-metadata", failedSteps: [] }]
+              failedJobs
             });
-            const fingerprint = crypto.createHash("sha256")
-              .update(fingerprintInput).digest("hex").slice(0, 24);
             const marker = `<!-- friday-failure-family:${fingerprint} -->`;
             const title = `Friday failure family: ${run.name} ${String(run.head_sha || "").slice(0, 12)}`;
 
@@ -99,7 +99,7 @@ jobs:
               "- " + item.name + " (" + item.sizeBytes + " bytes; expired: " + item.expired + ")"
             ).join("\n") : "- No workflow artifacts were retained.";
 
-            const safeBranch = String(run.head_branch || "").replaceAll("`", "").replaceAll(String.fromCharCode(10), " ").replaceAll(String.fromCharCode(13), " ");
+            const safeBranch = safeBranchName(run.head_branch);
             const body = [
               marker,
               "## Reproducible failure packet",
