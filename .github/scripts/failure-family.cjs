@@ -35,11 +35,18 @@ function safeBranchName(value) {
 /** Escape untrusted run/job/step/artifact names before placing them in Markdown. */
 function escapeMarkdownText(value) {
   const punctuation = new Set([
-    92, 96, 38, 42, 95, 123, 125, 91, 93, 40, 41, 64,
-    35, 43, 45, 46, 33, 124, 62, 126
+    92, 96, 42, 95, 123, 125, 91, 93, 40, 41,
+    35, 43, 45, 46, 33, 124, 126
   ]);
   return [...String(value ?? "")]
-    .map(char => char.charCodeAt(0) === 64 ? "&#64;" : punctuation.has(char.charCodeAt(0)) ? "\\" + char : char)
+    .map(char => {
+      const code = char.charCodeAt(0);
+      if (code === 38) return "&amp;";
+      if (code === 60) return "&lt;";
+      if (code === 62) return "&gt;";
+      if (code === 64) return "&#64;";
+      return punctuation.has(code) ? "\\" + char : char;
+    })
     .join("")
     .replaceAll(String.fromCharCode(10), " ")
     .replaceAll(String.fromCharCode(13), " ");
