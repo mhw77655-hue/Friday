@@ -338,6 +338,10 @@ internal object FridayEngineeringCommandBridge {
     internal fun requiresStandingEngineeringAuthorization(operation: String): Boolean =
         operation !in READ_ONLY_OPERATION_ALLOWLIST
 
+    internal fun requiresRemoteTabletAuthorization(operation: String, args: JSONObject): Boolean =
+        operation == "ui.act" && args.optString("action") in
+            setOf("remote_tablet_status", "remote_tablet_batch")
+
     private val READ_ONLY_OPERATION_ALLOWLIST = setOf(
         "tasks.list",
         "models.status",
@@ -416,6 +420,10 @@ internal object FridayEngineeringCommandBridge {
             }
             if (operation.startsWith("claude.github.")) {
                 return ClaudeGitHubOperations.execute(context, operation, args)
+            }
+        } else if (requiresRemoteTabletAuthorization(operation, args)) {
+            require(FridayLiveControlStore(context).isRemoteTabletControlEnabled()) {
+                "remote_tablet_owner_authorization_disabled"
             }
         } else if (requiresStandingEngineeringAuthorization(operation)) {
             require(FridayLiveControlStore(context).isEngineeringControlEnabled()) {
