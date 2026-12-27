@@ -31,7 +31,7 @@ internal object ClaudeGitHubApiPolicy {
     fun validate(method: String, endpoint: String, query: JSONObject, workflowWrite: Boolean) {
         require(method in setOf("GET", "POST")) { "github_api_method_not_allowed" }
         require(endpoint.length <= 512 && !endpoint.startsWith("/") &&
-            !endpoint.contains('?') && !endpoint.contains('#') && !endpoint.contains('\\\\') &&
+            !endpoint.contains('?') && !endpoint.contains('#') && !endpoint.contains('\\') &&
             !endpoint.contains('%') &&
             endpoint.split('/').none { it.isBlank() || it == "." || it == ".." } &&
             endpoint.matches(Regex("^[A-Za-z0-9._~/-]*$"))) {
