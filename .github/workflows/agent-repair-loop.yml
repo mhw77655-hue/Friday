@@ -1,12 +1,9 @@
 name: Friday evidence-first agent repair loop
 
 on:
+  # Observe every workflow completion. The intake job explicitly excludes
+  # itself to avoid recursive failure-case creation.
   workflow_run:
-    workflows:
-      - build
-      - Friday signed release
-      - Friday Live Control v2
-      - Friday isolated candidate sandbox
     types: [completed]
   # Reconcile recent failures if GitHub ever misses or delays a workflow_run delivery.
   # This is independent of owner presence and never escalates unanswered approvals.
@@ -23,7 +20,7 @@ concurrency:
 
 jobs:
   publish-failure-case:
-    if: ${{ github.event.workflow_run.conclusion == 'failure' || github.event.workflow_run.conclusion == 'timed_out' }}
+    if: ${{ github.event.workflow_run.name != 'Friday evidence-first agent repair loop' && (github.event.workflow_run.conclusion == 'failure' || github.event.workflow_run.conclusion == 'timed_out') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -84,17 +81,18 @@ jobs:
             const repo = context.repo.repo;
             const cutoffMs = Date.now() - 72 * 60 * 60 * 1000;
             const created = `>=${new Date(cutoffMs).toISOString().slice(0, 10)}`;
-            const workflows = [
-              "build.yml",
-              "release.yml",
-              "friday-live-control-v2.yml",
-              "candidate-sandbox.yml"
-            ];
+            const listed = await github.paginate(github.rest.actions.listRepoWorkflows, {
+              owner, repo, per_page: 100
+            });
+            const workflows = listed.filter(workflow =>
+              workflow.state === "active" &&
+              workflow.path !== ".github/workflows/agent-repair-loop.yml"
+            );
             let inspected = 0;
             let failures = 0;
-            for (const workflow_id of workflows) {
+            for (const workflow of workflows) {
               const runs = await github.paginate(github.rest.actions.listWorkflowRuns, {
-                owner, repo, workflow_id, status: "completed", created, per_page: 100
+                owner, repo, workflow_id: workflow.id, status: "completed", created, per_page: 100
               });
               for (const run of runs) {
                 if (!["failure", "timed_out"].includes(run.conclusion)) continue;
@@ -104,7 +102,7 @@ jobs:
                   github, owner, repo, serverUrl: context.serverUrl, run
                 });
                 inspected++;
-                core.info(`Reconciled run ${run.id}: ${result.status} ${result.fingerprint}`);
+                core.info(`Reconciled ${workflow.path} run ${run.id}: ${result.status} ${result.fingerprint}`);
               }
             }
-            core.info(`Reconciliation complete: ${inspected} failure runs examined from ${failures} recent failed runs; owner presence was not queried.`);
+            core.info(`Reconciliation complete: ${inspected} failure runs examined from ${failures} recent failed runs across ${workflows.length} active workflows; owner presence was not queried.`);
