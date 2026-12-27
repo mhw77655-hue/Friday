@@ -176,7 +176,7 @@ class ConsumerCouncilRelay(directory: File) {
                 5. Preserve disagreements; do not claim another provider agrees unless its answer is included here.
 
                 PRIVACY AND ACCESS
-                Friday has sent only the task text above. No private Friday memory, device data, credentials, files, or other provider's private chat history is included. Do not claim access to them.
+                Friday sends only the task text above and attaches no other local context. The task text is owner-provided; the owner must review it for sensitive content before sending. Do not claim access to private Friday memory, device data, credentials, files, or other provider's private chat history.
                 This is a manual consumer-chat handoff. Friday cannot read or send messages inside your private session. The owner will send this prompt and manually return your response.
             """.trimIndent()
         }
