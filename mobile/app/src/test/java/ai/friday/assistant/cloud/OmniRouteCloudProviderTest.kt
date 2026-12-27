@@ -53,6 +53,29 @@ class OmniRouteCloudProviderTest {
     }
 
     @Test
+    fun `preferred ChatGPT plan route does not start the embedded OmniRoute runtime`() {
+        var runtimeStartChecks = 0
+        val chatGpt = object : CloudProvider {
+            override val id = "openai-chatgpt-plan"
+            override val isAvailable = true
+            override fun generate(prompt: String) = CloudResult.Success("candidate", id)
+        }
+        val omniRoute = OmniRouteCloudProvider(
+            credentials = Credentials("http://127.0.0.1:20128", "omni-test-api-key-1234567890"),
+            runtimeReady = { runtimeStartChecks++; false }
+        )
+        val router = CloudModelRouter(
+            providers = listOf(chatGpt, omniRoute),
+            preferredProviderId = chatGpt.id
+        )
+
+        val result = router.generate("Build one public candidate.", "friday_builder")
+
+        assertTrue(result is CloudResult.Success)
+        assertEquals(0, runtimeStartChecks)
+    }
+
+    @Test
     fun `missing credentials do not advertise the provider or make a request`() {
         val server = MockWebServer()
         server.start()
