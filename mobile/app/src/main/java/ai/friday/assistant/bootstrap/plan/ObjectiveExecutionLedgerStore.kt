@@ -414,16 +414,15 @@ class ObjectiveExecutionLedgerStore(context: Context) {
         val tasks = ledger.optJSONArray("tasks") ?: return false
         val task = (0 until tasks.length()).mapNotNull { tasks.optJSONObject(it) }
             .firstOrNull { it.optString("task_id") == taskId } ?: return false
-        if (task.optString("status") != "QUEUED" ||
-            !task.optBoolean("requires_owner_approval", true) ||
+        if (!task.optBoolean("requires_owner_approval", true) ||
             task.optString("owner_approval_id") != approvalInboxId ||
             task.optString("owner_approval_digest") != digest ||
             builderTaskApprovalDigest(task) != digest
         ) return false
         val existing = task.optString("owner_approval_status")
         if (existing == "APPROVED") return approved && isBuilderOwnerApprovalValid(task)
-        if (existing == "DENIED") return !approved
-        if (existing != "PENDING") return false
+        if (existing == "DENIED") return !approved && task.optString("status") == "BLOCKED"
+        if (task.optString("status") != "QUEUED" || existing != "PENDING") return false
         val now = System.currentTimeMillis()
         task.put("owner_approval_status", if (approved) "APPROVED" else "DENIED")
             .put("owner_approval_decision", if (approved) "APPROVE" else "DENY")
