@@ -1,0 +1,87 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  searchEngineeringTools,
+  validateEngineeringBatch,
+  compactEngineeringResult
+} from "../src/engineering-fastlane.js";
+
+const operations = new Set([
+  "device.status", "ui.snapshot", "ui.act", "claude.github.read_file",
+  "claude.github.create_pull_request"
+]);
+const readOnly = new Set(["device.status", "ui.snapshot", "claude.github.read_file"]);
+
+test("tool search progressively reveals only relevant capabilities and contracts", () => {
+  const result = searchEngineeringTools({
+    query: "tablet",
+    operations,
+    readOnlyOperations: readOnly,
+    argumentContracts: { "ui.act": { required: ["action"] } },
+    authorization: id => id === "ui.act" ? "tablet_owner_grant" : "live_session",
+    operationMetadata: { "ui.act": { keywords: ["tablet", "remote control", "tap", "scroll"] } },
+    specializedTools: [{
+      id: "friday_tablet_control",
+      description: "Operate paired Android tablet",
+      keywords: ["tablet", "android", "tap", "scroll"],
+      authorization: "tablet_owner_grant",
+      actions: ["status", "execute"],
+      step_schema: { launch_app: ["kind", "package_name"], tap_label: ["kind", "label"] }
+    }]
+  });
+  assert.equal(result[0].id, "friday_tablet_control");
+  assert.deepEqual(result[0].step_schema.launch_app, ["kind", "package_name"]);
+  assert.equal(result[1].id, "ui.act");
+  assert.equal(result[1].arguments_contract.required[0], "action");
+});
+
+test("Superpowers-style project skill is discoverable as a stored resource", () => {
+  const result = searchEngineeringTools({
+    query: "superpowers TDD",
+    operations,
+    readOnlyOperations: readOnly,
+    specializedTools: [{
+      id: "skill:friday-project-fastlane",
+      kind: "skill",
+      description: "Test-first engineering and verification workflow",
+      source: "skills/friday-project-fastlane/SKILL.md",
+      keywords: ["superpowers", "TDD", "debugging"]
+    }]
+  });
+  assert.equal(result[0].kind, "skill");
+  assert.equal(result[0].source, "skills/friday-project-fastlane/SKILL.md");
+});
+
+test("engineering batch accepts bounded read-only operations only", () => {
+  const batch = validateEngineeringBatch([
+    { operation: "device.status", arguments: {} },
+    { operation: "ui.snapshot", arguments: { include_tree: true } }
+  ], operations, readOnly);
+  assert.equal(batch.length, 2);
+  assert.throws(() => validateEngineeringBatch([
+    { operation: "ui.act", arguments: { action: "tap" } }
+  ], operations, readOnly), /not_read_only/);
+  assert.throws(() => validateEngineeringBatch(
+    Array.from({ length: 9 }, () => ({ operation: "device.status", arguments: {} })),
+    operations, readOnly
+  ), /size_invalid/);
+  assert.throws(() => validateEngineeringBatch([
+    { operation: "device.status", arguments: { payload: "x".repeat(17_000) } }
+  ], operations, readOnly), /arguments_invalid/);
+  assert.throws(() => validateEngineeringBatch([
+    { operation: "device.status", arguments: JSON.parse('{"__proto__":{"polluted":true}}') }
+  ], operations, readOnly), /arguments_invalid/);
+});
+
+test("result compaction strips screenshots and bounds long arrays and strings", () => {
+  const compact = compactEngineeringResult({
+    status: "completed",
+    screenshot_base64: "private-image",
+    items: Array.from({ length: 20 }, (_, index) => ({ index })),
+    message: "x".repeat(2_000)
+  });
+  assert.equal(compact.screenshot_base64, undefined);
+  assert.equal(compact.items.length, 12);
+  assert.equal(compact.items.at(-1).__omitted_items, 9);
+  assert.ok(compact.message.length < 1_700);
+});

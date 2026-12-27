@@ -47,6 +47,14 @@ class FridayLiveControlStore internal constructor(
     fun isEngineeringControlEnabled(): Boolean =
         prefs.getBoolean(KEY_ENGINEERING_CONTROL, false) && isEnabled()
 
+    /** Independent owner grant for ChatGPT tablet operations; disabled whenever Live Control is off. */
+    fun isRemoteTabletControlEnabled(): Boolean =
+        prefs.getBoolean(KEY_REMOTE_TABLET_CONTROL, false) && isEnabled()
+
+    /** Separate local voice grant for spoken commands routed to the paired tablet. */
+    fun isVoiceRemoteTabletControlEnabled(): Boolean =
+        prefs.getBoolean(KEY_VOICE_REMOTE_TABLET_CONTROL, false) && isEnabled()
+
     /** An owner can authorize only a paired phone. Returns the resulting state. */
     fun setEnabled(enabled: Boolean): Boolean {
         val allowed = enabled && isEnrolled()
@@ -54,6 +62,8 @@ class FridayLiveControlStore internal constructor(
             prefs.edit()
                 .putBoolean(KEY_ENABLED, allowed)
                 .putBoolean(KEY_ENGINEERING_CONTROL, allowed && prefs.getBoolean(KEY_ENGINEERING_CONTROL, false))
+                .putBoolean(KEY_REMOTE_TABLET_CONTROL, allowed && prefs.getBoolean(KEY_REMOTE_TABLET_CONTROL, false))
+                .putBoolean(KEY_VOICE_REMOTE_TABLET_CONTROL, allowed && prefs.getBoolean(KEY_VOICE_REMOTE_TABLET_CONTROL, false))
                 .putLong(KEY_CONSENTED_AT, if (allowed) clock() else 0L)
                 .putString(KEY_STATUS, (if (allowed) FridayLiveControlStatus.NOT_STARTED else FridayLiveControlStatus.DISABLED).code)
                 .putInt(KEY_STATUS_DETAIL, 0)
@@ -70,6 +80,22 @@ class FridayLiveControlStore internal constructor(
         return allowed
     }
 
+    fun setRemoteTabletControlEnabled(enabled: Boolean): Boolean {
+        val allowed = enabled && isEnabled()
+        check(prefs.edit().putBoolean(KEY_REMOTE_TABLET_CONTROL, allowed).commit()) {
+            "Could not persist Friday remote-tablet authorization."
+        }
+        return allowed
+    }
+
+    fun setVoiceRemoteTabletControlEnabled(enabled: Boolean): Boolean {
+        val allowed = enabled && isEnabled()
+        check(prefs.edit().putBoolean(KEY_VOICE_REMOTE_TABLET_CONTROL, allowed).commit()) {
+            "Could not persist Friday voice remote-tablet authorization."
+        }
+        return allowed
+    }
+
     /** Persist a brand-new pairing. Authorization stays OFF until the owner enables it. */
     fun saveEnrollment(serverUrl: String, deviceId: String) {
         check(
@@ -79,6 +105,8 @@ class FridayLiveControlStore internal constructor(
                 .putBoolean(KEY_ENROLLED, true)
                 .putBoolean(KEY_ENABLED, false)
                 .putBoolean(KEY_ENGINEERING_CONTROL, false)
+                .putBoolean(KEY_REMOTE_TABLET_CONTROL, false)
+                .putBoolean(KEY_VOICE_REMOTE_TABLET_CONTROL, false)
                 .putLong(KEY_CONSENTED_AT, 0L)
                 .putString(KEY_STATUS, FridayLiveControlStatus.DISABLED.code)
                 .putInt(KEY_STATUS_DETAIL, 0)
@@ -95,6 +123,8 @@ class FridayLiveControlStore internal constructor(
             .putBoolean(KEY_ENROLLED, false)
             .putBoolean(KEY_ENABLED, false)
             .putBoolean(KEY_ENGINEERING_CONTROL, false)
+            .putBoolean(KEY_REMOTE_TABLET_CONTROL, false)
+            .putBoolean(KEY_VOICE_REMOTE_TABLET_CONTROL, false)
             .putLong(KEY_CONSENTED_AT, 0L)
             .putString(KEY_STATUS, FridayLiveControlStatus.REVOKED.code)
             .putInt(KEY_STATUS_DETAIL, 0)
@@ -110,6 +140,8 @@ class FridayLiveControlStore internal constructor(
             .putBoolean(KEY_ENROLLED, false)
             .putBoolean(KEY_ENABLED, false)
             .putBoolean(KEY_ENGINEERING_CONTROL, false)
+            .putBoolean(KEY_REMOTE_TABLET_CONTROL, false)
+            .putBoolean(KEY_VOICE_REMOTE_TABLET_CONTROL, false)
             .putLong(KEY_CONSENTED_AT, 0L)
             .putString(KEY_STATUS, FridayLiveControlStatus.MISSING_ENROLLMENT.code)
             .putInt(KEY_STATUS_DETAIL, 0)
@@ -184,6 +216,8 @@ class FridayLiveControlStore internal constructor(
         private const val KEY_ENROLLED = "enrolled"
         private const val KEY_ENABLED = "enabled"
         private const val KEY_ENGINEERING_CONTROL = "engineering_control_enabled"
+        private const val KEY_REMOTE_TABLET_CONTROL = "remote_tablet_control_enabled"
+        private const val KEY_VOICE_REMOTE_TABLET_CONTROL = "voice_remote_tablet_control_enabled"
         private const val KEY_CONSENTED_AT = "consented_at_epoch_ms"
         private const val KEY_STATUS = "status_code"
         private const val KEY_STATUS_DETAIL = "status_detail"

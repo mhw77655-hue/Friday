@@ -11,6 +11,41 @@ object PhoneCommandInterpreter {
         val text = cleaned.lowercase()
         if (text.isBlank()) return null
         when (text) {
+            "tablet status", "tablet connection", "status of tablet", "حالة التابلت", "حالة التاب", "التابلت متصل" ->
+                return PhoneControlCommand.TabletStatus
+            "tablet back", "go back on tablet", "ارجع في التابلت", "ارجع على التابلت" ->
+                return PhoneControlCommand.TabletBack
+            "tablet cancel", "cancel tablet", "stop tablet action", "الغاء التابلت", "إلغاء التابلت", "وقف التابلت" ->
+                return PhoneControlCommand.TabletCancel
+        }
+        Regex("^(?:tablet|tab)\\s+(?:open|launch)\\s+package\\s+([a-z][a-z0-9_]*(?:\\.[a-z0-9_]+)+)$", RegexOption.IGNORE_CASE)
+            .matchEntire(cleaned)?.groupValues?.get(1)?.let { return PhoneControlCommand.TabletOpenApp(it) }
+        Regex("^افتح على التابلت (?:package|باكدج)\\s+([a-z][a-z0-9_]*(?:\\.[a-z0-9_]+)+)$", RegexOption.IGNORE_CASE)
+            .matchEntire(cleaned)?.groupValues?.get(1)?.let { return PhoneControlCommand.TabletOpenApp(it) }
+        Regex("^(?:tablet|tab)\\s+tap\\s+(.+)$", RegexOption.IGNORE_CASE).matchEntire(cleaned)?.groupValues?.get(1)
+            ?.trim()?.takeIf { it.isNotBlank() && it.length <= 96 && !it.contains(" and then ", ignoreCase = true) }
+            ?.let { return PhoneControlCommand.TabletTapText(it) }
+        Regex("^اضغط على التابلت (.+)$").matchEntire(cleaned)?.groupValues?.get(1)
+            ?.trim()?.takeIf { it.isNotBlank() && it.length <= 96 }
+            ?.let { return PhoneControlCommand.TabletTapText(it) }
+        Regex("^(?:tablet|tab)\\s+type\\s+(.+)$", RegexOption.IGNORE_CASE).matchEntire(cleaned)?.groupValues?.get(1)
+            ?.trim()?.takeIf { it.isNotBlank() && it.length <= 1000 }
+            ?.let { return PhoneControlCommand.TabletTypeText(it) }
+        Regex("^اكتب على التابلت (.+)$").matchEntire(cleaned)?.groupValues?.get(1)
+            ?.trim()?.takeIf { it.isNotBlank() && it.length <= 1000 }
+            ?.let { return PhoneControlCommand.TabletTypeText(it) }
+        Regex("^(?:tablet|tab)\\s+scroll\\s+(up|down)$", RegexOption.IGNORE_CASE).matchEntire(cleaned)?.groupValues?.get(1)
+            ?.lowercase()?.let { return PhoneControlCommand.TabletScroll(it) }
+        Regex("^اسكرول التابلت (لفوق|لتحت)$").matchEntire(cleaned)?.groupValues?.get(1)
+            ?.let { return PhoneControlCommand.TabletScroll(if (it == "لتحت") "down" else "up") }
+        Regex("^(?:tablet|tab)\\s+swipe\\s+(left|right|up|down)$", RegexOption.IGNORE_CASE).matchEntire(cleaned)?.groupValues?.get(1)
+            ?.lowercase()?.let { return PhoneControlCommand.TabletSwipe(it) }
+        Regex("^اسحب التابلت (شمال|يمين|فوق|تحت)$").matchEntire(cleaned)?.groupValues?.get(1)
+            ?.let { return PhoneControlCommand.TabletSwipe(mapOf("شمال" to "left", "يمين" to "right", "فوق" to "up", "تحت" to "down").getValue(it)) }
+        // An unrecognized tablet request must never fall through to phone-only actions.
+        if (isTabletCommandIntent(cleaned)) return null
+
+        when (text) {
             "ارجع", "ارجع للخلف", "رجعني", "ارجع خطوة" -> return PhoneControlCommand.Back
             "الرئيسية", "روح للرئيسية", "افتح الشاشة الرئيسية" -> return PhoneControlCommand.Home
             "افتح الإعدادات", "افتح الاعدادات", "إعدادات الهاتف", "اعدادات الهاتف" -> return PhoneControlCommand.OpenSettings
@@ -74,6 +109,13 @@ object PhoneCommandInterpreter {
         }
     }
 
+    fun isTabletCommandIntent(utterance: String): Boolean {
+        val value = normalizeSpokenCommand(utterance)
+        return value.contains("tablet", ignoreCase = true) ||
+            Regex("\\btab\\b", RegexOption.IGNORE_CASE).containsMatchIn(value) ||
+            value.contains("تابلت") || value.contains("التاب")
+    }
+
     private fun isSingleTarget(value: String): Boolean =
         value.isNotBlank() && value.length <= 60 &&
             !Regex("\\b(and then|then|and|after that|before)\\b", RegexOption.IGNORE_CASE)
@@ -124,6 +166,14 @@ object PhoneCommandInterpreter {
         PhoneControlCommand.ScrollForward -> "Scroll the active screen down"
         PhoneControlCommand.ScrollBackward -> "Scroll the active screen up"
         is PhoneControlCommand.OpenApp -> "Launch installed application named ${command.label}"
+        PhoneControlCommand.TabletStatus -> "Check the paired Galaxy Tab A7 connection"
+        PhoneControlCommand.TabletCancel -> "Cancel the currently running tablet action"
+        is PhoneControlCommand.TabletOpenApp -> "Launch owner-approved tablet package ${command.packageName}"
+        is PhoneControlCommand.TabletTapText -> "Tap the unique visible tablet control labelled ${command.text}"
+        is PhoneControlCommand.TabletTypeText -> "Enter the explicitly requested text into the focused tablet field"
+        is PhoneControlCommand.TabletScroll -> "Scroll the tablet screen ${command.direction}"
+        is PhoneControlCommand.TabletSwipe -> "Swipe the tablet screen ${command.direction}"
+        PhoneControlCommand.TabletBack -> "Navigate back one screen on the tablet"
         is PhoneControlCommand.TapText -> "Tap an accessible UI control labelled ${command.text}"
         is PhoneControlCommand.TypeText -> "Enter user-provided text into the currently focused field"
     }
@@ -138,6 +188,9 @@ object PhoneCommandInterpreter {
     )
 
     fun risk(command: PhoneControlCommand): String = when (command) {
+        is PhoneControlCommand.TabletTypeText -> "high"
+        is PhoneControlCommand.TabletTapText ->
+            if (consequentialTarget.containsMatchIn(command.text)) "high" else "medium"
         is PhoneControlCommand.TapText ->
             if (consequentialTarget.containsMatchIn(command.text)) "high" else "medium"
         is PhoneControlCommand.TypeText ->

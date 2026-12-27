@@ -7,10 +7,16 @@ import com.flyfishxu.kadb.KadbOptions
 import com.flyfishxu.kadb.cert.AndroidKadbPrivateKeyStore
 import com.flyfishxu.kadb.cert.KadbCert
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.Locale
+import java.util.concurrent.CancellationException
 
 private const val DEVICE_ID = "galaxy-tab-a7"
 
@@ -24,7 +30,7 @@ internal data class RemoteAdbConnectionStatus(
 
 /**
  * Owns the one approved Galaxy Tab session. Pairing is a local owner action;
- * Claude can only execute typed batches after the pairing screen has connected.
+ * Connected chat and local voice clients can only execute typed batches after owner pairing and per-app approval.
  */
 internal class RemoteAdbConnectionManager(context: Context) {
     private val appContext = context.applicationContext
@@ -33,6 +39,7 @@ internal class RemoteAdbConnectionManager(context: Context) {
     private val connectionMutex = Mutex()
     @Volatile private var transport: RemoteAdbKadbTransport? = null
     @Volatile private var batchExecutor: RemoteAdbBatchExecutor? = null
+    @Volatile private var activeBatchJob: Job? = null
 
     suspend fun pairAndConnect(
         host: String,
@@ -173,7 +180,32 @@ internal class RemoteAdbConnectionManager(context: Context) {
 
     suspend fun executeBatch(steps: List<RemoteAdbStep>): RemoteAdbBatchResult = connectionMutex.withLock {
         val executor = batchExecutor ?: throw IllegalStateException("remote_adb_device_not_connected")
-        executor.execute(steps)
+        coroutineScope {
+            val parentJob = currentCoroutineContext()[Job]
+            val batch = async { executor.execute(steps) }
+            activeBatchJob = batch
+            try {
+                batch.await()
+            } catch (cancelled: CancellationException) {
+                if (batch.isCancelled && parentJob?.isActive == true) {
+                    throw IllegalStateException("remote_adb_batch_cancelled", cancelled)
+                }
+                throw cancelled
+            } finally {
+                if (activeBatchJob === batch) activeBatchJob = null
+            }
+        }
+    }
+
+    /** Out-of-band local voice cancellation; it never waits for the tablet command mutex. */
+    fun cancelActiveBatch(): Boolean {
+        val active = activeBatchJob ?: return false
+        if (!active.isActive) {
+            activeBatchJob = null
+            return false
+        }
+        active.cancel(CancellationException("remote_adb_batch_cancelled"))
+        return true
     }
 
     suspend fun disconnect() = connectionMutex.withLock {

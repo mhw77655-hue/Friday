@@ -12,7 +12,7 @@ import java.io.StringReader
 import java.net.URI
 import java.security.MessageDigest
 
-/** ADB-backed, typed UI transport. Claude never receives a shell-command field. */
+/** ADB-backed, typed UI transport. Remote-control clients never receive a shell-command field. */
 internal const val REMOTE_ADB_UI_DUMP_COMMAND =
     "uiautomator dump /data/local/tmp/friday-remote-window.xml >/dev/null 2>&1 && " +
         "cat /data/local/tmp/friday-remote-window.xml; result=$?; " +
@@ -27,6 +27,13 @@ internal class RemoteAdbKadbTransport(
         val xml = runShell(REMOTE_ADB_UI_DUMP_COMMAND)
         require(xml.isNotBlank() && xml.length <= MAX_UI_XML_CHARS) { "remote_adb_ui_dump_invalid" }
         parseUiTree(xml, screenWidth, screenHeight)
+    }
+
+    override suspend fun launchApp(packageName: String) = withContext(Dispatchers.IO) {
+        val safePackage = RemoteAdbAppScopePolicy.validate(packageName)
+        // Fixed launcher intent; the package name is validated and owner-approved by the batch executor.
+        runShell("monkey -p ${shellQuote(safePackage)} 1")
+        Unit
     }
 
     override suspend fun screenshot(): ByteArray = withContext(Dispatchers.IO) {

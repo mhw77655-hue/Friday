@@ -5,7 +5,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Narrow Live Control adapter. Pairing stays in the local owner-only settings UI. */
-internal object RemoteAdbClaudeOperations {
+internal object RemoteTabletOperations {
     suspend fun execute(context: Context, operation: String, args: JSONObject): JSONObject =
         when (operation) {
             "remote_tablet.status" -> status(context, args)
@@ -101,8 +101,16 @@ internal object RemoteAdbClaudeOperations {
             }
             return number.toInt()
         }
+        fun optionalString(key: String): String? =
+            if (!value.has(key)) null else string(key)
+        fun optionalInteger(key: String): Int? =
+            if (!value.has(key)) null else integer(key)
         return when (kind) {
             "snapshot" -> { exactKeys("kind"); RemoteAdbStep.Snapshot }
+            "launch_app" -> {
+                exactKeys("kind", "package_name")
+                RemoteAdbStep.LaunchApp(RemoteAdbAppScopePolicy.validate(string("package_name")))
+            }
             "screenshot" -> { exactKeys("kind"); RemoteAdbStep.Screenshot }
             "open_url" -> {
                 exactKeys("kind", "url", "expected_visible_text_after")
@@ -119,8 +127,12 @@ internal object RemoteAdbClaudeOperations {
                     string("expected_visible_text_after"))
             }
             "tap_label" -> {
-                exactKeys("kind", "label", "expected_visible_text_after")
-                RemoteAdbStep.TapLabel(string("label"), string("expected_visible_text_after"))
+                if (value.has("expected_visible_text_after")) {
+                    exactKeys("kind", "label", "expected_visible_text_after")
+                } else {
+                    exactKeys("kind", "label")
+                }
+                RemoteAdbStep.TapLabel(string("label"), optionalString("expected_visible_text_after"))
             }
             "type" -> {
                 exactKeys("kind", "text", "expected_tree_sha256", "expected_focused_input_length_after")
@@ -128,8 +140,22 @@ internal object RemoteAdbClaudeOperations {
                     integer("expected_focused_input_length_after"))
             }
             "type_focused" -> {
-                exactKeys("kind", "text", "expected_focused_input_length_after")
-                RemoteAdbStep.TypeFocused(string("text"), integer("expected_focused_input_length_after"))
+                if (value.has("expected_focused_input_length_after")) {
+                    exactKeys("kind", "text", "expected_focused_input_length_after")
+                } else {
+                    exactKeys("kind", "text")
+                }
+                RemoteAdbStep.TypeFocused(string("text"), optionalInteger("expected_focused_input_length_after"))
+            }
+            "scroll_auto" -> {
+                if (value.has("duration_ms")) exactKeys("kind", "direction", "duration_ms")
+                else exactKeys("kind", "direction")
+                RemoteAdbStep.ScrollAuto(string("direction"), optionalInteger("duration_ms") ?: 350)
+            }
+            "swipe_auto" -> {
+                if (value.has("duration_ms")) exactKeys("kind", "direction", "duration_ms")
+                else exactKeys("kind", "direction")
+                RemoteAdbStep.SwipeAuto(string("direction"), optionalInteger("duration_ms") ?: 350)
             }
             "scroll" -> {
                 exactKeys("kind", "index", "direction", "duration_ms", "expected_tree_sha256",
@@ -145,8 +171,15 @@ internal object RemoteAdbClaudeOperations {
                     string("expected_visible_text_after"))
             }
             "back" -> {
-                exactKeys("kind", "expected_tree_sha256", "expected_visible_text_after")
-                RemoteAdbStep.Back(string("expected_tree_sha256"), string("expected_visible_text_after"))
+                if (value.has("expected_tree_sha256") || value.has("expected_visible_text_after")) {
+                    exactKeys("kind", "expected_tree_sha256", "expected_visible_text_after")
+                } else {
+                    exactKeys("kind")
+                }
+                RemoteAdbStep.Back(
+                    optionalString("expected_tree_sha256"),
+                    optionalString("expected_visible_text_after")
+                )
             }
             else -> throw IllegalArgumentException("remote_adb_step_kind_invalid")
         }

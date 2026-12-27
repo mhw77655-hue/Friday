@@ -1,9 +1,13 @@
 package ai.friday.assistant.remoteadb
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RemoteAdbBatchExecutorTest {
@@ -13,6 +17,13 @@ class RemoteAdbBatchExecutorTest {
         var nextAfterTap: RemoteAdbUiSnapshot? = null
         var nextAfterType: RemoteAdbUiSnapshot? = null
         var failTap = false
+        var swipeStarted: CompletableDeferred<Unit>? = null
+        var swipeGate: CompletableDeferred<Unit>? = null
+
+        override suspend fun launchApp(packageName: String) {
+            events += "launch:$packageName"
+            current = current.copy(packageName = packageName, treeSha256 = hash("b"))
+        }
 
         override suspend fun snapshot(): RemoteAdbUiSnapshot {
             events += "snapshot"
@@ -41,6 +52,8 @@ class RemoteAdbBatchExecutorTest {
 
         override suspend fun swipe(startX: Int, startY: Int, endX: Int, endY: Int, durationMs: Int) {
             events += "swipe"
+            swipeStarted?.complete(Unit)
+            swipeGate?.await()
             current = snapshot("b", setOf("Scrolled"))
         }
 
@@ -346,6 +359,115 @@ class RemoteAdbBatchExecutorTest {
         ).execute(listOf(RemoteAdbStep.Tap(20, 30, hash("a"), "Saved")))
         assertEquals("completed", result.status)
         assertEquals(1, transport.events.count { it.startsWith("tap:") })
+    }
+
+    @Test fun cancellationInterruptsAnActiveGestureBeforeItCanReportSuccess() = runBlocking {
+        val started = CompletableDeferred<Unit>()
+        val gate = CompletableDeferred<Unit>()
+        val transport = FakeTransport().apply {
+            swipeStarted = started
+            swipeGate = gate
+        }
+        val job = launch {
+            RemoteAdbBatchExecutor(transport).execute(listOf(RemoteAdbStep.SwipeAuto("left")))
+        }
+        started.await()
+        job.cancel()
+        job.join()
+        assertTrue(job.isCancelled)
+        assertFalse(transport.events.contains("back"))
+    }
+
+    @Test fun appLaunchRequiresOwnerApprovalAndVerifiesTheForegroundPackage() = runBlocking {
+        val transport = FakeTransport()
+        val denied = RemoteAdbBatchExecutor(transport).execute(listOf(
+            RemoteAdbStep.LaunchApp("com.example.notes")
+        ))
+        assertEquals("failed", denied.status)
+        assertEquals("remote_adb_app_not_owner_approved", denied.receipts.single().failureCode)
+        assertEquals(0, transport.events.count { it.startsWith("launch:") })
+
+        val approvedTransport = FakeTransport()
+        val approved = RemoteAdbBatchExecutor(
+            approvedTransport,
+            approvedPackages = setOf("com.android.chrome", "com.example.notes")
+        ).execute(listOf(
+            RemoteAdbStep.LaunchApp("com.example.notes"),
+            RemoteAdbStep.Snapshot
+        ))
+        assertEquals("completed", approved.status)
+        assertEquals("com.example.notes", approved.receipts.first().packageName)
+        assertEquals("launch:com.example.notes", approvedTransport.events.first())
+    }
+
+    @Test fun voiceFriendlyTapLabelVerifiesFreshTreeChangeWithoutGuessingTheNextScreen() = runBlocking {
+        val target = RemoteAdbUiNode(
+            index = 4, className = "android.widget.Button", text = "Continue",
+            left = 10, top = 20, right = 110, bottom = 120, clickable = true
+        )
+        val transport = FakeTransport().apply {
+            current = snapshot("a", setOf("Continue"), nodes = listOf(target))
+            nextAfterTap = snapshot("b", setOf("Next screen"))
+        }
+        val result = RemoteAdbBatchExecutor(transport).execute(listOf(
+            RemoteAdbStep.TapLabel("Continue")
+        ))
+        assertEquals("completed", result.status)
+        assertEquals("tap_label", result.receipts.single().action)
+        assertEquals("b".padEnd(64, '0'), result.receipts.single().treeSha256)
+    }
+
+    @Test fun voiceFriendlyTypeFocusedComputesItsOwnLengthPostconditionButStillBlocksPasswords() = runBlocking {
+        val transport = FakeTransport().apply {
+            current = snapshot("a", emptySet(), focusedLength = 0)
+            nextAfterType = snapshot("b", setOf("Typed"), focusedLength = 5)
+        }
+        val result = RemoteAdbBatchExecutor(transport).execute(listOf(
+            RemoteAdbStep.TypeFocused("hello")
+        ))
+        assertEquals("completed", result.status)
+        assertEquals("type_focused", result.receipts.single().action)
+
+        val password = RemoteAdbUiNode(
+            index = 0, className = "android.widget.EditText", resourceId = "com.example:id/password",
+            left = 0, top = 0, right = 100, bottom = 60,
+            editable = true, focused = true, password = true
+        )
+        val blocked = FakeTransport().apply {
+            current = snapshot("a", emptySet(), focusedLength = 0, nodes = listOf(password))
+        }
+        val blockedResult = RemoteAdbBatchExecutor(blocked).execute(listOf(
+            RemoteAdbStep.TypeFocused("secret")
+        ))
+        assertEquals("remote_adb_password_input_blocked", blockedResult.receipts.single().failureCode)
+        assertEquals(0, blocked.events.count { it.startsWith("type:") })
+    }
+
+    @Test fun voiceFriendlyScrollSwipeAndBackVerifyThatTheScreenTreeChanged() = runBlocking {
+        val scrollable = RemoteAdbUiNode(
+            index = 7, className = "android.widget.ScrollView",
+            left = 10, top = 20, right = 210, bottom = 420, scrollable = true
+        )
+        val scrollTransport = FakeTransport().apply {
+            current = snapshot("a", emptySet(), nodes = listOf(scrollable))
+        }
+        val scroll = RemoteAdbBatchExecutor(scrollTransport).execute(listOf(
+            RemoteAdbStep.ScrollAuto("down")
+        ))
+        assertEquals("completed", scroll.status)
+        assertEquals("swipe", scrollTransport.events.first { it == "swipe" })
+
+        val swipeTransport = FakeTransport()
+        val swipe = RemoteAdbBatchExecutor(swipeTransport).execute(listOf(
+            RemoteAdbStep.SwipeAuto("left")
+        ))
+        assertEquals("completed", swipe.status)
+        assertEquals("swipe", swipeTransport.events.first { it == "swipe" })
+
+        val backTransport = FakeTransport()
+        val back = RemoteAdbBatchExecutor(backTransport).execute(listOf(RemoteAdbStep.Back()))
+        assertEquals("completed", back.status)
+        assertEquals("back", backTransport.events.first { it == "back" })
     }
 
     @Test fun nonHttpsNavigationIsRejected() = runBlocking {

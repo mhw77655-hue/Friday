@@ -50,6 +50,7 @@ internal fun RemoteTabletSettingsSection(context: Context) {
     var displaySize by remember { mutableStateOf("") }
     var approvedPackages by remember { mutableStateOf(manager.approvedPackages().sorted()) }
     var currentPackage by remember { mutableStateOf("") }
+    var packageToApprove by remember { mutableStateOf("") }
     var scopeOwnerApproved by remember { mutableStateOf(false) }
     var statusText by remember { mutableStateOf("Not connected. Pair the tablet once, then reconnect with its saved certificate pin.") }
     var showRevokeConfirmation by remember { mutableStateOf(false) }
@@ -239,6 +240,33 @@ internal fun RemoteTabletSettingsSection(context: Context) {
                 modifier = Modifier.weight(1f)
             ) { Text("Approve inspected app") }
         }
+        OutlinedTextField(
+            value = packageToApprove,
+            onValueChange = { packageToApprove = it.trim().take(255) },
+            label = { Text("Or enter an app package name") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Button(
+            onClick = {
+                scope.launch {
+                    busy = true
+                    try {
+                        manager.approvePackage(packageToApprove.trim(), ownerApproved = scopeOwnerApproved)
+                        approvedPackages = manager.approvedPackages().sorted()
+                        statusText = "Owner-approved app scope added: ${packageToApprove.trim()}"
+                        packageToApprove = ""
+                    } catch (error: Exception) {
+                        statusText = "App approval failed: ${error.message?.take(120) ?: error.javaClass.simpleName}"
+                    } finally {
+                        busy = false
+                    }
+                }
+            },
+            enabled = connected && scopeOwnerApproved && packageToApprove.isNotBlank() &&
+                packageToApprove.trim() !in approvedPackages && !busy,
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Approve package name") }
         if (currentPackage.isNotBlank()) Text("Inspected package: $currentPackage")
         Row(verticalAlignment = Alignment.CenterVertically) {
             Checkbox(
@@ -246,7 +274,7 @@ internal fun RemoteTabletSettingsSection(context: Context) {
                 onCheckedChange = { scopeOwnerApproved = it },
                 enabled = !busy
             )
-            Text("I approve Claude controlling the inspected app and sharing its non-sensitive UI with Friday.")
+            Text("I approve Friday's connected AI and local voice clients controlling this app and sharing its non-sensitive UI with Friday.")
         }
         approvedPackages.forEach { packageName ->
             Row(

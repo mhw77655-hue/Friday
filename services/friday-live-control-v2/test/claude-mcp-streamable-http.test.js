@@ -28,12 +28,32 @@ test("real CLAUDE MCP server initializes and lists tools over Streamable HTTP", 
     "friday_live_status",
     "friday_capabilities",
     "friday_engineering_capabilities",
+    "friday_tool_search",
+    "friday_engineering_batch",
+    "friday_tablet_control",
     "friday_device_intelligence_scan",
     "friday_engineering_command",
     "friday_engineering_command_status",
     "friday_inspection_snapshot",
     "friday_connection_diagnostics"
   ]);
+  assert.equal(output.chatgptInitializeStatus, 200);
+  assert.ok([200, 202, 204].includes(output.chatgptInitializedNotificationStatus));
+  assert.equal(output.chatgptToolsListStatus, 200);
+  for (const sharedTool of [
+    "friday_live_status",
+    "friday_capabilities",
+    "friday_engineering_capabilities",
+    "friday_tool_search",
+    "friday_engineering_batch",
+    "friday_tablet_control",
+    "friday_device_intelligence_scan",
+    "friday_engineering_command",
+    "friday_engineering_command_status",
+    "friday_inspection_snapshot"
+  ]) {
+    assert.ok(output.chatgptToolNames.includes(sharedTool), `ChatGPT MCP is missing ${sharedTool}`);
+  }
 });
 
 

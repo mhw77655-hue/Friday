@@ -77,6 +77,15 @@ class FridayAccessibilityService : AccessibilityService() {
         is PhoneControlCommand.TapText -> tapText(command.text)
         is PhoneControlCommand.TypeText -> typeText(command.text)
         is PhoneControlCommand.OpenApp -> openApp(command.label)
+        is PhoneControlCommand.TabletStatus,
+        PhoneControlCommand.TabletCancel,
+        is PhoneControlCommand.TabletOpenApp,
+        is PhoneControlCommand.TabletTapText,
+        is PhoneControlCommand.TabletTypeText,
+        is PhoneControlCommand.TabletScroll,
+        is PhoneControlCommand.TabletSwipe,
+        PhoneControlCommand.TabletBack ->
+            PhoneControlResult.Unavailable("Tablet commands must use Friday's paired remote-tablet executor.")
     }
 
     private fun describeEngineeringWindow(): JSONObject =
@@ -793,6 +802,14 @@ sealed interface PhoneControlCommand {
     data class TapText(val text: String) : PhoneControlCommand
     data class TypeText(val text: String) : PhoneControlCommand
     data class OpenApp(val label: String) : PhoneControlCommand
+    data object TabletStatus : PhoneControlCommand
+    data object TabletCancel : PhoneControlCommand
+    data class TabletOpenApp(val packageName: String) : PhoneControlCommand
+    data class TabletTapText(val text: String) : PhoneControlCommand
+    data class TabletTypeText(val text: String) : PhoneControlCommand
+    data class TabletScroll(val direction: String) : PhoneControlCommand
+    data class TabletSwipe(val direction: String) : PhoneControlCommand
+    data object TabletBack : PhoneControlCommand
 }
 
 sealed interface PhoneControlResult {
