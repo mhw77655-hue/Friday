@@ -24,6 +24,32 @@ class ConsumerCouncilRelayTest {
     }
 
     @Test
+    fun `prior provider response is excluded by default and included only when selected`() {
+        val task = "Challenge the first provider's recommendation."
+        val withoutContext = ConsumerCouncilRelay.buildCouncilPrompt(CouncilProvider.GEMINI, task)
+        assertFalse(withoutContext.contains("OWNER-SELECTED PRIOR RESPONSE"))
+
+        val withContext = ConsumerCouncilRelay.buildCouncilPrompt(
+            provider = CouncilProvider.GEMINI,
+            task = task,
+            priorResponse = "Claude recommends a bounded read-only first pass.",
+            priorProvider = CouncilProvider.CLAUDE
+        )
+        assertTrue(withContext.contains("OWNER-SELECTED PRIOR RESPONSE FROM Claude"))
+        assertTrue(withContext.contains("Claude recommends a bounded read-only first pass."))
+        assertTrue(withContext.contains("review every included item for sensitive content"))
+
+        assertTrue(runCatching {
+            ConsumerCouncilRelay.buildCouncilPrompt(
+                CouncilProvider.GEMINI,
+                task,
+                priorResponse = "Unattributed text",
+                priorProvider = null
+            )
+        }.isFailure)
+    }
+
+    @Test
     fun `handoff and manually returned answer persist with provider provenance`() {
         val directory = Files.createTempDirectory("friday-council").toFile()
         val relay = ConsumerCouncilRelay(directory)
