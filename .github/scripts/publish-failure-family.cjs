@@ -48,20 +48,27 @@ async function publishFailureFamily({ github, owner, repo, serverUrl, run }) {
   const marker = `<!-- friday-failure-family:${fingerprint} -->`;
   const title = `Friday failure family: ${escapeMarkdownText(run.name)} ${String(run.head_sha || "").slice(0, 12)}`;
 
-  const existing = await github.paginate(github.rest.issues.listForRepo, {
-    owner, repo, state: "all", per_page: 100
+  const openIssues = await github.paginate(github.rest.issues.listForRepo, {
+    owner, repo, state: "open", per_page: 100
   });
-  const matchingCases = existing.filter(issue =>
+  const openMatch = openIssues.find(issue =>
     !issue.pull_request && (issue.body || "").includes(marker)
   );
-  const openMatch = matchingCases.find(issue => issue.state === "open");
   if (openMatch) {
     return { status: "correlated", issueNumber: openMatch.number, fingerprint };
   }
   const runCreatedAt = Date.parse(run.created_at || "");
-  const alreadyResolved = matchingCases
-    .filter(issue => issue.state === "closed" && issue.closed_at)
-    .some(issue => Number.isFinite(runCreatedAt) && Date.parse(issue.closed_at) >= runCreatedAt);
+  const closedIssues = Number.isFinite(runCreatedAt)
+    ? await github.paginate(github.rest.issues.listForRepo, {
+        owner, repo, state: "closed", since: new Date(runCreatedAt).toISOString(), per_page: 100
+      })
+    : [];
+  const alreadyResolved = closedIssues.some(issue =>
+    !issue.pull_request &&
+    (issue.body || "").includes(marker) &&
+    issue.closed_at &&
+    Date.parse(issue.closed_at) >= runCreatedAt
+  );
   if (alreadyResolved) {
     return { status: "already_resolved", fingerprint };
   }
@@ -69,14 +76,14 @@ async function publishFailureFamily({ github, owner, repo, serverUrl, run }) {
   const failedJobText = failedJobs.length ? failedJobs.map(job =>
     "- **" + escapeMarkdownText(job.name) + "** — " + job.conclusion +
     (job.url ? " ([job log](" + job.url + "))" : "") +
-    (job.failedSteps.length ? "\\n" + job.failedSteps.map(step =>
+    (job.failedSteps.length ? "\n" + job.failedSteps.map(step =>
       "  - " + escapeMarkdownText(step.name) + " — " + step.conclusion
-    ).join("\\n") : "")
-  ).join("\\n") : "No failed job metadata was returned; inspect the run directly.";
+    ).join("\n") : "")
+  ).join("\n") : "No failed job metadata was returned; inspect the run directly.";
 
   const artifactText = artifacts.length ? artifacts.map(item =>
     "- " + escapeMarkdownText(item.name) + " (" + item.sizeBytes + " bytes; expired: " + item.expired + ")"
-  ).join("\\n") : "- No workflow artifacts were retained.";
+  ).join("\n") : "- No workflow artifacts were retained.";
 
   const safeBranch = safeBranchName(run.head_branch);
   const body = [
@@ -114,7 +121,7 @@ async function publishFailureFamily({ github, owner, repo, serverUrl, run }) {
     "- Never paste credentials, raw private device logs, screenshots containing personal data, or conversation history here.",
     "- A model recommendation, green unit test, or successful build alone is not proof that the app works.",
     "- Do not close this case until the failure is reproduced or explained with evidence, the fix is independently verified, and required runtime/device checks are recorded."
-  ].join("\\n");
+  ].join("\n");
 
   const created = await github.rest.issues.create({ owner, repo, title, body });
   return { status: "created", issueNumber: created.data.number, fingerprint };
