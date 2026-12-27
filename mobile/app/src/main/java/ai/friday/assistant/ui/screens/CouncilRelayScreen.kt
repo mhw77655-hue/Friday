@@ -59,10 +59,11 @@ fun CouncilRelayScreen() {
 
     fun applyTimeline(snapshot: List<CouncilEvent>) {
         events = snapshot
-        val responded = snapshot.filter { it.kind == CouncilEventKind.EXTERNAL_RESPONSE }
-            .map { it.handoffId }.toSet()
+        val closed = snapshot.filter {
+            it.kind == CouncilEventKind.EXTERNAL_RESPONSE || it.kind == CouncilEventKind.HANDOFF_ABANDONED
+        }.map { it.handoffId }.toSet()
         val pending = snapshot.lastOrNull {
-            it.kind == CouncilEventKind.HANDOFF_PREPARED && it.handoffId !in responded
+            it.kind == CouncilEventKind.HANDOFF_PREPARED && it.handoffId !in closed
         }
         activeHandoffId = pending?.handoffId.orEmpty()
         activeHandoffProvider = pending?.provider
@@ -216,6 +217,29 @@ fun CouncilRelayScreen() {
                         enabled = !busy && response.isNotBlank(),
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Save answer to Friday's council timeline") }
+                    TextButton(
+                        onClick = {
+                            val id = activeHandoffId
+                            val target = activeHandoffProvider
+                            if (id.isNotBlank() && target != null && !busy) {
+                                busy = true
+                                scope.launch {
+                                    val result = withContext(Dispatchers.IO) {
+                                        runCatching { relay.abandonHandoff(id, target) }
+                                    }
+                                    result.fold(
+                                        onSuccess = {
+                                            applyTimeline(withContext(Dispatchers.IO) { relay.timeline() })
+                                            status = "Pending handoff abandoned locally; no provider action was sent."
+                                        },
+                                        onFailure = { status = it.message ?: "Could not close the handoff." }
+                                    )
+                                    busy = false
+                                }
+                            }
+                        },
+                        enabled = !busy
+                    ) { Text("Abandon pending handoff") }
                 }
             }
         }
