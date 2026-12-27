@@ -52,8 +52,8 @@ internal object ObjectiveTaskDecompositionValidator {
             }
             val reversible = item.getBoolean("reversible")
             val approval = item.getBoolean("requires_owner_approval")
-            require((risk != "HIGH" && reversible) || approval) {
-                "High-risk or irreversible work must require owner approval."
+            require((risk == "LOW" && reversible) || approval) {
+                "Non-low-risk or irreversible work must require owner approval."
             }
 
             val dependencies = item.optJSONArray("dependencies") ?: JSONArray()
