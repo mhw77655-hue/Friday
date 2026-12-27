@@ -116,7 +116,7 @@ internal class ObjectiveBuilderCandidateExecutor(
                 !repositoryPublic ->
                     "This Builder route is cloud-only for public repositories. Private source is not sent to cloud without its own explicit sharing authorization; no local model fallback is used."
                 else ->
-                    "OmniRoute has no configured subscription route. The task remains queued; no local model or billed API fallback is used."
+                    "No authorized no-additional-payment Builder resource is available. The task remains queued; no local model or billed API fallback is used."
             }
         }
         requirePublicRepositoryForCloud(repository)
@@ -173,7 +173,7 @@ internal class ObjectiveBuilderCandidateExecutor(
             criteria + "\n" + prompt.take(12_000)
         )
         val (generatedContent, candidateModelLabel) = when (val cloudResult = requireNotNull(builderCloudRouter).generate(prompt, "builder_candidate")) {
-            is CloudResult.Success -> cloudResult.text to ("omniroute:" + (cloudResult.model ?: "auto/subscription"))
+            is CloudResult.Success -> cloudResult.text to (cloudResult.providerId + ":" + (cloudResult.model ?: "unknown-model"))
             is CloudResult.Failure -> if (cloudResult.rateLimited) {
                 throw BuilderCloudRateLimitedException(listOf(cloudResult.providerId))
             } else {
