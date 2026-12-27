@@ -77,8 +77,8 @@ jobs:
             const { publishFailureFamily } = require(helperPath);
             const owner = context.repo.owner;
             const repo = context.repo.repo;
-            const lookbackMs = 72 * 60 * 60 * 1000;
-            const created = `>=${new Date(Date.now() - lookbackMs).toISOString()}`;
+            const cutoffMs = Date.now() - 72 * 60 * 60 * 1000;
+            const created = `>=${new Date(cutoffMs).toISOString().slice(0, 10)}`;
             const workflows = [
               "build.yml",
               "release.yml",
@@ -92,6 +92,7 @@ jobs:
               });
               for (const run of runs) {
                 if (!["failure", "timed_out"].includes(run.conclusion)) continue;
+                if (Date.parse(run.created_at || "") < cutoffMs) continue;
                 failures++;
                 const result = await publishFailureFamily({
                   github, owner, repo, serverUrl: context.serverUrl, run
