@@ -12,6 +12,7 @@ import ai.friday.assistant.business.BusinessMessageDraft
 import ai.friday.assistant.business.BusinessPayment
 import ai.friday.assistant.business.BusinessSite
 import ai.friday.assistant.business.BusinessFollowUp
+import ai.friday.assistant.business.BusinessContactAuthorization
 import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
@@ -59,6 +60,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.math.BigDecimal
+import java.text.SimpleDateFormat
 import java.util.Locale
 
 private val BusinessHeading = FridayType.Display.copy(fontSize = 20.sp, lineHeight = 26.sp)
@@ -96,6 +98,7 @@ fun BusinessWorkspaceScreen() {
     }
     var tab by remember { mutableStateOf("Leads") }
     var leads by remember { mutableStateOf(emptyList<BusinessLead>()) }
+    var contactAuthorizations by remember { mutableStateOf(emptyMap<Long, BusinessContactAuthorization>()) }
     var inbox by remember { mutableStateOf(emptyList<BusinessInboxItem>()) }
     var drafts by remember { mutableStateOf(emptyList<BusinessMessageDraft>()) }
     var payments by remember { mutableStateOf(emptyList<BusinessPayment>()) }
@@ -113,6 +116,12 @@ fun BusinessWorkspaceScreen() {
 
     var draftLead by remember { mutableStateOf<BusinessLead?>(null) }
     var draftBody by remember { mutableStateOf("") }
+    var consentLead by remember { mutableStateOf<BusinessLead?>(null) }
+    var consentEvidenceReference by remember { mutableStateOf("") }
+    var permitEvidenceReference by remember { mutableStateOf("") }
+    var consentDateTime by remember { mutableStateOf("") }
+    var consentChannels by remember { mutableStateOf(setOf("WHATSAPP")) }
+    var consentOwnerConfirmed by remember { mutableStateOf(false) }
     var paymentLeadId by remember { mutableStateOf<Long?>(null) }
     var paymentInboxId by remember { mutableStateOf<Long?>(null) }
     var paymentAmount by remember { mutableStateOf("") }
@@ -125,8 +134,12 @@ fun BusinessWorkspaceScreen() {
 
     suspend fun refresh() {
         val snapshot = withContext(Dispatchers.IO) {
+            val currentLeads = database.listLeads()
             Snapshot(
-                leads = database.listLeads(),
+                leads = currentLeads,
+                contactAuthorizations = currentLeads.mapNotNull { lead ->
+                    database.getContactAuthorization(lead.id)?.let { lead.id to it }
+                }.toMap(),
                 inbox = database.listInbox(),
                 drafts = database.listMessageDrafts(),
                 payments = database.listPayments(),
@@ -136,6 +149,7 @@ fun BusinessWorkspaceScreen() {
             )
         }
         leads = snapshot.leads
+        contactAuthorizations = snapshot.contactAuthorizations
         inbox = snapshot.inbox
         drafts = snapshot.drafts
         payments = snapshot.payments
@@ -221,6 +235,18 @@ fun BusinessWorkspaceScreen() {
                             Text(listOf(lead.phone, lead.email).filter { it.isNotBlank() }.joinToString(" • ").ifBlank { "No contact details" }, style = FridayType.Technical)
                             Text("Stage: ${lead.stage}", style = FridayType.Technical.copy(color = FridayColors.TextSecondary))
                             if (lead.notes.isNotBlank()) Text(lead.notes, style = FridayType.Body)
+                            val authorization = contactAuthorizations[lead.id]
+                            val whatsAppAuthorized = authorization?.let {
+                                it.ownerConfirmed && "WHATSAPP" in it.channels &&
+                                    it.consentAtEpochMs > 0 && it.consentAtEpochMs < System.currentTimeMillis() &&
+                                    it.permitEvidenceReference.isNotBlank() &&
+                                    it.permitConfirmedAtEpochMs in 1..System.currentTimeMillis()
+                            } == true
+                            Text(
+                                if (whatsAppAuthorized) "WhatsApp contact: owner-recorded consent and permit evidence"
+                                else "Outbound contact blocked until prior consent and applicable permit evidence are recorded.",
+                                style = FridayType.Technical.copy(color = FridayColors.TextSecondary)
+                            )
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 TextButton(onClick = {
                                     runTask {
@@ -229,14 +255,30 @@ fun BusinessWorkspaceScreen() {
                                         }
                                     }
                                 }) { Text("Remind tomorrow") }
-                                TextButton(onClick = {
-                                    if (lead.phone.isBlank()) {
-                                        Toast.makeText(context, "Add a phone number first.", Toast.LENGTH_SHORT).show()
-                                    } else {
-                                        draftLead = lead
-                                        draftBody = ""
+                                TextButton(
+                                    enabled = whatsAppAuthorized,
+                                    onClick = {
+                                        if (lead.phone.isBlank()) {
+                                            Toast.makeText(context, "Add a phone number first.", Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            draftLead = lead
+                                            draftBody = ""
+                                        }
                                     }
-                                }) { Text("Draft WhatsApp") }
+                                ) { Text("Draft WhatsApp") }
+                                TextButton(onClick = {
+                                    consentLead = lead
+                                    consentEvidenceReference = ""
+                                    permitEvidenceReference = ""
+                                    consentDateTime = ""
+                                    consentChannels = setOf("WHATSAPP")
+                                    consentOwnerConfirmed = false
+                                }) { Text("Record consent evidence") }
+                                if (authorization != null) {
+                                    TextButton(onClick = {
+                                        runTask { withContext(Dispatchers.IO) { database.revokeContactAuthorization(lead.id) } }
+                                    }) { Text("Revoke") }
+                                }
                                 TextButton(onClick = { siteLeadId = lead.id; siteTitle = ""; siteUrl = "" }) { Text("Add site") }
                             }
                         }
@@ -267,7 +309,7 @@ fun BusinessWorkspaceScreen() {
                 inbox.forEach { item ->
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("ID ${item.id} • ${item.kind} • ${item.status}", style = FridayType.Label)
+                            Text("ID ${item.id} • ${item.kind} • ${item.status}", style = FridayType.Technical)
                             if (item.body.isNotBlank()) Text(item.body, style = FridayType.Body)
                             if (item.mediaPath != null) Text("Private file attachment • ${item.mimeType}", style = FridayType.Technical)
                             item.sourcePackage?.let { Text("Source app: $it", style = FridayType.Technical.copy(color = FridayColors.TextSecondary)) }
@@ -314,7 +356,7 @@ fun BusinessWorkspaceScreen() {
 
             "Queue" -> {
                 Text("Owner-approved send queue", style = BusinessHeading)
-                Text("Friday prepares the message. You review it in WhatsApp and press Send yourself. Opening WhatsApp is not proof of delivery.", style = FridayType.Technical.copy(color = FridayColors.TextSecondary))
+                Text("Every outbound message is blocked until prior explicit consent and applicable permit/licence evidence are owner-recorded for that channel. After that, review in WhatsApp and press Send yourself. Opening WhatsApp is not proof of delivery.", style = FridayType.Technical.copy(color = FridayColors.TextSecondary))
                 if (drafts.isEmpty()) EmptyBusinessState("No messages drafted yet. Create one from a lead.")
                 drafts.forEach { draft ->
                     Card(Modifier.fillMaxWidth()) {
@@ -322,21 +364,35 @@ fun BusinessWorkspaceScreen() {
                             Text("${draft.channel} • ${draft.status}", style = FridayType.Label)
                             Text("To: ${draft.recipient}", style = FridayType.Technical)
                             Text(draft.body, style = FridayType.Body)
-                            if (draft.status == "DRAFT") {
+                            if (draft.status == "DRAFT" && draft.contactAllowed) {
                                 Button(onClick = {
                                     val digits = draft.recipient.filter { it.isDigit() }
                                     if (digits.length < 8) {
                                         Toast.makeText(context, "Use a full international phone number.", Toast.LENGTH_LONG).show()
                                     } else {
                                         val link = Uri.parse("https://wa.me/$digits?text=${Uri.encode(draft.body)}")
-                                        runCatching {
-                                            context.startActivity(Intent(Intent.ACTION_VIEW, link))
-                                            runTask { withContext(Dispatchers.IO) { database.markMessageOpened(draft.id) } }
-                                        }.onFailure {
-                                            Toast.makeText(context, "WhatsApp link could not be opened.", Toast.LENGTH_LONG).show()
+                                        runTask {
+                                            val marked = withContext(Dispatchers.IO) { database.markMessageOpened(draft.id) }
+                                            if (!marked) {
+                                                withContext(Dispatchers.Main) {
+                                                    Toast.makeText(context, "Outbound contact authorization is missing or was revoked.", Toast.LENGTH_LONG).show()
+                                                }
+                                            } else {
+                                                val launchError = withContext(Dispatchers.Main) {
+                                                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, link)) }.exceptionOrNull()
+                                                }
+                                                if (launchError != null) {
+                                                    withContext(Dispatchers.IO) { database.revertMessageOpened(draft.id) }
+                                                    withContext(Dispatchers.Main) {
+                                                        Toast.makeText(context, "WhatsApp link could not be opened.", Toast.LENGTH_LONG).show()
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
                                 }, modifier = Modifier.fillMaxWidth()) { Text("Open WhatsApp to review and send") }
+                            } else if (draft.status == "DRAFT") {
+                                Text("Blocked: record prior consent and applicable permit/licence evidence for this channel.", style = FridayType.Technical.copy(color = FridayColors.TextSecondary))
                             }
                         }
                     }
@@ -485,6 +541,99 @@ fun BusinessWorkspaceScreen() {
         }
     }
 
+    if (consentLead != null) {
+        AlertDialog(
+            onDismissRequest = { consentLead = null },
+            title = { Text("Record outbound contact evidence") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Friday cannot independently validate legal sufficiency. Enter the evidence references and confirm only if prior explicit consent and any applicable permit/licence or documented exemption have already been verified.",
+                        style = FridayType.Technical.copy(color = FridayColors.TextSecondary)
+                    )
+                    OutlinedTextField(
+                        consentDateTime,
+                        { consentDateTime = it },
+                        label = { Text("Consent date/time (YYYY-MM-DD HH:MM)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        consentEvidenceReference,
+                        { consentEvidenceReference = it },
+                        label = { Text("Prior explicit consent evidence reference") },
+                        minLines = 2,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        permitEvidenceReference,
+                        { permitEvidenceReference = it },
+                        label = { Text("Applicable permit/licence or exemption reference") },
+                        minLines = 2,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text("Channels explicitly covered by consent", style = FridayType.Label)
+                    listOf("WHATSAPP", "SMS", "EMAIL").forEach { channel ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(
+                                checked = channel in consentChannels,
+                                onCheckedChange = { checked ->
+                                    consentChannels = if (checked) consentChannels + channel else consentChannels - channel
+                                }
+                            )
+                            Text(channel, style = FridayType.Technical)
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(
+                            checked = consentOwnerConfirmed,
+                            onCheckedChange = { consentOwnerConfirmed = it }
+                        )
+                        Text(
+                            "I confirm the consent predates contact and the applicable permit/licence or exemption evidence is valid.",
+                            style = FridayType.Technical
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = consentDateTime.isNotBlank() &&
+                        consentEvidenceReference.isNotBlank() &&
+                        permitEvidenceReference.isNotBlank() &&
+                        consentChannels.isNotEmpty() &&
+                        consentOwnerConfirmed,
+                    onClick = {
+                        val consentAt = runCatching {
+                            SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).apply {
+                                isLenient = false
+                            }.parse(consentDateTime.trim())?.time
+                        }.getOrNull()
+                        if (consentAt == null || consentAt >= System.currentTimeMillis()) {
+                            Toast.makeText(context, "Enter a valid consent date/time in the past.", Toast.LENGTH_LONG).show()
+                        } else {
+                            val leadId = consentLead?.id ?: return@TextButton
+                            runTask {
+                                withContext(Dispatchers.IO) {
+                                    database.recordContactAuthorization(
+                                        leadId,
+                                        consentChannels,
+                                        consentEvidenceReference,
+                                        consentAt,
+                                        permitEvidenceReference,
+                                        consentOwnerConfirmed
+                                    )
+                                }
+                                consentLead = null
+                            }
+                        }
+                    }
+                ) { Text("Save owner-confirmed evidence") }
+            },
+            dismissButton = { TextButton(onClick = { consentLead = null }) { Text("Cancel") } }
+        )
+    }
+
     if (draftLead != null) {
         AlertDialog(
             onDismissRequest = { draftLead = null },
@@ -581,6 +730,7 @@ fun BusinessWorkspaceScreen() {
 
 private data class Snapshot(
     val leads: List<BusinessLead>,
+    val contactAuthorizations: Map<Long, BusinessContactAuthorization>,
     val inbox: List<BusinessInboxItem>,
     val drafts: List<BusinessMessageDraft>,
     val payments: List<BusinessPayment>,
