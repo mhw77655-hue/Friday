@@ -1,0 +1,108 @@
+name: Friday evidence-first agent repair loop
+
+on:
+  workflow_run:
+    workflows:
+      - build
+      - Friday signed release
+      - Friday Live Control v2
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  publish-failure-case:
+    if: ${{ github.event.workflow_run.conclusion == 'failure' || github.event.workflow_run.conclusion == 'timed_out' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      issues: write
+    steps:
+      - name: Publish an evidence-backed, shareable repair case
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const run = context.payload.workflow_run;
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const runUrl = run.html_url || `${context.serverUrl}/${owner}/${repo}/actions/runs/${run.id}`;
+
+            // Metadata only: never check out or execute the failed workflow's source,
+            // download its artifacts, or copy raw logs into this privileged workflow.
+            const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
+              owner, repo, run_id: run.id, per_page: 100
+            });
+            const failedJobs = jobs
+              .filter(job => ["failure", "timed_out", "action_required"].includes(job.conclusion))
+              .map(job => ({
+                name: job.name,
+                conclusion: job.conclusion,
+                url: job.html_url,
+                failedSteps: (job.steps || [])
+                  .filter(step => ["failure", "timed_out", "action_required"].includes(step.conclusion))
+                  .map(step => ({ name: step.name, conclusion: step.conclusion }))
+              }));
+
+            const artifactResponse = await github.rest.actions.listWorkflowRunArtifacts({
+              owner, repo, run_id: run.id, per_page: 100
+            });
+            const artifacts = (artifactResponse.data.artifacts || []).map(item => ({
+              name: item.name,
+              sizeBytes: item.size_in_bytes,
+              expired: item.expired
+            }));
+
+            const marker = `<!-- friday-failure-run:${run.id} -->`;
+            const title = `Friday repair case: ${run.name} ${String(run.head_sha || "").slice(0, 12)}`;
+            const body = [
+              marker,
+              "## Reproducible failure packet",
+              "",
+              "- **Workflow:** " + run.name,
+              "- **Conclusion:** " + run.conclusion,
+              "- **Exact commit:** `" + run.head_sha + "`",
+              "- **Ref:** `" + run.head_branch + "`",
+              "- **Event:** " + run.event,
+              "- **Run:** " + runUrl,
+              "- **Run attempt:** " + run.run_attempt,
+              "",
+              "### Failed jobs and steps",
+              failedJobs.length ? failedJobs.map(job =>
+                "- **" + job.name + "** — " + job.conclusion +
+                (job.url ? " ([job log](" + job.url + "))" : "") +
+                (job.failedSteps.length ? "\\n" + job.failedSteps.map(step =>
+                  "  - " + step.name + " — " + step.conclusion
+                ).join("\\n") : "")
+              ).join("\\n") : "No failed job metadata was returned; inspect the run directly.",
+              "",
+              "### Retained artifacts",
+              artifacts.length ? artifacts.map(item =>
+                "- " + item.name + " (" + item.sizeBytes + " bytes; expired: " + item.expired + ")"
+              ).join("\\n") : "- No workflow artifacts were retained.",
+              "",
+              "### Independent agent review",
+              "ChatGPT, Claude and Gemini may each add a separate comment using the response contract in [the repair protocol](https://github.com/" + owner + "/" + repo + "/blob/main/docs/cooperation/FAILURE_REPAIR_PROTOCOL.md).",
+              "",
+              "Each reviewer must distinguish **observed facts** from **hypotheses**, inspect this exact SHA, and propose a regression test before a fix.",
+              "The integrator must reproduce the failure, apply the smallest safe patch on a new branch, run the exact failing test plus broader regressions, and attach fresh evidence.",
+              "",
+              "### Safety and completion rules",
+              "- This issue is a diagnostic mailbox, not permission to change protected files, secrets, permissions, release settings, or production data.",
+              "- Never paste credentials, raw private device logs, screenshots containing personal data, or conversation history here.",
+              "- A model's recommendation, a green unit test, or a successful build alone is not proof that the app works.",
+              "- Do not close this case until the exact failure is reproduced or explained with evidence, the fix is independently verified, and the required runtime/device checks are recorded."
+            ].join("\\n");
+
+            const existing = await github.paginate(github.rest.issues.listForRepo, {
+              owner, repo, state: "open", per_page: 100
+            });
+            const match = existing.find(issue => !issue.pull_request && (issue.body || "").includes(marker));
+            if (match) {
+              await github.rest.issues.update({ owner, repo, issue_number: match.number, body });
+              core.info(`Updated existing repair case #${match.number} for run ${run.id}.`);
+            } else {
+              const created = await github.rest.issues.create({ owner, repo, title, body });
+              core.info(`Created repair case #${created.data.number} for run ${run.id}.`);
+            }
