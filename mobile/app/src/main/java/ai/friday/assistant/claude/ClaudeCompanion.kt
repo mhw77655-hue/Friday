@@ -1036,6 +1036,7 @@ internal object ClaudeCompanionOperations {
                         val files = store.listFiles(siteId)
                         val index = files.firstOrNull { it.relativePath == "index.html" }
                         JSONObject().put("site_id", siteId).put("preview_ready", store.hasPreview(siteId))
+                            .put("quality_report", store.auditStaticSite(siteId))
                             .put("file_count", files.size).put("total_bytes", files.sumOf { it.bytes })
                             .put("index_html_sha256", index?.sha256 ?: JSONObject.NULL)
                             .put("preview_location", "Friday Business Workspace > Sites > Preview draft")
