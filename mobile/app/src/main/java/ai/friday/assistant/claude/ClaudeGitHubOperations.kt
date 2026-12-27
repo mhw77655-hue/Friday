@@ -100,6 +100,9 @@ internal object ClaudeGitHubOperations {
                     }) { "github_api_argument_keys_invalid" }
                     val method = args.optString("method")
                     val endpoint = args.optString("endpoint")
+                    require(!args.has("query") || args.optJSONObject("query") != null) {
+                        "github_api_query_invalid"
+                    }
                     val query = args.optJSONObject("query") ?: JSONObject()
                     val body = args.optJSONObject("body")
                     ClaudeGitHubApiPolicy.validate(
