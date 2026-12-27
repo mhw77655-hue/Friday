@@ -5460,3 +5460,85 @@ Verification boundary:
 - The mainline release workflow creates a production-signed candidate with versionCode `2590 + workflow run number`; publication remains owner-dispatched. A signed candidate must be built before installing over the existing app.
 
 **Still not accepted:** physical Galaxy Tab A7 pairing, real wrong-certificate handshake rejection, reconnect after Friday restart, screenshot correctness, tap/type/swipe/scroll receipts, unknown-outcome recovery, and at least 30 physical latency samples per action with p50/p95. Emulator CI is not physical-device acceptance. The physical acceptance runbook remains the required gate.
+
+
+---
+
+## 30. Owner direction — one integrated next Friday update (2026-12-27)
+
+**Authority:** the owner's latest explicit instruction in the active project conversation. This section adds the delivery/release integration requirement; it does not replace the product destination or create a competing roadmap. The controlling coordinator is [Issue #617 — Integrated next Friday update](https://github.com/mhw77655-hue/Friday/issues/617). Recursive engineering/self-development details remain in [Issue #616](https://github.com/mhw77655-hue/Friday/issues/616); the existing REA/self-repair objective remains [Issue #175](https://github.com/mhw77655-hue/Friday/issues/175).
+
+### 30.1 The requested deliverable
+
+The owner wants the next coherent Friday Android update to bring together the tablet, AI council/collaboration, business workspace, complete engineering pipeline and the other capabilities already discussed. The deliverable is one integrated product experience and its required machine-side services/workflows—not a pile of disconnected PRs, dashboards, mock screens or promises.
+
+The latest request explicitly reactivates the business workspace as part of this delivery scope, superseding the older Section 26 statement that business work was over. This does not authorize spending, paid services, outbound messages, publication or transactions without the required explicit authorization and working provider capability.
+
+### 30.2 Included workstreams
+
+Execute independent work in parallel where safe, with one canonical mainline and explicit integration ownership:
+
+1. **Friday app and individual:** stabilize actual production paths for conversation, identity, local continuity, memory/retrieval, voice, experience capture, learning, initiative, agency, resource adaptation and recovery. Fix confirmed defects rather than merely documenting them. A placeholder, model label, UI affordance or class name is not a working capability.
+2. **Universal tablet control:** integrate the merged implementation and finish actual phone-to-Tab A7 delivery, secure pairing/grants, scoped UI observation and tap/type/swipe/scroll, action receipts, cancellation, reconnect, unknown-outcome handling, accuracy and latency evidence.
+3. **AI council and shared collaboration:** one provider-neutral shared task/evidence/decision protocol and durable mailbox/relay for ChatGPT, Claude, Gemini and future authorized providers. Support asynchronous handoff, independent proposals/reviews, disagreement and resumable state. Do not assume consumer chat sessions expose APIs or can summon one another; use supported integrations and explicit relays only.
+4. **Cloud engineering pipeline:** durable objectives/tasks, dependency extraction, event-driven GitHub workflow intake, periodic reconciliation, isolated workers, Builder, upstream REA, exact-SHA candidate sandboxes, evidence capture, regression-first repair, independent judging, reviewable integration, signed build/release, install/update and postcondition verification.
+5. **Continuous 24/7 engineering supervisor:** keep progressing through the legitimate task backlog without an arbitrary total task/run ceiling. Deduplicate identical failures, cap retries per unchanged candidate, use backoff/circuit breakers, bounded parallelism, resource budgets, conflict-aware leases and restart recovery. Never blindly rerun an unchanged failure.
+6. **Recursive learning and self-development:** verified episodic lessons, retrieval, causal experience-to-behaviour change, versioned skills, capability discovery, bounded tool/routing/policy proposals, held-out evaluation, counterexamples, provenance and rollback. No unverified lesson promotion or self-authored safety-policy changes.
+7. **Business workspace:** prospect research, client/project ledger, tailored website/site artifact generation, source/assets, live preview and deterministic QA, proposal/quotation, owner-approved publishing and consent-bound follow-up/payment-status tracking. Prove the workflow end-to-end; do not claim payments or messages were delivered without real provider receipts.
+8. **NAE / adaptive methods and resource fabric:** host/capability discovery, resource-aware scheduling, memory/thermal/storage/network budgeting, model/runtime residency and substitution, reusable algorithm principles, domain-appropriate adapters, and measured quality/latency/memory/energy comparisons. Reject methods outside their applicability conditions.
+9. **Release and continuity:** preserve package identity `ai.friday.assistant`, production signer lineage, monotonically increasing versionCode, exact source/APK digests, data migrations, staged update, rollback and device acceptance. The next app update must surface and integrate the completed capabilities with their real cloud dependencies.
+
+These workstreams are outcome areas, not permanent cognitive organs or a fixed architecture. Friday remains one continuing individual; workers, providers, models and devices are replaceable resources.
+
+### 30.3 No false completion
+
+The live audit on 2026-12-27 shows substantial work remains. Examples include open/draft Builder #610, repair-loop #608, Claude GitHub gateway #556, collaboration #595, consumer-chat relay #596, tablet specification #606, plan reconciliation #605 and recursive-learning #616. Tablet runtime work #607 is merged, but physical Tab A7 acceptance is not complete. Investigations #609, #611, #614 and #615 remain open. Business implementation and consent/QA work includes #555 and #577–#579. These references are a starting set, not a complete bug inventory; re-fetch live state before each decision.
+
+A task, issue, PR, branch, successful workflow, signed APK or connected phone does not by itself prove a capability. Every work packet must separately report: discovered; implemented; production-wired; unit-tested; integration-tested; exact-SHA CI-verified; emulator-verified; signed/released; installed; physical-device-verified; and longitudinally evaluated. Missing evidence is UNKNOWN/INCOMPLETE, never PASS.
+
+The live installed handset must not be treated as the blocker for cloud source engineering. Conversely, CI and cloud workers cannot claim physical tablet or phone acceptance. Complete cloud-side work independently, then perform named physical acceptance when the release candidate is ready.
+
+### 30.4 Integrated delivery gates
+
+The integrated update is accepted only when:
+
+- the full canonical plan, vision, owner source record, objective ledger, supporting specifications and current decision records have been reconciled;
+- every active issue/PR/workflow and every known production component has a coverage status and accountable next action;
+- confirmed defects have reproducible evidence and regression tests, with fixes validated on exact candidate commits;
+- independent verification protects against self-certification and test weakening;
+- the tablet passes its real physical action/authorization/latency suite;
+- council handoffs work through real supported providers and shared durable evidence, with unsupported consumer-session access clearly excluded;
+- business work passes prospect-to-preview-to-owner-approved-delivery tests and records real external action receipts where applicable;
+- the engineering supervisor passes deterministic defect, transient failure, duplicate failure, 100 queued task, restart and missed-event recovery tests under bounded resource quotas;
+- recursive learning demonstrates measurable improvement on held-out tasks without security, correctness or regression degradation;
+- the exact integrated source SHA produces a production-signed APK with verified package, signer, versionCode and digest, plus required cloud workflows/services and rollback evidence;
+- phone and tablet physical acceptance results are recorded against the exact installed build.
+
+If an item cannot be completed safely in the integrated update, expose the exact blocker and keep it INCOMPLETE; do not disguise it with a stub. The owner asked for the whole agreed scope in the next coherent update, so prioritize integration and parallel execution rather than shipping another isolated partial feature. Do not fabricate a delivery date or mark the update ready before the gates pass.
+
+### 30.5 Current operating constraints
+
+- Zero additional budget; no paid API/vendor service/account or paid compute. Existing account entitlements and consent must be verified, never assumed.
+- Human-Friday continuity remains network-independent. The network expands machine-side engineering and optional external resources.
+- No unrestricted shell, untrusted-PR access to write secrets, signing-key exposure, automatic merge/release, spending, permission expansion or destructive actions.
+- Preserve owner revocation, privacy minimization, independent verification, provenance and rollback.
+- PR #523's Q8_0 memory-accounting undercount remains a hard no-merge condition until corrected and independently verified.
+- Do not ask the owner to repeat known requirements or operate routine engineering steps that connected tools can safely perform.
+
+**Execution instruction:** use Issue #617 as the integration/release coordinator and existing work packets as implementation units. Continue building, testing, repairing and integrating; report only verified stage completions or exact blockers.
+
+### 30.6 Owner offline, network loss and diagnostic calm
+
+Owner availability is not a product-health signal. The owner may be away, asleep, busy, offline or unable to answer. Friday and the engineering pipeline must treat this as an ordinary operating condition, not an incident.
+
+- Never poll for an owner heartbeat, infer failure from silence, or impose an acknowledgement deadline. An unanswered approval request is `WAITING_FOR_OWNER`; it remains durably queued without repeated prompts or escalation.
+- Owner absence must not trigger retries, repair attempts, permission changes, external messages, spending, merge, signing, release or destructive actions. Protected actions resume only after the required explicit authorization is actually received.
+- Distinguish owner absence from device process death, device power-off, loss of internet, cloud-provider outage, and worker crash. Record the actual signal and its source; never collapse these states into a generic failure.
+- Human-Friday identity, ordinary local interaction, memory and continuity remain network-independent. No internet is an informational condition for cloud-dependent work, not a failure of Friday herself.
+- Cloud work must remain durably queued while the device lacks the required network. WorkManager requests for cloud operations use a connected-network constraint; loss of connectivity must defer execution rather than consume the task's bounded failure/retry budget. Resume when the platform reports the constraint satisfied.
+- The on-device network diagnostic reports no validated internet as INFO, not ERROR. A network advertising internet without validation may be WARNING; a validated connection is PASS. Neither a green network probe nor a connected socket proves a particular cloud provider works.
+- Remote diagnostic transfer is optional. Queue sanitized evidence locally, apply bounded backoff only to actual transient transport failures, deduplicate repeated identical incidents, and avoid notification storms. Never require a remote relay for local diagnostics or Friday's continuity.
+- Use circuit breakers and per-candidate retry budgets for verified worker failures. A worker that is blocked on owner approval or connectivity is waiting, not failing; do not spin or repeatedly consume provider quota.
+- When the owner returns, surface a concise digest of queued approvals and material verified changes, not an alarm backlog. Keep the full evidence and run history available for inspection.
+
+**Acceptance:** automated tests must cover owner absence without escalation, offline network deferral without retry-budget consumption, durable queue survival across process restart, reconnect/resume, duplicate-failure deduplication and explicit approval gating. Physical-device claims still require physical-device evidence.
