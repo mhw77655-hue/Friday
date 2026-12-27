@@ -114,12 +114,12 @@ internal fun FridayLiveControlSettingsSection(context: Context) {
         }
         Text("LIVE CONTROL", style = FridayType.Technical, color = FridayColors.CoreIdle)
         Text(
-            "Friday keeps one outbound, device-authenticated connection to the Live Control service so ChatGPT can inspect Friday and invoke the typed operations declared by the installed build. It is OFF until you turn it on, and pairing alone never connects. While it is on, Friday shows a visible foreground notification so the connection survives when you switch apps. Turning it off closes the connection immediately.",
+            "Friday keeps one outbound, device-authenticated connection to the Live Control service so authorized ChatGPT and Claude clients can inspect Friday and invoke the typed operations declared by the installed build. It is OFF until you turn it on, and pairing alone never connects. While it is on, Friday shows a visible foreground notification so the connection survives when you switch apps. Turning it off closes the connection immediately.",
             style = FridayType.Label,
             color = FridayColors.TextPrimary
         )
         Text(
-            "Never shared by this channel: turn content, prompts, transcripts, audio, screen contents, notifications, contacts, location, personal files, private memories, credentials, or other apps' contents. It does not expose a shell, arbitrary files, or control of other apps. Android force-stop, battery restrictions, revocation, or a blocked foreground-service start can interrupt it; the connection status below says which.",
+            "Never shared by this channel: turn content, prompts, transcripts, audio, screen contents, notifications, contacts, location, personal files, private memories, credentials, or other apps' contents. It does not expose a shell, arbitrary files, or broad control of other apps. Galaxy Tab A7 control is a separate opt-in grant with its own pairing, TLS pinning and per-app scopes. Android force-stop, battery restrictions, revocation, or a blocked foreground-service start can interrupt it; the connection status below says which.",
             style = FridayType.Label,
             color = FridayColors.TextPrimary
         )
@@ -225,7 +225,7 @@ internal fun FridayLiveControlSettingsSection(context: Context) {
             Column(modifier = Modifier.weight(1f)) {
                 Text("Allow ChatGPT to control Galaxy Tab A7", style = FridayType.Body)
                 Text(
-                    "Separate owner grant for remote tablet status and typed actions. Tablet pairing, TLS pinning and per-app approvals are still required. Turning Live Control off revokes this grant.",
+                    "Separate owner grant for ChatGPT's remote tablet status and typed actions. Claude has its own separate tablet grant in Claude Companion settings. Pairing, TLS pinning and per-app approvals are still required. Turning Live Control off revokes this grant.",
                     style = FridayType.Label
                 )
             }
