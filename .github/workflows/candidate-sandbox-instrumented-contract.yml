@@ -2,6 +2,12 @@ name: Friday instrumented candidate sandbox contract
 run-name: Friday instrumented sandbox contract ${{ github.run_id }}
 
 on:
+  pull_request:
+    paths:
+      - ".github/workflows/candidate-sandbox.yml"
+      - ".github/workflows/candidate-sandbox-instrumented-contract.yml"
+      - "tools/friday-builder/run_virtual_phone_tests.sh"
+      - "tools/rea/inspect-candidate-apk.mjs"
   push:
     branches: [ main ]
     paths:
