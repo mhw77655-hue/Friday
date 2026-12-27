@@ -116,6 +116,25 @@ class LocalTaskInboxTest {
     }
 
     @Test
+    fun `legacy pending Builder approval is quarantined before task execution`() = runBlocking {
+        val taskInbox = inbox(tempDir())
+        val request = taskInbox.submitOnce(
+            id = "builder-approval-legacy-1234",
+            source = "friday-builder",
+            description = "Legacy Builder approval",
+            capability = "review_builder_task",
+            arguments = mapOf("builder_task_id" to "objective-f-task"),
+            requiresApproval = false
+        )
+        assertEquals(InboxTaskStatus.PENDING, request.status)
+        assertEquals(null, taskInbox.claimNext())
+        val quarantined = taskInbox.getTask(request.id)!!
+        assertEquals(InboxTaskStatus.WAITING_APPROVAL, quarantined.status)
+        assertTrue(quarantined.requiresApproval)
+        assertEquals("BUILDER_APPROVAL_REVIEW_QUARANTINED", quarantined.history.last().action)
+    }
+
+    @Test
     fun `declined Builder approval remains a non-retryable blocked review record`() = runBlocking {
         val taskInbox = inbox(tempDir())
         val request = taskInbox.submitOnce(
