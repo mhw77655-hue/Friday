@@ -153,6 +153,17 @@ jobs:
               echo "Skipping main run $RUN_ID: pinned runtime builder inputs differ."
               continue
             fi
+            BASE_WORKFLOW_FILE="$RUNNER_TEMP/build-$RUN_ID.yml"
+            if ! git show "$RUN_SHA:.github/workflows/build.yml" > "$BASE_WORKFLOW_FILE"; then
+              echo "Skipping main run $RUN_ID: source workflow file unavailable."
+              continue
+            fi
+            BASE_NODE_VERSION="$(awk '/- name: Set up Node.js build host/ { found=1; next } found && /node-version:/ { print $2; exit }' "$BASE_WORKFLOW_FILE")"
+            BASE_NDK_VERSION="$(grep -oE 'ndk;[0-9.]+' "$BASE_WORKFLOW_FILE" | head -1 || true)"
+            if [[ "$BASE_NODE_VERSION" != "$CURRENT_NODE_VERSION" || "$BASE_NDK_VERSION" != "$CURRENT_NDK_VERSION" ]]; then
+              echo "Skipping main run $RUN_ID: source build used a different Node/NDK toolchain."
+              continue
+            fi
             CANDIDATE_DIR="$RUNNER_TEMP/friday-runtime-$RUN_ID"
             rm -rf "$CANDIDATE_DIR"
             mkdir -p "$CANDIDATE_DIR"
