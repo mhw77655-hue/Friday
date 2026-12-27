@@ -1,6 +1,7 @@
 package ai.friday.assistant.bootstrap.plan
 
 import android.content.Context
+import android.util.Log
 import ai.friday.assistant.FridayEngine
 import ai.friday.assistant.inbox.InboxTaskStatus
 import ai.friday.assistant.inbox.LocalTaskInbox
@@ -107,7 +108,12 @@ internal object ObjectiveTaskApprovalCoordinator {
             if (accepted) {
                 // This schedules the existing constrained executor. It does not
                 // bypass its network, repository-visibility, dependency or claim gates.
-                ObjectiveExecutionWorker.kick(context)
+                // The durable approval is already recorded; a scheduling failure
+                // must not turn the owner's completed decision into a false failure.
+                runCatching { ObjectiveExecutionWorker.kick(context) }
+                    .onFailure { failure ->
+                        Log.e("FridayBuilderApproval", "Approval was persisted; the existing periodic reconciliation will retry scheduling.", failure)
+                    }
             }
         }
     }
