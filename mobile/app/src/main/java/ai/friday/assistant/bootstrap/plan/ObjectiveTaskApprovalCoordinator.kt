@@ -45,7 +45,8 @@ internal object ObjectiveTaskApprovalCoordinator {
                 existing.source == SOURCE &&
                     existing.capability == CAPABILITY &&
                     existing.arguments["builder_task_id"] == taskId &&
-                    existing.arguments["approval_digest"] != digest &&
+                    (existing.arguments["approval_digest"] != digest ||
+                        (existing.arguments["approval_generation"] as? Number)?.toInt() != generation) &&
                     (existing.status == InboxTaskStatus.WAITING_APPROVAL ||
                         existing.status == InboxTaskStatus.PENDING)
             }.forEach { stale ->
