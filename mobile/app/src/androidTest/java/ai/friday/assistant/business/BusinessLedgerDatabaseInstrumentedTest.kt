@@ -155,6 +155,9 @@ class BusinessLedgerDatabaseInstrumentedTest {
         assertTrue(database.revertMessageOpened(draftId))
         assertEquals("DRAFT", database.listMessageDrafts().single().status)
 
+        database.updateLead(leadId, "Consent-gated customer", "+201009999999", "", "LEAD", "")
+        assertFalse("Changing the lead number invalidates the old consent binding", database.canContactLead(leadId, "WHATSAPP"))
+        assertFalse("An old draft cannot be opened against a new number", database.markMessageOpened(draftId))
         assertTrue(database.revokeContactAuthorization(leadId))
         assertFalse(database.canContactLead(leadId, "WHATSAPP"))
         assertFalse(database.markMessageOpened(draftId))
@@ -268,7 +271,7 @@ class BusinessLedgerDatabaseInstrumentedTest {
                 "CREATE TABLE leads (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, phone TEXT NOT NULL DEFAULT '', email TEXT NOT NULL DEFAULT '', stage TEXT NOT NULL DEFAULT 'LEAD', notes TEXT NOT NULL DEFAULT '', next_follow_up_at INTEGER, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)"
             )
             legacy.execSQL(
-                "INSERT INTO leads (id, name, phone, email, stage, notes, created_at, updated_at) VALUES (7, 'Existing v2 lead', '', '', 'LEAD', '', 1, 1)"
+                "INSERT INTO leads (id, name, phone, email, stage, notes, created_at, updated_at) VALUES (7, 'Existing v2 lead', '+201001234567', '', 'LEAD', '', 1, 1)"
             )
             legacy.version = 2
         }
