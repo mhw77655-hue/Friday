@@ -80,10 +80,23 @@ Do not claim "as fast as Layla/Jev" without a same-device, same-network, same-wo
 
 Stop immediately on certificate mismatch, unexpected host/IP resolution, package-scope mismatch, password/sensitive-screen detection, action outside bounds, stale-tree acceptance, unverified mutation, repeated disconnects, app crash, or unexpected tablet UI. Do not bypass the pin, broaden the package allowlist, disable security checks, or retry an unknown-outcome mutation.
 
-## Current blockers / non-claims
+## Latest live evidence and current blockers / non-claims
 
-- CI/emulator success is not physical pairing or physical action acceptance.
-- The installed phone observed during the audit was still version 1.0.1590 / versionCode 2590 / source `1945e651...`; it predates this tablet runtime.
-- The current live-control operation manifest observed on that installed app did not expose remote-tablet operations.
-- Physical Galaxy Tab A7 pairing, TLS pin-mismatch rejection on hardware, action receipts, p50/p95 latency, and end-to-end website workflow remain NOT VERIFIED.
-- The current transport source includes a custom peer-certificate verifier; physical handshake behavior still requires acceptance testing. Never substitute a trust-all TLS manager.
+Read-only Live Control inspection on 2026-12-27 returned the following from the enrolled phone:
+
+- Installed identity remains package `ai.friday.assistant`, versionName `1.0.1590`, versionCode `2590`, source revision `1945e651b43ad4313b62819d86d6bab6286af1b9`. This is not the latest repository mainline.
+- Live status reported the phone enrolled, connected and not revoked. A separate fresh inspection-snapshot request timed out; do not convert that timeout into a claim that the phone or tablet is offline.
+- The source-level engineering capability manifest now declares the specialized `friday_tablet_control` tool with `status` and `execute`, and the typed `ui.act` operation. The same manifest explicitly reports `runtime_availability_verified=false`. This corrects the stale statement below that the tool was absent; it is still only a source declaration, not proof of a paired tablet or granted tablet scope.
+- The exact tablet connection state and owner tablet grant were not returned by the available read-only inspection tools; mark them NOT EXAMINED rather than assuming connected or disconnected.
+- The live Builder status also reports zero eligible cloud Builder resources and no connected ChatGPT plan; this is unrelated to tablet pairing and must not be used as tablet evidence.
+
+Still NOT VERIFIED on physical hardware:
+
+- Galaxy Tab A7 pairing/reconnect and pinned-certificate mismatch rejection;
+- owner-grant enable/revoke and per-app scope enforcement;
+- real tap/type/swipe/scroll/snapshot/screenshot receipts and postcondition matching;
+- voice-to-tablet control and cancellation;
+- at least 30 repetitions per action with p50/p95 latency, success rate, wrong-target rate, and phone resource measurements;
+- end-to-end website workflow.
+
+CI/emulator success is not physical pairing or physical action acceptance. The current transport source includes a custom peer-certificate verifier; physical handshake behavior still requires acceptance testing. Never substitute a trust-all TLS manager.
