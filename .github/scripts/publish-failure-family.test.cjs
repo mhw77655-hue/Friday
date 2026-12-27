@@ -70,7 +70,7 @@ test("publishes one metadata-only issue with exact run provenance", async () => 
   assert.match(body, /First observed commit/);
   assert.match(body, /junit\\-report \(123 bytes; expired: false\)/);
   assert.match(body, /feature-@everyone branch/);
-  assert.match(body, /\*\*Ref:\*\* `feature-@everyone branch`/);
+  assert.ok(body.includes("**Ref:** `feature-@everyone branch`"));
   assert.doesNotMatch(body, /raw private log content/);
 });
 
