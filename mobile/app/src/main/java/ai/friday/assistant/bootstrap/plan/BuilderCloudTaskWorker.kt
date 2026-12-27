@@ -10,7 +10,7 @@ import kotlinx.coroutines.withContext
 import java.util.UUID
 
 /**
- * Provider-neutral durable task worker for Friday's subscription-routed Builder resources.
+ * Provider-neutral durable task worker for Friday's explicitly authorized no-additional-payment Builder resources.
  *
  * The encrypted journal and digest-bound one-shot approval stores predate this
  * worker and retain their on-disk identity for migration safety. Their contents
@@ -248,6 +248,6 @@ data class BuilderCloudTaskProjection(
 
 class BuilderCloudRateLimitedException(
     val providers: List<String>
-) : Exception("OmniRoute subscription quota is unavailable; the durable task will resume after bounded backoff without billed fallback.")
+) : Exception("The no-additional-payment Builder resource is temporarily unavailable; the durable task remains resumable under bounded backoff without billed fallback.")
 
 class BuilderCloudTaskException(message: String) : Exception(message)
