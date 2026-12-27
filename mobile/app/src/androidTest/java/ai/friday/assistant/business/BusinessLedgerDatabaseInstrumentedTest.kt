@@ -111,13 +111,19 @@ class BusinessLedgerDatabaseInstrumentedTest {
     }
 
     @Test
-    fun outboundMessagesAreBlockedUntilPriorConsentAndPermitEvidenceAreOwnerRecorded() {
+    fun localDraftsAreAllowedButExternalContactIsBlockedUntilOwnerRecordsConsent() {
         val database = BusinessLedgerDatabase(context)
         val leadId = database.createLead("Consent-gated customer", phone = "+201001234567")
         assertFalse(database.canContactLead(leadId, "WHATSAPP"))
-        assertTrue(runCatching {
-            database.createMessageDraft(leadId, "WHATSAPP", "+201001234567", "Unapproved message")
-        }.isFailure)
+
+        // Writing an internal draft is not contact. It remains blocked from opening
+        // WhatsApp until the owner records prior consent and applicable permit evidence.
+        val draftId = database.createMessageDraft(
+            leadId, "WHATSAPP", "+201001234567", "Private local draft"
+        )
+        assertFalse(database.listMessageDrafts().single().contactAllowed)
+        assertFalse(database.markMessageOpened(draftId))
+        assertEquals("DRAFT", database.listMessageDrafts().single().status)
 
         assertTrue(runCatching {
             database.recordContactAuthorization(
@@ -144,11 +150,11 @@ class BusinessLedgerDatabaseInstrumentedTest {
         )
         assertTrue(database.canContactLead(leadId, "WHATSAPP"))
         assertFalse(database.canContactLead(leadId, "SMS"))
-        val draftId = database.createMessageDraft(leadId, "WHATSAPP", "+201001234567", "Approved channel draft")
         assertTrue(database.listMessageDrafts().single().contactAllowed)
         assertTrue(database.markMessageOpened(draftId))
         assertTrue(database.revertMessageOpened(draftId))
         assertEquals("DRAFT", database.listMessageDrafts().single().status)
+
         assertTrue(database.revokeContactAuthorization(leadId))
         assertFalse(database.canContactLead(leadId, "WHATSAPP"))
         assertFalse(database.markMessageOpened(draftId))
