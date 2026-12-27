@@ -119,7 +119,7 @@ internal fun FridayLiveControlSettingsSection(context: Context) {
             color = FridayColors.TextPrimary
         )
         Text(
-            "Never shared by this channel: turn content, prompts, transcripts, audio, screen contents, notifications, contacts, location, personal files, private memories, credentials, or other apps' contents. It does not expose a shell, arbitrary files, or broad control of other apps. Galaxy Tab A7 control is a separate opt-in grant with its own pairing, TLS pinning and per-app scopes. Android force-stop, battery restrictions, revocation, or a blocked foreground-service start can interrupt it; the connection status below says which.",
+            "The base Live Control connection never sends conversation content, prompts, transcripts, audio, the phone's own screen, notifications, contacts, location, personal files, private memories or credentials. Tab A7 screen data is separate: it is shared only after pairing, a separate ChatGPT/Claude/voice grant and owner approval for each app; sensitive fields remain blocked. No shell or arbitrary file access is exposed. Android force-stop, battery restrictions, revocation or a blocked foreground-service start can interrupt the connection.",
             style = FridayType.Label,
             color = FridayColors.TextPrimary
         )
