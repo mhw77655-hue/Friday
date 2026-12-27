@@ -29,6 +29,13 @@ internal class RemoteAdbKadbTransport(
         parseUiTree(xml, screenWidth, screenHeight)
     }
 
+    override suspend fun launchApp(packageName: String) = withContext(Dispatchers.IO) {
+        val safePackage = RemoteAdbAppScopePolicy.validate(packageName)
+        // Fixed launcher intent; the package name is validated and owner-approved by the batch executor.
+        runShell("monkey -p ${shellQuote(safePackage)} 1")
+        Unit
+    }
+
     override suspend fun screenshot(): ByteArray = withContext(Dispatchers.IO) {
         val raw = adb.open("exec-out:screencap -p").use { stream ->
             stream.source.readByteArray()
