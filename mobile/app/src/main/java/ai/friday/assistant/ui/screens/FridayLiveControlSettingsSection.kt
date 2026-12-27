@@ -42,6 +42,7 @@ internal fun FridayLiveControlSettingsSection(context: Context) {
     var enrolled by remember { mutableStateOf(FridayLiveControlRuntime.isEnrolled(appContext)) }
     var enabled by remember { mutableStateOf(FridayLiveControlRuntime.isEnabled(appContext)) }
     var engineeringEnabled by remember { mutableStateOf(FridayLiveControlRuntime.isEngineeringControlEnabled(appContext)) }
+    var remoteTabletEnabled by remember { mutableStateOf(FridayLiveControlRuntime.isRemoteTabletControlEnabled(appContext)) }
     var status by remember { mutableStateOf(FridayLiveControlRuntime.status(appContext)) }
     var message by remember { mutableStateOf("") }
     var liveInventory by remember { mutableStateOf(LiveCapabilityInventory.capture(sourceRevision = BuildConfig.SOURCE_REVISION)) }
@@ -54,6 +55,7 @@ internal fun FridayLiveControlSettingsSection(context: Context) {
         enrolled = FridayLiveControlRuntime.isEnrolled(appContext)
         enabled = FridayLiveControlRuntime.isEnabled(appContext)
         engineeringEnabled = FridayLiveControlRuntime.isEngineeringControlEnabled(appContext)
+        remoteTabletEnabled = FridayLiveControlRuntime.isRemoteTabletControlEnabled(appContext)
         status = FridayLiveControlRuntime.status(appContext)
         if (enabled) FridayLiveControlRuntime.start(appContext)
     }
@@ -209,6 +211,27 @@ internal fun FridayLiveControlSettingsSection(context: Context) {
                 enabled = enrolled && enabled && !busy,
                 onCheckedChange = { next ->
                     FridayLiveControlRuntime.setEngineeringControlEnabled(appContext, next)
+                    refresh()
+                }
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Allow ChatGPT to control Galaxy Tab A7", style = FridayType.Body)
+                Text(
+                    "Separate owner grant for remote tablet status and typed actions. Tablet pairing, TLS pinning and per-app approvals are still required. Turning Live Control off revokes this grant.",
+                    style = FridayType.Label
+                )
+            }
+            Switch(
+                checked = remoteTabletEnabled,
+                enabled = enrolled && enabled && !busy,
+                onCheckedChange = { next ->
+                    FridayLiveControlRuntime.setRemoteTabletControlEnabled(appContext, next)
                     refresh()
                 }
             )
