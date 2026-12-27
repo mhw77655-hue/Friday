@@ -44,6 +44,8 @@
 - [ ] Current connected phone/tablet live evidence and exact installed source/artifact correlation.
 - [ ] Railway/Supabase current billing/credits/backups/restore drill.
 - [ ] Claude real MCP tools/list and tools/call for GitHub read/write; current generic gateway candidate not accepted.
+- [x] PR #597 merge state and merge commit verified; physical Tab A7 acceptance remains not examined.
+- [x] PR #556 divergence and concrete generic REST authorization defect verified from live PR metadata and owner security finding; remediation not implemented.
 - [ ] VisionQuest consumer-provider entitlement and real cross-provider session proof.
 
 ## Counting rule
