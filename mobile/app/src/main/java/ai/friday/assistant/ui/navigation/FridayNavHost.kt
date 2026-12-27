@@ -46,6 +46,7 @@ import ai.friday.assistant.ui.screens.AlertsScreen
 import ai.friday.assistant.ui.screens.BootstrapScreen
 import ai.friday.assistant.ui.screens.BusinessWorkspaceScreen
 import ai.friday.assistant.ui.screens.ClaudeCompanionScreen
+import ai.friday.assistant.ui.screens.CouncilRelayScreen
 import ai.friday.assistant.ui.screens.PresenceScreen
 import ai.friday.assistant.ui.screens.EnvironmentScreen
 import ai.friday.assistant.ui.screens.HomeScreen
@@ -79,6 +80,7 @@ private const val ROUTE_MODEL = "model"
 private const val ROUTE_VOICE_STUDIO = "voice_studio"
 private const val ROUTE_INDIVIDUAL = "individual"
 private const val ROUTE_CLAUDE_COMPANION = "claude_companion"
+private const val ROUTE_COUNCIL = "council"
 private const val ROUTE_BUSINESS = "business"
 
 /**
@@ -171,6 +173,7 @@ fun FridayNavHost(
             composable(ROUTE_SYSTEM) { SystemScreen() }
             composable(ROUTE_SETTINGS) { SettingsScreen() }
             composable(ROUTE_CLAUDE_COMPANION) { ClaudeCompanionScreen() }
+            composable(ROUTE_COUNCIL) { CouncilRelayScreen() }
             composable(ROUTE_BUSINESS) { BusinessWorkspaceScreen() }
             composable(ROUTE_TASK_INBOX) {
                 val slot = EngineAccess.taskInbox()
