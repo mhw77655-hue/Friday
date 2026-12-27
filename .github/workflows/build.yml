@@ -112,25 +112,1135 @@ jobs:
     needs: cancel-stale-runs
     permissions:
       contents: read
+      actions: read
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
       - name: Checkout Friday
         uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
 
+      # The runtime is expensive to assemble (~12 minutes) but is independent
+      # of application Kotlin/JS changes. Reuse only a successful main-branch
+      # artifact built from byte-identical pinned builder scripts. Never consume
+      # artifacts produced by PR branches or untrusted workflow runs.
+      - name: Reuse the exact pinned runtime from a successful main build
+        id: reuse-runtime
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          echo "reused=false" >> "$GITHUB_OUTPUT"
+          RUNS="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow build.yml --branch main --status success --limit 10 --json databaseId,headSha)"
+          while IFS=
+  # Build the canonical main commit. Runtime behavior is accepted on the owner's
+  # physical phone; automated test suites are explicit opt-in only.
+  debug-apk:
+    needs:
+      - cancel-stale-runs
+      - prepare-omniroute-android
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Restore Friday's embedded OmniRoute runtime
+        uses: actions/download-artifact@v4
+        with:
+          name: friday-omniroute-android-runtime
+          path: .
+      - name: Install embedded runtime build inputs
+        run: |
+          set -euo pipefail
+          test -s friday-omniroute-android-runtime.zip
+          unzip -oq friday-omniroute-android-runtime.zip -d .
+          test -s mobile/app/src/main/jniLibs/arm64-v8a/libnode.so
+          test -s mobile/app/src/main/jniLibs/x86_64/libnode.so
+          test -s mobile/app/src/main/assets/omniroute-runtime.zip
+
+      - name: Enforce Friday-owned OmniRoute boundary
+        run: |
+          set -euo pipefail
+          if grep -R -n -F "friday-omniroute-production.up.railway.app" mobile/app/src/main; then
+            echo "::error::Production Android source still references the retired Railway OmniRoute gateway."
+            exit 1
+          fi
+          if grep -R -n -F "OmniRoute server URL" mobile/app/src/main; then
+            echo "::error::Friday Settings must not request a remote OmniRoute server URL."
+            exit 1
+          fi
+
+      # JDK 17: the repo's Gradle/AGP configuration requires it. Read from
+      # mobile/app/build.gradle.kts (compileOptions source/targetCompatibility =
+      # VERSION_17, kotlin compilerOptions jvmTarget = JVM_17) and the root
+      # build.gradle.kts (AGP 8.10.0, which requires JDK 17).
+      - name: Verify Friday's canonical vision and repository authority
+        run: bash .ralph/owner_vision_check.sh
+
+      - name: Verify APK-bundled delivery plan matches canonical source
+        run: |
+          set -euo pipefail
+          if ! cmp -s .ralph/FRIDAY_DELIVERY_PLAN.md mobile/app/src/main/assets/friday/FRIDAY_DELIVERY_PLAN.md; then
+            echo "::error::The APK-bundled delivery plan diverges from the canonical plan."
+            diff -u .ralph/FRIDAY_DELIVERY_PLAN.md mobile/app/src/main/assets/friday/FRIDAY_DELIVERY_PLAN.md || true
+            exit 1
+          fi
+
+      - name: Set up Python for Android harness contract tests
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Discover Friday production capabilities and persistent stores
+        run: |
+          python3 tools/friday-builder/sentinel_inventory.py \
+            --json "$RUNNER_TEMP/friday-sentinel-inventory.json" \
+            --markdown "$RUNNER_TEMP/friday-sentinel-inventory.md"
+          test -s "$RUNNER_TEMP/friday-sentinel-inventory.json"
+          test -s "$RUNNER_TEMP/friday-sentinel-inventory.md"
+
+      - name: Upload Friday Sentinel inventory
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: friday-sentinel-capability-inventory
+          path: |
+            ${{ runner.temp }}/friday-sentinel-inventory.json
+            ${{ runner.temp }}/friday-sentinel-inventory.md
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Test Android harness and build contracts
+        if: ${{ (github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_automated_tests == 'true')) }}
+        id: harness-contracts
+        # Keep APK compilation and device validation running even when a
+        # fast harness contract test fails. The failure is re-enforced below,
+        # so this never turns a red test into a passing candidate.
+        continue-on-error: true
+        run: python3 -m unittest discover -s tools/friday-builder -p 'test_*.py' -v
+
+      - name: Measure Python line and branch coverage
+        if: ${{ (github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_automated_tests == 'true')) }}
+        id: python-coverage
+        # This repeats the fast harness suite under coverage. Keep independent
+        # Android compilation running if either invocation exposes a test bug;
+        # the enforcement step below still fails the job and blocks promotion.
+        continue-on-error: true
+        run: |
+          python3 -m pip install coverage==7.6.12
+          python3 -m coverage run --branch --source=.ralph,tools/friday-builder -m unittest discover -s tools/friday-builder -p 'test_*.py' -v
+          python3 -m coverage xml -o "$RUNNER_TEMP/friday-python-coverage.xml" --omit='*/test_*.py'
+          python3 -m coverage report --omit='*/test_*.py' -m
+
+      - name: Upload Python coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: friday-python-coverage
+          path: ${{ runner.temp }}/friday-python-coverage.xml
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Verify repository authority and capability evidence policy
+        run: python3 scripts/verify_repository_truth.py
+
+      - name: Set up Go for workflow lint
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.23.0"
+
+      - name: Lint all GitHub Actions workflows
+        run: |
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
+          # actionlint currently rejects GitHub Actions' documented concurrency.queue key.
+          # Suppress only this known schema gap while retaining all other lint checks.
+          "$(go env GOPATH)/bin/actionlint" -color -ignore 'unexpected key "queue" for "concurrency" section'
+
+      - name: Validate REA candidate investigation script syntax
+        run: node --check tools/rea/inspect-candidate-apk.mjs
+
+      - name: Set up JDK 17
+        id: setup-java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Configure Gradle dependency and build-output cache
+        uses: gradle/actions/setup-gradle@v6
+
+      # Writable SDK root for this job. MUST be exported inside a step (not in
+      # a job-level env block): the runner context is not allowed there and
+      # GitHub rejects the whole workflow. The runner-image SDK at
+      # /usr/local/lib/android/sdk is read-only, so components pinned by
+      # mobile/app/build.gradle.kts go here instead.
+      - name: Set ANDROID_HOME for the job
+        id: android-home
+        run: |
+          echo "ANDROID_HOME=${{ runner.temp }}/android-sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=${{ runner.temp }}/android-sdk" >> "$GITHUB_ENV"
+
+      - name: Restore pinned Android build SDK
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/android-sdk
+          key: friday-android-sdk-${{ runner.os }}-api36-bt35-ndk27d-cmake3221-${{ hashFiles('mobile/app/build.gradle.kts') }}
+          restore-keys: |
+            friday-android-sdk-${{ runner.os }}-api36-bt35-ndk27d-cmake3221-
+
+      # SDK versions pinned by mobile/app/build.gradle.kts: compileSdk = 36,
+      # ndkVersion = 27.3.13750724, externalNativeBuild cmake version 3.22.1,
+      # AGP 8.10.0 default build-tools 35.0.0.
+      - name: Install missing Android SDK components into writable SDK root
+        id: install-sdk
+        run: |
+          set -euo pipefail
+          SDKMANAGER=/usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager
+          mkdir -p "$ANDROID_HOME"
+          packages=()
+          [[ -s "$ANDROID_HOME/platforms/android-36/android.jar" ]] || packages+=("platforms;android-36")
+          [[ -x "$ANDROID_HOME/build-tools/35.0.0/aapt2" ]] || packages+=("build-tools;35.0.0")
+          [[ -s "$ANDROID_HOME/ndk/27.3.13750724/source.properties" ]] || packages+=("ndk;27.3.13750724")
+          [[ -x "$ANDROID_HOME/cmake/3.22.1/bin/cmake" ]] || packages+=("cmake;3.22.1")
+          if [[ ${#packages[@]} -eq 0 ]]; then
+            echo "All pinned Android SDK components restored from cache; skipping sdkmanager."
+            exit 0
+          fi
+          echo "Installing missing SDK components: ${packages[*]}"
+          yes | "$SDKMANAGER" --licenses --sdk_root="$ANDROID_HOME" >/dev/null 2>&1 || true
+          for attempt in 1 2 3; do
+            if "$SDKMANAGER" --install "${packages[@]}" --sdk_root="$ANDROID_HOME"; then
+              echo "Missing Android build SDK components installed on attempt $attempt"
+              exit 0
+            fi
+            echo "::warning::SDK installation attempt $attempt failed; removing only incomplete requested components"
+            rm -rf "$ANDROID_HOME/.downloadIntermediates" "$ANDROID_HOME/.temp"
+            for package in "${packages[@]}"; do
+              case "$package" in
+                "platforms;android-36") rm -rf "$ANDROID_HOME/platforms/android-36" ;;
+                "build-tools;35.0.0") rm -rf "$ANDROID_HOME/build-tools/35.0.0" ;;
+                "ndk;27.3.13750724") rm -rf "$ANDROID_HOME/ndk/27.3.13750724" ;;
+                "cmake;3.22.1") rm -rf "$ANDROID_HOME/cmake/3.22.1" ;;
+              esac
+            done
+            sleep $((attempt * 8))
+          done
+          echo "::error::Android build SDK installation failed after three clean attempts"
+          exit 1
+
+      # Verify the app builds from its repository checkout without rewriting
+      # a device-local binary path during CI.
+      - name: Verify no Termux-only Android build override remains
+        run: |
+          if grep -n '^android.aapt2FromMavenOverride=' gradle.properties; then
+            echo "Remove the device-local aapt2 override from gradle.properties."
+            exit 1
+          fi
+
+      - name: Make gradlew executable
+        run: chmod +x gradlew
+
+      - name: Build the debug APK for the disposable phone
+        run: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          ./gradlew --no-configuration-cache :mobile:app:assembleDebug
+          test -s mobile/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Restore pinned AArch64 worker build cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/friday-llm-asm-2c81c44dcd4ad2577bd79664e56a875bb5fe3c27
+          key: friday-llm-asm-${{ runner.os }}-2c81c44d-${{ hashFiles('scripts/build_friday_asm_worker.sh') }}
+
+      - name: Build the pinned ARMv8.0 AArch64 offline inference worker
+        run: |
+          set -euo pipefail
+          # The hosted Ubuntu image may include an unrelated Microsoft apt feed.
+          # Its intermittent 403 must not block installing this Ubuntu package.
+          # Disable only that feed for this ephemeral job; Ubuntu repository
+          # signature verification remains enabled.
+          for source in /etc/apt/sources.list.d/*; do
+            [[ -f "$source" ]] || continue
+            if sudo grep -q "packages.microsoft.com" "$source"; then
+              sudo mv "$source" "$source.friday-disabled"
+            fi
+          done
+          sudo apt-get update
+          sudo apt-get install -y binutils-aarch64-linux-gnu
+          FRIDAY_SKIP_WORKER_RUNTIME_TESTS=true bash scripts/build_friday_asm_worker.sh
+
+      - name: Build debug APK
+        id: assemble-apk
+        run: ./gradlew :mobile:app:assembleDebug
+
+      # Wave 0 of the repository-structure repair: retain the actual Gradle
+      # project and resolved dependency graphs alongside the lexical source
+      # trace. This is build-graph evidence, not a compiler call graph.
+      - name: Capture Gradle project and dependency structure
+        id: gradle-structure
+        if: ${{ github.event_name == 'workflow_dispatch' && !cancelled() && steps.setup-java.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/friday-gradle-structure"
+          mkdir -p "$OUT"
+          ./gradlew --console=plain projects > "$OUT/projects.txt"
+          ./gradlew --console=plain :mobile:app:dependencies --configuration debugCompileClasspath > "$OUT/debug-compile-dependencies.txt"
+          ./gradlew --console=plain :mobile:app:dependencies --configuration debugRuntimeClasspath > "$OUT/debug-runtime-dependencies.txt"
+          ./gradlew --console=plain :mobile:app:dependencies --configuration releaseRuntimeClasspath > "$OUT/release-runtime-dependencies.txt"
+          printf 'Gradle project/dependency reports captured. These describe configured build dependencies, not source-level runtime reachability.\n' > "$OUT/README.txt"
+
+      - name: Upload Gradle structure evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: friday-gradle-structure
+          path: ${{ runner.temp }}/friday-gradle-structure/
+          if-no-files-found: warn
+          retention-days: 30
+
+      # Android Lint is a separate source/API/resource/accessibility gate.
+      - name: Run Android Lint on the debug variant
+        if: ${{ !cancelled() && steps.setup-java.outcome == 'success' && steps.android-home.outcome == 'success' && steps.install-sdk.outcome == 'success' }}
+        run: ./gradlew :mobile:app:lintDebug
+
+      - name: Run focused resolved-model identity regression test
+        if: ${{ !cancelled() && steps.setup-java.outcome == 'success' && steps.android-home.outcome == 'success' && steps.install-sdk.outcome == 'success' }}
+        run: ./gradlew :mobile:app:testDebugUnitTest --tests 'ai.friday.assistant.model.ResolvedModelIdentityStoreTest'
+
+      - name: Run focused Builder queue, state and diagnostics regression tests
+        if: ${{ !cancelled() && steps.setup-java.outcome == 'success' && steps.android-home.outcome == 'success' && steps.install-sdk.outcome == 'success' }}
+        run: ./gradlew :mobile:app:testDebugUnitTest --tests 'ai.friday.assistant.livecontrol.BuilderWorkDiagnosticsTest' --tests 'ai.friday.assistant.bootstrap.plan.ObjectiveCloudDecompositionWorkerTest' --tests 'ai.friday.assistant.bootstrap.plan.ObjectiveExecutionLedgerStoreTest'
+
+      - name: Run focused production voice lifecycle regression tests
+        if: ${{ !cancelled() && steps.setup-java.outcome == 'success' && steps.android-home.outcome == 'success' && steps.install-sdk.outcome == 'success' }}
+        run: ./gradlew :mobile:app:testDebugUnitTest --tests 'ai.friday.assistant.voice.FridaySpeechRecognizerTest' --tests 'ai.friday.assistant.voice.VoiceTurnLifecycleRecorderTest'
+
+      - name: Run AntiGem bridge integration regression tests
+        if: ${{ !cancelled() && steps.setup-java.outcome == 'success' && steps.android-home.outcome == 'success' && steps.install-sdk.outcome == 'success' }}
+        run: ./gradlew :mobile:app:testDebugUnitTest --tests 'ai.friday.assistant.integration.antigem.AntiGemBridgeClientTest'
+
+      - name: Run Galaxy Memory embedding-outage regression tests
+        if: ${{ !cancelled() && steps.setup-java.outcome == 'success' && steps.android-home.outcome == 'success' && steps.install-sdk.outcome == 'success' }}
+        run: ./gradlew :mobile:app:testDebugUnitTest --tests 'ai.friday.assistant.memory.BlendedMemoryRetrieverTest'
+
+      - name: Run cognition and continuity production-path regression tests
+        if: ${{ !cancelled() && steps.setup-java.outcome == 'success' && steps.android-home.outcome == 'success' && steps.install-sdk.outcome == 'success' }}
+        run: |
+          ./gradlew :mobile:app:testDebugUnitTest \
+            --tests 'ai.friday.assistant.cognitive.CognitiveEngineTest' \
+            --tests 'ai.friday.assistant.continuity.ContinuityGateProductionPathTest'
+
+      - name: Upload Android Lint report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: friday-android-lint-report
+          path: mobile/app/build/reports/lint-results-debug.*
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Verify Friday launcher icon is packaged
+        run: |
+          set -euo pipefail
+          BADGING="$RUNNER_TEMP/friday-apk-badging.txt"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging mobile/app/build/outputs/apk/debug/app-debug.apk | tee "$BADGING"
+          if ! grep -Eq "^application: label='Friday' icon='[^']+'" "$BADGING"; then
+            echo "::error::The built Friday APK has no resolvable launcher icon."
+            exit 1
+          fi
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          # Internal install candidate only; physical-phone acceptance is still required.
+          name: unverified-debug-apk-candidate
+          path: mobile/app/build/outputs/apk/debug/app-debug.apk
+
+      # Mutation probe: prove the exhaustive authorization truth-table tests
+      # detect a deliberately weakened HIGH-risk biometric gate. The script
+      # restores the source before the full test suite and uses only this
+      # disposable CI checkout.
+      - name: Prove authorization tests kill a deliberate mutant
+        # The destructive mutation campaign deliberately rebuilds/reruns seven
+        # suites repeatedly. Keep it on explicit deep-validation runs rather
+        # than delaying every install-candidate APK and its normal test gates.
+        if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.run_automated_tests == 'true' && !cancelled() && steps.setup-java.outcome == 'success' && steps.android-home.outcome == 'success' && steps.install-sdk.outcome == 'success' }}
+        run: bash tools/friday-builder/verify_mutation_sensitivity.sh
+
+      # The production signed-release workflow performs the authoritative
+      # release build. Keep this extra disposable-key smoke build for explicit
+      # deep-validation runs only; repeating a full native release build on
+      # every push needlessly serializes the fast debug/emulator/JVM gates.
+      - name: Build and verify release variant with a disposable CI key
+        if: ${{ github.event_name == 'workflow_dispatch' && !cancelled() }}
+        run: |
+          set -euo pipefail
+          KEYSTORE="$RUNNER_TEMP/friday-ci-smoke.p12"
+          PASSWORD="friday-ci-smoke-password"
+          keytool -genkeypair -v \
+            -keystore "$KEYSTORE" \
+            -storetype PKCS12 \
+            -storepass "$PASSWORD" \
+            -keypass "$PASSWORD" \
+            -alias friday-release \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 2 \
+            -dname "CN=Friday CI Smoke,O=Friday,C=EG"
+          FRIDAY_RELEASE_KEYSTORE_PATH="$KEYSTORE" \
+          FRIDAY_RELEASE_STORE_PASSWORD="$PASSWORD" \
+          FRIDAY_RELEASE_KEY_ALIAS="friday-release" \
+          FRIDAY_RELEASE_KEY_PASSWORD="$PASSWORD" \
+            ./gradlew :mobile:app:assembleRelease \
+              -PfridayVersionCode=2001 \
+              -PfridayVersionName=ci-smoke \
+              -PfridayAbiFilters=arm64-v8a
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose \
+            mobile/app/build/outputs/apk/release/app-release.apk
+
+      - name: Enforce Android harness and build contract results
+        if: ${{ (github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_automated_tests == 'true')) && !cancelled() }}
+        run: |
+          if [[ "${{ steps.harness-contracts.outcome }}" != "success" || "${{ steps.python-coverage.outcome }}" != "success" ]]; then
+            echo "::error::Android harness/build contract or covered Python tests failed. APK and emulator evidence may be collected, but this candidate is not releasable."
+            exit 1
+          fi
+
+
+
+  # The previous monolithic testDebugUnitTest task kept one CI job busy for
+  # over an hour. Discover source packages, balance them deterministically,
+  # and execute six disjoint Gradle test-filter shards on separate runners.
+  jvm-unit-tests:
+    needs: cancel-stale-runs
+    name: JVM unit tests (shard ${{ matrix.shard }})
+    if: ${{ (github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_automated_tests == 'true')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5]
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Configure Gradle dependency cache
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Create writable Android SDK root
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${{ runner.temp }}/android-sdk"
+          mkdir -p "$SDK_ROOT/cmdline-tools"
+          cp -a /usr/local/lib/android/sdk/cmdline-tools/latest "$SDK_ROOT/cmdline-tools/latest"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+
+      - name: Restore minimal Android SDK for JVM compilation
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/android-sdk
+          key: friday-android-jvm-sdk-${{ runner.os }}-api36-bt35-${{ hashFiles('mobile/app/build.gradle.kts') }}
+          restore-keys: |
+            friday-android-jvm-sdk-${{ runner.os }}-api36-bt35-
+
+      - name: Install only SDK components needed by JVM tests
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --install "platforms;android-36" "build-tools;35.0.0"
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x gradlew
+
+      - name: Run deterministic JVM test shard
+        run: python3 tools/friday-builder/run_jvm_test_shard.py --shard ${{ matrix.shard }} --gradle ./gradlew
+
+      - name: Verify this shard executed tests and retained JUnit evidence
+        run: |
+          python3 - <<'PY'
+          import glob
+          import xml.etree.ElementTree as ET
+
+          paths = sorted(glob.glob("mobile/app/build/test-results/testDebugUnitTest/TEST-*.xml"))
+          if not paths:
+              raise SystemExit("This JVM shard produced no JUnit XML reports.")
+          totals = {"tests": 0, "failures": 0, "errors": 0}
+          for path in paths:
+              root = ET.parse(path).getroot()
+              suites = [root] if root.tag == "testsuite" else list(root.iter("testsuite"))
+              for suite in suites:
+                  for key in totals:
+                      totals[key] += int(suite.attrib.get(key, "0"))
+          print(f"Shard JUnit totals: {totals}")
+          if totals["tests"] <= 0:
+              raise SystemExit("This JVM shard matched zero tests.")
+          if totals["failures"] or totals["errors"]:
+              raise SystemExit("This JVM shard reported failures or errors.")
+          PY
+
+      - name: Upload shard JUnit results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: friday-jvm-junit-${{ matrix.shard }}
+          path: mobile/app/build/test-results/testDebugUnitTest/TEST-*.xml
+          if-no-files-found: warn
+          retention-days: 14
+
+  # Aggregate every shard's XML and fail closed if a shard failed, emitted no
+  # tests, or produced any JUnit failure/error. Matrix green alone is not enough.
+  jvm-test-results:
+    name: Aggregate JVM test evidence
+    if: ${{ !cancelled() && always() && (github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_automated_tests == 'true')) }}
+    needs:
+      - cancel-stale-runs
+      - jvm-unit-tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Download all shard JUnit reports
+        uses: actions/download-artifact@v4
+        with:
+          pattern: friday-jvm-junit-*
+          path: junit-results
+          merge-multiple: true
+
+      - name: Enforce complete passing JVM test evidence
+        env:
+          SHARDS_RESULT: ${{ needs.jvm-unit-tests.result }}
+        run: |
+          python3 - <<'PY'
+          import glob
+          import os
+          import sys
+          import xml.etree.ElementTree as ET
+
+          paths = sorted(glob.glob("junit-results/**/TEST-*.xml", recursive=True))
+          if not paths:
+              raise SystemExit("No JUnit XML reports were produced by any JVM shard.")
+          totals = {"tests": 0, "failures": 0, "errors": 0, "skipped": 0}
+          for path in paths:
+              root = ET.parse(path).getroot()
+              suites = [root] if root.tag == "testsuite" else list(root.iter("testsuite"))
+              for suite in suites:
+                  for key in totals:
+                      totals[key] += int(suite.attrib.get(key, "0"))
+          print(f"JUnit reports: {len(paths)}")
+          print("JUnit totals: " + ", ".join(f"{key}={value}" for key, value in totals.items()))
+          print("Matrix result: " + os.environ.get("SHARDS_RESULT", "unknown"))
+          if os.environ.get("SHARDS_RESULT") != "success":
+              raise SystemExit("At least one JVM test shard did not pass.")
+          if totals["tests"] <= 0:
+              raise SystemExit("Zero tests executed; this is not a passing validation.")
+          if totals["failures"] or totals["errors"]:
+              raise SystemExit("JUnit reports test failures or errors.")
+          PY
+
+  android-emulator:
+    needs:
+      - cancel-stale-runs
+      - prepare-omniroute-android
+    name: Disposable Android phone twin (instrumented)
+    if: ${{ (github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_automated_tests == 'true')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Restore Friday's embedded OmniRoute runtime
+        uses: actions/download-artifact@v4
+        with:
+          name: friday-omniroute-android-runtime
+          path: .
+      - name: Install embedded runtime build inputs
+        run: |
+          set -euo pipefail
+          test -s friday-omniroute-android-runtime.zip
+          unzip -oq friday-omniroute-android-runtime.zip -d .
+          test -s mobile/app/src/main/jniLibs/arm64-v8a/libnode.so
+          test -s mobile/app/src/main/jniLibs/x86_64/libnode.so
+          test -s mobile/app/src/main/assets/omniroute-runtime.zip
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Configure Gradle dependency and build-output cache
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Create isolated writable Android SDK
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${{ runner.temp }}/android-sdk"
+          mkdir -p "$SDK_ROOT/cmdline-tools"
+          cp -a /usr/local/lib/android/sdk/cmdline-tools/latest "$SDK_ROOT/cmdline-tools/latest"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+
+      - name: Restore pinned Android emulator SDK
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/android-sdk
+          key: friday-android-emulator-sdk-${{ runner.os }}-api35-systemimage35-${{ hashFiles('mobile/app/build.gradle.kts') }}
+          restore-keys: |
+            friday-android-emulator-sdk-${{ runner.os }}-api35-systemimage35-
+            friday-android-sdk-${{ runner.os }}-
+
+      - name: Install emulator and pinned native build components
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/dev/null 2>&1 || true
+          packages=(
+            "platform-tools"
+            "emulator"
+            "platforms;android-36"
+            "build-tools;35.0.0"
+            "ndk;27.3.13750724"
+            "cmake;3.22.1"
+            "system-images;android-35;google_apis;x86_64"
+          )
+          for attempt in 1 2 3; do
+            if "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --install "${packages[@]}"; then
+              echo "Disposable phone SDK installed on attempt $attempt"
+              exit 0
+            fi
+            echo "::warning::Emulator SDK installation attempt $attempt failed; clearing corrupt partial package downloads"
+            rm -rf "$ANDROID_HOME/.downloadIntermediates" "$ANDROID_HOME/.temp" \
+              "$ANDROID_HOME/emulator" \
+              "$ANDROID_HOME/platform-tools" \
+              "$ANDROID_HOME/platforms/android-36" \
+              "$ANDROID_HOME/build-tools/35.0.0" \
+              "$ANDROID_HOME/ndk/27.3.13750724" \
+              "$ANDROID_HOME/cmake/3.22.1" \
+              "$ANDROID_HOME/system-images/android-35"
+            sleep $((attempt * 10))
+          done
+          echo "::error::Disposable phone SDK installation failed after three clean attempts"
+          exit 1
+
+      - name: Build app and instrumentation APKs for the disposable phone
+        run: |
+          set -euo pipefail
+          # Use the last signed release identity rather than the seed debug
+          # versionCode=1 so superseded-update integration tests execute.
+          ./gradlew --no-configuration-cache \
+            -PfridayVersionCode=2463 \
+            -PfridayVersionName=1.0.1463 \
+            -PfridaySourceRevision="${GITHUB_SHA}" \
+            :mobile:app:assembleDebug :mobile:app:assembleDebugAndroidTest
+          test -s mobile/app/build/outputs/apk/debug/app-debug.apk
+          test -s mobile/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+
+      - name: Restore pinned AArch64 worker build cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/friday-llm-asm-2c81c44dcd4ad2577bd79664e56a875bb5fe3c27
+          key: friday-llm-asm-${{ runner.os }}-2c81c44d-${{ hashFiles('scripts/build_friday_asm_worker.sh') }}
+
+      - name: Build the pinned ARMv8.0 AArch64 offline inference worker
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y binutils-aarch64-linux-gnu qemu-user python3-venv
+          bash scripts/build_friday_asm_worker.sh
+
+      - name: Enable KVM acceleration for the disposable phone
+        run: |
+          set -euo pipefail
+          # GitHub-hosted Linux runners may require the documented udev rule
+          # to expose /dev/kvm to the runner, especially on 2-vCPU VMs.
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          if [[ ! -e /dev/kvm ]]; then
+            echo "::error::This runner still does not expose /dev/kvm after applying GitHub's Android-virtualization udev rule."
+            exit 1
+          fi
+          sudo chmod 666 /dev/kvm
+          if [[ ! -r /dev/kvm || ! -w /dev/kvm ]]; then
+            echo "::error::The runner cannot access /dev/kvm after permission setup."
+            ls -l /dev/kvm || true
+            exit 1
+          fi
+          echo "ANDROID_KVM_READY: hardware acceleration is available"
+
+      - name: Boot disposable virtual phone and apply sanitized baseline state
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-options: -no-window -no-audio -no-boot-anim -camera-back none -camera-front none -gpu swiftshader_indirect -memory 3072 -cores 2 -no-snapshot -wipe-data -timezone Etc/UTC
+          script: bash tools/friday-builder/run_virtual_phone_tests.sh
+
+      - name: Trace instrumented failures to source functions
+        # Preserve diagnostics after test failures, but do not run against an
+        # empty workspace when the whole job was cancelled during checkout.
+        if: ${{ always() && !cancelled() && hashFiles('.ralph/code_trace.py') != '' }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/friday-runtime-code-trace"
+          args=()
+          while IFS= read -r -d '' report; do
+            args+=(--failure "$report")
+          done < <(find mobile/app/build/test-results mobile/app/build/reports/androidTests mobile/app/build/outputs/androidTest-results -type f \( -name '*.xml' -o -name '*.txt' -o -name '*.log' \) -print0 2>/dev/null || true)
+          python3 .ralph/code_trace.py --repo . --out-dir "$RUNNER_TEMP/friday-runtime-code-trace" "${args[@]}"
+
+      - name: Upload failure-to-source traces
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: friday-failure-to-source-traces
+          path: ${{ runner.temp }}/friday-runtime-code-trace/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload emulator evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: friday-virtual-phone-evidence
+          path: |
+            mobile/app/build/reports/androidTests/
+            mobile/app/build/reports/coverage/
+            mobile/app/build/outputs/androidTest-results/
+            mobile/app/build/test-results/
+            ${{ runner.temp }}/friday-emulator/
+          if-no-files-found: warn
+          retention-days: 7
+
+  full-source-audit:
+    needs: cancel-stale-runs
+    name: Whole-repository source inventory and Kotlin vision audit
+    if: ${{ github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_full_source_audit == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout without persisting credentials
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Inventory every tracked code file and audit all production Kotlin
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/friday-source-audit"
+          python3 - <<'PY'
+          import json
+          import os
+          import pathlib
+          import subprocess
+          import sys
+
+          root = pathlib.Path.cwd()
+          out = pathlib.Path(os.environ["RUNNER_TEMP"]) / "friday-source-audit"
+          paths = subprocess.check_output(["git", "ls-files", "-z"]).decode("utf-8").split("\0")
+          paths = [p for p in paths if p]
+          source_suffixes = {
+              ".kt", ".kts", ".java", ".py", ".go", ".js", ".ts", ".tsx", ".jsx",
+              ".sh", ".yml", ".yaml", ".gradle", ".xml", ".toml", ".properties",
+          }
+          inventory = []
+          total_lines = 0
+          for name in paths:
+              if pathlib.PurePosixPath(name).suffix.lower() not in source_suffixes:
+                  continue
+              content = (root / name).read_text(encoding="utf-8", errors="replace")
+              count = len(content.splitlines())
+              total_lines += count
+              inventory.append((name, count))
+          inventory.sort()
+          (out / "source-inventory.tsv").write_text(
+              "lines\tpath\n" + "".join(f"{count}\t{name}\n" for name, count in inventory),
+              encoding="utf-8",
+          )
+
+          production_kotlin = [
+              name for name in paths
+              if name.startswith("mobile/app/src/main/java/") and name.endswith(".kt")
+          ]
+          if not production_kotlin:
+              raise SystemExit("No production Kotlin source files were found.")
+          command = [
+              sys.executable, ".ralph/audit.py", "--paths", *production_kotlin,
+              "--no-model", "--out-dir", str(out),
+          ]
+          subprocess.run(command, check=True)
+          subprocess.run([
+              sys.executable, ".ralph/audit.py", "--self-audit",
+              "--no-model", "--out-dir", str(out),
+          ], check=True)
+
+          subprocess.run([sys.executable, "-m", "compileall", "-q", ".ralph", "tools/friday-builder"], check=True)
+          subprocess.run([
+              sys.executable, "tools/friday-builder/source_test_inventory.py",
+              "--output", str(out / "source-test-map.tsv"),
+          ], check=True)
+          shell_files = [name for name in paths if name.endswith(".sh")]
+          for name in shell_files:
+              first_line = pathlib.Path(name).read_text(encoding="utf-8", errors="replace").splitlines()[:1]
+              if first_line and "python" in first_line[0].lower():
+                  subprocess.run([
+                      sys.executable, "-c",
+                      "import ast, pathlib, sys; ast.parse(pathlib.Path(sys.argv[1]).read_text(encoding='utf-8'))",
+                      name,
+                  ], check=True)
+              else:
+                  subprocess.run(["bash", "-n", name], check=True)
+
+          audit_summaries = []
+          for report in sorted(out.glob("audit_*.json")):
+              data = json.loads(report.read_text(encoding="utf-8"))
+              audit_summaries.append({
+                  "report": report.name,
+                  "deviations": len(data.get("deviations", [])),
+                  "observations": len(data.get("observations", [])),
+                  "model_calls": data.get("model_calls", 0),
+              })
+          summary = [
+              f"Tracked code/config files inventoried: {len(inventory)}",
+              f"Tracked code/config lines inventoried: {total_lines}",
+              f"Production Kotlin files passed through the whole-file vision audit: {len(production_kotlin)}",
+              f"Python files syntax-compiled: {sum(name.endswith('.py') for name in paths)}",
+              f"Shell scripts syntax-checked: {len(shell_files)}",
+              "Audit results (findings are reported, not silently treated as a pass):",
+          ]
+          summary.extend(
+              f"- {item['report']}: {item['deviations']} deviations, "
+              f"{item['observations']} observations, {item['model_calls']} model calls"
+              for item in audit_summaries
+          )
+          (out / "summary.txt").write_text("\n".join(summary) + "\n", encoding="utf-8")
+          print("\n".join(summary))
+          PY
+
+      - name: Test whole-app source tracer
+        if: ${{ (github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_automated_tests == 'true')) }}
+        run: python3 -m unittest discover -s tools/friday-builder -p 'test_code_trace.py' -v
+
+      - name: Test zero-cloud Builder policy
+        if: ${{ (github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_automated_tests == 'true')) }}
+        run: python3 -m unittest discover -s tools/friday-builder -p 'test_zero_cloud_builder_policy.py' -v
+
+      - name: Index source symbols and cross-file call relationships
+        run: |
+          set -euo pipefail
+          python3 .ralph/code_trace.py --repo . --out-dir "$RUNNER_TEMP/friday-code-trace"
+
+      - name: Publish code-trace summary
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/friday-code-trace/trace-summary.md" ]; then
+            cat "$RUNNER_TEMP/friday-code-trace/trace-summary.md" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Whole-app code trace did not produce a summary." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload whole-app code trace index
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: friday-whole-app-code-trace
+          path: ${{ runner.temp }}/friday-code-trace/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Publish source-audit summary
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/friday-source-audit/summary.txt" ]; then
+            cat "$RUNNER_TEMP/friday-source-audit/summary.txt" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Whole-repository source audit did not produce a summary." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload whole-repository source audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: friday-whole-repository-source-audit
+          path: ${{ runner.temp }}/friday-source-audit/
+          if-no-files-found: warn
+          retention-days: 14
+
+      # This ZIP contains owner-provided device evidence, not the Git source tree or an APK.
+      - name: Upload owner-provided device evidence archive
+        if: always() && hashFiles('New folder (1).zip') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: friday-owner-device-evidence
+          path: New folder (1).zip
+          if-no-files-found: error
+          retention-days: 14
+
+  mainline-release-gate:
+    name: Enforce full verification before mainline signing
+    if: ${{ always() && !cancelled() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
+    needs:
+      - cancel-stale-runs
+      - debug-apk
+      - android-emulator
+      - full-source-audit
+      - jvm-unit-tests
+      - jvm-test-results
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Refuse signing unless every required gate passed
+        env:
+          CLEANUP_RESULT: ${{ needs.cancel-stale-runs.result }}
+          BUILD_RESULT: ${{ needs.debug-apk.result }}
+          EMULATOR_RESULT: ${{ needs.android-emulator.result }}
+          SOURCE_AUDIT_RESULT: ${{ needs.full-source-audit.result }}
+          JVM_RESULT: ${{ needs.jvm-unit-tests.result }}
+          JVM_EVIDENCE_RESULT: ${{ needs.jvm-test-results.result }}
+        run: |
+          set -euo pipefail
+          failed=()
+          [[ "$CLEANUP_RESULT" == "success" ]] || failed+=("stale-run cleanup=$CLEANUP_RESULT")
+          [[ "$BUILD_RESULT" == "success" ]] || failed+=("debug build=$BUILD_RESULT")
+          [[ "$EMULATOR_RESULT" == "success" ]] || failed+=("Android emulator=$EMULATOR_RESULT")
+          [[ "$SOURCE_AUDIT_RESULT" == "success" ]] || failed+=("full source audit=$SOURCE_AUDIT_RESULT")
+          [[ "$JVM_RESULT" == "success" ]] || failed+=("JVM tests=$JVM_RESULT")
+          [[ "$JVM_EVIDENCE_RESULT" == "success" ]] || failed+=("JVM evidence=$JVM_EVIDENCE_RESULT")
+          if (( ${#failed[@]} > 0 )); then
+            printf '::error::Mainline signing blocked; required verification did not pass: %s\n' "${failed[*]}"
+            exit 1
+          fi
+          echo "All required mainline signing gates passed for $GITHUB_SHA."
+
+  report-failure:
+    # Always inspect the core build. Inspect optional source-audit/test lanes only when
+    # the owner explicitly enables them; cancellation remains distinct from failure.
+    if: ${{ !cancelled() && (needs.debug-apk.result != 'success' || ((github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_full_source_audit == 'true')) && needs.full-source-audit.result != 'success') || (github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && needs.mainline-release-gate.result != 'success') || ((github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_automated_tests == 'true')) && (needs.android-emulator.result != 'success' || needs.jvm-unit-tests.result != 'success' || needs.jvm-test-results.result != 'success'))) }}
+    needs:
+      - cancel-stale-runs
+      - debug-apk
+      - android-emulator
+      - full-source-audit
+      - jvm-unit-tests
+      - jvm-test-results
+      - mainline-release-gate
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Open or update a maintenance incident
+        continue-on-error: true
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const title = 'Friday automated maintenance: build or test failure';
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const existing = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+              per_page: 100
+            });
+            const body = [
+              '## Automated maintenance failure',
+              '',
+              `- Workflow run: ${runUrl}`,
+              `- Commit: ${context.sha}`,
+              `- Trigger: ${context.eventName}`,
+              '',
+              'Open the run and inspect the first failing build/source step. JUnit evidence exists only when automated tests were explicitly enabled.',
+              'This incident is diagnostic only; it does not authorize source changes, approval or release.'
+            ].join('\\n');
+            const match = existing.data.find(issue => issue.title === title && !issue.pull_request);
+            if (match) {
+              // Keep one rolling incident record; do not add a comment on every failed run.
+              await github.rest.issues.update({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: match.number,
+                body
+              });
+            } else {
+              await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title,
+                body
+              });
+            }
+
+  # Package a debug-signed test artifact after the build passes.
+  # It is not installable over the permanent production-signed phone build.
+  verified-debug-apk:
+    name: Package verified debug test APK
+    if: ${{ needs.debug-apk.result == 'success' && needs.android-emulator.result == 'success' && needs.full-source-audit.result == 'success' && needs.jvm-unit-tests.result == 'success' && needs.jvm-test-results.result == 'success' }}
+    needs:
+      - cancel-stale-runs
+      - debug-apk
+      - android-emulator
+      - full-source-audit
+      - jvm-unit-tests
+      - jvm-test-results
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Download phone-acceptance debug candidate
+        uses: actions/download-artifact@v4
+        with:
+          name: unverified-debug-apk-candidate
+          path: candidate
+
+      - name: Verify APK archive and compute immutable identity
+        run: |
+          set -euo pipefail
+          APK=candidate/app-debug.apk
+          test -s "$APK"
+          unzip -t "$APK" >/dev/null
+          sha256sum "$APK" | tee candidate/SHA256SUMS
+          echo "VERIFIED_SOURCE_COMMIT=$GITHUB_SHA" | tee candidate/SOURCE_COMMIT.txt
+
+      - name: Record debug-only installability boundary
+        run: |
+          cat > candidate/INSTALLABILITY.txt <<'EOF'
+          This artifact is debug-signed and is for development/test validation only.
+          It cannot update an installed Friday production APK because Android requires
+          the same permanent signing certificate for an in-place update.
+          For physical phone acceptance, use the friday-signed-release-* artifact
+          produced by the Friday signed release workflow after a successful main build.
+          That artifact is signed with the permanent release certificate and carries
+          the monotonic production version code.
+          EOF
+
+      - name: Publish verified debug test artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: friday-verified-debug-test-apk
+          path: |
+            candidate/app-debug.apk
+            candidate/SHA256SUMS
+            candidate/SOURCE_COMMIT.txt
+            candidate/INSTALLABILITY.txt
+          if-no-files-found: error
+          retention-days: 30
+\t' read -r RUN_ID RUN_SHA; do
+            [[ -n "$RUN_ID" && -n "$RUN_SHA" ]] || continue
+            if ! git cat-file -e "$RUN_SHA^{commit}" 2>/dev/null; then
+              echo "Skipping main run $RUN_ID: its source commit is not present in this checkout."
+              continue
+            fi
+            if ! git diff --quiet "$RUN_SHA" HEAD -- scripts/prepare_omniroute_android.sh scripts/patch_omniroute_android.py; then
+              echo "Skipping main run $RUN_ID: pinned runtime builder inputs differ."
+              continue
+            fi
+
+            CANDIDATE_DIR="$RUNNER_TEMP/friday-runtime-$RUN_ID"
+            rm -rf "$CANDIDATE_DIR"
+            mkdir -p "$CANDIDATE_DIR"
+            if ! gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name friday-omniroute-android-runtime --dir "$CANDIDATE_DIR"; then
+              echo "Skipping main run $RUN_ID: its runtime artifact is unavailable or expired."
+              continue
+            fi
+
+            RUNTIME_ZIP="$CANDIDATE_DIR/friday-omniroute-android-runtime.zip"
+            if [[ ! -s "$RUNTIME_ZIP" ]] || ! unzip -tq "$RUNTIME_ZIP" >/dev/null; then
+              echo "Skipping main run $RUN_ID: runtime artifact is missing or corrupt."
+              continue
+            fi
+            FILES="$(unzip -Z1 "$RUNTIME_ZIP")"
+            REQUIRED_FILES=(
+              "mobile/app/src/main/jniLibs/arm64-v8a/libnode.so"
+              "mobile/app/src/main/jniLibs/arm64-v8a/libc++_shared.so"
+              "mobile/app/src/main/jniLibs/x86_64/libnode.so"
+              "mobile/app/src/main/jniLibs/x86_64/libc++_shared.so"
+              "mobile/app/src/main/cpp/node-include/node.h"
+              "mobile/app/src/main/assets/omniroute-runtime.zip"
+            )
+            VALID=true
+            for REQUIRED in "${REQUIRED_FILES[@]}"; do
+              if ! grep -Fxq "$REQUIRED" <<< "$FILES"; then VALID=false; break; fi
+            done
+            if [[ "$VALID" != true ]]; then
+              echo "Skipping main run $RUN_ID: one or more required Android runtime files are missing."
+              continue
+            fi
+
+            INNER_ZIP="$RUNNER_TEMP/friday-omniroute-inner-$RUN_ID.zip"
+            MANIFEST="$RUNNER_TEMP/friday-omniroute-manifest-$RUN_ID.json"
+            unzip -p "$RUNTIME_ZIP" mobile/app/src/main/assets/omniroute-runtime.zip > "$INNER_ZIP"
+            if ! unzip -tq "$INNER_ZIP" >/dev/null; then
+              echo "Skipping main run $RUN_ID: embedded OmniRoute archive is corrupt."
+              continue
+            fi
+            unzip -p "$INNER_ZIP" friday-runtime-manifest.json > "$MANIFEST"
+            if ! jq -e '
+              .owner == "Friday" and
+              .omniroute_commit == "a4bb92e665c001956af30134db55e52e430dadb2" and
+              .node_android_sdk == "v24.22.1-0" and
+              .node_android_sdk_sha256 == "d6fd9f610fe5d81fede8f0d400c5a62723247725a19831835f15abf4f0604250" and
+              .wreq_android_arm64 == "3.2.0" and
+              .runtime_mode == "embedded-jni"
+            ' "$MANIFEST" >/dev/null; then
+              echo "Skipping main run $RUN_ID: runtime manifest does not match Friday's pinned inputs."
+              continue
+            fi
+
+            cp "$RUNTIME_ZIP" friday-omniroute-android-runtime.zip
+            echo "reused=true" >> "$GITHUB_OUTPUT"
+            echo "source_run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
+            echo "Reused validated OmniRoute runtime from successful main run $RUN_ID ($RUN_SHA)."
+            exit 0
+          done < <(jq -r '.[] | [.databaseId, .headSha] | @tsv' <<< "$RUNS")
+
+          echo "::notice::No reusable verified main runtime found; building from the pinned source."
+
       - name: Set up Node.js build host
+        if: steps.reuse-runtime.outputs.reused != 'true'
         uses: actions/setup-node@v4
         with:
           node-version: 24.22.1
 
       - name: Install pinned Android NDK for Node shared runtime dependencies
+        if: steps.reuse-runtime.outputs.reused != 'true'
         run: |
           set -euo pipefail
-          # GitHub's Ubuntu Android runner image already includes command-line
-          # tools. Use its SDK directly: setup-android's legacy default asks
-          # sdkmanager for the removed "tools" package and fails on current SDK repos.
           SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           SDKMANAGER="$SDK_ROOT/cmdline-tools/16.0/bin/sdkmanager"
           if [[ ! -x "$SDKMANAGER" ]]; then
@@ -145,6 +1255,7 @@ jobs:
           echo "ANDROID_NDK_HOME=$SDK_ROOT/ndk/27.3.13750724" >> "$GITHUB_ENV"
 
       - name: Prepare the embedded Android runtime
+        if: steps.reuse-runtime.outputs.reused != 'true'
         run: bash scripts/prepare_omniroute_android.sh
 
       - name: Upload pinned Friday OmniRoute runtime
