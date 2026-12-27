@@ -31,7 +31,8 @@ jobs:
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
-            const { failureFamilyFingerprint, safeBranchName } = require("./.github/scripts/failure-family.cjs");
+            const helperPath = require("path").join(process.env.GITHUB_WORKSPACE, ".github/scripts/failure-family.cjs");
+            const { failureFamilyFingerprint, safeBranchName } = require(helperPath);
             const run = context.payload.workflow_run;
             const owner = context.repo.owner;
             const repo = context.repo.repo;
