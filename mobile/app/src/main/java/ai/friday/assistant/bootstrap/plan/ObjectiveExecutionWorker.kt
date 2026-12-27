@@ -27,7 +27,7 @@ import org.json.JSONObject
  *
  * It imports canonical objectives, maintains durable evidence packets, delegates
  * public plan decomposition and bounded candidate synthesis through Friday's
- * subscription-only OmniRoute gateway. Phone models are not prerequisites for
+ * provider-neutral no-additional-payment Builder pool. Phone models are not prerequisites for
  * engineering work and are never public-cloud fallbacks.
  * It never marks an objective complete or claims verification without evidence.
  */
@@ -240,7 +240,7 @@ class ObjectiveExecutionWorker(
             }
 
             // A green CI result is not the final review. Inspect the exact
-            // published diff with a separate OmniRoute second-pass model request.
+            // published diff with a separate no-additional-payment Builder second-pass request.
             // This is advisory, not independent; owner review is still required before merge.
             val pendingReview = store.nextCandidateForReview()
             if (pendingReview != null) {
@@ -284,7 +284,7 @@ class ObjectiveExecutionWorker(
             }
 
             // Builder candidate synthesis is cloud-only and requires verified
-            // public repository visibility plus a configured OmniRoute resource.
+            // public repository visibility plus a configured no-additional-payment Builder resource.
             // Local conversational models are never consulted or used as fallback.
             val child = nextEligibleChild ?: return@withContext Result.success()
             if (token == null) {
