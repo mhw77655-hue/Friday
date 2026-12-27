@@ -66,7 +66,7 @@ test("publishes one metadata-only issue with exact run provenance", async () => 
   assert.match(body, /First observed commit/);
   assert.match(body, /junit-report \(123 bytes; expired: false\)/);
   assert.match(body, /feature-@everyone branch/);
-  assert.doesNotMatch(body, /@everyone/);
+  assert.match(body, /Ref: `feature-@everyone branch`/);
   assert.doesNotMatch(body, /raw private log content/);
 });
 
@@ -109,6 +109,67 @@ test("untrusted branch and workflow names are escaped before issue publication",
   assert.doesNotMatch(body, /<script>/);
   assert.doesNotMatch(body, /@owner/);
   assert.doesNotMatch(body, /\n\*\*alert\*\*/);
+});
+
+test("scheduled reconciliation does not reopen a failure run resolved by a later issue close", async () => {
+  const { github, state } = fakeGitHub({
+    jobs: [{ name: "Lint", conclusion: "failure", steps: [{ name: "Run actionlint", conclusion: "failure" }] }],
+    issues: [{
+      number: 99,
+      state: "closed",
+      closed_at: "2026-12-27T10:00:00Z",
+      body: "<!-- friday-failure-family:placeholder -->"
+    }]
+  });
+  const first = fakeGitHub({
+    jobs: [{ name: "Lint", conclusion: "failure", steps: [{ name: "Run actionlint", conclusion: "failure" }] }]
+  });
+  const created = await publishFailureFamily({
+    github: first.github, owner: "example", repo: "repo", serverUrl: "https://github.com",
+    run: { ...run, created_at: "2026-12-27T09:00:00Z" }
+  });
+  const resolvedIssue = {
+    number: 99,
+    state: "closed",
+    closed_at: "2026-12-27T10:00:00Z",
+    body: `<!-- friday-failure-family:${created.fingerprint} -->`
+  };
+  const resolved = fakeGitHub({
+    jobs: [{ name: "Lint", conclusion: "failure", steps: [{ name: "Run actionlint", conclusion: "failure" }] }],
+    issues: [resolvedIssue]
+  });
+  const result = await publishFailureFamily({
+    github: resolved.github, owner: "example", repo: "repo", serverUrl: "https://github.com",
+    run: { ...run, created_at: "2026-12-27T09:00:00Z" }
+  });
+  assert.equal(result.status, "already_resolved");
+  assert.equal(resolved.state.created.length, 0);
+});
+
+test("a new failure after a prior family was closed creates a fresh case", async () => {
+  const first = fakeGitHub({
+    jobs: [{ name: "Lint", conclusion: "failure", steps: [{ name: "Run actionlint", conclusion: "failure" }] }]
+  });
+  const created = await publishFailureFamily({
+    github: first.github, owner: "example", repo: "repo", serverUrl: "https://github.com",
+    run: { ...run, created_at: "2026-12-27T09:00:00Z" }
+  });
+  const closedIssue = {
+    number: 99,
+    state: "closed",
+    closed_at: "2026-12-27T10:00:00Z",
+    body: `<!-- friday-failure-family:${created.fingerprint} -->`
+  };
+  const later = fakeGitHub({
+    jobs: [{ name: "Lint", conclusion: "failure", steps: [{ name: "Run actionlint", conclusion: "failure" }] }],
+    issues: [closedIssue]
+  });
+  const result = await publishFailureFamily({
+    github: later.github, owner: "example", repo: "repo", serverUrl: "https://github.com",
+    run: { ...run, id: 1235, created_at: "2026-12-27T11:00:00Z" }
+  });
+  assert.equal(result.status, "created");
+  assert.equal(later.state.created.length, 1);
 });
 
 test("missing job metadata still creates a deterministic diagnostic packet", async () => {
