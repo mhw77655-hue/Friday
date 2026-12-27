@@ -5526,3 +5526,19 @@ If an item cannot be completed safely in the integrated update, expose the exact
 - Do not ask the owner to repeat known requirements or operate routine engineering steps that connected tools can safely perform.
 
 **Execution instruction:** use Issue #617 as the integration/release coordinator and existing work packets as implementation units. Continue building, testing, repairing and integrating; report only verified stage completions or exact blockers.
+
+### 30.6 Owner offline, network loss and diagnostic calm
+
+Owner availability is not a product-health signal. The owner may be away, asleep, busy, offline or unable to answer. Friday and the engineering pipeline must treat this as an ordinary operating condition, not an incident.
+
+- Never poll for an owner heartbeat, infer failure from silence, or impose an acknowledgement deadline. An unanswered approval request is `WAITING_FOR_OWNER`; it remains durably queued without repeated prompts or escalation.
+- Owner absence must not trigger retries, repair attempts, permission changes, external messages, spending, merge, signing, release or destructive actions. Protected actions resume only after the required explicit authorization is actually received.
+- Distinguish owner absence from device process death, device power-off, loss of internet, cloud-provider outage, and worker crash. Record the actual signal and its source; never collapse these states into a generic failure.
+- Human-Friday identity, ordinary local interaction, memory and continuity remain network-independent. No internet is an informational condition for cloud-dependent work, not a failure of Friday herself.
+- Cloud work must remain durably queued while the device lacks the required network. WorkManager requests for cloud operations use a connected-network constraint; loss of connectivity must defer execution rather than consume the task's bounded failure/retry budget. Resume when the platform reports the constraint satisfied.
+- The on-device network diagnostic reports no validated internet as INFO, not ERROR. A network advertising internet without validation may be WARNING; a validated connection is PASS. Neither a green network probe nor a connected socket proves a particular cloud provider works.
+- Remote diagnostic transfer is optional. Queue sanitized evidence locally, apply bounded backoff only to actual transient transport failures, deduplicate repeated identical incidents, and avoid notification storms. Never require a remote relay for local diagnostics or Friday's continuity.
+- Use circuit breakers and per-candidate retry budgets for verified worker failures. A worker that is blocked on owner approval or connectivity is waiting, not failing; do not spin or repeatedly consume provider quota.
+- When the owner returns, surface a concise digest of queued approvals and material verified changes, not an alarm backlog. Keep the full evidence and run history available for inspection.
+
+**Acceptance:** automated tests must cover owner absence without escalation, offline network deferral without retry-budget consumption, durable queue survival across process restart, reconnect/resume, duplicate-failure deduplication and explicit approval gating. Physical-device claims still require physical-device evidence.
