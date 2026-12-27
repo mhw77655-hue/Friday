@@ -660,7 +660,7 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
   });
 
   mcp.registerTool("friday_tablet_control", {
-    description: "Operate the owner-paired Galaxy Tab A7 through Friday's bounded, typed remote-tablet executor. Use action=status to inspect the paired connection, or action=execute with 1–12 typed steps for snapshot, screenshot, tap, text entry, swipe, scroll or back. Every mutation is checked against the current UI tree and requires a verified receipt. ChatGPT and Claude use the same tool and executor; each has a separate owner-controlled tablet grant. Wireless Debugging pairing, TLS certificate pinning and per-app scope approvals remain local owner actions. No shell, arbitrary ADB command, credential capture or hidden screen access is exposed.",
+    description: "Operate the owner-paired Galaxy Tab A7 through Friday's bounded, typed remote-tablet executor. Use action=status to inspect the paired connection, or action=execute with 1–12 typed steps for snapshot, screenshot, app launch, tap, text entry, swipe, scroll or back. Execute requires a stable idempotency_key; reuse the same key if retrying the same action. Every mutation is checked against the current UI tree and requires a verified receipt. ChatGPT and Claude use the same tool and executor; each has a separate owner-controlled tablet grant. Wireless Debugging pairing, TLS certificate pinning and per-app scope approvals remain local owner actions. No shell, arbitrary ADB command, credential capture or hidden screen access is exposed.",
     inputSchema: {
       action: z.enum(["status", "execute"]),
       steps: z.array(z.record(z.string(), z.unknown())).max(12).optional(),
