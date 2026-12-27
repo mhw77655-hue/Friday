@@ -17,7 +17,7 @@ export function searchEngineeringTools({
   const tokens = String(query ?? "").toLowerCase().trim().split(/\s+/).filter(Boolean);
   if (!tokens.length) return [];
   const candidates = [
-    ...specializedTools.map(tool => ({ ...tool, kind: "tool" })),
+    ...specializedTools.map(tool => ({ ...tool, kind: tool.kind ?? "tool" })),
     ...[...operations].map(id => ({
       id,
       kind: "operation",
