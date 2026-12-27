@@ -11,6 +11,7 @@ export function searchEngineeringTools({
   argumentContracts = {},
   authorization = () => "owner_authorized",
   specializedTools = [],
+  operationMetadata = {},
   limit = 12
 }) {
   const tokens = String(query ?? "").toLowerCase().trim().split(/\s+/).filter(Boolean);
@@ -20,8 +21,8 @@ export function searchEngineeringTools({
     ...[...operations].map(id => ({
       id,
       kind: "operation",
-      description: "",
-      keywords: id.replace(/[._-]+/g, " "),
+      description: operationMetadata[id]?.description ?? "",
+      keywords: [id.replace(/[._-]+/g, " "), ...(operationMetadata[id]?.keywords ?? [])],
       authorization: authorization(id),
       read_only: readOnlyOperations.has(id),
       arguments_contract: argumentContracts[id] ?? null
@@ -34,7 +35,7 @@ export function searchEngineeringTools({
     return { candidate, score };
   }).filter(item => item.score > 0)
     .sort((a, b) => b.score - a.score || a.candidate.id.localeCompare(b.candidate.id))
-    .slice(0, Math.max(1, Math.min(20, limit)))
+    .slice(0, Number.isInteger(limit) ? Math.max(1, Math.min(20, limit)) : 12)
     .map(item => item.candidate);
 }
 
