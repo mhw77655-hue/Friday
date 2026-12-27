@@ -34,6 +34,18 @@ test("tablet execute preserves typed steps and passes the existing command valid
   assert.deepEqual(claude.arguments.steps, steps);
 });
 
+test("tablet execute accepts owner-scoped app launch but rejects package injection", () => {
+  const steps = [{ kind: "launch_app", package_name: "com.example.notes" }];
+  const args = buildTabletControlArguments("execute", steps);
+  assert.deepEqual(args.steps, steps);
+  assert.throws(() => buildTabletControlArguments("execute", [
+    { kind: "launch_app", package_name: "com.example.notes;id" }
+  ]));
+  assert.throws(() => buildTabletControlArguments("execute", [
+    { kind: "launch_app", package_name: "com.android.systemui" }
+  ]));
+});
+
 test("tablet tool rejects unknown actions, missing steps, extra status data, and unsafe batches", () => {
   assert.throws(() => buildTabletControlArguments("shell"));
   assert.throws(() => buildTabletControlArguments("execute"));
