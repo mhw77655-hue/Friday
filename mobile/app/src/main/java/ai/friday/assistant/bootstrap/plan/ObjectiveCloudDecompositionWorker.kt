@@ -303,9 +303,7 @@ class ObjectiveCloudDecompositionWorker(
                 )
                 .setInitialDelay(SAFE_RETRY_DELAY_SECONDS, TimeUnit.SECONDS)
                 .setConstraints(
-                    Constraints.Builder()
-                        .setRequiredNetworkType(NetworkType.CONNECTED)
-                        .build()
+                    cloudNetworkConstraints()
                 )
                 .setBackoffCriteria(
                     androidx.work.BackoffPolicy.EXPONENTIAL,
