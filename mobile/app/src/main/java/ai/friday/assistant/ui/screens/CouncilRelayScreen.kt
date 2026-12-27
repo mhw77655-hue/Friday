@@ -31,7 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import ai.friday.assistant.FridayEngine
+import ai.friday.assistant.ui.EngineAccess
 import ai.friday.assistant.council.CouncilEvent
 import ai.friday.assistant.council.CouncilEventKind
 import ai.friday.assistant.council.CouncilProvider
@@ -285,10 +285,15 @@ fun CouncilRelayScreen() {
                     Text(latestResponse.take(2_000), style = FridayType.Technical, color = FridayColors.TextPrimary)
                     Button(
                         onClick = {
-                            FridayEngine.getBodyCoordinator().submitText(
-                                "Manually returned ${latestResponseProvider!!.displayName} council response:\n\n$latestResponse"
-                            )
-                            status = "The returned answer was submitted to Friday's conversation pipeline."
+                            val coordinator = EngineAccess.bodyCoordinator().getOrNull()
+                            if (coordinator == null) {
+                                status = "Friday is not ready yet. The answer remains saved in the local council timeline."
+                            } else {
+                                coordinator.submitText(
+                                    "Manually returned ${latestResponseProvider!!.displayName} council response:\n\n$latestResponse"
+                                )
+                                status = "The returned answer was submitted to Friday's conversation pipeline."
+                            }
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Send returned answer to Friday") }
