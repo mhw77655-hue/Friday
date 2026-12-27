@@ -270,7 +270,7 @@ class BusinessSiteArtifactStore(context: Context) {
         }
 
         fun attribute(attributes: String, name: String): String? {
-            val match = Regex("""(?is)\\b${Regex.escape(name)}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))""")
+            val match = Regex("""(?is)\b${Regex.escape(name)}\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))""")
                 .find(attributes) ?: return null
             return match.groups[1]?.value ?: match.groups[2]?.value ?: match.groups[3]?.value
         }
@@ -327,7 +327,7 @@ class BusinessSiteArtifactStore(context: Context) {
         }
 
         fun checkCssReferences(fromPath: String, css: String) {
-            val urlPattern = Regex("""(?is)url\\(\\s*(?:"([^"]*)"|'([^']*)'|([^)]*?))\\s*\\)""")
+            val urlPattern = Regex("""(?is)url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*?))\s*\)""")
             urlPattern.findAll(css).forEach { match ->
                 val reference = match.groupValues.drop(1).firstOrNull { it.isNotEmpty() }?.trim()
                 checkLocalResource(fromPath, reference)
@@ -345,11 +345,11 @@ class BusinessSiteArtifactStore(context: Context) {
             if (title.isNullOrBlank()) {
                 addIssue("ERROR", "title_missing", "Add a non-empty page title: $fromPath")
             }
-            val viewport = Regex("""(?is)<meta\\b(?=[^>]*\\bname\\s*=\\s*["']viewport["'])[^>]*>""")
+            val viewport = Regex("""(?is)<meta\b(?=[^>]*\bname\s*=\s*["']viewport["'])[^>]*>""")
             if (!viewport.containsMatchIn(html)) {
                 addIssue("ERROR", "viewport_missing", "Add the mobile viewport meta tag: $fromPath")
             }
-            val description = Regex("""(?is)<meta\\b(?=[^>]*\\bname\\s*=\\s*["']description["'])[^>]*>""")
+            val description = Regex("""(?is)<meta\b(?=[^>]*\bname\s*=\s*["']description["'])[^>]*>""")
             if (!description.containsMatchIn(html)) {
                 addIssue("WARNING", "description_missing", "Add a concise search-result description: $fromPath")
             }
@@ -602,13 +602,13 @@ internal object BusinessSiteArtifactPathPolicy {
         "gif" to "image/gif",
         "avif" to "image/avif"
     )
-    private val EVENT_HANDLER = Regex("(?i)\\bon[a-z]{2,}\\s*=")
-    private val SCRIPT_OR_ACTIVE_CONTENT = Regex("(?is)<\\s*(script|iframe|object|embed|form|base|applet|frame|frameset|foreignObject)\\b")
-    private val DANGEROUS_SCHEME = Regex("(?i)(javascript|file|content|intent|data)\\s*:")
-    private val REMOTE_SUBRESOURCE = Regex("(?i)\\b(src|srcset)\\s*=\\s*(['\"]?)(https?:|//|data:)")
-    private val REMOTE_SVG_REFERENCE = Regex("(?i)(href|xlink:href)\\s*=\\s*(['\"])(https?:|//|data:|file:)")
-    private val UNSAFE_CSS = Regex("(?is)(@import|expression\\s*\\(|behavior\\s*:|-moz-binding|url\\s*\\(\\s*(['\"]?)(https?:|//|data:|file:|javascript:))")
-    private val META_REFRESH = Regex("(?is)<\\s*meta\\b[^>]*http-equiv\\s*=\\s*(['\"]?)refresh")
+    private val EVENT_HANDLER = Regex("(?i)\\bon[a-z]{2,}\s*=")
+    private val SCRIPT_OR_ACTIVE_CONTENT = Regex("(?is)<\s*(script|iframe|object|embed|form|base|applet|frame|frameset|foreignObject)\\b")
+    private val DANGEROUS_SCHEME = Regex("(?i)(javascript|file|content|intent|data)\s*:")
+    private val REMOTE_SUBRESOURCE = Regex("(?i)\\b(src|srcset)\s*=\s*(['\"]?)(https?:|//|data:)")
+    private val REMOTE_SVG_REFERENCE = Regex("(?i)(href|xlink:href)\s*=\s*(['\"])(https?:|//|data:|file:)")
+    private val UNSAFE_CSS = Regex("(?is)(@import|expression\s*\\(|behavior\s*:|-moz-binding|url\s*\\(\s*(['\"]?)(https?:|//|data:|file:|javascript:))")
+    private val META_REFRESH = Regex("(?is)<\s*meta\\b[^>]*http-equiv\s*=\s*(['\"]?)refresh")
 
     fun validateRelativePath(path: String) {
         require(path.isNotBlank() && path.length <= 180) { "business_site_path_invalid" }
