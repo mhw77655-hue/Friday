@@ -24,9 +24,13 @@ function fakeGitHub({ jobs = [], artifacts = [], issues = [] } = {}) {
         }
       }
     },
-    paginate: async method => {
+    paginate: async (method, args = {}) => {
       if (method === listJobs) return jobs;
-      if (method === listIssues) return state.issues;
+      if (method === listIssues) {
+        return state.issues.filter(issue =>
+          !args.state || args.state === "all" || issue.state === args.state
+        );
+      }
       throw new Error("unexpected_pagination_method");
     }
   };
