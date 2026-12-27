@@ -57,6 +57,26 @@ internal fun isClaimableAutomaticBuilderTask(task: JSONObject, allTasks: JSONArr
     isEligibleForAutomaticBuilderExecution(task) &&
         ObjectiveTaskDependencyGate.areSatisfied(task, allTasks)
 
+private const val MAX_AUTOMATIC_RESOURCE_RECOVERY_POOLS = 4
+private val RESOURCE_FAILURE_MARKERS = listOf(
+    "free builder resources are rate-limited",
+    "no authorized no-additional-payment builder resource is available",
+    "no cloud builder resource is available"
+)
+
+internal fun shouldResumeBlockedParentForResourceChange(task: JSONObject, resourceFingerprint: String): Boolean {
+    if (resourceFingerprint.isBlank() ||
+        task.optString("status") != "BLOCKED" ||
+        !task.optBoolean("resume_requires_owner_action", false) ||
+        task.optString("task_type") !in setOf("OBJECTIVE_SCOPE_ASSESSMENT", "PHASE_EVIDENCE_ASSESSMENT")
+    ) return false
+    val reason = task.optString("last_decomposition_error").lowercase()
+    if (RESOURCE_FAILURE_MARKERS.none { reason.contains(it) }) return false
+    val prior = task.optJSONArray("resource_resume_fingerprints") ?: JSONArray()
+    if (prior.length() >= MAX_AUTOMATIC_RESOURCE_RECOVERY_POOLS) return false
+    return (0 until prior.length()).none { prior.optString(it) == resourceFingerprint }
+}
+
 class ObjectiveExecutionLedgerStore(context: Context) {
     private val directory = File(context.filesDir, "friday-development/plan")
     private val planFile = File(directory, "canonical-delivery-plan.md")
@@ -887,6 +907,46 @@ class ObjectiveExecutionLedgerStore(context: Context) {
     }
 
     /** A new owner-issued Builder kick grants one fresh bounded retry budget. */
+    /**
+     * A newly eligible no-additional-payment provider pool may unblock a parent
+     * that exhausted retries solely because no Builder resource/quota existed.
+     * Each distinct pool grants one fresh bounded decomposition budget; unrelated
+     * failures and owner-gated child work still require an explicit owner kick.
+     */
+    @Synchronized
+    fun resumeBlockedParentsForResourceChange(resourceIds: List<String>): Int {
+        val normalized = resourceIds.map(String::trim).filter(String::isNotEmpty).distinct().sorted()
+        if (normalized.isEmpty()) return 0
+        val fingerprint = sha256(normalized.joinToString("\n"))
+        val ledger = snapshot() ?: return 0
+        val tasks = ledger.optJSONArray("tasks") ?: return 0
+        var resumed = 0
+        for (index in 0 until tasks.length()) {
+            val task = tasks.optJSONObject(index) ?: continue
+            if (!shouldResumeBlockedParentForResourceChange(task, fingerprint)) continue
+            val prior = task.optJSONArray("resource_resume_fingerprints") ?: JSONArray()
+            prior.put(fingerprint)
+            task.put("resource_resume_fingerprints", prior)
+                .put("status", "QUEUED")
+                .put("decomposition_generation", task.optInt("decomposition_generation", 0).coerceAtLeast(0) + 1)
+                .put("decomposition_attempts", 0)
+                .put("automatic_retry_exhausted", false)
+                .put("resume_requires_owner_action", false)
+                .put("last_resource_resume_at_epoch_ms", System.currentTimeMillis())
+                .put("checkpoint", JSONObject()
+                    .put("stage", "NEW_BUILDER_RESOURCE_POOL_GRANTED_BOUNDED_RETRY")
+                    .put("resource_pool_sha256", fingerprint)
+                    .put("updated_at_epoch_ms", System.currentTimeMillis()))
+                .put("updated_at_epoch_ms", System.currentTimeMillis())
+            resumed++
+        }
+        if (resumed > 0) {
+            ledger.put("updated_at_epoch_ms", System.currentTimeMillis())
+            writeAtomically(ledgerFile, ledger.toString(2))
+        }
+        return resumed
+    }
+
     @Synchronized
     fun resumeBlockedTasksForOwnerKick(): Int {
         val ledger = snapshot() ?: return 0
