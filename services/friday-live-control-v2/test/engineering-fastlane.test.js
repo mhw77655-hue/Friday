@@ -19,6 +19,7 @@ test("tool search progressively reveals only relevant capabilities and contracts
     readOnlyOperations: readOnly,
     argumentContracts: { "ui.act": { required: ["action"] } },
     authorization: id => id === "ui.act" ? "tablet_owner_grant" : "live_session",
+    operationMetadata: { "ui.act": { keywords: ["tablet", "remote control", "tap", "scroll"] } },
     specializedTools: [{
       id: "friday_tablet_control",
       description: "Operate paired Android tablet",
