@@ -5,6 +5,34 @@ import org.junit.Test
 
 class DiagnosticRunnerSignalClassificationTest {
     @Test
+    fun offlineNetworkIsInformationalAndNeverAnError() {
+        assertEquals(
+            DiagnosticSeverity.INFO,
+            classifyNetworkReachability(hasInternetCapability = false, isValidated = false)
+        )
+    }
+
+    @Test
+    fun unvalidatedInternetIsWarningAndValidatedInternetIsPass() {
+        assertEquals(
+            DiagnosticSeverity.WARNING,
+            classifyNetworkReachability(hasInternetCapability = true, isValidated = false)
+        )
+        assertEquals(
+            DiagnosticSeverity.PASS,
+            classifyNetworkReachability(hasInternetCapability = true, isValidated = true)
+        )
+    }
+
+    @Test
+    fun validatedFlagWithoutInternetCapabilityDoesNotProduceFalsePass() {
+        assertEquals(
+            DiagnosticSeverity.INFO,
+            classifyNetworkReachability(hasInternetCapability = false, isValidated = true)
+        )
+    }
+
+    @Test
     fun explicitEngineErrorIsNotDowngradedToInfo() {
         assertEquals(
             DiagnosticSeverity.ERROR,

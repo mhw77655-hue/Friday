@@ -906,6 +906,15 @@ object FridayEngine {
             scope.launch { environmentManager.initialize() }
             scheduleFridayUpdateDiscovery(appContext)
             readinessGate.markReady()
+            // The initial WorkManager schedule may have woken before this
+            // composition root existed. Reconcile once the shared task inbox
+            // and cloud resource router are actually published; network
+            // constraints still hold the work safely while the device is offline.
+            runCatching {
+                ai.friday.assistant.bootstrap.plan.ObjectiveExecutionWorker.wakeAfterResourceChange(appContext)
+            }.onFailure { failure ->
+                Log.e("FridayEngine", "Could not wake the Builder after engine readiness", failure)
+            }
             // Enqueue only after the complete composition root is published.
             // The worker also waits on readiness as a defensive guard for any
             // other enqueue path (e.g. Settings or recovery).

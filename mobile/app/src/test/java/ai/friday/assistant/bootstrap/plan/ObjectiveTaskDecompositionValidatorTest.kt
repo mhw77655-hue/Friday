@@ -69,4 +69,33 @@ class ObjectiveTaskDecompositionValidatorTest {
             )
         }
     }
+    @Test fun `rejects medium-risk work without owner approval`() {
+        assertThrows(IllegalArgumentException::class.java) {
+            ObjectiveTaskDecompositionValidator.validate(
+                JSONArray().put(item("medium-risk-change", risk = "MEDIUM", approval = false))
+            )
+        }
+    }
+
+    @Test fun `rejects high-risk work even when owner approval is requested`() {
+        assertThrows(IllegalArgumentException::class.java) {
+            ObjectiveTaskDecompositionValidator.validate(
+                JSONArray().put(item("high-risk-change", risk = "HIGH", approval = true))
+            )
+        }
+    }
+
+    @Test fun `rejects irreversible work even when owner approval is requested`() {
+        assertThrows(IllegalArgumentException::class.java) {
+            ObjectiveTaskDecompositionValidator.validate(
+                JSONArray().put(item("irreversible-change", reversible = false, approval = true))
+            )
+        }
+    }
+
+    @Test fun `accepts medium-risk work only when owner approval is required`() {
+        ObjectiveTaskDecompositionValidator.validate(
+            JSONArray().put(item("medium-risk-change", risk = "MEDIUM", approval = true))
+        )
+    }
 }

@@ -5,6 +5,8 @@ import ai.friday.assistant.diagnostics.FridayTaskProposal
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -75,6 +77,115 @@ class LocalTaskInboxTest {
         val updated = i.getTask(task.id)!!
         assertEquals(InboxTaskStatus.FAILED, updated.status)
         assertTrue("error must carry the denial reason", updated.error?.contains("Not authorized") == true)
+    }
+
+    @Test
+    fun `Builder approval review is durable and never becomes executable work`() = runBlocking {
+        val dir = tempDir()
+        val taskInbox = inbox(dir)
+        val request = taskInbox.submitOnce(
+            id = "builder-approval-1234567890abcdef",
+            source = "friday-builder",
+            description = "Review bounded Builder task",
+            capability = "review_builder_task",
+            arguments = mapOf(
+                "builder_task_id" to "objective-f-phase-a",
+                "approval_digest" to "a".repeat(64),
+                "risk" to "MEDIUM"
+            ),
+            requiresApproval = true
+        )
+
+        assertEquals(InboxTaskStatus.WAITING_APPROVAL, request.status)
+        assertTrue(taskInbox.approve(request.id).isFailure)
+        assertTrue(taskInbox.reviewBuilderTask(request.id, accepted = true).isSuccess)
+
+        val reviewed = taskInbox.getTask(request.id)!!
+        assertEquals(InboxTaskStatus.COMPLETED, reviewed.status)
+        assertEquals("owner_approved_bounded_builder_task", reviewed.result?.get("decision"))
+        assertEquals(false, reviewed.result?.get("executed"))
+        assertEquals(null, taskInbox.claimNext())
+        assertTrue(taskInbox.retry(request.id).isFailure)
+
+        val reopened = inbox(dir)
+        awaitCondition { reopened.tasks.value.any { it.id == request.id } }
+        assertEquals(
+            InboxTaskStatus.COMPLETED,
+            reopened.getTask(request.id)!!.status
+        )
+        assertTrue(reopened.reviewBuilderTask(request.id, accepted = true).isSuccess)
+        assertTrue(reopened.reviewBuilderTask(request.id, accepted = false).isFailure)
+    }
+
+    @Test
+    fun `concurrent Builder approval decisions allow exactly one winner`() = runBlocking {
+        val taskInbox = inbox(tempDir())
+        val request = taskInbox.submitOnce(
+            id = "builder-approval-race-123456",
+            source = "friday-builder",
+            description = "Review a bounded task",
+            capability = "review_builder_task",
+            arguments = mapOf("builder_task_id" to "objective-f-race"),
+            requiresApproval = true
+        )
+        val results = listOf(
+            async { taskInbox.reviewBuilderTask(request.id, accepted = true) },
+            async { taskInbox.reviewBuilderTask(request.id, accepted = false) }
+        ).awaitAll()
+
+        assertEquals("only one conflicting decision may win", 1, results.count { it.isSuccess })
+        val final = taskInbox.getTask(request.id)!!
+        assertTrue(final.status == InboxTaskStatus.COMPLETED || final.status == InboxTaskStatus.FAILED)
+        assertEquals(
+            if (final.status == InboxTaskStatus.COMPLETED) {
+                "owner_approved_bounded_builder_task"
+            } else {
+                "owner_declined_bounded_builder_task"
+            },
+            final.result?.get("decision")
+        )
+    }
+
+    @Test
+    fun `legacy pending Builder approval is quarantined before task execution`() = runBlocking {
+        val taskInbox = inbox(tempDir())
+        val request = taskInbox.submitOnce(
+            id = "builder-approval-legacy-1234",
+            source = "friday-builder",
+            description = "Legacy Builder approval",
+            capability = "review_builder_task",
+            arguments = mapOf("builder_task_id" to "objective-f-task"),
+            requiresApproval = false
+        )
+        assertEquals(InboxTaskStatus.PENDING, request.status)
+        assertEquals(null, taskInbox.claimNext())
+        val quarantined = taskInbox.getTask(request.id)!!
+        assertEquals(InboxTaskStatus.WAITING_APPROVAL, quarantined.status)
+        assertTrue(quarantined.requiresApproval)
+        assertEquals("BUILDER_APPROVAL_REVIEW_QUARANTINED", quarantined.history.last().action)
+    }
+
+    @Test
+    fun `declined Builder approval remains a non-retryable blocked review record`() = runBlocking {
+        val taskInbox = inbox(tempDir())
+        val request = taskInbox.submitOnce(
+            id = "builder-approval-fedcba9876543210",
+            source = "friday-builder",
+            description = "Review bounded Builder task",
+            capability = "review_builder_task",
+            arguments = mapOf(
+                "builder_task_id" to "objective-f-phase-b",
+                "approval_digest" to "b".repeat(64)
+            ),
+            requiresApproval = true
+        )
+
+        assertTrue(taskInbox.reviewBuilderTask(request.id, accepted = false).isSuccess)
+        val declined = taskInbox.getTask(request.id)!!
+        assertEquals(InboxTaskStatus.FAILED, declined.status)
+        assertEquals("owner_declined_bounded_builder_task", declined.result?.get("decision"))
+        assertTrue(taskInbox.retry(request.id).isFailure)
+        assertEquals(null, taskInbox.claimNext())
     }
 
     @Test

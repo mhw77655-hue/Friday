@@ -14,6 +14,26 @@ import java.util.concurrent.atomic.AtomicInteger
 
 class BuilderCloudTaskWorkerTest {
     @Test
+    fun ownerAuthorizedChatGptPlanDoesNotRequireOmniRouteStartup() {
+        assertEquals(
+            false,
+            shouldStartOmniRouteBeforeBuilderRequest(
+                listOf("openai-chatgpt-plan", "omniroute-subscription-builder")
+            )
+        )
+    }
+
+    @Test
+    fun omniRouteStartsOnlyWhenItIsTheEligiblePrimaryResource() {
+        assertEquals(
+            true,
+            shouldStartOmniRouteBeforeBuilderRequest(listOf("omniroute-subscription-builder"))
+        )
+        assertEquals(false, shouldStartOmniRouteBeforeBuilderRequest(emptyList()))
+        assertEquals(false, shouldStartOmniRouteBeforeBuilderRequest(listOf("openai-chatgpt-plan")))
+    }
+
+    @Test
     fun completedOutputIsRecoveredWithoutAnotherProviderCall() {
         val calls = AtomicInteger()
         val provider = FakeProvider {

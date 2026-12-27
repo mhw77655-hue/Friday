@@ -77,6 +77,12 @@ class LocalTaskInbox(
     private fun isExternalProposal(task: InboxTask): Boolean =
         task.source == "chatgpt-cloud" && task.capability == "review_external_agent_proposal"
 
+    private fun isBuilderApprovalReview(task: InboxTask): Boolean =
+        task.source == "friday-builder" && task.capability == "review_builder_task"
+
+    private fun isReviewOnlyTask(task: InboxTask): Boolean =
+        isExternalProposal(task) || isBuilderApprovalReview(task)
+
     private fun sameInboxArguments(
         existing: InboxTask,
         source: String,
@@ -203,9 +209,9 @@ class LocalTaskInbox(
     suspend fun retry(taskId: String): Result<InboxTask> = withContext(Dispatchers.IO) {
         val task = _tasks.value.find { it.id == taskId }
             ?: return@withContext Result.failure(IllegalArgumentException("Task not found"))
-        if (isExternalProposal(task)) {
+        if (isReviewOnlyTask(task)) {
             return@withContext Result.failure(
-                IllegalStateException("External proposals are review records and cannot be retried as executable tasks.")
+                IllegalStateException("Review records cannot be retried as executable tasks.")
             )
         }
         val updated = task.copy(
@@ -236,21 +242,25 @@ class LocalTaskInbox(
             // Quarantine any legacy/external proposal that was incorrectly
             // placed in PENDING by an older build or generic approval path.
             _tasks.value.filter {
-                it.status == InboxTaskStatus.PENDING && isExternalProposal(it)
-            }.forEach { proposal ->
-                updateTaskLocked(proposal.copy(
+                it.status == InboxTaskStatus.PENDING && isReviewOnlyTask(it)
+            }.forEach { review ->
+                updateTaskLocked(review.copy(
                     status = InboxTaskStatus.WAITING_APPROVAL,
                     requiresApproval = true,
                     startedAt = null,
-                    history = proposal.history + TaskHistoryEntry(
+                    history = review.history + TaskHistoryEntry(
                         timestamp = System.currentTimeMillis(),
-                        action = "EXTERNAL_PROPOSAL_QUARANTINED",
-                        detail = "External proposals cannot enter the executable queue."
+                        action = if (isExternalProposal(review)) {
+                            "EXTERNAL_PROPOSAL_QUARANTINED"
+                        } else {
+                            "BUILDER_APPROVAL_REVIEW_QUARANTINED"
+                        },
+                        detail = "Review-only records cannot enter the executable queue."
                     )
                 ))
             }
             val pending = _tasks.value
-                .filter { it.status == InboxTaskStatus.PENDING && !isExternalProposal(it) }
+                .filter { it.status == InboxTaskStatus.PENDING && !isReviewOnlyTask(it) }
                 .sortedBy { it.createdAt }
                 .firstOrNull()
 
@@ -342,9 +352,9 @@ class LocalTaskInbox(
         if (task.status != InboxTaskStatus.WAITING_APPROVAL) {
             return@withContext Result.failure(IllegalStateException("Task not awaiting approval"))
         }
-        if (isExternalProposal(task)) {
+        if (isReviewOnlyTask(task)) {
             return@withContext Result.failure(
-                IllegalStateException("External proposals require Approve for consideration; they cannot be queued for execution.")
+                IllegalStateException("Review-only records must use their dedicated review action, never generic approval.")
             )
         }
         val updated = task.copy(
@@ -428,6 +438,46 @@ class LocalTaskInbox(
         )
         updateTask(updated)
         Result.success(Unit)
+    }
+
+    /**
+     * Record a bounded Builder task approval without ever placing the review
+     * record in PENDING. The execution ledger remains the task authority.
+     */
+    suspend fun reviewBuilderTask(taskId: String, accepted: Boolean): Result<Unit> = withContext(Dispatchers.IO) {
+        mutationMutex.withLock {
+            val task = _tasks.value.find { it.id == taskId }
+                ?: return@withLock Result.failure(IllegalArgumentException("Builder approval not found"))
+            if (!isBuilderApprovalReview(task)) {
+                return@withLock Result.failure(IllegalArgumentException("Task is not a Builder approval review"))
+            }
+            val decision = if (accepted) "owner_approved_bounded_builder_task" else "owner_declined_bounded_builder_task"
+            if (task.status == InboxTaskStatus.COMPLETED || task.status == InboxTaskStatus.FAILED) {
+                return@withLock if (task.result?.get("decision") == decision) Result.success(Unit)
+                else Result.failure(IllegalStateException("Builder approval already has a different decision"))
+            }
+            if (task.status != InboxTaskStatus.WAITING_APPROVAL) {
+                return@withLock Result.failure(IllegalStateException("Builder task is no longer awaiting owner review"))
+            }
+            val now = System.currentTimeMillis()
+            val updated = task.copy(
+                status = if (accepted) InboxTaskStatus.COMPLETED else InboxTaskStatus.FAILED,
+                completedAt = now,
+                requiresApproval = false,
+                result = mapOf(
+                    "decision" to decision,
+                    "executed" to false,
+                    "reviewed_at_epoch_ms" to now
+                ),
+                history = task.history + TaskHistoryEntry(
+                    timestamp = now,
+                    action = if (accepted) "OWNER_APPROVED_BUILDER_TASK" else "OWNER_DECLINED_BUILDER_TASK",
+                    detail = "Decision recorded against the exact Builder task digest; this review record did not execute code."
+                )
+            )
+            updateTaskLocked(updated)
+            Result.success(Unit)
+        }
     }
 
     /**

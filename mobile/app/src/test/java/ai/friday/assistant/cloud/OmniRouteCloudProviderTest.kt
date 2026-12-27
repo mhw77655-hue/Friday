@@ -53,6 +53,73 @@ class OmniRouteCloudProviderTest {
     }
 
     @Test
+    fun `preferred ChatGPT plan route does not start the embedded OmniRoute runtime`() {
+        var runtimeStartChecks = 0
+        val chatGpt = object : CloudProvider {
+            override val id = "openai-chatgpt-plan"
+            override val isAvailable = true
+            override fun generate(prompt: String) = CloudResult.Success("candidate", id)
+        }
+        val omniRoute = OmniRouteCloudProvider(
+            credentials = Credentials("http://127.0.0.1:20128", "omni-test-api-key-1234567890"),
+            runtimeReady = { runtimeStartChecks++; false }
+        )
+        val router = CloudModelRouter(
+            providers = listOf(chatGpt, omniRoute),
+            preferredProviderId = chatGpt.id
+        )
+
+        val result = router.generate("Build one public candidate.", "friday_builder")
+
+        assertTrue(result is CloudResult.Success)
+        assertEquals(0, runtimeStartChecks)
+    }
+
+
+    @Test
+    fun `ChatGPT plan quota lazily starts OmniRoute only when failover selects it`() {
+        val server = MockWebServer()
+        server.enqueue(
+            MockResponse()
+                .setHeader("Content-Type", "application/json")
+                .setBody(
+                    """{"id":"omni_fallback","model":"subscription-model","choices":[{"message":{"content":"fallback candidate"}}]}"""
+                )
+        )
+        server.start()
+        try {
+            var runtimeStarts = 0
+            val chatGptDelegate = object : CloudProvider {
+                override val id = "openai-chatgpt-plan"
+                override fun generate(prompt: String) =
+                    CloudResult.Failure(id, "plan quota reached", rateLimited = true, fallbackAllowed = false)
+            }
+            val chatGpt = ChatGPTPlanBuilderCloudProvider(
+                delegate = chatGptDelegate,
+                backgroundConsentEnabled = { true },
+                planUsageAuthorized = { true }
+            )
+            val omniRoute = OmniRouteCloudProvider(
+                credentials = Credentials(server.url("/").toString(), "omni-test-api-key-1234567890"),
+                runtimeReady = { runtimeStarts++; true }
+            )
+            val router = CloudModelRouter(
+                providers = listOf(chatGpt, omniRoute),
+                preferredProviderId = chatGpt.id
+            )
+
+            val result = router.generate("Build one public candidate.", "friday_builder")
+
+            assertTrue(result is CloudResult.Success)
+            assertEquals(omniRoute.id, (result as CloudResult.Success).providerId)
+            assertEquals(1, runtimeStarts)
+            assertEquals("/v1/chat/completions", server.takeRequest().path)
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
     fun `missing credentials do not advertise the provider or make a request`() {
         val server = MockWebServer()
         server.start()

@@ -26,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -35,6 +36,7 @@ import org.json.JSONArray
 import java.time.Instant
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ai.friday.assistant.FridayEngine
+import ai.friday.assistant.bootstrap.plan.ObjectiveTaskApprovalCoordinator
 import ai.friday.assistant.inbox.InboxTask
 import ai.friday.assistant.inbox.InboxTaskStatus
 import ai.friday.assistant.inbox.LocalTaskInbox
@@ -58,8 +60,11 @@ fun TaskInboxScreen(
                 it.status == InboxTaskStatus.RUNNING ||
                 it.status == InboxTaskStatus.WAITING_APPROVAL ||
                 (it.status == InboxTaskStatus.COMPLETED &&
-                    it.source == "chatgpt-cloud" &&
-                    it.capability == "review_external_agent_proposal")
+                    ((it.source == "chatgpt-cloud" && it.capability == "review_external_agent_proposal") ||
+                        (it.source == "friday-builder" && it.capability == "review_builder_task"))) ||
+                (it.status == InboxTaskStatus.FAILED &&
+                    it.source == "friday-builder" &&
+                    it.capability == "review_builder_task")
         }
     }
     val openTaskCount = remember(inboxTasks) {
@@ -98,13 +103,22 @@ fun TaskInboxScreen(
             items(tasks, key = { it.id }) { task ->
                 Column {
                     TaskRow(task = TaskEntry.from(task), onNavigate = onNavigate)
-                    if (task.source == "chatgpt-cloud" &&
-                        task.capability == "review_external_agent_proposal"
-                    ) {
-                        if (task.status == InboxTaskStatus.WAITING_APPROVAL) {
-                            ExternalProposalReviewCard(task = task, taskInbox = taskInbox)
-                        } else if (task.status == InboxTaskStatus.COMPLETED) {
-                            ExternalProposalOutcomeCard(task = task)
+                    when {
+                        task.source == "chatgpt-cloud" &&
+                            task.capability == "review_external_agent_proposal" -> {
+                            if (task.status == InboxTaskStatus.WAITING_APPROVAL) {
+                                ExternalProposalReviewCard(task = task, taskInbox = taskInbox)
+                            } else if (task.status == InboxTaskStatus.COMPLETED) {
+                                ExternalProposalOutcomeCard(task = task)
+                            }
+                        }
+                        task.source == "friday-builder" &&
+                            task.capability == "review_builder_task" -> {
+                            if (task.status == InboxTaskStatus.WAITING_APPROVAL) {
+                                BuilderTaskApprovalCard(task = task, taskInbox = taskInbox)
+                            } else {
+                                BuilderTaskApprovalOutcomeCard(task = task)
+                            }
                         }
                     }
                 }
@@ -113,6 +127,112 @@ fun TaskInboxScreen(
     }
 }
 
+
+@Composable
+private fun BuilderTaskApprovalCard(task: InboxTask, taskInbox: LocalTaskInbox) {
+    val context = LocalContext.current.applicationContext
+    val scope = rememberCoroutineScope()
+    var busy by remember(task.id) { mutableStateOf(false) }
+    var resultMessage by remember(task.id) { mutableStateOf("") }
+    val goal = task.arguments["goal"] as? String ?: task.description
+    val risk = task.arguments["risk"] as? String ?: "UNKNOWN"
+    val criteria = inboxStringList(task.arguments["acceptance_criteria"])
+    val evidence = inboxStringList(task.arguments["evidence_needed"])
+    val dependencies = inboxStringList(task.arguments["dependencies"])
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 12.dp, end = 12.dp, bottom = 12.dp)
+            .background(FridayColors.SurfacePanel)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            "BUILDER TASK · OWNER APPROVAL REQUIRED",
+            style = FridayType.Technical.copy(fontSize = 10.sp, color = FridayColors.TextSecondary)
+        )
+        Text(goal, style = FridayType.Label, color = FridayColors.TextPrimary)
+        Text(
+            "Task ${task.arguments["builder_task_id"] ?: task.id} · Digest ${(task.arguments["approval_digest"] as? String)?.take(12) ?: "unavailable"}",
+            style = FridayType.Technical.copy(color = FridayColors.TextSecondary)
+        )
+        Text(
+            "Risk $risk · Reversible ${task.arguments["reversible"] == true} · Objective ${task.arguments["objective_id"] ?: "unknown"}",
+            style = FridayType.Technical.copy(color = FridayColors.TextSecondary)
+        )
+        criteria.forEach { Text("Acceptance · $it", style = FridayType.Label, color = FridayColors.TextSecondary) }
+        evidence.forEach { Text("Evidence · $it", style = FridayType.Technical, color = FridayColors.TextSecondary) }
+        dependencies.forEach { Text("Depends on · $it", style = FridayType.Technical, color = FridayColors.TextSecondary) }
+        Text(
+            "Approval is bound to this exact task digest. It authorizes only this bounded reversible task; dependency, network, public-repository and verification gates still apply. It does not approve a merge, release, permission change or device action. This request does not expire while you are offline.",
+            style = FridayType.Label,
+            color = FridayColors.TextSecondary
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                modifier = Modifier.weight(1f).testTag("builder-task-approve-${task.id}"),
+                enabled = !busy,
+                onClick = {
+                    scope.launch {
+                        busy = true
+                        resultMessage = ObjectiveTaskApprovalCoordinator.review(
+                            context, taskInbox, task.id, accepted = true
+                        ).fold(
+                            { "Approved. Friday may now schedule this exact task subject to all remaining gates." },
+                            { it.message ?: "The Builder task could not be approved." }
+                        )
+                        busy = false
+                    }
+                }
+            ) { Text(if (busy) "Saving…" else "Approve bounded task", maxLines = 2) }
+            Button(
+                modifier = Modifier.weight(1f).testTag("builder-task-decline-${task.id}"),
+                enabled = !busy,
+                onClick = {
+                    scope.launch {
+                        busy = true
+                        resultMessage = ObjectiveTaskApprovalCoordinator.review(
+                            context, taskInbox, task.id, accepted = false
+                        ).fold(
+                            { "Declined. This task remains blocked and will not be retried automatically." },
+                            { it.message ?: "The Builder task could not be declined." }
+                        )
+                        busy = false
+                    }
+                }
+            ) { Text(if (busy) "Saving…" else "Decline", maxLines = 2) }
+        }
+        if (resultMessage.isNotBlank()) {
+            Text(resultMessage, style = FridayType.Technical, color = FridayColors.TextSecondary)
+        }
+    }
+}
+
+private fun inboxStringList(value: Any?): List<String> = when (value) {
+    is List<*> -> value.filterIsInstance<String>().filter { it.isNotBlank() }
+    is JSONArray -> (0 until value.length()).mapNotNull { index ->
+        value.optString(index).takeIf { it.isNotBlank() }
+    }
+    else -> emptyList()
+}
+
+@Composable
+private fun BuilderTaskApprovalOutcomeCard(task: InboxTask) {
+    val decision = task.result?.get("decision") as? String
+    val message = when (decision) {
+        "owner_approved_bounded_builder_task" ->
+            "Owner approved this exact Builder task. Execution is separately gated and audited."
+        "owner_declined_bounded_builder_task" ->
+            "Owner declined this Builder task. It remains blocked."
+        else -> "Builder approval review recorded."
+    }
+    Text(
+        message,
+        style = FridayType.Technical,
+        modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp)
+    )
+}
 
 /**
  * Read-only task detail. It exposes task state and audit history without

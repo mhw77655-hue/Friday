@@ -12,6 +12,71 @@ import java.security.MessageDigest
  * Syncing a newer plan must never reset accepted work, checkpoints or task
  * history. A changed phase is explicitly returned to reassessment instead.
  */
+internal fun builderTaskApprovalDigest(task: JSONObject): String {
+    val canonical = JSONObject()
+        .put("task_id", task.optString("task_id"))
+        .put("task_type", task.optString("task_type"))
+        .put("objective_id", task.optString("objective_id"))
+        .put("phase_id", task.opt("phase_id") ?: JSONObject.NULL)
+        .put("plan_sha256", task.optString("plan_sha256"))
+        .put("goal", task.optString("goal"))
+        .put("instructions", task.optString("instructions"))
+        .put("dependency_state", task.optString("dependency_state"))
+        .put("risk", task.optString("risk"))
+        .put("reversible", task.optBoolean("reversible", false))
+        .put("requires_owner_approval", task.optBoolean("requires_owner_approval", true))
+        .put("acceptance_criteria", task.optJSONArray("acceptance_criteria")?.toString() ?: "[]")
+        .put("evidence_needed", task.optJSONArray("evidence_needed")?.toString() ?: "[]")
+        .put("dependencies", task.optJSONArray("dependencies")?.toString() ?: "[]")
+    return MessageDigest.getInstance("SHA-256")
+        .digest(canonical.toString().toByteArray(Charsets.UTF_8))
+        .joinToString("") { "%02x".format(it) }
+}
+
+internal fun isBuilderOwnerApprovalValid(task: JSONObject): Boolean =
+    task.optString("owner_approval_status") == "APPROVED" &&
+        task.optString("owner_approval_id").isNotBlank() &&
+        task.optString("owner_approval_digest") == builderTaskApprovalDigest(task)
+
+internal fun isEligibleForAutomaticBuilderExecution(task: JSONObject): Boolean {
+    if (task.optString("task_type") != "BOUNDED_DEVELOPMENT_STEP" ||
+        task.optString("status") != "QUEUED" ||
+        !task.optBoolean("reversible", false)
+    ) return false
+    val approvalRequired = task.optBoolean("requires_owner_approval", true)
+    val approved = isBuilderOwnerApprovalValid(task)
+    return when (task.optString("risk")) {
+        "LOW" -> !approvalRequired || approved
+        "MEDIUM" -> approvalRequired && approved
+        else -> false
+    }
+}
+
+/** Recheck the complete policy and dependency gate at the atomic claim boundary. */
+internal fun isClaimableAutomaticBuilderTask(task: JSONObject, allTasks: JSONArray): Boolean =
+    isEligibleForAutomaticBuilderExecution(task) &&
+        ObjectiveTaskDependencyGate.areSatisfied(task, allTasks)
+
+private const val MAX_AUTOMATIC_RESOURCE_RECOVERY_POOLS = 4
+private val RESOURCE_FAILURE_MARKERS = listOf(
+    "free builder resources are rate-limited",
+    "no authorized no-additional-payment builder resource is available",
+    "no cloud builder resource is available"
+)
+
+internal fun shouldResumeBlockedParentForResourceChange(task: JSONObject, resourceFingerprint: String): Boolean {
+    if (resourceFingerprint.isBlank() ||
+        task.optString("status") != "BLOCKED" ||
+        !task.optBoolean("resume_requires_owner_action", false) ||
+        task.optString("task_type") !in setOf("OBJECTIVE_SCOPE_ASSESSMENT", "PHASE_EVIDENCE_ASSESSMENT")
+    ) return false
+    val reason = task.optString("last_decomposition_error").lowercase()
+    if (RESOURCE_FAILURE_MARKERS.none { reason.contains(it) }) return false
+    val prior = task.optJSONArray("resource_resume_fingerprints") ?: JSONArray()
+    if (prior.length() >= MAX_AUTOMATIC_RESOURCE_RECOVERY_POOLS) return false
+    return (0 until prior.length()).none { prior.optString(it) == resourceFingerprint }
+}
+
 class ObjectiveExecutionLedgerStore(context: Context) {
     private val directory = File(context.filesDir, "friday-development/plan")
     private val planFile = File(directory, "canonical-delivery-plan.md")
@@ -319,16 +384,98 @@ class ObjectiveExecutionLedgerStore(context: Context) {
 
 
     @Synchronized
+    fun ownerApprovalTasks(): List<JSONObject> {
+        val tasks = snapshot()?.optJSONArray("tasks") ?: return emptyList()
+        return (0 until tasks.length()).mapNotNull { tasks.optJSONObject(it) }
+            .filter { task ->
+                task.optString("task_type") == "BOUNDED_DEVELOPMENT_STEP" &&
+                    task.optString("status") == "QUEUED" &&
+                    task.optBoolean("requires_owner_approval", true) &&
+                    task.optBoolean("reversible", false) &&
+                    task.optString("risk") in setOf("LOW", "MEDIUM") &&
+                    !isBuilderOwnerApprovalValid(task)
+            }
+            .map { JSONObject(it.toString()) }
+    }
+
+    @Synchronized
+    fun recordOwnerApprovalRequest(
+        taskId: String,
+        digest: String,
+        approvalInboxId: String,
+        generation: Int
+    ): Boolean {
+        require(taskId.isNotBlank() && digest.matches(Regex("[a-f0-9]{64}")) && approvalInboxId.isNotBlank() && generation >= 0)
+        val ledger = snapshot() ?: return false
+        val tasks = ledger.optJSONArray("tasks") ?: return false
+        val task = (0 until tasks.length()).mapNotNull { tasks.optJSONObject(it) }
+            .firstOrNull { it.optString("task_id") == taskId } ?: return false
+        if (task.optString("status") != "QUEUED" ||
+            !task.optBoolean("requires_owner_approval", true) ||
+            !task.optBoolean("reversible", false) ||
+            task.optString("risk") !in setOf("LOW", "MEDIUM") ||
+            builderTaskApprovalDigest(task) != digest
+        ) return false
+        if (isBuilderOwnerApprovalValid(task)) return false
+        task.put("owner_approval_id", approvalInboxId)
+            .put("owner_approval_digest", digest)
+            .put("owner_approval_generation", generation)
+            .put("owner_approval_status", "PENDING")
+            .put("owner_approval_decision", "")
+            .put("owner_approval_decision_id", "")
+            .put("owner_approval_decided_at_epoch_ms", 0L)
+            .put("owner_approval_requested_at_epoch_ms", System.currentTimeMillis())
+        ledger.put("updated_at_epoch_ms", System.currentTimeMillis())
+        writeAtomically(ledgerFile, ledger.toString(2))
+        return true
+    }
+
+    @Synchronized
+    fun recordOwnerApprovalDecision(
+        taskId: String,
+        digest: String,
+        approvalInboxId: String,
+        approved: Boolean
+    ): Boolean {
+        val ledger = snapshot() ?: return false
+        val tasks = ledger.optJSONArray("tasks") ?: return false
+        val task = (0 until tasks.length()).mapNotNull { tasks.optJSONObject(it) }
+            .firstOrNull { it.optString("task_id") == taskId } ?: return false
+        if (!task.optBoolean("requires_owner_approval", true) ||
+            task.optString("owner_approval_id") != approvalInboxId ||
+            task.optString("owner_approval_digest") != digest ||
+            builderTaskApprovalDigest(task) != digest
+        ) return false
+        val expectedDecision = if (approved) "APPROVE" else "DENY"
+        if (task.optString("owner_approval_decision_id") == approvalInboxId &&
+            task.optString("owner_approval_decision") == expectedDecision &&
+            task.optLong("owner_approval_decided_at_epoch_ms", 0L) > 0L
+        ) return true
+        val existing = task.optString("owner_approval_status")
+        if (existing == "APPROVED") return approved && isBuilderOwnerApprovalValid(task)
+        if (existing == "DENIED") return !approved && task.optString("status") == "BLOCKED"
+        if (task.optString("status") != "QUEUED" || existing != "PENDING") return false
+        val now = System.currentTimeMillis()
+        task.put("owner_approval_status", if (approved) "APPROVED" else "DENIED")
+            .put("owner_approval_decision", if (approved) "APPROVE" else "DENY")
+            .put("owner_approval_decision_id", approvalInboxId)
+            .put("owner_approval_decided_at_epoch_ms", now)
+        if (!approved) {
+            task.put("status", "BLOCKED")
+                .put("resume_requires_owner_action", false)
+                .put("last_builder_error", "Owner declined this bounded Builder task.")
+        }
+        ledger.put("updated_at_epoch_ms", now)
+        writeAtomically(ledgerFile, ledger.toString(2))
+        return true
+    }
+
+    @Synchronized
     fun nextQueuedChildTask(preferredObjectiveId: String? = null): JSONObject? {
         val tasks = snapshot()?.optJSONArray("tasks") ?: return null
         val eligible = (0 until tasks.length()).mapNotNull { index ->
             tasks.optJSONObject(index)?.takeIf { task ->
-                task.optString("task_type") == "BOUNDED_DEVELOPMENT_STEP" &&
-                    task.optString("status") == "QUEUED" &&
-                    task.optBoolean("reversible", false) &&
-                    task.optString("risk") == "LOW" &&
-                    !task.optBoolean("requires_owner_approval", true) &&
-                    ObjectiveTaskDependencyGate.areSatisfied(task, tasks)
+                isClaimableAutomaticBuilderTask(task, tasks)
             }
         }
         val selected = if (preferredObjectiveId == null) eligible.firstOrNull()
@@ -582,8 +729,12 @@ class ObjectiveExecutionLedgerStore(context: Context) {
         val tasks = ledger.optJSONArray("tasks") ?: return false
         val task = (0 until tasks.length()).map { tasks.getJSONObject(it) }
             .firstOrNull { it.optString("task_id") == taskId } ?: return false
-        if (task.optString("status") != "QUEUED") return false
+        if (!isClaimableAutomaticBuilderTask(task, tasks)) return false
         require(processInstanceId.isNotBlank())
+        if (task.optBoolean("requires_owner_approval", true)) {
+            task.put("owner_approval_status", "CONSUMED")
+                .put("owner_approval_consumed_at_epoch_ms", System.currentTimeMillis())
+        }
         task.put("status", "EXECUTING")
             .put("execution_process_id", processInstanceId)
             .put("checkpoint", JSONObject()
@@ -756,6 +907,46 @@ class ObjectiveExecutionLedgerStore(context: Context) {
     }
 
     /** A new owner-issued Builder kick grants one fresh bounded retry budget. */
+    /**
+     * A newly eligible no-additional-payment provider pool may unblock a parent
+     * that exhausted retries solely because no Builder resource/quota existed.
+     * Each distinct pool grants one fresh bounded decomposition budget; unrelated
+     * failures and owner-gated child work still require an explicit owner kick.
+     */
+    @Synchronized
+    fun resumeBlockedParentsForResourceChange(resourceIds: List<String>): Int {
+        val normalized = resourceIds.map(String::trim).filter(String::isNotEmpty).distinct().sorted()
+        if (normalized.isEmpty()) return 0
+        val fingerprint = sha256(normalized.joinToString("\n"))
+        val ledger = snapshot() ?: return 0
+        val tasks = ledger.optJSONArray("tasks") ?: return 0
+        var resumed = 0
+        for (index in 0 until tasks.length()) {
+            val task = tasks.optJSONObject(index) ?: continue
+            if (!shouldResumeBlockedParentForResourceChange(task, fingerprint)) continue
+            val prior = task.optJSONArray("resource_resume_fingerprints") ?: JSONArray()
+            prior.put(fingerprint)
+            task.put("resource_resume_fingerprints", prior)
+                .put("status", "QUEUED")
+                .put("decomposition_generation", task.optInt("decomposition_generation", 0).coerceAtLeast(0) + 1)
+                .put("decomposition_attempts", 0)
+                .put("automatic_retry_exhausted", false)
+                .put("resume_requires_owner_action", false)
+                .put("last_resource_resume_at_epoch_ms", System.currentTimeMillis())
+                .put("checkpoint", JSONObject()
+                    .put("stage", "NEW_BUILDER_RESOURCE_POOL_GRANTED_BOUNDED_RETRY")
+                    .put("resource_pool_sha256", fingerprint)
+                    .put("updated_at_epoch_ms", System.currentTimeMillis()))
+                .put("updated_at_epoch_ms", System.currentTimeMillis())
+            resumed++
+        }
+        if (resumed > 0) {
+            ledger.put("updated_at_epoch_ms", System.currentTimeMillis())
+            writeAtomically(ledgerFile, ledger.toString(2))
+        }
+        return resumed
+    }
+
     @Synchronized
     fun resumeBlockedTasksForOwnerKick(): Int {
         val ledger = snapshot() ?: return 0
@@ -766,11 +957,15 @@ class ObjectiveExecutionLedgerStore(context: Context) {
             if (task.optString("status") != "BLOCKED" ||
                 !task.optBoolean("resume_requires_owner_action", false)
             ) continue
-            if (task.optString("task_type") == "BOUNDED_DEVELOPMENT_STEP" &&
-                (!task.optBoolean("reversible", false) ||
-                    task.optString("risk") != "LOW" ||
-                    task.optBoolean("requires_owner_approval", true))
-            ) continue
+            if (task.optString("task_type") == "BOUNDED_DEVELOPMENT_STEP") {
+                val risk = task.optString("risk")
+                val requiresApproval = task.optBoolean("requires_owner_approval", true)
+                if (!task.optBoolean("reversible", false) ||
+                    risk !in setOf("LOW", "MEDIUM") ||
+                    (risk == "MEDIUM" && !requiresApproval) ||
+                    (requiresApproval && task.optString("owner_approval_status") != "CONSUMED")
+                ) continue
+            }
             task.put("status", "QUEUED")
                 .put(
                     "decomposition_generation",
@@ -825,7 +1020,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
     companion object {
         private val TERMINAL_TASK_STATES = setOf("ACCEPTED", "REJECTED", "CANCELLED", "STALE_PLAN_CHANGED", "DECOMPOSED")
         private val PARENT_TASK_TYPES = setOf("PHASE_EVIDENCE_ASSESSMENT", "OBJECTIVE_SCOPE_ASSESSMENT")
-        internal const val PUBLIC_CLOUD_BUILDER_EXECUTOR = "CLOUD_OMNIROUTE"
+        internal const val PUBLIC_CLOUD_BUILDER_EXECUTOR = "CLOUD_NO_ADDITIONAL_PAYMENT"
         internal const val MAX_AUTOMATIC_BUILDER_ATTEMPTS = 3
         internal const val MAX_AUTOMATIC_DECOMPOSITION_ATTEMPTS = 6
         internal const val MAX_REMOTE_AGENT_POLL_ATTEMPTS = 40
@@ -851,19 +1046,39 @@ internal fun deriveObjectiveExecutionState(tasks: JSONArray): String {
     val entries = (0 until tasks.length()).mapNotNull { tasks.optJSONObject(it) }
     val parents = entries.filter { it.optString("task_type") in parentTypes }
     val children = entries.filter { it.optString("task_type") == "BOUNDED_DEVELOPMENT_STEP" }
+    val queuedChildren = children.filter { it.optString("status") == "QUEUED" }
+    val eligibleChildren = queuedChildren.filter { task ->
+        isClaimableAutomaticBuilderTask(task, tasks)
+    }
+    val ownerApprovalRequired = queuedChildren.any { task ->
+        task.optBoolean("reversible", false) &&
+            task.optString("risk") in setOf("LOW", "MEDIUM") &&
+            task.optBoolean("requires_owner_approval", true) &&
+            !isBuilderOwnerApprovalValid(task)
+    }
+    val waitingForDependencies = queuedChildren.any { task ->
+        isEligibleForAutomaticBuilderExecution(task) &&
+            !ObjectiveTaskDependencyGate.areSatisfied(task, tasks)
+    }
     return when {
-        entries.any { it.optString("status") == "CANDIDATE_PUBLISHED" } ->
-            "CANDIDATE_PUBLISHED_AWAITING_INDEPENDENT_VERIFICATION"
         children.any { it.optString("status") == "EXECUTING" } ->
             "BUILDER_CHILD_EXECUTION_IN_PROGRESS"
         parents.any { it.optString("status") == "QUEUED" } ->
             "OBJECTIVE_ASSESSMENTS_QUEUED_AWAITING_DECOMPOSITION"
         parents.any { it.optString("status") == "BLOCKED" } ->
             "OBJECTIVE_DECOMPOSITION_BLOCKED"
-        children.any { it.optString("status") == "QUEUED" } ->
+        eligibleChildren.isNotEmpty() ->
             "WORK_BREAKDOWN_READY_CLOUD_BUILDER"
+        ownerApprovalRequired ->
+            "WAITING_FOR_OWNER_APPROVAL"
+        waitingForDependencies ->
+            "WAITING_FOR_TASK_DEPENDENCIES"
+        queuedChildren.isNotEmpty() ->
+            "BUILDER_CHILD_EXECUTION_BLOCKED"
         children.any { it.optString("status") == "BLOCKED" } ->
             "BUILDER_CHILD_EXECUTION_BLOCKED"
+        entries.any { it.optString("status") == "CANDIDATE_PUBLISHED" } ->
+            "CANDIDATE_PUBLISHED_AWAITING_INDEPENDENT_VERIFICATION"
         else -> "ALL_OBJECTIVES_DECOMPOSED_AWAITING_EXECUTOR"
     }
 }

@@ -3,10 +3,8 @@ package ai.friday.assistant.bootstrap.plan
 import ai.friday.assistant.BuildConfig
 import ai.friday.assistant.FridayEngine
 import android.content.Context
-import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.Data
-import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -21,8 +19,9 @@ import java.util.concurrent.TimeUnit
  *
  * Phone-resident models are deliberately not consulted. Only the canonical
  * public objective/phase digest is sent. This worker uses Friday's dedicated
- * OmniRoute subscription-only resource; ChatGPT
- * background-use consent is not a prerequisite. Its digest-bound dispatch
+ * provider-neutral no-additional-payment Builder pool. The ChatGPT plan route
+ * is used only with explicit background consent and direct plan scope; otherwise
+ * an eligible OmniRoute subscription resource may serve as fallback. Its digest-bound dispatch
  * authorization derives from the owner-approved canonical plan. It never
  * gives a cloud model execution, repository-write, merge or release authority.
  */
@@ -36,7 +35,7 @@ class ObjectiveCloudDecompositionWorker(
             ?: return@withContext Result.failure(Data.Builder().putString("reason", "missing_task_id").build())
         val router = FridayEngine.builderCloudModelRouter
         if (router == null || router.resourceIds().isEmpty()) {
-            android.util.Log.i(TAG, "No configured OmniRoute subscription route is currently available.")
+            android.util.Log.i(TAG, "No authorized no-additional-payment Builder resource is currently available.")
             return@withContext Result.success(
                 Data.Builder().putString("status", "waiting_for_builder_resource").putString("task_id", taskId).build()
             )
@@ -240,8 +239,8 @@ class ObjectiveCloudDecompositionWorker(
                 instructions = """
                     Decompose this canonical objective assessment into 1-4 bounded work items.
                     Return only JSON with this exact shape:
-                    {"work_items":[{"id":"short-lowercase-id","goal":"one bounded outcome","acceptance_criteria":["observable criterion"],"evidence_needed":["specific proof"],"risk":"LOW|MEDIUM|HIGH","reversible":true,"requires_owner_approval":false,"dependencies":[],"dependency_state":"UNRESOLVED"}]}
-                    Do not claim implementation, testing, acceptance or device evidence. Do not invent dependencies. Use dependencies only when explicitly stated in the supplied canonical scope. High-risk or irreversible work must require owner approval. No source patches, shell commands, secrets, permission changes, signing, releases, merges or execution.
+                    {"work_items":[{"id":"short-lowercase-id","goal":"one bounded outcome","acceptance_criteria":["observable criterion"],"evidence_needed":["specific proof"],"risk":"LOW|MEDIUM","reversible":true,"requires_owner_approval":false,"dependencies":[],"dependency_state":"UNRESOLVED"}]}
+                    Only return reversible LOW-risk work without owner approval, or reversible MEDIUM-risk work that explicitly requires owner approval. Never return HIGH-risk or irreversible work to this bounded executor; leave it for a separate owner-only workflow. Do not claim implementation, testing, acceptance or device evidence. Do not invent dependencies. Use dependencies only when explicitly stated in the supplied canonical scope. No source patches, shell commands, secrets, permission changes, signing, releases, merges or execution.
                 """.trimIndent(),
                 context = publicContext.toString(),
                 sourceRevision = sourceRevision.take(160).ifBlank { "unknown" },
@@ -302,9 +301,7 @@ class ObjectiveCloudDecompositionWorker(
                 )
                 .setInitialDelay(SAFE_RETRY_DELAY_SECONDS, TimeUnit.SECONDS)
                 .setConstraints(
-                    Constraints.Builder()
-                        .setRequiredNetworkType(NetworkType.CONNECTED)
-                        .build()
+                    cloudNetworkConstraints()
                 )
                 .setBackoffCriteria(
                     androidx.work.BackoffPolicy.EXPONENTIAL,
@@ -327,9 +324,7 @@ class ObjectiveCloudDecompositionWorker(
             val request = OneTimeWorkRequestBuilder<ObjectiveCloudDecompositionWorker>()
                 .setInputData(Data.Builder().putString(KEY_TASK_ID, taskId).build())
                 .setConstraints(
-                    Constraints.Builder()
-                        .setRequiredNetworkType(NetworkType.CONNECTED)
-                        .build()
+                    cloudNetworkConstraints()
                 )
                 .setBackoffCriteria(
                     androidx.work.BackoffPolicy.EXPONENTIAL,

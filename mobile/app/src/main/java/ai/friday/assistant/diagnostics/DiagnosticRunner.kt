@@ -59,6 +59,15 @@ internal fun classifyFailureSurfaceSeverity(raw: String): DiagnosticSeverity {
     }
 }
 
+internal fun classifyNetworkReachability(
+    hasInternetCapability: Boolean,
+    isValidated: Boolean
+): DiagnosticSeverity = when {
+    hasInternetCapability && isValidated -> DiagnosticSeverity.PASS
+    hasInternetCapability -> DiagnosticSeverity.WARNING
+    else -> DiagnosticSeverity.INFO
+}
+
 class DiagnosticRunner(private val app: Application) {
     fun run(liveSignals: Map<String, String>, lastCrash: JSONObject?): List<DiagnosticFinding> {
         val findings = mutableListOf<DiagnosticFinding>()
@@ -151,16 +160,19 @@ class DiagnosticRunner(private val app: Application) {
         val caps = network?.let(cm::getNetworkCapabilities)
         val connected = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
         val validated = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
-        return when {
-            validated -> finding(DiagnosticSeverity.PASS, "Network reachability", "Active network is internet-validated.",
+        return when (classifyNetworkReachability(connected, validated)) {
+            DiagnosticSeverity.PASS -> finding(DiagnosticSeverity.PASS, "Network reachability", "Active network is internet-validated.",
                 "Android's connectivity validation succeeded; this does not prove a specific model endpoint is reachable.",
                 "No action required.")
-            connected -> finding(DiagnosticSeverity.WARNING, "Network reachability", "Network advertises internet but is not validated.",
+            DiagnosticSeverity.WARNING -> finding(DiagnosticSeverity.WARNING, "Network reachability", "Network advertises internet but is not validated.",
                 "Captive portal, DNS, routing or upstream connectivity may be failing.",
                 "Check Wi-Fi/mobile data and captive-portal login; test the configured model endpoint separately.")
-            else -> finding(DiagnosticSeverity.INFO, "Network reachability", "No validated internet network is active.",
+            DiagnosticSeverity.INFO -> finding(DiagnosticSeverity.INFO, "Network reachability", "No validated internet network is active.",
                 "Friday is offline; local capabilities should remain available.",
                 "If cloud inference is required, restore connectivity. Offline status alone is not a Friday failure.")
+            DiagnosticSeverity.ERROR -> finding(DiagnosticSeverity.ERROR, "Network reachability", "Network capabilities returned an inconsistent failure state.",
+                "The diagnostic classifier reported an unexpected network error state.",
+                "Inspect Android connectivity capability reporting; do not infer owner absence from this result.")
         }
     }
 
