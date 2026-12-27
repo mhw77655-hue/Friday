@@ -39,6 +39,22 @@ export function searchEngineeringTools({
     .map(item => item.candidate);
 }
 
+function assertSafeBatchJson(value, depth = 0) {
+  if (depth > 8) throw new Error("engineering_batch_arguments_invalid");
+  if (Array.isArray(value)) {
+    if (value.length > 100) throw new Error("engineering_batch_arguments_invalid");
+    for (const item of value) assertSafeBatchJson(item, depth + 1);
+    return;
+  }
+  if (!value || typeof value !== "object") return;
+  for (const [key, item] of Object.entries(value)) {
+    if (["__proto__", "prototype", "constructor"].includes(key)) {
+      throw new Error("engineering_batch_arguments_invalid");
+    }
+    assertSafeBatchJson(item, depth + 1);
+  }
+}
+
 export function validateEngineeringBatch(items, operationSet, readOnlySet) {
   if (!Array.isArray(items) || items.length < 1 || items.length > MAX_BATCH_OPERATIONS) {
     throw new Error("engineering_batch_size_invalid");
@@ -50,8 +66,11 @@ export function validateEngineeringBatch(items, operationSet, readOnlySet) {
       throw new Error("engineering_batch_operation_not_read_only");
     }
     const args = item.arguments ?? {};
-    if (!args || typeof args !== "object" || Array.isArray(args) ||
-        Buffer.byteLength(JSON.stringify(args), "utf8") > MAX_ARGUMENT_BYTES) {
+    if (!args || typeof args !== "object" || Array.isArray(args)) {
+      throw new Error("engineering_batch_arguments_invalid");
+    }
+    assertSafeBatchJson(args);
+    if (Buffer.byteLength(JSON.stringify(args), "utf8") > MAX_ARGUMENT_BYTES) {
       throw new Error("engineering_batch_arguments_invalid");
     }
     return { operation: item.operation, arguments: args };
@@ -66,14 +85,20 @@ export function compactEngineeringResult(value, depth = 0) {
       : value;
   }
   if (Array.isArray(value)) {
-    return value.slice(0, MAX_RESULT_ARRAY_ITEMS)
+    if (value.length <= MAX_RESULT_ARRAY_ITEMS) {
+      return value.map(item => compactEngineeringResult(item, depth + 1));
+    }
+    const kept = value.slice(0, MAX_RESULT_ARRAY_ITEMS - 1)
       .map(item => compactEngineeringResult(item, depth + 1));
+    kept.push({ __omitted_items: value.length - kept.length });
+    return kept;
   }
   if (!value || typeof value !== "object") return value;
-  const entries = Object.entries(value)
-    .filter(([key]) => !OMIT_RESULT_KEY.test(key))
-    .slice(0, 40);
-  return Object.fromEntries(entries.map(([key, item]) => [
+  const entries = Object.entries(value).filter(([key]) => !OMIT_RESULT_KEY.test(key));
+  const kept = entries.slice(0, 40);
+  const result = Object.fromEntries(kept.map(([key, item]) => [
     key, compactEngineeringResult(item, depth + 1)
   ]));
+  if (entries.length > kept.length) result.__omitted_keys = entries.length - kept.length;
+  return result;
 }
