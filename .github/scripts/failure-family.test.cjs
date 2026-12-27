@@ -67,6 +67,6 @@ test("untrusted diagnostic names cannot inject Markdown or notify mentioned user
 test("untrusted diagnostic names cannot inject raw HTML", () => {
   assert.equal(
     escapeMarkdownText("<img src=x onerror=alert(1)> &"),
-    "&lt;img src=x onerror=alert(1)&gt; &amp;"
+    "&lt;img src=x onerror=alert\\(1\\)&gt; &amp;"
   );
 });
