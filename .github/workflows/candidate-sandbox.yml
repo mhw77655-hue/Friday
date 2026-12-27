@@ -131,6 +131,31 @@ jobs:
       - name: Prepare embedded OmniRoute Android runtime
         run: bash scripts/prepare_omniroute_android.sh
 
+      # Match the production build path: the offline AArch64 worker is generated
+      # into app/src/main/jniLibs before APK assembly. Without this step the
+      # disposable instrumented APK silently omits Friday's real inference worker.
+      - name: Restore pinned AArch64 worker build cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/friday-llm-asm-2c81c44dcd4ad2577bd79664e56a875bb5fe3c27
+          key: friday-llm-asm-${{ runner.os }}-2c81c44d-${{ hashFiles('scripts/build_friday_asm_worker.sh') }}
+
+      - name: Build and package pinned AArch64 offline inference workers
+        shell: bash
+        run: |
+          set -euo pipefail
+          for source in /etc/apt/sources.list.d/*; do
+            [[ -f "$source" ]] || continue
+            if sudo grep -q "packages.microsoft.com" "$source"; then
+              sudo mv "$source" "$source.friday-disabled"
+            fi
+          done
+          sudo apt-get update
+          sudo apt-get install -y binutils-aarch64-linux-gnu
+          FRIDAY_SKIP_WORKER_RUNTIME_TESTS=true bash scripts/build_friday_asm_worker.sh
+          test -s mobile/app/src/main/jniLibs/arm64-v8a/libfriday_asm_worker.so
+          test -s mobile/app/src/main/jniLibs/arm64-v8a/libfriday_asm_worker_fast.so
+
       - name: Run build/lint-only candidate verification profile
         id: verify
         shell: bash
