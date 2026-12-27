@@ -29,12 +29,17 @@ internal object ObjectiveTaskApprovalCoordinator {
             val previousDigest = task.optString("owner_approval_digest")
             val previousStatus = task.optString("owner_approval_status")
             val previousGeneration = task.optInt("owner_approval_generation", -1)
-            val generation = when {
+            var generation = when {
                 previousGeneration < 0 -> 0
                 previousStatus == "PENDING" && previousDigest == digest -> previousGeneration
                 else -> previousGeneration + 1
             }
-            val approvalId = stableApprovalId(taskId, digest, generation)
+            var approvalId = stableApprovalId(taskId, digest, generation)
+            val priorRequest = inbox.getTask(approvalId)
+            if (priorRequest != null && priorRequest.status != InboxTaskStatus.WAITING_APPROVAL) {
+                generation += 1
+                approvalId = stableApprovalId(taskId, digest, generation)
+            }
 
             inbox.listTasks().filter { existing ->
                 existing.source == SOURCE &&
