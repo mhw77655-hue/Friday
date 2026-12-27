@@ -9,7 +9,7 @@ import kotlinx.coroutines.withTimeout
 import java.net.URI
 import java.util.Base64
 
-/** Claude can request only these semantic actions; there is deliberately no shell step. */
+/** Remote-control clients can request only these semantic actions; there is deliberately no shell step. */
 internal sealed interface RemoteAdbStep {
     data object Snapshot : RemoteAdbStep
     data class LaunchApp(val packageName: String) : RemoteAdbStep
@@ -135,7 +135,7 @@ internal data class RemoteAdbBatchResult(
 )
 
 /**
- * Runs one serialized list as one Claude operation. It is restricted to
+ * Runs one serialized list as one bounded remote-tablet operation. It is restricted to
  * owner-approved foreground apps, requires fresh-tree preconditions, blocks
  * high-impact owner taps, and stops on the first failure.
  */
