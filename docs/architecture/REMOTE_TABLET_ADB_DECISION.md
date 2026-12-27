@@ -1,0 +1,97 @@
+# Remote Galaxy Tab A7 control — transport decision and security gate
+
+Date: 2026-12-23
+Base: PR #556 head `27230e6e87bcb00966f92aeaaa6e3cac8d74b832`
+
+## Product contract
+
+Claude submits one bounded list of typed actions to Friday. Friday executes them sequentially on the paired external Android tablet and returns a receipt for each step. The batch stops at the first failed precondition, transport error, action error, timeout, or failed postcondition. A batch is never reported successful merely because commands were sent.
+
+Allowed action vocabulary:
+- Observe: snapshot, UI tree, screenshot.
+- Interact: tap, type, swipe, back.
+- Navigate: open an explicitly approved package.
+- Synchronize: bounded wait for a declared condition.
+
+No raw shell, arbitrary service string, package wildcard, unrestricted ADB command, or generic code execution is exposed to Claude. The policy foundation is `RemoteTabletActionPolicy`; it is not yet wired to a live transport.
+
+## Transport comparison
+
+| Candidate | Advantages | Blocking issues | Decision |
+|---|---|---|---|
+| ADB over Android 11+ Wireless debugging using Kadb | Already present as `com.flyfishxu:kadb:1.3.0`; pure Kotlin client; SPAKE2 pairing; mDNS support; Apache-2.0; no app installed on tablet | Current upstream `SslUtils` installs an all-accepting `X509TrustManager` for TLS contexts. That defeats certificate identity verification. Its public API does not expose a per-device trust/pin policy. | Best protocol/library starting point, but **do not ship unmodified**. Vendor a narrowly scoped maintained fork/patch or contribute upstream pin-aware trust configuration, then test. |
+| libadb-android | Existing Android ADB client and wireless debugging support | Project explicitly says it has never been security audited; uses broad ADB services; TLS trust behavior must be independently reviewed. | Reject as default. |
+| adb-kt | Pure Kotlin/coroutine-native protocol, TLS pairing support advertised | Less established adoption and maintenance evidence than Kadb; must inspect exact TLS verifier and license/dependency chain before adoption. | Keep as fallback for a source-level security audit, not selected yet. |
+| scrcpy | Mature screen/control UX and no persistent tablet app | Desktop-oriented host; not a practical embedded Android-host library for Friday phone. | Useful reference, not the embedded transport. |
+| OmniShizuku | Already present on the Friday phone; standard Shizuku privilege bridge | Does not create a remote ADB connection to the tablet. | Optional local-host capability only; not the transport. |
+
+## TLS pinning design
+
+Pairing and ordinary reconnect are separate trust phases.
+
+1. Pair only after the owner explicitly enters the tablet's short-lived Android wireless-debugging pairing code.
+2. Complete ADB's SPAKE2 pairing exchange; do not replace or weaken it.
+3. Capture the tablet TLS leaf-certificate SHA-256 fingerprint only from the authenticated pairing session and display it for owner confirmation.
+4. Persist the confirmed fingerprint in Friday app-private storage, bound to the paired device identity. Store the ADB host private key in Android Keystore where the selected transport supports it.
+5. Every subsequent TLS connect must validate the certificate chain/identity against the stored pin before ADB authentication or any action is accepted.
+6. Any mismatch, certificate rotation, malformed certificate, missing pin or identity ambiguity fails closed and requires owner re-pairing. Never silently learn a replacement pin.
+7. Test a valid pin, wrong pin, changed certificate, expired/malformed certificate, reconnect, revoked authorization and pairing interruption.
+
+**Important upstream finding:** Friday's actual Gradle dependency is `com.flyfishxu:kadb:1.3.0`. I fetched the exact upstream source revision used by the project and verified that its `SslUtils.createSslContext` also configures `getAllAcceptingTrustManager()`, whose `checkServerTrusted` is a no-op. The newer upstream source has the same unsafe trust pattern. This is not safe for the requested pinned connection. Do not use the current dependency unchanged, and do not paper it over with a second check after the TLS handshake. The verifier must run inside the TLS trust decision itself. Pinning after a connection is established is too late.
+
+## Execution and privacy design
+
+- Friday phone is the ADB host; Tab A7 remains unmodified (no Friday APK or helper app).
+- Require same trusted LAN and Android wireless debugging pairing; never expose ADB to public networks.
+- Use mDNS only for discovery hints. Treat discovered host/port as untrusted until TLS pin validation succeeds.
+- Prefer UI hierarchy and semantic selectors for controls. Use screenshots for visual fallback and verification. Use coordinates only against a fresh screenshot with matching dimensions and a short-lived observation ID.
+- Never inspect or automate ChatGPT's own app or website.
+- Exclude password fields and sensitive screens from captured UI/screenshot output. Redact clipboard, notifications and personal data by default.
+- Restrict package launches to a separately owner-approved package list.
+- One batch has at most 32 steps, bounded text and wait durations, a global deadline, and per-step preconditions/postconditions. Stop on first failure; do not retry a non-idempotent tap/type automatically.
+- High-impact operations (merge, install, send, pay, delete, permission/security changes) require an owner tap outside the model-generated batch.
+- Do not expose ADB shell to Claude. The transport implementation may use a fixed internal set of ADB service primitives, each constructed from validated typed arguments.
+
+## Current code status
+
+Implemented in this branch:
+- Pure Kotlin bounded action vocabulary and validation.
+- SHA-256 certificate fingerprint format validation and exact-match policy.
+- Unit tests for batch bounds, disallowed shell vocabulary, malformed coordinates/package names, text/wait bounds and pin mismatch.
+
+Not implemented or verified yet:
+- ADB transport dependency/fork with TLS trust-manager pinning.
+- SPAKE2 pairing UI and authenticated pin enrollment.
+- Keystore-backed host identity integration.
+- Device persistence/reconnect lifecycle.
+- UI tree/screenshot/tap/type/swipe/back adapters.
+- Claude MCP operation and one-batch executor integration.
+- Physical Tab A7 pairing and end-to-end tests.
+- Chrome DOM/DevTools bridge.
+
+No tablet control capability should be advertised as available until the missing transport, command bridge and physical-device acceptance tests are complete.
+
+## Website workflow — current Google policy check (2026-12-24)
+
+Sources reviewed:
+- Google Terms of Service, effective 2026-07-30: https://policies.google.com/terms
+- Google AI Studio Build mode documentation: https://ai.google.dev/gemini-api/docs/aistudio-build-mode
+- Gemini API Additional Terms: https://ai.google.dev/gemini-api/terms
+
+Google's general Terms prohibit automated means of accessing Google service content when that access violates machine-readable instructions (including robots.txt), and prohibit bypassing service protections. The public AI Studio Build documentation describes supported user-facing workflows including GitHub sync, ZIP download and Cloud Run deployment; it does not grant blanket permission for third-party agents to automate the interactive AI Studio web UI.
+
+The AI Studio robots.txt endpoint could not be retrieved during this check, and no explicit AI Studio-specific authorization for third-party UI automation was found. Therefore the safe engineering decision is **do not automate prompt entry/submission in AI Studio's web UI** until its current machine-readable instructions and written permission are confirmed. A person may use the UI manually; Friday can then handle local artifact validation, branch creation, static HTML checks and GitHub commit after the user provides or exports the generated content.
+
+The supported automation route is the Gemini API under its API terms, but it is a separate service with separate quota/billing and data-use rules. Google's current terms distinguish unpaid AI Studio/API use, where submitted content and responses may be used to improve Google products and human review may occur; sensitive, confidential or personal data must not be submitted to unpaid services. Paid services have different data handling terms. Do not assume a Google AI subscription grants API quota or paid-service privacy.
+
+The AI Studio Build product commonly generates full-stack app projects, not necessarily one self-contained static `index.html`. Friday must not silently convert or discard project files. A static `docs/sites/<slug>/index.html` deliverable must be explicitly requested and validated, with external assets/dependencies reported.
+
+**Decision:** no automated AI Studio UI control in the first release. Keep the tablet's general remote UI control separate and require explicit user initiation for any future website-generation workflow. Prefer API-based generation only if the user explicitly configures an API key and accepts the applicable separate quota/data terms.
+
+## Website workflow
+
+Do not make unattended AI Studio UI automation the foundation. First verify current Google AI Studio terms and machine-readable access policy. If permission is unclear, keep generation user-initiated and let Friday handle artifact validation, branch creation, file writes and GitHub commits. A static `docs/sites/<slug>/index.html` must be explicitly validated as a single static deliverable; do not silently accept Build mode's default React/Node project output.
+
+## Codex
+
+Codex Cloud entitlement is not required for this architecture. On a Free plan, assume Codex Cloud is unavailable unless the user interface or account documentation proves otherwise. Friday can still create/comment on PRs and run its own GitHub Actions. Do not pretend an `@codex` comment launches a cloud coding task unless GitHub confirms the Codex app/bot is installed and authorized.
