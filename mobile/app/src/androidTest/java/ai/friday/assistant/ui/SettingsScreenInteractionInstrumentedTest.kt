@@ -293,6 +293,17 @@ class SettingsScreenInteractionInstrumentedTest {
                     toggle.bottom <= viewport.bottom
             }.getOrDefault(false)
         }
+        // Capture the complete Compose semantics/layout tree at the exact
+        // failure boundary. The previous guard compared boundsInRoot with the
+        // root node, which cannot prove visibility through nested clipping
+        // ancestors; retain the real display assertion and collect evidence.
+        compose.onRoot().printToLog("FRIDAY_RUNTIME_TOGGLE_VISIBILITY")
+        val runtimeToggleNode = compose.onNodeWithTag("friday_runtime_toggle").fetchSemanticsNode()
+        val runtimeRootNode = compose.onRoot().fetchSemanticsNode()
+        android.util.Log.i(
+            "FRIDAY_RUNTIME_TOGGLE_VISIBILITY",
+            "toggleBoundsInRoot=${runtimeToggleNode.boundsInRoot}, rootBoundsInRoot=${runtimeRootNode.boundsInRoot}"
+        )
         compose.onNodeWithTag("friday_runtime_toggle")
             .assertIsDisplayed()
             .assertIsOff()
