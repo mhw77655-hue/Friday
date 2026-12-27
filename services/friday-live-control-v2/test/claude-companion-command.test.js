@@ -14,7 +14,7 @@ const revision = "166b3ecfb4609005446e7476cee5062d3adf7dac";
 let counter = 0;
 const command = (operation, args = {}) => buildEngineeringCommand(
   operation, args, "claude-mcp-test-" + (++counter).toString().padStart(4, "0"),
-  revision, 1_800_000_000_000
+  revision, 1_800_000_000_000, "CLAUDE"
 );
 const claudeCommand = (operation, args = {}) => buildEngineeringCommand(
   operation, args, "claude-mcp-test-" + (++counter).toString().padStart(4, "0"),
