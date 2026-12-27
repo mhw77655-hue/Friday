@@ -104,6 +104,12 @@ object PhoneCommandInterpreter {
         }
     }
 
+    fun isTabletCommandIntent(utterance: String): Boolean {
+        val value = normalizeSpokenCommand(utterance)
+        return value.contains("tablet", ignoreCase = true) ||
+            value.contains("تابلت") || value.contains("التاب")
+    }
+
     private fun isSingleTarget(value: String): Boolean =
         value.isNotBlank() && value.length <= 60 &&
             !Regex("\\b(and then|then|and|after that|before)\\b", RegexOption.IGNORE_CASE)
