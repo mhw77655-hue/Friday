@@ -9,7 +9,6 @@ import ai.friday.assistant.github.reporting.GitHubDevelopmentRepositoryClient
 import ai.friday.assistant.cloud.CloudResourceRouter
 import ai.friday.assistant.cloud.CloudResult
 import ai.friday.assistant.FridayEngine
-import ai.friday.assistant.runtime.OmniRouteRuntimeService
 import ai.friday.assistant.integration.antigem.AntiGemDiagnosticReportStore
 import org.json.JSONArray
 import org.json.JSONObject
@@ -18,7 +17,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Cloud-first Builder candidate executor.
- * Verified public repositories use Friday's subscription-only OmniRoute resource.
+ * Verified public repositories use an explicitly authorized no-additional-payment Builder resource.
  * Local conversational models are never a Builder dependency or fallback. Private and
  * unknown-visibility repositories remain blocked from cloud transmission. Friday owns
  * durable task state and CI/sandbox verification. No task merges or releases.
@@ -122,13 +121,6 @@ internal class ObjectiveBuilderCandidateExecutor(
         }
         requirePublicRepositoryForCloud(repository)
 
-        val embeddedRuntimeReady = withContext(Dispatchers.IO) {
-            OmniRouteRuntimeService.ensureStarted(androidContext.applicationContext)
-        }
-        require(embeddedRuntimeReady) {
-            "Friday's embedded OmniRoute runtime is unavailable. Builder did not use a local-model or billed API fallback."
-        }
-
         val baseContextFiles = listOf(
             ".ralph/FRIDAY_DELIVERY_PLAN.md",
             "mobile/app/src/main/java/ai/friday/assistant/bootstrap/plan/ObjectiveExecutionWorker.kt",
@@ -222,7 +214,7 @@ internal class ObjectiveBuilderCandidateExecutor(
         val effectiveGuestReplies = listOf(
             SeatReply(
                 seatId = "omniroute-post-ci-review",
-                provider = "OmniRoute subscription route",
+                provider = "authorized no-additional-payment Builder provider",
                 model = "pending-exact-commit-review",
                 utterance = null,
                 passed = false,
@@ -389,7 +381,7 @@ internal class ObjectiveBuilderCandidateExecutor(
                 val reason = parsed?.optString("reason")?.take(1_000)?.takeIf { it.isNotBlank() }
                 SeatReply(
                     seatId = "omniroute-subscription",
-                    provider = "OmniRoute subscription route",
+                    provider = "authorized no-additional-payment Builder provider",
                     model = result.model ?: "auto/subscription",
                     utterance = result.text.take(3_000),
                     passed = stance == SeatStance.AGREE,
@@ -403,7 +395,7 @@ internal class ObjectiveBuilderCandidateExecutor(
             }
             is CloudResult.Failure -> SeatReply(
                 seatId = "omniroute-subscription",
-                provider = "OmniRoute subscription route",
+                provider = "authorized no-additional-payment Builder provider",
                 model = "unavailable",
                 utterance = null,
                 passed = false,
@@ -452,7 +444,7 @@ internal class ObjectiveBuilderCandidateExecutor(
 
     private fun unavailableOmniRouteReview(transport: String, reason: String): SeatReply = SeatReply(
         seatId = "omniroute-subscription",
-        provider = "OmniRoute subscription route",
+        provider = "authorized no-additional-payment Builder provider",
         model = "not-available",
         utterance = null,
         passed = false,
