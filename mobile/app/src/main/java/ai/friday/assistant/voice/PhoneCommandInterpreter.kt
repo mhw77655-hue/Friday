@@ -16,29 +16,29 @@ object PhoneCommandInterpreter {
             "tablet back", "go back on tablet", "ارجع في التابلت", "ارجع على التابلت" ->
                 return PhoneControlCommand.TabletBack
         }
-        Regex("^(?:tablet|tab)\\s+(?:open|launch)\\s+package\\s+([a-z][a-z0-9_]*(?:\\.[a-z0-9_]+)+)$")
-            .matchEntire(text)?.groupValues?.get(1)?.let { return PhoneControlCommand.TabletOpenApp(it) }
-        Regex("^افتح على التابلت (?:package|باكدج)\\s+([a-z][a-z0-9_]*(?:\\.[a-z0-9_]+)+)$")
-            .matchEntire(text)?.groupValues?.get(1)?.let { return PhoneControlCommand.TabletOpenApp(it) }
-        Regex("^(?:tablet|tab)\\s+tap\\s+(.+)$").matchEntire(text)?.groupValues?.get(1)
-            ?.trim()?.takeIf { it.isNotBlank() && it.length <= 96 && !it.contains(" and then ") }
+        Regex("^(?:tablet|tab)\\s+(?:open|launch)\\s+package\\s+([a-z][a-z0-9_]*(?:\\.[a-z0-9_]+)+)$", RegexOption.IGNORE_CASE)
+            .matchEntire(cleaned)?.groupValues?.get(1)?.let { return PhoneControlCommand.TabletOpenApp(it) }
+        Regex("^افتح على التابلت (?:package|باكدج)\\s+([a-z][a-z0-9_]*(?:\\.[a-z0-9_]+)+)$", RegexOption.IGNORE_CASE)
+            .matchEntire(cleaned)?.groupValues?.get(1)?.let { return PhoneControlCommand.TabletOpenApp(it) }
+        Regex("^(?:tablet|tab)\\s+tap\\s+(.+)$", RegexOption.IGNORE_CASE).matchEntire(cleaned)?.groupValues?.get(1)
+            ?.trim()?.takeIf { it.isNotBlank() && it.length <= 96 && !it.contains(" and then ", ignoreCase = true) }
             ?.let { return PhoneControlCommand.TabletTapText(it) }
-        Regex("^اضغط على التابلت (.+)$").matchEntire(text)?.groupValues?.get(1)
+        Regex("^اضغط على التابلت (.+)$").matchEntire(cleaned)?.groupValues?.get(1)
             ?.trim()?.takeIf { it.isNotBlank() && it.length <= 96 }
             ?.let { return PhoneControlCommand.TabletTapText(it) }
-        Regex("^(?:tablet|tab)\\s+type\\s+(.+)$").matchEntire(text)?.groupValues?.get(1)
+        Regex("^(?:tablet|tab)\\s+type\\s+(.+)$", RegexOption.IGNORE_CASE).matchEntire(cleaned)?.groupValues?.get(1)
             ?.trim()?.takeIf { it.isNotBlank() && it.length <= 1000 }
             ?.let { return PhoneControlCommand.TabletTypeText(it) }
-        Regex("^اكتب على التابلت (.+)$").matchEntire(text)?.groupValues?.get(1)
+        Regex("^اكتب على التابلت (.+)$").matchEntire(cleaned)?.groupValues?.get(1)
             ?.trim()?.takeIf { it.isNotBlank() && it.length <= 1000 }
             ?.let { return PhoneControlCommand.TabletTypeText(it) }
-        Regex("^(?:tablet|tab)\\s+scroll\\s+(up|down)$").matchEntire(text)?.groupValues?.get(1)
-            ?.let { return PhoneControlCommand.TabletScroll(it) }
-        Regex("^اسكرول التابلت (لفوق|لتحت)$").matchEntire(text)?.groupValues?.get(1)
+        Regex("^(?:tablet|tab)\\s+scroll\\s+(up|down)$", RegexOption.IGNORE_CASE).matchEntire(cleaned)?.groupValues?.get(1)
+            ?.lowercase()?.let { return PhoneControlCommand.TabletScroll(it) }
+        Regex("^اسكرول التابلت (لفوق|لتحت)$").matchEntire(cleaned)?.groupValues?.get(1)
             ?.let { return PhoneControlCommand.TabletScroll(if (it == "لتحت") "down" else "up") }
-        Regex("^(?:tablet|tab)\\s+swipe\\s+(left|right|up|down)$").matchEntire(text)?.groupValues?.get(1)
-            ?.let { return PhoneControlCommand.TabletSwipe(it) }
-        Regex("^اسحب التابلت (شمال|يمين|فوق|تحت)$").matchEntire(text)?.groupValues?.get(1)
+        Regex("^(?:tablet|tab)\\s+swipe\\s+(left|right|up|down)$", RegexOption.IGNORE_CASE).matchEntire(cleaned)?.groupValues?.get(1)
+            ?.lowercase()?.let { return PhoneControlCommand.TabletSwipe(it) }
+        Regex("^اسحب التابلت (شمال|يمين|فوق|تحت)$").matchEntire(cleaned)?.groupValues?.get(1)
             ?.let { return PhoneControlCommand.TabletSwipe(mapOf("شمال" to "left", "يمين" to "right", "فوق" to "up", "تحت" to "down").getValue(it)) }
         when (text) {
             "ارجع", "ارجع للخلف", "رجعني", "ارجع خطوة" -> return PhoneControlCommand.Back
