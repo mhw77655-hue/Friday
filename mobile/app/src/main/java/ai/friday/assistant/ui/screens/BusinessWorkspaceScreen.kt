@@ -463,7 +463,7 @@ fun BusinessWorkspaceScreen() {
                                 Text(
                                     "QA ${report.optString("status")} · ${report.optInt("error_count")} errors · ${report.optInt("warning_count")} warnings",
                                     style = FridayType.Label.copy(
-                                        color = if (report.optString("status") == "PASS") FridayColors.Success else FridayColors.Error
+                                        color = if (report.optString("status") == "PASS") FridayColors.CoreSuccess else FridayColors.CoreCritical
                                     )
                                 )
                                 val issues = report.optJSONArray("issues")
