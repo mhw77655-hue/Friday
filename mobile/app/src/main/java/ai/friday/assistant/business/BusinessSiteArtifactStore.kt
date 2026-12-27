@@ -236,48 +236,44 @@ class BusinessSiteArtifactStore(context: Context) {
             }
         }
 
-        val index = byPath["index.html"]
-        if (index == null) {
+        if (byPath["index.html"] == null) {
             addIssue("ERROR", "index_html_missing", "The package needs an index.html homepage.")
             return@withLock qualityReport(siteId, artifacts.size, checkedFiles, errors, warnings, issues, false)
         }
 
-        val html = runCatching { readTextFile(siteId, "index.html") }.getOrElse {
-            addIssue("ERROR", "index_html_unverified", "The homepage is missing or failed its SHA-256 integrity check.")
-            return@withLock qualityReport(siteId, artifacts.size, checkedFiles, errors, warnings, issues, false)
+        // Verify every packaged byte stream, not only the files referenced by the
+        // homepage. A corrupt orphan asset must not be silently exported or called
+        // a clean package.
+        val unverifiedPaths = mutableSetOf<String>()
+        artifacts.forEach { artifact ->
+            val verified = runCatching {
+                openVerifiedStream(siteId, artifact.relativePath)?.use { true } ?: false
+            }.getOrDefault(false)
+            if (!verified) {
+                unverifiedPaths += artifact.relativePath
+                val isIndex = artifact.relativePath == "index.html"
+                addIssue(
+                    "ERROR",
+                    if (isIndex) "index_html_unverified" else "artifact_unverified",
+                    if (isIndex) "The homepage is missing or failed its SHA-256 integrity check."
+                    else "A packaged file failed its SHA-256 integrity check: ${artifact.relativePath}"
+                )
+            }
         }
-        checkedFiles++
 
-        val title = Regex("(?is)<title\\b[^>]*>(.*?)</title>")
-            .find(html)?.groupValues?.get(1)?.replace(Regex("<[^>]*>"), "")?.trim()
-        if (title.isNullOrBlank()) {
-            addIssue("ERROR", "title_missing", "Add a non-empty page title.")
-        }
-        val viewport = Regex("""(?is)<meta\b(?=[^>]*\bname\s*=\s*["']viewport["'])[^>]*>""")
-        if (!viewport.containsMatchIn(html)) {
-            addIssue("ERROR", "viewport_missing", "Add the mobile viewport meta tag.")
-        }
-        val description = Regex("""(?is)<meta\b(?=[^>]*\bname\s*=\s*["']description["'])[^>]*>""")
-        if (!description.containsMatchIn(html)) {
-            addIssue("WARNING", "description_missing", "Add a concise search-result description.")
+        fun readVerifiedText(relativePath: String, errorCode: String): String? {
+            if (relativePath in unverifiedPaths) return null
+            return runCatching { readTextFile(siteId, relativePath) }.getOrElse {
+                addIssue("ERROR", errorCode, "A text file is missing or failed its integrity check: $relativePath")
+                null
+            }
         }
 
-        val htmlAttributes = Regex("(?is)<html\\b([^>]*)>").find(html)?.groupValues?.get(1).orEmpty()
         fun attribute(attributes: String, name: String): String? {
-            val match = Regex("""(?is)\b${Regex.escape(name)}\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))""")
+            val match = Regex("""(?is)\\b${Regex.escape(name)}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))""")
                 .find(attributes) ?: return null
             return match.groups[1]?.value ?: match.groups[2]?.value ?: match.groups[3]?.value
         }
-        if (attribute(htmlAttributes, "lang").isNullOrBlank()) {
-            addIssue("WARNING", "html_lang_missing", "Declare the page language on the html element.")
-        }
-        if (attribute(htmlAttributes, "dir").isNullOrBlank()) {
-            addIssue("WARNING", "html_direction_missing", "Declare ltr or rtl direction; use rtl for Arabic-first pages.")
-        }
-
-        val h1Count = Regex("(?is)<h1\\b[^>]*>.*?</h1>").findAll(html).count()
-        if (h1Count == 0) addIssue("ERROR", "h1_missing", "Add one clear primary page heading.")
-        if (h1Count > 1) addIssue("WARNING", "multiple_h1", "Use one primary h1 heading where practical.")
 
         fun checkLocalResource(fromPath: String, rawReference: String?) {
             val raw = rawReference?.trim()?.trim('"', '\'') ?: return
@@ -309,72 +305,125 @@ class BusinessSiteArtifactStore(context: Context) {
                 addIssue("ERROR", "resource_path_invalid", "Resource path is not a supported local file: $fromPath")
             } else if (resolved !in byPath) {
                 addIssue("ERROR", "resource_missing", "A referenced local file is missing: $resolved")
+            } else if (resolved in unverifiedPaths) {
+                addIssue("ERROR", "resource_unverified", "A referenced local file failed integrity verification: $resolved")
             }
         }
 
-        fun checkLocalNavigation(rawReference: String?) {
+        fun checkLocalNavigation(fromPath: String, rawReference: String?) {
             val reference = rawReference?.trim() ?: return
             if (reference.isEmpty() || reference.startsWith("#") || reference.startsWith("?") ||
                 reference.startsWith("//") ||
                 Regex("(?i)^(https?://|mailto:|tel:)").containsMatchIn(reference)) return
-            checkLocalResource("index.html", reference)
+            checkLocalResource(fromPath, reference)
         }
 
-        fun checkSrcSet(attributes: String) {
+        fun checkSrcSet(fromPath: String, attributes: String) {
             val srcSet = attribute(attributes, "srcset") ?: return
             srcSet.split(',').forEach { candidate ->
                 val reference = candidate.trim().split(Regex("\\s+"), limit = 2).firstOrNull()
-                if (!reference.isNullOrBlank()) checkLocalResource("index.html", reference)
+                if (!reference.isNullOrBlank()) checkLocalResource(fromPath, reference)
             }
         }
 
-        Regex("(?is)<a\\b([^>]*)>").findAll(html).forEach { match ->
-            checkLocalNavigation(attribute(match.groupValues[1], "href"))
-        }
-        Regex("(?is)<img\\b([^>]*)>").findAll(html).forEach { match ->
-            val attrs = match.groupValues[1]
-            if (attribute(attrs, "alt") == null) {
-                addIssue("WARNING", "image_alt_missing", "An image is missing alternative text.")
+        fun checkCssReferences(fromPath: String, css: String) {
+            val urlPattern = Regex("""(?is)url\\(\\s*(?:"([^"]*)"|'([^']*)'|([^)]*?))\\s*\\)""")
+            urlPattern.findAll(css).forEach { match ->
+                val reference = match.groupValues.drop(1).firstOrNull { it.isNotEmpty() }?.trim()
+                checkLocalResource(fromPath, reference)
             }
-            val src = attribute(attrs, "src")
-            if (src.isNullOrBlank()) addIssue("ERROR", "image_src_missing", "An image has no local source.")
-            else checkLocalResource("index.html", src)
-            checkSrcSet(attrs)
         }
-        Regex("(?is)<source\\b([^>]*)>").findAll(html).forEach { match ->
-            val attrs = match.groupValues[1]
-            val src = attribute(attrs, "src")
-            if (src.isNullOrBlank() && attribute(attrs, "srcset").isNullOrBlank()) {
-                addIssue("ERROR", "source_src_missing", "A source element has no local source.")
-            } else if (!src.isNullOrBlank()) {
-                checkLocalResource("index.html", src)
+
+        val htmlArtifacts = artifacts.filter { it.mimeType == "text/html" }
+        htmlArtifacts.forEach { htmlArtifact ->
+            val fromPath = htmlArtifact.relativePath
+            val html = readVerifiedText(fromPath, "html_unverified") ?: return@forEach
+            checkedFiles++
+
+            val title = Regex("(?is)<title\\b[^>]*>(.*?)</title>")
+                .find(html)?.groupValues?.get(1)?.replace(Regex("<[^>]*>"), "")?.trim()
+            if (title.isNullOrBlank()) {
+                addIssue("ERROR", "title_missing", "Add a non-empty page title: $fromPath")
             }
-            checkSrcSet(attrs)
-        }
-        Regex("(?is)<video\\b([^>]*)>").findAll(html).forEach { match ->
-            val poster = attribute(match.groupValues[1], "poster")
-            if (!poster.isNullOrBlank()) checkLocalResource("index.html", poster)
-        }
-        Regex("(?is)<link\\b([^>]*)>").findAll(html).forEach { match ->
-            val attrs = match.groupValues[1]
-            if (attribute(attrs, "rel").orEmpty().split(Regex("\\s+")).any { it.equals("stylesheet", true) }) {
-                val href = attribute(attrs, "href")
-                if (href.isNullOrBlank()) addIssue("ERROR", "stylesheet_href_missing", "A stylesheet link has no local file.")
-                else checkLocalResource("index.html", href)
+            val viewport = Regex("""(?is)<meta\\b(?=[^>]*\\bname\\s*=\\s*["']viewport["'])[^>]*>""")
+            if (!viewport.containsMatchIn(html)) {
+                addIssue("ERROR", "viewport_missing", "Add the mobile viewport meta tag: $fromPath")
+            }
+            val description = Regex("""(?is)<meta\\b(?=[^>]*\\bname\\s*=\\s*["']description["'])[^>]*>""")
+            if (!description.containsMatchIn(html)) {
+                addIssue("WARNING", "description_missing", "Add a concise search-result description: $fromPath")
+            }
+
+            val htmlAttributes = Regex("(?is)<html\\b([^>]*)>").find(html)?.groupValues?.get(1).orEmpty()
+            if (attribute(htmlAttributes, "lang").isNullOrBlank()) {
+                addIssue("WARNING", "html_lang_missing", "Declare the page language on the html element: $fromPath")
+            }
+            if (attribute(htmlAttributes, "dir").isNullOrBlank()) {
+                addIssue("WARNING", "html_direction_missing", "Declare ltr or rtl direction: $fromPath")
+            }
+
+            val h1Count = Regex("(?is)<h1\\b[^>]*>.*?</h1>").findAll(html).count()
+            if (h1Count == 0) addIssue("ERROR", "h1_missing", "Add one clear primary page heading: $fromPath")
+            if (h1Count > 1) addIssue("WARNING", "multiple_h1", "Use one primary h1 heading where practical: $fromPath")
+
+            Regex("(?is)<a\\b([^>]*)>").findAll(html).forEach { match ->
+                checkLocalNavigation(fromPath, attribute(match.groupValues[1], "href"))
+            }
+            Regex("(?is)<img\\b([^>]*)>").findAll(html).forEach { match ->
+                val attrs = match.groupValues[1]
+                if (attribute(attrs, "alt") == null) {
+                    addIssue("WARNING", "image_alt_missing", "An image is missing alternative text: $fromPath")
+                }
+                val src = attribute(attrs, "src")
+                if (src.isNullOrBlank()) addIssue("ERROR", "image_src_missing", "An image has no local source: $fromPath")
+                else checkLocalResource(fromPath, src)
+                checkSrcSet(fromPath, attrs)
+            }
+            Regex("(?is)<source\\b([^>]*)>").findAll(html).forEach { match ->
+                val attrs = match.groupValues[1]
+                val src = attribute(attrs, "src")
+                if (src.isNullOrBlank() && attribute(attrs, "srcset").isNullOrBlank()) {
+                    addIssue("ERROR", "source_src_missing", "A source element has no local source: $fromPath")
+                } else if (!src.isNullOrBlank()) {
+                    checkLocalResource(fromPath, src)
+                }
+                checkSrcSet(fromPath, attrs)
+            }
+            Regex("(?is)<(audio|video|track)\\b([^>]*)>").findAll(html).forEach { match ->
+                val attrs = match.groupValues[2]
+                attribute(attrs, "src")?.let { checkLocalResource(fromPath, it) }
+                if (match.groupValues[1].equals("video", true)) {
+                    attribute(attrs, "poster")?.let { checkLocalResource(fromPath, it) }
+                }
+            }
+            Regex("(?is)<link\\b([^>]*)>").findAll(html).forEach { match ->
+                val attrs = match.groupValues[1]
+                val rels = attribute(attrs, "rel").orEmpty().split(Regex("\\s+")).map { it.lowercase() }
+                if (rels.any { it in setOf("stylesheet", "icon", "apple-touch-icon", "manifest", "preload") }) {
+                    val href = attribute(attrs, "href")
+                    if (href.isNullOrBlank()) {
+                        addIssue("ERROR", "stylesheet_href_missing", "A local resource link has no href: $fromPath")
+                    } else {
+                        checkLocalResource(fromPath, href)
+                    }
+                }
+            }
+
+            // Inline style blocks/attributes are also subresource declarations;
+            // auditing only standalone CSS files would miss remote URL fetches.
+            Regex("(?is)<style\\b[^>]*>(.*?)</style>").findAll(html).forEach { match ->
+                checkCssReferences(fromPath, match.groupValues[1])
+            }
+            Regex("(?is)<[a-z][^>]*>").findAll(html).forEach { match ->
+                val attrs = match.value.substringAfter(' ', "").substringBeforeLast('>')
+                attribute(attrs, "style")?.let { checkCssReferences(fromPath, it) }
             }
         }
 
         artifacts.filter { it.mimeType == "text/css" }.forEach { cssArtifact ->
-            val css = runCatching { readTextFile(siteId, cssArtifact.relativePath) }.getOrElse {
-                addIssue("ERROR", "stylesheet_unverified", "A stylesheet failed its SHA-256 integrity check: ${cssArtifact.relativePath}")
-                return@forEach
-            }
+            val css = readVerifiedText(cssArtifact.relativePath, "stylesheet_unverified") ?: return@forEach
             checkedFiles++
-            val urlPattern = Regex("""(?is)url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*?))\s*\)""")
-            urlPattern.findAll(css).forEach { match ->
-                val reference = match.groupValues.drop(1).firstOrNull { it.isNotEmpty() }?.trim()
-                checkLocalResource(cssArtifact.relativePath, reference)
-            }
+            checkCssReferences(cssArtifact.relativePath, css)
         }
 
         qualityReport(
