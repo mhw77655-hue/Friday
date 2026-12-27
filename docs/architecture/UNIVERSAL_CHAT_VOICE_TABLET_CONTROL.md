@@ -1,6 +1,6 @@
 # Universal chat-and-voice tablet control
 
-**Status:** implementation contract; not runtime proof.
+**Status:** provider-neutral implementation merged in PR #607; physical Galaxy Tab A7 acceptance remains outstanding.
 **Owner outcome:** the Galaxy Tab A7 is a general-purpose, owner-authorized remote device that can be operated through natural-language chat or voice commands. It is not limited to Business Workspace or website automation.
 
 ## Product behaviour
@@ -18,24 +18,26 @@ The assistant must be able to inspect the current screen, plan a bounded sequenc
 
 - **Galaxy Tab A7:** controlled Android device.
 - **Friday phone:** trusted ADB host, device identity owner, authorization/policy enforcement point, observation and action executor.
-- **ChatGPT / Claude:** optional reasoning clients that submit goals and receive observations/receipts through the same documented MCP contract.
-- **Friday voice UI:** captures the owner's spoken intent, obtains a transcript, routes it through the same task broker and speaks concise progress/results.
+- **ChatGPT / Claude:** connected MCP clients use the same provider-neutral `friday_tablet_control` tool and typed Android executor, with separate owner-controlled grants.
+- **Friday voice UI:** supports deterministic English and Arabic tablet commands through the shared typed action path; consequential actions and voice text entry require confirmation, and the local cancel command interrupts an active batch out-of-band.
 - **Live Control:** authenticated transport/relay only. It must not become a second action executor or authorization authority.
 
 No business-specific assumptions are allowed in the tablet core.
 
 ## Shared provider-neutral tool contract
 
-Expose one versioned MCP tool family, with identical semantics regardless of caller:
-1. `tablet.status` — connection, stable device alias, foreground package, display dimensions and grant status.
-2. `tablet.observe` — fresh bounded accessibility/UIAutomator hierarchy, optional screenshot, observation ID, timestamp and redaction summary.
-3. `tablet.execute` — bounded typed action batch referencing fresh observation IDs.
-4. `tablet.cancel` — cancel a running task/batch where safe; return whether cancellation occurred before or after a mutation.
-5. `tablet.task.get` — retrieve durable task state and receipts after timeout/reconnect.
-6. `tablet.apps.list` — list visible/owner-approved app targets; never infer permission to control all apps.
-7. `tablet.scope.list`, `tablet.scope.grant`, `tablet.scope.revoke` — owner-controlled app scopes. Grant/revoke actions themselves require local owner approval on Friday's phone.
+The merged implementation exposes one MCP tool, `friday_tablet_control`, to both ChatGPT and Claude. It has two public actions:
 
-Provider identity is metadata for audit/rate-limits, not a separate policy. Claude must not receive more authority than ChatGPT, and vice versa. Each provider call is authenticated, scoped, rate-limited, and recorded. Unknown callers are denied.
+1. `status` — read the owner-paired tablet connection and authorization state.
+2. `execute` — submit 1–12 typed, bounded steps with a stable idempotency key. The Android executor checks the current UI tree and verifies receipts/postconditions after mutations.
+
+Supported typed steps include fresh UI snapshot/screenshot, launch of an owner-approved app, semantic or coordinate tap, focused non-sensitive text entry, swipe, scroll, back, and approved HTTPS navigation. Exact argument schemas and current operation discovery are returned through `friday_tool_search`; the shared tool is not duplicated per provider.
+
+`friday_engineering_batch` is a separate fastlane for up to eight allowlisted **read-only** engineering inspections. It rejects mutations and is not a tablet-action bypass.
+
+The Android app still owns pairing, TLS pinning, per-provider grants, and per-app scopes. Those are local owner actions, not remotely granted by a model. ChatGPT and Claude have independent default-off tablet grants but share the same executor and policy. Local Friday voice uses the same typed action path.
+
+There is no separate remote `tablet.cancel` MCP action in the current contract. The local Friday voice command `tablet cancel` / `الغاء التابلت` cancels an active local batch out-of-band, without waiting for the voice command mutex. Do not claim remote cancellation parity beyond the implemented tool contract.
 
 ## Natural-language and voice task loop
 
@@ -105,27 +107,38 @@ Unsupported Android surfaces must return an explicit capability error. Do not pr
 ### Release
 The signed APK is produced by GitHub CI with versionCode and source SHA. Hardware acceptance is recorded separately. No physical success claim from emulator or CI alone.
 
-## Current implementation gap discovered in main
+## Current implementation status and remaining evidence
 
-The merged PR #597 supplies a strong ADB host, TLS pinning, owner-controlled pairing, typed batch executor, compact UI projection and a Claude-specific adapter. However:
-- The production tablet adapter is named and routed as `RemoteAdbClaudeOperations`; there is no demonstrated provider-neutral ChatGPT/Claude MCP surface for tablet tools.
-- The physical acceptance runbook explicitly says the installed phone's Live Control manifest did not expose remote-tablet operations.
-- The runbook limits initial app scope to Chrome; broader app control is not physically accepted.
-- Voice command -> tablet task routing, progress streaming, interruption and TTS result delivery are not proven.
-- Physical Tab A7 pairing, certificate mismatch rejection, screenshots, actions, reconnection and latency remain unverified.
+PR #607 is merged into main and supplies the provider-neutral runtime foundation:
 
-Therefore PR #597 is the secure transport/executor foundation, not completion of the requested chat-and-voice tablet product.
+- `friday_tablet_control` is registered for both ChatGPT and Claude; PR #607's MCP integration tests verify that both clients receive the shared tool and same typed command contract.
+- The Android path uses the existing secure ADB host, TLS-pinned pairing, owner-controlled grants, per-app scope checks and bounded typed batch executor.
+- `RemoteAdbClaudeOperations` remains the Android adapter's historical class name. It is invoked through the shared provider-neutral `ui.act` operation; the name does **not** mean the tablet capability is Claude-only.
+- Project Fastlane adds progressive tool discovery (`friday_tool_search`) and bounded read-only batch inspection (`friday_engineering_batch`).
+- Friday voice includes deterministic English and Arabic tablet commands. Consequential voice taps and voice text entry require confirmation; local cancellation is out-of-band.
+- PR #607's exact-head CI reported 101 Live Control v2 tests, 2,732 Android JVM tests, lint, debug APK packaging and disposable-emulator instrumentation passing. Those are CI/emulator results, not physical-device acceptance.
+
+### Still not physically accepted
+
+The actual Galaxy Tab A7 has not been paired or exercised in this environment. The following remain unverified on hardware:
+
+- pairing and reconnect with pinned TLS identity, including wrong-certificate rejection;
+- owner grant/revoke for ChatGPT, Claude and local voice;
+- app launch, snapshot/screenshot, tap, focused text entry, swipe, scroll and back on at least three ordinary approved apps;
+- English and Arabic voice recognition, confirmation, interruption and cancellation;
+- multi-step recovery after an unexpected screen and verification against visible postconditions;
+- at least 30 samples per action with p50/p95 latency, task success, wrong-target/false-success rate, phone CPU/RAM, battery and data transfer.
+
+The enrolled phone is still on an older installed source revision, so repository implementation and the physical tablet are not yet the same tested system. No physical success is claimed from CI or emulator evidence.
 
 ## Implementation sequence
 
-1. Trace the production command registration and authorization path from app manifest through Live Control/MCP tool manifest to `RemoteAdbClaudeOperations`.
-2. Extract provider-neutral tablet operation contract and policy; keep backward compatibility for existing Claude clients.
-3. Register the same tablet tools for every explicitly connected MCP client, including ChatGPT only where its supported connector/client configuration permits it. Do not claim this chat can call Friday until the connector is actually connected and tested.
-4. Route Friday voice transcripts into the same task broker; add confidence gating, progress events, cancellation and TTS response.
-5. Add generic approved-app scope management and safe navigation/actions; maintain strict deny rules for protected/sensitive surfaces.
-6. Add end-to-end emulator tests and provider-parity authorization tests.
-7. Build signed APK and run the physical acceptance procedure on the Tab A7.
-8. Record p50/p95 and reliability; fix every observed failure before marking complete.
+1. Keep the merged PR #607 provider-neutral MCP contract, shared typed executor, actor grants and fastlane as the single implementation; do not create a second tablet executor.
+2. Ship the integrated signed phone update through GitHub CI and verify the installed source revision and Live Control manifest against main.
+3. Pair the physical Galaxy Tab A7 with pinned TLS identity and verify wrong-certificate rejection.
+4. Exercise the complete action set and voice/cancellation flows on Chrome plus at least two additional ordinary owner-approved apps.
+5. Record the specified 30-sample p50/p95 and reliability/resource measurements.
+6. Fix every physical failure, rerun regression CI and repeat the failed hardware cases before marking tablet acceptance complete.
 
 ## Non-goals
 
