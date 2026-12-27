@@ -897,11 +897,10 @@ class BodyCoordinator(
     private suspend fun routeInputText(text: String) {
         if (text.isBlank()) return
         val voiceTurnId = currentVoiceTurnId()
-        beginTurn(text)
-
         val parsedPhoneCommand = ai.friday.assistant.voice.PhoneCommandInterpreter.parse(text)
         if (parsedPhoneCommand == ai.friday.assistant.voice.PhoneControlCommand.TabletCancel) {
             val cancelled = ai.friday.assistant.remoteadb.RemoteAdbRuntime.get(context).cancelActiveBatch()
+            beginTurn(text)
             handlePhoneFeedback(
                 text,
                 if (cancelled) "Cancellation requested. The active tablet batch is stopping."
@@ -910,6 +909,8 @@ class BodyCoordinator(
             )
             return
         }
+        beginTurn(text)
+
         val hasPhoneIntent = parsedPhoneCommand != null || phoneCommandOrchestrator.hasPendingConfirmation()
         if (hasPhoneIntent) {
             handlePhoneOutcome(phoneCommandOrchestrator.handle(text), text, voiceTurnId)
