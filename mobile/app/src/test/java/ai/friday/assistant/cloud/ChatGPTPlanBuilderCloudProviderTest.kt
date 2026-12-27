@@ -77,6 +77,18 @@ class ChatGPTPlanBuilderCloudProviderTest {
     }
 
     @Test
+    fun rateLimitMayFailOverOnlyWithinTheNoAdditionalPaymentBuilderPool() {
+        val delegate = FakeProvider(
+            result = CloudResult.Failure("openai-chatgpt-plan", "plan usage limit", true, false)
+        )
+        val provider = ChatGPTPlanBuilderCloudProvider(delegate, { true }, { true })
+
+        val result = provider.generate("public task") as CloudResult.Failure
+        assertTrue(result.rateLimited)
+        assertTrue(result.fallbackAllowed)
+    }
+
+    @Test
     fun delegateFailureDoesNotAuthorizeAnUnrequestedFallback() {
         val delegate = FakeProvider(
             result = CloudResult.Failure("openai-chatgpt-plan", "authorization rejected", false, false)
