@@ -141,6 +141,7 @@ class FridayLiveControlStore internal constructor(
             .putBoolean(KEY_ENABLED, false)
             .putBoolean(KEY_ENGINEERING_CONTROL, false)
             .putBoolean(KEY_REMOTE_TABLET_CONTROL, false)
+            .putBoolean(KEY_VOICE_REMOTE_TABLET_CONTROL, false)
             .putLong(KEY_CONSENTED_AT, 0L)
             .putString(KEY_STATUS, FridayLiveControlStatus.MISSING_ENROLLMENT.code)
             .putInt(KEY_STATUS_DETAIL, 0)
