@@ -7,6 +7,39 @@ import org.junit.Test
 
 class ObjectiveExecutionLedgerStoreTest {
     @Test
+    fun ownerApprovalRequiredBuilderTaskStaysQueuedAndIsNeverAutoEligible() {
+        val waitingForOwner = org.json.JSONObject()
+            .put("task_type", "BOUNDED_DEVELOPMENT_STEP")
+            .put("status", "QUEUED")
+            .put("reversible", true)
+            .put("risk", "LOW")
+            .put("requires_owner_approval", true)
+
+        assertFalse(isEligibleForAutomaticBuilderExecution(waitingForOwner))
+        assertEquals("QUEUED", waitingForOwner.getString("status"))
+    }
+
+    @Test
+    fun onlyLowRiskReversibleTasksWithoutOwnerApprovalAreAutoEligible() {
+        val safe = org.json.JSONObject()
+            .put("task_type", "BOUNDED_DEVELOPMENT_STEP")
+            .put("status", "QUEUED")
+            .put("reversible", true)
+            .put("risk", "LOW")
+            .put("requires_owner_approval", false)
+        val missingApprovalFlag = org.json.JSONObject(safe.toString()).apply {
+            remove("requires_owner_approval")
+        }
+        val highRisk = org.json.JSONObject(safe.toString()).put("risk", "HIGH")
+        val irreversible = org.json.JSONObject(safe.toString()).put("reversible", false)
+
+        assertTrue(isEligibleForAutomaticBuilderExecution(safe))
+        assertFalse(isEligibleForAutomaticBuilderExecution(missingApprovalFlag))
+        assertFalse(isEligibleForAutomaticBuilderExecution(highRisk))
+        assertFalse(isEligibleForAutomaticBuilderExecution(irreversible))
+    }
+
+    @Test
     fun executionStateReflectsQueuedParentTasksInsteadOfClaimingAllAreDecomposed() {
         val queuedParents = org.json.JSONArray()
             .put(org.json.JSONObject()
