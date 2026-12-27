@@ -283,16 +283,28 @@ class SettingsScreenInteractionInstrumentedTest {
         compose.waitUntil(5_000) {
             runCatching {
                 val toggle = compose.onNodeWithTag("friday_runtime_toggle").fetchSemanticsNode().boundsInRoot
-                val viewport = compose.onRoot().fetchSemanticsNode().boundsInRoot
-                // isDisplayed() only guarantees intersection. A partially clipped
-                // Switch can have its center outside the viewport, so a synthetic
-                // center tap may never reach its pointer input.
+                // Compare against the actual vertically scrollable Settings viewport,
+                // not the full Compose root. The root can include regions outside the
+                // scroll container's clip and falsely classify a clipped child as visible.
+                val viewport = compose.onNodeWithTag("settings_scroll_container")
+                    .fetchSemanticsNode().boundsInRoot
                 toggle.left >= viewport.left &&
                     toggle.top >= viewport.top &&
                     toggle.right <= viewport.right &&
                     toggle.bottom <= viewport.bottom
             }.getOrDefault(false)
         }
+        // Capture the complete Compose semantics/layout tree at the exact
+        // failure boundary. The previous guard compared boundsInRoot with the
+        // root node, which cannot prove visibility through nested clipping
+        // ancestors; retain the real display assertion and collect evidence.
+        compose.onRoot().printToLog("FRIDAY_RUNTIME_TOGGLE_VISIBILITY")
+        val runtimeToggleNode = compose.onNodeWithTag("friday_runtime_toggle").fetchSemanticsNode()
+        val runtimeRootNode = compose.onRoot().fetchSemanticsNode()
+        android.util.Log.i(
+            "FRIDAY_RUNTIME_TOGGLE_VISIBILITY",
+            "toggleBoundsInRoot=${runtimeToggleNode.boundsInRoot}, rootBoundsInRoot=${runtimeRootNode.boundsInRoot}, scrollViewportBoundsInRoot=${compose.onNodeWithTag("settings_scroll_container").fetchSemanticsNode().boundsInRoot}"
+        )
         compose.onNodeWithTag("friday_runtime_toggle")
             .assertIsDisplayed()
             .assertIsOff()

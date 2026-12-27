@@ -423,6 +423,7 @@ fun SettingsScreen(
             .background(FridayColors.SurfaceBase)
             .padding(16.dp)
             .verticalScroll(rememberScrollState())
+            .testTag("settings_scroll_container")
     ) {
         Text("Settings", style = FridayType.Display, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
         Text(
