@@ -91,9 +91,11 @@ jobs:
             let inspected = 0;
             let failures = 0;
             for (const workflow of workflows) {
-              const runs = await github.paginate(github.rest.actions.listWorkflowRuns, {
-                owner, repo, workflow_id: workflow.id, status: "completed", created, per_page: 100
-              });
+              const runs = await github.paginate(
+                github.rest.actions.listWorkflowRuns,
+                { owner, repo, workflow_id: workflow.id, status: "completed", created, per_page: 100 },
+                response => response.data.workflow_runs
+              );
               for (const run of runs) {
                 if (!["failure", "timed_out"].includes(run.conclusion)) continue;
                 if (Date.parse(run.created_at || "") < cutoffMs) continue;
