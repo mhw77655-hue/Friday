@@ -278,6 +278,54 @@ class ClaudeCompanionPolicyTest {
             enabled.copy(githubRead = true, githubWrite = true, githubWorkflowWrite = true),
             "claude.github.api", workflow
         ))
+        
+    @Test
+    fun genericGithubRestGatewayBlocksProtectedMutationsAndRequiresCandidateBranch() {
+        fun validate(method: String, endpoint: String, query: JSONObject = JSONObject(), workflow: Boolean = false) =
+            ClaudeGitHubApiPolicy.validate(method, endpoint, query, workflow)
+
+        validate("GET", "contents/.github/workflows/ci.yml")
+        assertThrows(IllegalArgumentException::class.java) {
+            validate("PUT", "contents/README.md", JSONObject().put("branch", "main"))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            validate("PUT", "contents/README.md", JSONObject().put("branch", "Main"))
+        }
+        validate("PUT", "contents/README.md", JSONObject().put("branch", "claude/task-1"))
+        validate("PUT", "contents/README.md", JSONObject().put("branch", "friday/candidate/task-1"))
+        assertThrows(IllegalArgumentException::class.java) {
+            validate("PATCH", "pulls/42")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            validate("DELETE", "git/refs/heads/main")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            validate("POST", "git/refs")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            validate("POST", "pulls/42/merge")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            validate("POST", "pulls/42/reviews")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            validate("POST", "actions/workflows/ci.yml/dispatches")
+        }
+        validate("POST", "actions/workflows/ci.yml/dispatches", workflow = true)
+        assertThrows(IllegalArgumentException::class.java) {
+            validate("PUT", "contents/.github/workflows/ci.yml",
+                JSONObject().put("branch", "claude/task-1"), workflow = false)
+        }
+        validate("PUT", "contents/.github/workflows/ci.yml",
+            JSONObject().put("branch", "claude/task-1"), workflow = true)
+        assertThrows(IllegalArgumentException::class.java) {
+            validate("POST", "contents/../README.md")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            validate("POST", "contents/%2e%2e/README.md")
+        }
     }
+
+}
 
 
