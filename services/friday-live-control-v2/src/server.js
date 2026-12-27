@@ -9,7 +9,7 @@ import { z } from "zod";
 import {
   ENGINEERING_MANIFEST_HASH, LEGACY_ENGINEERING_MANIFEST_HASH, CLAUDE_COMPANION_MANIFEST_HASH,
   CLAUDE_MCP_MANIFEST_HASH, CLAUDE_MCP_OPERATIONS, CLAUDE_MCP_READ_ONLY_OPERATIONS,
-  CLAUDE_MCP_ARGUMENT_CONTRACTS, ENGINEERING_OPERATIONS, ENGINEERING_READ_ONLY_OPERATIONS,
+  CLAUDE_MCP_ARGUMENT_CONTRACTS, CHATGPT_ENGINEERING_OPERATIONS, CHATGPT_ENGINEERING_READ_ONLY_OPERATIONS,
   ENGINEERING_ARGUMENT_CONTRACTS_V4, buildEngineeringCommand, buildTabletControlArguments, validateEngineeringCommandResult
 } from "./engineering-command.js";
 import { validateCapabilityManifestEnvelope } from "./capability-manifest.js";
@@ -42,7 +42,7 @@ const SNAPSHOT_TIMEOUT_MS = 10_000;
 const SNAPSHOT_REFRESH_INTERVAL_MS = 60_000;
 const SNAPSHOT_REFRESH_TICK_MS = 15_000;
 const ENGINEERING_COMMAND_TIMEOUT_MS = 15_000;
-const READ_ONLY_ENGINEERING_OPERATIONS = ENGINEERING_READ_ONLY_OPERATIONS;
+const READ_ONLY_ENGINEERING_OPERATIONS = CHATGPT_ENGINEERING_READ_ONLY_OPERATIONS;
 const ENGINEERING_STATUS_TIMEOUT_MS = 8_000;
 
 
@@ -449,7 +449,7 @@ function activeConnectedDeviceId() {
 
 export function createMcpServer({ actor = "CHATGPT" } = {}) {
   const isClaude = actor === "CLAUDE";
-  const operationSet = isClaude ? CLAUDE_MCP_OPERATIONS : ENGINEERING_OPERATIONS;
+  const operationSet = isClaude ? CLAUDE_MCP_OPERATIONS : CHATGPT_ENGINEERING_OPERATIONS;
   const mcp = new McpServer({
     name: isClaude ? "friday-claude-companion" : "friday-live-control-v2",
     version: isClaude ? "6.0.0" : "2.0.0"
