@@ -102,9 +102,9 @@ internal object RemoteTabletOperations {
             return number.toInt()
         }
         fun optionalString(key: String): String? =
-            if (!value.has(key) || value.isNull(key)) null else string(key)
+            if (!value.has(key)) null else string(key)
         fun optionalInteger(key: String): Int? =
-            if (!value.has(key) || value.isNull(key)) null else integer(key)
+            if (!value.has(key)) null else integer(key)
         return when (kind) {
             "snapshot" -> { exactKeys("kind"); RemoteAdbStep.Snapshot }
             "launch_app" -> {
