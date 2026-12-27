@@ -50,11 +50,13 @@ class BusinessSiteArtifactStoreInstrumentedTest {
             assertEquals(3, report.getInt("file_count"))
             assertEquals(0, report.getInt("error_count"))
             assertEquals(0, report.getInt("warning_count"))
+            assertTrue("A passing package can be exported", store.exportZip(siteId).file.isFile)
         } finally {
             store.close()
             ledger.close()
             context.deleteDatabase("friday-business-ledger.db")
             File(context.filesDir, "business-sites/$siteId").deleteRecursively()
+            File(context.filesDir, "business-site-exports/site-$siteId.zip").delete()
         }
     }
 
@@ -90,6 +92,7 @@ class BusinessSiteArtifactStoreInstrumentedTest {
             assertTrue("Missing local image must be reported", codes.contains("resource_missing"))
             assertTrue("Broken local navigation and srcset resources must be reported", codes.count { it == "resource_missing" } >= 3)
             assertTrue("Missing image alt text must be reported", codes.contains("image_alt_missing"))
+            assertTrue("A package with QA errors must not be exported", runCatching { store.exportZip(siteId) }.isFailure)
         } finally {
             store.close()
             ledger.close()
