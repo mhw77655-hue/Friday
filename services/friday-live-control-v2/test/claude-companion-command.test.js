@@ -101,9 +101,9 @@ test("Claude full skill bundles expose bounded typed list/read/export operations
     CLAUDE_MCP_MANIFEST_HASH);
   assert.equal(command("claude.skills.bundle.read_file", {
     bundle_id: id, path: "references/guide.md"
-  }).manifest_hash, CLAUDE_COMPANION_MANIFEST_HASH);
+  }).manifest_hash, CLAUDE_MCP_MANIFEST_HASH);
   assert.equal(command("claude.skills.bundle.export", { bundle_id: id, cursor: 0 }).manifest_hash,
-    CLAUDE_COMPANION_MANIFEST_HASH);
+    CLAUDE_MCP_MANIFEST_HASH);
   for (const invalid of [
     ["claude.skills.bundle.import", { repository_url: "https://github.com/owner/repo/blob/main/SKILL.md" }],
     ["claude.skills.bundle.list_files", { bundle_id: "../bad" }],
