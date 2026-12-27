@@ -32,7 +32,7 @@ class CouncilRelayInteractionInstrumentedTest {
             substring = true
         ).assertIsDisplayed()
         compose.onNodeWithText(
-            "No private Friday memory, device data, credentials, files, or other provider's private chat history is included.",
+            "Only this task is copied. Friday attaches no other local context; review your text for secrets or sensitive information before opening the provider.",
             substring = true
         ).assertIsDisplayed()
         compose.onNodeWithText("Copy prompt and open Gemini").assertIsDisplayed()
