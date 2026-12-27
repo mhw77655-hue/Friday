@@ -49,13 +49,21 @@ async function publishFailureFamily({ github, owner, repo, serverUrl, run }) {
   const title = `Friday failure family: ${escapeMarkdownText(run.name)} ${String(run.head_sha || "").slice(0, 12)}`;
 
   const existing = await github.paginate(github.rest.issues.listForRepo, {
-    owner, repo, state: "open", per_page: 100
+    owner, repo, state: "all", per_page: 100
   });
-  const match = existing.find(issue =>
+  const matchingCases = existing.filter(issue =>
     !issue.pull_request && (issue.body || "").includes(marker)
   );
-  if (match) {
-    return { status: "correlated", issueNumber: match.number, fingerprint };
+  const openMatch = matchingCases.find(issue => issue.state === "open");
+  if (openMatch) {
+    return { status: "correlated", issueNumber: openMatch.number, fingerprint };
+  }
+  const runCreatedAt = Date.parse(run.created_at || "");
+  const alreadyResolved = matchingCases
+    .filter(issue => issue.state === "closed" && issue.closed_at)
+    .some(issue => Number.isFinite(runCreatedAt) && Date.parse(issue.closed_at) >= runCreatedAt);
+  if (alreadyResolved) {
+    return { status: "already_resolved", fingerprint };
   }
 
   const failedJobText = failedJobs.length ? failedJobs.map(job =>
