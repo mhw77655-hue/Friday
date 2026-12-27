@@ -95,4 +95,15 @@ class FridayClaudeCompanionCommandPolicyTest {
         assertTrue(claude.startsWith("{\"operation\":\"claude.github.read_file\",\"actor\":\"CLAUDE\",\"arguments\":"))
         assertFalse(legacy == claude)
     }
+    @Test
+    fun providerActorsCannotInvokeEachOthersCompanionOperations() {
+        assertTrue(FridayEngineeringCommandBridge.isActorOperationAllowed("CLAUDE", "claude.obsidian.read"))
+        assertTrue(FridayEngineeringCommandBridge.isActorOperationAllowed("CHATGPT", "memory.query"))
+        assertFalse(FridayEngineeringCommandBridge.isActorOperationAllowed("CHATGPT", "claude.obsidian.read"))
+        assertFalse(FridayEngineeringCommandBridge.isActorOperationAllowed("CHATGPT", "claude.business.snapshot"))
+        assertFalse(FridayEngineeringCommandBridge.isActorOperationAllowed("CLAUDE", "memory.query"))
+        assertFalse(FridayEngineeringCommandBridge.isActorOperationAllowed("UNKNOWN", "memory.query"))
+    }
+
+
 }

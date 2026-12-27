@@ -23,6 +23,49 @@ internal object ClaudeGitHubPatchPolicy {
 }
 
 /**
+ * Generic REST is a repository-scoped escape hatch for reads, not an unrestricted
+ * mutation API. Writes are limited to safe issue/comment and owner-granted Actions
+ * routes; branches, files, PR creation/closure/merge and releases use typed gates.
+ */
+internal object ClaudeGitHubApiPolicy {
+    fun validate(method: String, endpoint: String, query: JSONObject, workflowWrite: Boolean) {
+        require(method in setOf("GET", "POST")) { "github_api_method_not_allowed" }
+        require(endpoint.length <= 512 && !endpoint.startsWith("/") &&
+            !endpoint.contains('?') && !endpoint.contains('#') && !endpoint.contains('\\') &&
+            !endpoint.contains('%') &&
+            endpoint.split('/').none { it.isBlank() || it == "." || it == ".." } &&
+            endpoint.matches(Regex("^[A-Za-z0-9._~/-]*$"))) {
+            "github_api_endpoint_invalid"
+        }
+        require(query.length() <= 20) { "github_api_query_too_large" }
+        val keys = query.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            require(key.matches(Regex("^[A-Za-z][A-Za-z0-9_-]{0,63}$"))) {
+                "github_api_query_key_invalid"
+            }
+            val value = query.opt(key)
+            require((value is String || value is Number || value is Boolean) &&
+                value.toString().length <= 500) {
+                "github_api_query_value_invalid"
+            }
+        }
+        if (method == "GET") return
+
+        val path = endpoint.lowercase()
+        val safeMutation = path == "issues" ||
+            path.matches(Regex("^issues/[0-9]+/comments$")) ||
+            path.matches(Regex("^pulls/[0-9]+/comments$")) ||
+            path.matches(Regex("^actions/workflows/[a-z0-9_.-]+/dispatches$")) ||
+            path.matches(Regex("^actions/runs/[0-9]+/(rerun|cancel)$"))
+        require(safeMutation) { "github_api_mutation_route_not_allowlisted" }
+        require(!path.startsWith("actions/") || workflowWrite) {
+            "claude_workflow_edit_permission_denied"
+        }
+    }
+}
+
+/**
  * Claude's repository bridge is deliberately fixed to Friday's repository.
  * The GitHub token is read from Android Keystore-backed storage and is never
  * returned in a tool result, log message, or exception payload.
@@ -51,6 +94,30 @@ internal object ClaudeGitHubOperations {
             )
 
             when (operation) {
+                "claude.github.api" -> {
+                    require(args.keys().asSequence().all {
+                        it in setOf("repository", "method", "endpoint", "query", "body")
+                    }) { "github_api_argument_keys_invalid" }
+                    val method = args.optString("method")
+                    val endpoint = args.optString("endpoint")
+                    require(!args.has("query") || args.optJSONObject("query") != null) {
+                        "github_api_query_invalid"
+                    }
+                    val query = args.optJSONObject("query") ?: JSONObject()
+                    val body = args.optJSONObject("body")
+                    ClaudeGitHubApiPolicy.validate(
+                        method = method,
+                        endpoint = endpoint,
+                        query = query,
+                        workflowWrite = store.isGitHubWorkflowWriteEnabled()
+                    )
+                    if (method == "POST") {
+                        require(body != null) { "github_api_post_body_required" }
+                    } else {
+                        require(!args.has("body")) { "github_api_get_body_not_allowed" }
+                    }
+                    client.executeRepositoryApi(method, endpoint, query, body)
+                }
                 "claude.github.status" -> {
                     val metadata = client.readRepositoryMetadata()
                     val verification = runCatching { client.verifyDevelopmentAccess() }

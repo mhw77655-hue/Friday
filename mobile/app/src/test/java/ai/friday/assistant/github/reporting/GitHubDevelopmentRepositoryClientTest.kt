@@ -1311,4 +1311,73 @@ class GitHubDevelopmentRepositoryClientTest {
         }
     }
 
+    @Test fun `repository REST bridge rejects oversized response while streaming`() {
+        val server = MockWebServer()
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setBody("x".repeat(256 * 1024 + 1))
+        )
+        server.start()
+        try {
+            val apiRoot = server.url("/repos/mhw77655-hue/Friday").toString().trimEnd('/')
+            val client = GitHubDevelopmentRepositoryClient(token, OkHttpClient(), apiRoot)
+            val failure = runCatching {
+                client.executeRepositoryApi("GET", "contents/README.md")
+            }.exceptionOrNull()
+            assertEquals("github_api_response_too_large", failure?.message)
+            assertEquals(1, server.requestCount)
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test fun `repository REST bridge stays inside approved repo and never returns credential`() {
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"name":"README.md","path":"README.md"}"""))
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"number":42,"html_url":"https://github.com/mhw77655-hue/Friday/issues/42"}"""))
+        server.start()
+        try {
+            val apiRoot = server.url("/repos/mhw77655-hue/Friday").toString().trimEnd('/')
+            val client = GitHubDevelopmentRepositoryClient(token, OkHttpClient(), apiRoot)
+            val read = client.executeRepositoryApi(
+                "GET", "contents/README.md", JSONObject().put("ref", "main")
+            )
+            val write = client.executeRepositoryApi(
+                "POST", "issues", body = JSONObject().put("title", "Audit").put("body", "Review safely.")
+            )
+
+            assertEquals(200, read.optInt("http_status"))
+            assertTrue(read.optBoolean("success"))
+            assertFalse(read.optBoolean("credential_exposed"))
+            assertEquals("README.md", read.getJSONObject("body").optString("name"))
+            assertEquals(201, write.optInt("http_status"))
+            assertEquals(42, write.getJSONObject("body").optInt("number"))
+            assertFalse(write.optBoolean("credential_exposed"))
+
+            val getRequest = server.takeRequest()
+            assertEquals("GET", getRequest.method)
+            assertEquals("/repos/mhw77655-hue/Friday/contents/README.md?ref=main", getRequest.path)
+            assertEquals("Bearer $token", getRequest.getHeader("Authorization"))
+            val postRequest = server.takeRequest()
+            assertEquals("POST", postRequest.method)
+            assertEquals("/repos/mhw77655-hue/Friday/issues", postRequest.path)
+            assertEquals("Audit", JSONObject(postRequest.body.readUtf8()).optString("title"))
+
+            assertTrue(runCatching {
+                client.executeRepositoryApi("PUT", "contents/README.md")
+            }.isFailure)
+            assertTrue(runCatching {
+                client.executeRepositoryApi("GET", "../secrets")
+            }.isFailure)
+            assertTrue(runCatching {
+                client.executeRepositoryApi("GET", "contents", JSONObject().put("list", org.json.JSONArray().put("x")))
+            }.isFailure)
+            assertEquals(2, server.requestCount)
+        } finally {
+            server.shutdown()
+        }
+    }
+
+
 }

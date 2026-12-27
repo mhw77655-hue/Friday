@@ -5,6 +5,8 @@ import {
   ENGINEERING_MANIFEST_HASH,
   LEGACY_ENGINEERING_MANIFEST_HASH,
   ENGINEERING_READ_ONLY_OPERATIONS,
+  CHATGPT_ENGINEERING_OPERATIONS,
+  CHATGPT_ENGINEERING_READ_ONLY_OPERATIONS,
   ENGINEERING_ARGUMENT_CONTRACTS,
   CLAUDE_MCP_OPERATIONS,
   CLAUDE_MCP_MANIFEST_HASH,
@@ -16,6 +18,25 @@ import {
 } from "../src/engineering-command.js";
 
 const revision = "166b3ecfb4609005446e7476cee5062d3adf7dac";
+
+test("ChatGPT and Claude companion operation surfaces are isolated", () => {
+  assert.ok(CHATGPT_ENGINEERING_OPERATIONS.has("memory.query"));
+  assert.ok(!CHATGPT_ENGINEERING_OPERATIONS.has("claude.obsidian.read"));
+  assert.ok(!CHATGPT_ENGINEERING_OPERATIONS.has("claude.business.snapshot"));
+  assert.ok(!CHATGPT_ENGINEERING_READ_ONLY_OPERATIONS.has("claude.obsidian.read"));
+
+  assert.throws(() => buildEngineeringCommand(
+    "claude.obsidian.read", { path: "Friday Council/README.md" },
+    "chatgpt-cannot-claude-01", revision, 1_800_000_000_000
+  ), /not_allowlisted/);
+
+  const claudeRead = buildEngineeringCommand(
+    "claude.obsidian.read", { path: "Friday Council/README.md" },
+    "claude-can-obsidian-001", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  assert.equal(claudeRead.actor, "CLAUDE");
+  assert.ok(CLAUDE_MCP_OPERATIONS.has(claudeRead.operation));
+});
 
 test("builds the exact Android-compatible command identity and stable command id", () => {
   const command = buildEngineeringCommand(
@@ -316,6 +337,48 @@ test("Claude remote tablet actions are bounded typed ui.act commands with no she
   ), /arguments_invalid/);
 });
 
+test("Claude repository REST gateway exposes reads and only allowlisted POST mutations", () => {
+  const read = buildEngineeringCommand(
+    "claude.github.api",
+    { method: "GET", endpoint: "contents/README.md", query: { ref: "main" }, repository: "mhw77655-hue/Friday" },
+    "claude-github-rest-read-0001", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  const issue = buildEngineeringCommand(
+    "claude.github.api",
+    { method: "POST", endpoint: "issues", body: { title: "Audit", body: "Inspect a regression." } },
+    "claude-github-rest-issue-0001", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  const workflow = buildEngineeringCommand(
+    "claude.github.api",
+    { method: "POST", endpoint: "actions/workflows/build.yml/dispatches", body: { ref: "main" } },
+    "claude-github-rest-workflow-0001", revision, 1_800_000_000_000, "CLAUDE"
+  );
+
+  assert.equal(read.actor, "CLAUDE");
+  assert.equal(read.arguments.endpoint, "contents/README.md");
+  assert.equal(issue.arguments.endpoint, "issues");
+  assert.equal(workflow.arguments.endpoint, "actions/workflows/build.yml/dispatches");
+  assert.ok(CLAUDE_MCP_OPERATIONS.has("claude.github.api"));
+  assert.ok(!CLAUDE_MCP_READ_ONLY_OPERATIONS.has("claude.github.api"));
+
+  assert.throws(() => buildEngineeringCommand(
+    "claude.github.api", { method: "POST", endpoint: "dispatches", body: { event_type: "x" } },
+    "claude-github-rest-dispatch-denied", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "claude.github.api", { method: "POST", endpoint: "pulls/42/merge", body: {} },
+    "claude-github-rest-merge-denied", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "claude.github.api", { method: "PUT", endpoint: "contents/README.md", body: {} },
+    "claude-github-rest-put-denied", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "claude.github.api", { method: "GET", endpoint: "contents/../README.md" },
+    "claude-github-rest-traversal-denied", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
+});
+
 test("Claude endpoint emits an actor-bound v5 command identity without changing the ChatGPT command contract", () => {
   const command = buildEngineeringCommand(
     "claude.github.read_file",
@@ -336,7 +399,7 @@ test("Claude endpoint emits an actor-bound v5 command identity without changing 
   assert.notEqual(command.command_id, chatgptCommand.command_id);
   assert.equal(command.manifest_hash, CLAUDE_MCP_MANIFEST_HASH);
   assert.equal(command.identity_sha256, createHash("sha256").update(identityPayload).digest("hex"));
-  assert.equal(CLAUDE_MCP_MANIFEST_HASH, "4c7bd8de653abb1f0cd41cb6c0cb8b154b69caed4330db926fc79da43c06cce0");
+  assert.equal(CLAUDE_MCP_MANIFEST_HASH, "99e95374fb50e5721a3a25b1abef0d42ac319bb000720e4abc8f30abcb814d26");
   assert.ok(CLAUDE_MCP_OPERATIONS.has("claude.friday.ui.act"));
   assert.ok(CLAUDE_MCP_OPERATIONS.has("claude.github.candidate.create"));
   assert.ok(CLAUDE_MCP_READ_ONLY_OPERATIONS.has("claude.github.read_file"));

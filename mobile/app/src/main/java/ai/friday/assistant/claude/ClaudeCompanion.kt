@@ -236,6 +236,12 @@ internal object ClaudeCompanionPolicy {
             "claude.github.issues.list", "claude.github.issues.read",
             "claude.github.pulls.list", "claude.github.pulls.read", "claude.github.actions.runs",
             "claude.github.actions.jobs", "claude.github.actions.logs" -> grants.githubRead
+            "claude.github.api" -> when (args.optString("method")) {
+                "GET" -> grants.githubRead
+                "POST" -> grants.githubRead && grants.githubWrite &&
+                    (!args.optString("endpoint").startsWith("actions/") || grants.githubWorkflowWrite)
+                else -> false
+            }
             "claude.github.share.list" -> grants.githubRead && grants.businessRead
             "claude.github.share.commit" -> grants.githubRead && grants.githubWrite && grants.businessRead
             "claude.github.branches.create", "claude.github.branches.delete", "claude.github.issues.create",
