@@ -893,13 +893,15 @@ internal object ClaudeCompanionOperations {
                     val leadId = optionalLong(args, "lead_id")
                     val db = ai.friday.assistant.business.BusinessLedgerDatabase(context)
                     try {
+                        val channel = requiredString(args, "channel", 24).uppercase()
                         val id = db.createMessageDraft(
                             leadId,
-                            requiredString(args, "channel", 24).uppercase(),
+                            channel,
                             requiredString(args, "recipient", 254),
                             requiredString(args, "body", 16_384)
                         )
                         JSONObject().put("created", true).put("draft_id", id).put("status", "DRAFT")
+                            .put("contact_allowed", leadId?.let { db.canContactLead(it, channel) } == true)
                     } finally { db.close() }
                 }
                 "claude.business.followup.schedule" -> {
@@ -1071,8 +1073,11 @@ internal object ClaudeCompanionOperations {
         val db = ai.friday.assistant.business.BusinessLedgerDatabase(context)
         try {
             val leads = JSONArray().apply { db.listLeads().take(10).forEach { lead ->
+                val authorization = db.getContactAuthorization(lead.id)
                 put(JSONObject().put("id", lead.id).put("name", lead.name).put("phone", lead.phone)
                     .put("email", lead.email).put("stage", lead.stage).put("notes", lead.notes.take(300))
+                    .put("contact_authorized_channels", JSONArray(authorization?.channels?.sorted() ?: emptyList<String>()))
+                    .put("contact_authorization_owner_confirmed", authorization?.ownerConfirmed == true)
                     .put("next_follow_up_at", lead.nextFollowUpAt ?: JSONObject.NULL))
             } }
             val sites = JSONArray().apply { db.listSites().take(10).forEach { site ->
@@ -1088,7 +1093,7 @@ internal object ClaudeCompanionOperations {
             val drafts = JSONArray().apply { db.listMessageDrafts(5).forEach { draft ->
                 put(JSONObject().put("id", draft.id).put("lead_id", draft.leadId ?: JSONObject.NULL)
                     .put("channel", draft.channel).put("recipient", draft.recipient).put("body", draft.body.take(512))
-                    .put("status", draft.status))
+                    .put("status", draft.status).put("contact_allowed", draft.contactAllowed))
             } }
             val payments = JSONArray().apply { db.listPayments(10).forEach { payment ->
                 put(JSONObject().put("id", payment.id).put("lead_id", payment.leadId ?: JSONObject.NULL)
