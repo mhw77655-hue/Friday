@@ -256,7 +256,9 @@ fun BusinessWorkspaceScreen() {
                                     }
                                 }) { Text("Remind tomorrow") }
                                 TextButton(
-                                    enabled = whatsAppAuthorized,
+                                    // Drafting is private/local. Consent is enforced again
+                                    // when the owner chooses to open the external channel.
+                                    enabled = lead.phone.isNotBlank(),
                                     onClick = {
                                         if (lead.phone.isBlank()) {
                                             Toast.makeText(context, "Add a phone number first.", Toast.LENGTH_SHORT).show()
