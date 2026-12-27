@@ -3,10 +3,8 @@ package ai.friday.assistant.bootstrap.plan
 import ai.friday.assistant.BuildConfig
 import ai.friday.assistant.FridayEngine
 import android.content.Context
-import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.Data
-import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -326,9 +324,7 @@ class ObjectiveCloudDecompositionWorker(
             val request = OneTimeWorkRequestBuilder<ObjectiveCloudDecompositionWorker>()
                 .setInputData(Data.Builder().putString(KEY_TASK_ID, taskId).build())
                 .setConstraints(
-                    Constraints.Builder()
-                        .setRequiredNetworkType(NetworkType.CONNECTED)
-                        .build()
+                    cloudNetworkConstraints()
                 )
                 .setBackoffCriteria(
                     androidx.work.BackoffPolicy.EXPONENTIAL,
