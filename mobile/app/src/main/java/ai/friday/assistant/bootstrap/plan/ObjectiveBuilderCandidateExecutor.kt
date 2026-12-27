@@ -154,7 +154,7 @@ internal class ObjectiveBuilderCandidateExecutor(
         }
         require(context.isNotBlank()) { "Friday could not obtain public repository source context." }
         require(!SECRET_PATTERN.containsMatchIn(context)) {
-            "Repository context resembles a credential; no source was sent to OmniRoute."
+            "Repository context resembles a credential; no source was sent to any cloud resource."
         }
 
         val sourceRevision = ai.friday.assistant.BuildConfig.SOURCE_REVISION
@@ -213,7 +213,7 @@ internal class ObjectiveBuilderCandidateExecutor(
         }
         val effectiveGuestReplies = listOf(
             SeatReply(
-                seatId = "omniroute-post-ci-review",
+                seatId = "builder-post-ci-review",
                 provider = "authorized no-additional-payment Builder provider",
                 model = "pending-exact-commit-review",
                 utterance = null,
@@ -284,10 +284,10 @@ internal class ObjectiveBuilderCandidateExecutor(
 
         internal fun validateCloudTaskEnvelope(goal: String, instructions: String, criteria: String) {
             require(goal.isNotBlank() && instructions.isNotBlank() && criteria.isNotBlank()) {
-                "OmniRoute task envelope is incomplete."
+                "Builder task envelope is incomplete."
             }
             require(!SECRET_PATTERN.containsMatchIn(goal + "\n" + instructions + "\n" + criteria)) {
-                "OmniRoute task envelope resembles a credential; no remote coding task was dispatched."
+                "Builder task envelope resembles a credential; no remote coding task was dispatched."
             }
         }
 
@@ -345,9 +345,9 @@ internal class ObjectiveBuilderCandidateExecutor(
     /** Subscription-only second-pass review of the exact published commit diff after CI. */
     suspend fun reviewCandidate(task: JSONObject, commitSha: String): SeatReply {
         if (!runCatching { repository.isRepositoryPublic() }.getOrDefault(false)) {
-            return unavailableOmniRouteReview(
+            return unavailableBuilderReview(
                 transport = "not-sent-private-repository",
-                reason = "Repository is not verified public; no source diff was sent to OmniRoute."
+                reason = "Repository is not verified public; no source diff was sent to any cloud resource."
             )
         }
         val diff = repository.readCommitDiff(commitSha)
@@ -358,13 +358,13 @@ internal class ObjectiveBuilderCandidateExecutor(
             appendLine(diff)
         }
         if (reviewContext.length > 7_500 || SECRET_PATTERN.containsMatchIn(reviewContext)) {
-            return unavailableOmniRouteReview(
+            return unavailableBuilderReview(
                 transport = "diff-rejected-by-share-boundary",
                 reason = "Exact diff exceeds the review budget or resembles a credential; it was not sent."
             )
         }
         val router = builderCloudRouter
-            ?: return unavailableOmniRouteReview("omniroute-unavailable", "OmniRoute is not configured.")
+            ?: return unavailableBuilderReview("omniroute-unavailable", "No authorized Builder resource is configured.")
         return when (val result = router.generate(
             reviewContext + "\nReview correctness, regressions and missing tests. Return ONLY JSON with fields stance (AGREE, DISPUTE or ADD) and reason.",
             "builder_candidate_review"
@@ -380,27 +380,27 @@ internal class ObjectiveBuilderCandidateExecutor(
                 }
                 val reason = parsed?.optString("reason")?.take(1_000)?.takeIf { it.isNotBlank() }
                 SeatReply(
-                    seatId = "omniroute-subscription",
+                    seatId = result.providerId,
                     provider = "authorized no-additional-payment Builder provider",
-                    model = result.model ?: "auto/subscription",
+                    model = result.model ?: "unknown-model",
                     utterance = result.text.take(3_000),
                     passed = stance == SeatStance.AGREE,
                     presence = SeatPresence.HERE,
-                    transport = "omniroute-subscription-post-ci",
+                    transport = result.providerId + "-post-ci",
                     receivedAtEpochMs = System.currentTimeMillis(),
-                    error = if (stance == SeatStance.UNSPECIFIED) "OmniRoute review did not return a valid stance." else null,
+                    error = if (stance == SeatStance.UNSPECIFIED) "Builder review did not return a valid stance." else null,
                     stance = stance,
                     stanceReason = reason
                 )
             }
             is CloudResult.Failure -> SeatReply(
-                seatId = "omniroute-subscription",
+                seatId = result.providerId,
                 provider = "authorized no-additional-payment Builder provider",
                 model = "unavailable",
                 utterance = null,
                 passed = false,
                 presence = if (result.rateLimited) SeatPresence.RATE_LIMITED else SeatPresence.AWAY,
-                transport = "omniroute-review-failed",
+                transport = result.providerId + "-review-failed",
                 receivedAtEpochMs = System.currentTimeMillis(),
                 error = result.reason
             )
@@ -438,12 +438,12 @@ internal class ObjectiveBuilderCandidateExecutor(
             .trim()
         val start = cleaned.indexOf('{')
         val end = cleaned.lastIndexOf('}')
-        require(start >= 0 && end > start) { "OmniRoute Builder did not return JSON." }
+        require(start >= 0 && end > start) { "Builder provider did not return JSON." }
         return JSONObject(cleaned.substring(start, end + 1))
     }
 
-    private fun unavailableOmniRouteReview(transport: String, reason: String): SeatReply = SeatReply(
-        seatId = "omniroute-subscription",
+    private fun unavailableBuilderReview(transport: String, reason: String): SeatReply = SeatReply(
+        seatId = result.providerId,
         provider = "authorized no-additional-payment Builder provider",
         model = "not-available",
         utterance = null,
