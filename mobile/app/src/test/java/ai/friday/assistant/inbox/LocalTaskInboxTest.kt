@@ -116,6 +116,39 @@ class LocalTaskInboxTest {
     }
 
     @Test
+    fun `concurrent Builder approval decisions allow exactly one winner`() = runBlocking {
+        val taskInbox = inbox(tempDir())
+        val request = taskInbox.submitOnce(
+            id = "builder-approval-race-123456",
+            source = "friday-builder",
+            description = "Review a bounded task",
+            capability = "review_builder_task",
+            arguments = mapOf("builder_task_id" to "objective-f-race"),
+            requiresApproval = true
+        )
+        val results = listOf(
+            kotlinx.coroutines.async(kotlinx.coroutines.Dispatchers.Default) {
+                taskInbox.reviewBuilderTask(request.id, accepted = true)
+            },
+            kotlinx.coroutines.async(kotlinx.coroutines.Dispatchers.Default) {
+                taskInbox.reviewBuilderTask(request.id, accepted = false)
+            }
+        ).let { it.awaitAll() }
+
+        assertEquals("only one conflicting decision may win", 1, results.count { it.isSuccess })
+        val final = taskInbox.getTask(request.id)!!
+        assertTrue(final.status == InboxTaskStatus.COMPLETED || final.status == InboxTaskStatus.FAILED)
+        assertEquals(
+            if (final.status == InboxTaskStatus.COMPLETED) {
+                "owner_approved_bounded_builder_task"
+            } else {
+                "owner_declined_bounded_builder_task"
+            },
+            final.result?.get("decision")
+        )
+    }
+
+    @Test
     fun `legacy pending Builder approval is quarantined before task execution`() = runBlocking {
         val taskInbox = inbox(tempDir())
         val request = taskInbox.submitOnce(
