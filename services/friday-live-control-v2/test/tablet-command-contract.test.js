@@ -52,6 +52,23 @@ test("tablet execute accepts owner-scoped app launch but rejects package injecti
   ]));
 });
 
+test("tablet execute supports voice-friendly semantic tap, type, scroll, swipe and back", () => {
+  const steps = [
+    { kind: "tap_label", label: "Continue" },
+    { kind: "type_focused", text: "hello" },
+    { kind: "scroll_auto", direction: "down" },
+    { kind: "swipe_auto", direction: "left" },
+    { kind: "back" }
+  ];
+  assert.deepEqual(buildTabletControlArguments("execute", steps).steps, steps);
+  assert.throws(() => buildTabletControlArguments("execute", [
+    { kind: "scroll_auto", direction: "diagonal" }
+  ]));
+  assert.throws(() => buildTabletControlArguments("execute", [
+    { kind: "swipe_auto", direction: "diagonal" }
+  ]));
+});
+
 test("tablet tool rejects unknown actions, missing steps, extra status data, and unsafe batches", () => {
   assert.throws(() => buildTabletControlArguments("shell"));
   assert.throws(() => buildTabletControlArguments("execute"));
