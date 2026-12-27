@@ -74,13 +74,15 @@ class ConsumerCouncilRelay(directory: File) {
     fun prepareHandoff(
         provider: CouncilProvider,
         task: String,
+        priorResponse: String? = null,
+        priorProvider: CouncilProvider? = null,
         nowEpochMs: Long = System.currentTimeMillis()
     ): CouncilHandoff = synchronized(lock) {
         val normalized = task.trim()
         require(normalized.isNotBlank()) { "Write the task before preparing a council handoff." }
         require(normalized.length <= MAX_TASK_CHARS) { "Council task exceeds the 12,000-character limit." }
         val handoffId = UUID.randomUUID().toString()
-        val prompt = buildCouncilPrompt(provider, normalized)
+        val prompt = buildCouncilPrompt(provider, normalized, priorResponse, priorProvider)
         appendLocked(
             CouncilEvent(
                 id = UUID.randomUUID().toString(),
@@ -188,14 +190,34 @@ class ConsumerCouncilRelay(directory: File) {
         const val MAX_STORE_BYTES = 4 * 1024 * 1024
         private val locks = ConcurrentHashMap<String, Any>()
 
-        fun buildCouncilPrompt(provider: CouncilProvider, task: String): String {
+        const val MAX_PRIOR_CONTEXT_CHARS = 16_000
+
+        fun buildCouncilPrompt(
+            provider: CouncilProvider,
+            task: String,
+            priorResponse: String? = null,
+            priorProvider: CouncilProvider? = null
+        ): String {
             val normalized = task.trim()
+            val selectedPrior = priorResponse?.trim().orEmpty()
             require(normalized.isNotBlank() && normalized.length <= MAX_TASK_CHARS)
+            require(selectedPrior.length <= MAX_PRIOR_CONTEXT_CHARS) {
+                "Selected council context exceeds the 16,000-character limit."
+            }
+            require(selectedPrior.isBlank() == (priorProvider == null)) {
+                "Selected council context must include its provider attribution."
+            }
+            val priorSection = if (selectedPrior.isBlank()) "" else """
+                OWNER-SELECTED PRIOR RESPONSE FROM ${priorProvider!!.displayName}
+                $selectedPrior
+            """.trimIndent()
             return """
                 You are ${provider.displayName}, participating in an owner-directed Friday AI council.
 
                 TASK
                 $normalized
+
+                $priorSection
 
                 RESPONSE CONTRACT
                 1. Separate directly observed facts from hypotheses.
@@ -205,7 +227,7 @@ class ConsumerCouncilRelay(directory: File) {
                 5. Preserve disagreements; do not claim another provider agrees unless its answer is included here.
 
                 PRIVACY AND ACCESS
-                Friday sends only the task text above and attaches no other local context. The task text is owner-provided; the owner must review it for sensitive content before sending. Do not claim access to private Friday memory, device data, credentials, files, or other provider's private chat history.
+                Friday sends only the task text above and, if explicitly selected by the owner, the prior provider response shown above. It attaches no other local context. The owner must review every included item for sensitive content before sending. Do not claim access to private Friday memory, device data, credentials, files, or other provider's private chat history.
                 This is a manual consumer-chat handoff. Friday cannot read or send messages inside your private session. The owner will send this prompt and manually return your response.
             """.trimIndent()
         }
