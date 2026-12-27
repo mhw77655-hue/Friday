@@ -13,7 +13,7 @@ on:
         required: true
         type: string
       test_profile:
-        description: Owner-authorized build/lint-only verification profile; no test suites or emulator
+        description: "Fixed profile: android-debug runs build/lint; android-instrumented also runs disposable-emulator instrumentation"
         required: true
         type: string
       ci_failed:
@@ -32,11 +32,12 @@ on:
         required: true
         type: string
       test_profile:
-        description: Owner-authorized build/lint-only verification profile; no test suites or emulator
+        description: "Fixed verification profile; android-instrumented uses a disposable emulator and runs the instrumented suite"
         required: true
         type: choice
         options:
           - android-debug
+          - android-instrumented
       ci_failed:
         description: Original pull-request CI failed; run REA even if this isolated profile passes
         required: false
@@ -67,7 +68,7 @@ jobs:
           set -euo pipefail
           [[ "$TASK_ID" =~ ^[A-Za-z0-9._-]{3,80}$ ]]
           [[ "$CANDIDATE_SHA" =~ ^[0-9a-f]{40}$ ]]
-          [[ "$TEST_PROFILE" == "android-debug" ]]
+          [[ "$TEST_PROFILE" == "android-debug" || "$TEST_PROFILE" == "android-instrumented" ]]
 
       - name: Checkout exact candidate commit
         uses: actions/checkout@v4
@@ -129,6 +130,31 @@ jobs:
 
       - name: Prepare embedded OmniRoute Android runtime
         run: bash scripts/prepare_omniroute_android.sh
+
+      # Match the production build path: the offline AArch64 worker is generated
+      # into app/src/main/jniLibs before APK assembly. Without this step the
+      # disposable instrumented APK silently omits Friday's real inference worker.
+      - name: Restore pinned AArch64 worker build cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/friday-llm-asm-2c81c44dcd4ad2577bd79664e56a875bb5fe3c27
+          key: friday-llm-asm-${{ runner.os }}-2c81c44d-${{ hashFiles('scripts/build_friday_asm_worker.sh') }}
+
+      - name: Build and package pinned AArch64 offline inference workers
+        shell: bash
+        run: |
+          set -euo pipefail
+          for source in /etc/apt/sources.list.d/*; do
+            [[ -f "$source" ]] || continue
+            if sudo grep -q "packages.microsoft.com" "$source"; then
+              sudo mv "$source" "$source.friday-disabled"
+            fi
+          done
+          sudo apt-get update
+          sudo apt-get install -y binutils-aarch64-linux-gnu
+          FRIDAY_SKIP_WORKER_RUNTIME_TESTS=true bash scripts/build_friday_asm_worker.sh
+          test -s mobile/app/src/main/jniLibs/arm64-v8a/libfriday_asm_worker.so
+          test -s mobile/app/src/main/jniLibs/arm64-v8a/libfriday_asm_worker_fast.so
 
       - name: Run build/lint-only candidate verification profile
         id: verify
@@ -251,7 +277,7 @@ jobs:
           if [[ "$TEST_PROFILE" == "android-instrumented" && "$KVM_OUTCOME" != "success" ]]; then RESULT=failure; fi
           echo "outcome=$RESULT" >> "$GITHUB_OUTPUT"
 
-      - name: "Record owner policy: automated test suites are disabled"
+      - name: "Record unit-test rerun policy: disabled"
         id: confirm_tests
         if: always()
         shell: bash
@@ -424,6 +450,20 @@ jobs:
                                       "detail": detail[:600]
                                   })
               return failures
+          def count_test_cases(root_dir):
+              if not root_dir.exists():
+                  return 0
+              total = 0
+              for report in root_dir.rglob("*.xml"):
+                  try:
+                      root = ET.parse(report).getroot()
+                  except (ET.ParseError, OSError):
+                      continue
+                  if root.tag == "testsuite":
+                      total += int(root.attrib.get("tests", "0"))
+                  elif root.tag == "testsuites":
+                      total += sum(int(suite.attrib.get("tests", "0")) for suite in root.findall("testsuite"))
+              return total
           first_test_root = report_root / "first-test-run"
           second_test_root = report_root / "second-test-run"
           if not first_test_root.exists():
@@ -445,6 +485,7 @@ jobs:
           instrumented_test_failures, unconfirmed_instrumented_failures = select_reproduced_failures(
               instrumented_first_failures, instrumented_second_failures
           )
+          instrumented_test_case_count = count_test_cases(report_root / "instrumented-first-run")
           test_failures = unit_test_failures + instrumented_test_failures
           unconfirmed_test_failures = unconfirmed_unit_test_failures + unconfirmed_instrumented_failures
           lint_errors = []
@@ -540,6 +581,7 @@ jobs:
               "failure_evidence_kind": failure_evidence_kind,
               "failure_classification_reasons": reasons[:12],
               "test_failure_count": len(test_failures),
+              "instrumented_test_case_count": instrumented_test_case_count,
               "test_failures": test_failures[:20],
               "unconfirmed_test_failure_count": len(unconfirmed_test_failures),
               "unconfirmed_test_failures": unconfirmed_test_failures[:20],
@@ -584,13 +626,23 @@ jobs:
               raise SystemExit("Summary checked-out SHA does not match the dispatched candidate.")
           if summary.get("test_profile") != expected_profile:
               raise SystemExit("Summary test profile does not match the dispatched profile.")
-          if expected_profile != "android-debug":
-              raise SystemExit("Only the owner-authorized build/lint profile is permitted.")
+          if expected_profile not in ("android-debug", "android-instrumented"):
+              raise SystemExit("Unsupported candidate sandbox verification profile.")
           if summary.get("status") == "PASS":
               if summary.get("verification_step") != "success":
                   raise SystemExit("A passing summary lacks a successful verification result.")
               if not re.fullmatch(r"[0-9a-f]{64}", summary.get("apk_sha256", "")):
                   raise SystemExit("A passing summary lacks a valid candidate APK digest.")
+              if expected_profile == "android-debug":
+                  if summary.get("instrumented_kvm_outcome") != "skipped" or summary.get("instrumented_outcome") != "skipped":
+                      raise SystemExit("Build/lint profile unexpectedly claims emulator execution.")
+              if expected_profile == "android-instrumented":
+                  if summary.get("instrumented_kvm_outcome") != "success":
+                      raise SystemExit("Instrumented profile lacks verified KVM availability.")
+                  if summary.get("instrumented_outcome") != "success":
+                      raise SystemExit("Instrumented profile lacks a successful emulator test run.")
+                  if int(summary.get("instrumented_test_case_count", 0)) < 1:
+                      raise SystemExit("Instrumented profile lacks JUnit test-case evidence.")
           elif summary.get("status") != "FAIL":
               raise SystemExit("Summary status must be PASS or FAIL.")
           print("Candidate sandbox summary identity/profile provenance is valid.")
