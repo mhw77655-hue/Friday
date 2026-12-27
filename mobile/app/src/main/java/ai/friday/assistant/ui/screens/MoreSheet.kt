@@ -33,6 +33,9 @@ fun MoreSheet(
     onNavigate: (String) -> Unit
 ) {
     val groups = listOf(
+        "AI COUNCIL" to listOf(
+            MoreDestination("ChatGPT · Claude · Gemini Relay", "council")
+        ),
         "WORKSPACE" to listOf(
             MoreDestination("Business Workspace", "business"),
             MoreDestination("Objectives", "missions"),
