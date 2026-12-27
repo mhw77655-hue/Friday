@@ -27,23 +27,20 @@ function failureFamilyFingerprint({ workflow, failedJobs }) {
 /** Keep untrusted branch names on one safe inline-code line in issue markdown. */
 function safeBranchName(value) {
   return String(value || "")
-    .replaceAll("`", "")
+    .replaceAll(String.fromCharCode(96), "")
     .replaceAll(String.fromCharCode(10), " ")
     .replaceAll(String.fromCharCode(13), " ");
 }
 
 /** Escape untrusted run/job/step/artifact names before placing them in Markdown. */
 function escapeMarkdownText(value) {
-  return String(value ?? "")
-    .replace(/[\\`*_{}\[\]()#+\-.!|>~]/g, "\\/** Keep untrusted branch names on one safe inline-code line in issue markdown. */
-function safeBranchName(value) {
-  return String(value || "")
-    .replaceAll("`", "")
-    .replaceAll(String.fromCharCode(10), " ")
-    .replaceAll(String.fromCharCode(13), " ");
-}
-
-module.exports = { failureFamilyFingerprint, safeBranchName };")
+  const punctuation = new Set([
+    92, 96, 42, 95, 123, 125, 91, 93, 40, 41,
+    35, 43, 45, 46, 33, 124, 62, 126
+  ]);
+  return [...String(value ?? "")]
+    .map(char => punctuation.has(char.charCodeAt(0)) ? "\\" + char : char)
+    .join("")
     .replaceAll(String.fromCharCode(10), " ")
     .replaceAll(String.fromCharCode(13), " ");
 }
