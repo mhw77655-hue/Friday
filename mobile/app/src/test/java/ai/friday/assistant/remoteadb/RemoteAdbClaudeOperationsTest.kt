@@ -45,6 +45,26 @@ class RemoteAdbClaudeOperationsTest {
     }
 
     @Test
+    fun parsesAppLaunchOnlyForAValidPackageName() {
+        assertEquals(
+            RemoteAdbStep.LaunchApp("com.example.notes"),
+            RemoteAdbClaudeOperations.parseStep(
+                JSONObject().put("kind", "launch_app").put("package_name", "com.example.notes")
+            )
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            RemoteAdbClaudeOperations.parseStep(
+                JSONObject().put("kind", "launch_app").put("package_name", "com.example.notes;id")
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            RemoteAdbClaudeOperations.parseStep(
+                JSONObject().put("kind", "launch_app").put("package_name", "com.android.systemui")
+            )
+        }
+    }
+
+    @Test
     fun rejectsRawShellAndUnknownActionKinds() {
         assertThrows(IllegalArgumentException::class.java) {
             RemoteAdbClaudeOperations.parseStep(
@@ -52,7 +72,7 @@ class RemoteAdbClaudeOperationsTest {
             )
         }
         assertThrows(IllegalArgumentException::class.java) {
-            RemoteAdbClaudeOperations.parseStep(JSONObject().put("kind", "launch_app"))
+            RemoteAdbClaudeOperations.parseStep(JSONObject().put("kind", "app_list"))
         }
     }
 
