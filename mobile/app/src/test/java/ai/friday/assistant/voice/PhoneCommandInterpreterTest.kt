@@ -113,7 +113,9 @@ class PhoneCommandInterpreterTest {
         assertTrue(PhoneCommandInterpreter.isTabletCommandIntent("open WhatsApp on the tablet"))
         assertTrue(PhoneCommandInterpreter.isTabletCommandIntent("افتح واتساب على التابلت"))
         assertFalse(PhoneCommandInterpreter.isTabletCommandIntent("open WhatsApp"))
+        assertTrue(PhoneCommandInterpreter.isTabletCommandIntent("open WhatsApp on tab"))
         assertNull(PhoneCommandInterpreter.parse("open WhatsApp on the tablet"))
+        assertNull(PhoneCommandInterpreter.parse("open WhatsApp on tab"))
     }
 
     @Test fun `tablet typing and consequential taps remain confirmation gated`() {
