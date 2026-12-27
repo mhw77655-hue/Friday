@@ -122,6 +122,19 @@ class ObjectiveExecutionLedgerStoreTest {
     }
 
     @Test
+    fun candidateVerificationRemainsVisibleWhenNoQueuedWorkMasksIt() {
+        val tasks = org.json.JSONArray()
+            .put(org.json.JSONObject()
+                .put("task_type", "BOUNDED_DEVELOPMENT_STEP")
+                .put("status", "CANDIDATE_PUBLISHED"))
+
+        assertEquals(
+            "CANDIDATE_PUBLISHED_AWAITING_INDEPENDENT_VERIFICATION",
+            deriveObjectiveExecutionState(tasks)
+        )
+    }
+
+    @Test
     fun nonLowRiskTaskWithoutExplicitOwnerApprovalIsBlockedNotMislabelledAsWaitingForOwner() {
         val tasks = org.json.JSONArray()
             .put(org.json.JSONObject()
