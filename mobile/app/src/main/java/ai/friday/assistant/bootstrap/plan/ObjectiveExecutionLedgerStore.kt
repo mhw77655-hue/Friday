@@ -15,9 +15,13 @@ import java.security.MessageDigest
 internal fun builderTaskApprovalDigest(task: JSONObject): String {
     val canonical = JSONObject()
         .put("task_id", task.optString("task_id"))
+        .put("task_type", task.optString("task_type"))
         .put("objective_id", task.optString("objective_id"))
+        .put("phase_id", task.opt("phase_id") ?: JSONObject.NULL)
+        .put("plan_sha256", task.optString("plan_sha256"))
         .put("goal", task.optString("goal"))
         .put("instructions", task.optString("instructions"))
+        .put("dependency_state", task.optString("dependency_state"))
         .put("risk", task.optString("risk"))
         .put("reversible", task.optBoolean("reversible", false))
         .put("requires_owner_approval", task.optBoolean("requires_owner_approval", true))
