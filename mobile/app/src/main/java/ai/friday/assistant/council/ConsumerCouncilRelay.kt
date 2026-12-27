@@ -15,7 +15,8 @@ enum class CouncilProvider(val displayName: String, val destinationUrl: String) 
 
 enum class CouncilEventKind {
     HANDOFF_PREPARED,
-    EXTERNAL_RESPONSE
+    EXTERNAL_RESPONSE,
+    HANDOFF_ABANDONED
 }
 
 data class CouncilEvent(
@@ -31,7 +32,7 @@ data class CouncilEvent(
         require(id.isNotBlank() && id.length <= 80)
         require(handoffId.isNotBlank() && handoffId.length <= 80)
         require(content.isNotBlank() && content.length <= MAX_EVENT_CHARS)
-        require(provenance in setOf("owner_prepared", "manual_copy_paste"))
+        require(provenance in setOf("owner_prepared", "manual_copy_paste", "owner_abandoned"))
         require(createdAtEpochMs > 0L)
     }
 
@@ -113,7 +114,7 @@ class ConsumerCouncilRelay(directory: File) {
                 it.kind == CouncilEventKind.HANDOFF_PREPARED
         } ?: throw IllegalArgumentException("That provider handoff is not in Friday's timeline.")
         require(current.none {
-            it.handoffId == handoffId && it.kind == CouncilEventKind.EXTERNAL_RESPONSE
+            it.handoffId == handoffId && it.kind in setOf(CouncilEventKind.EXTERNAL_RESPONSE, CouncilEventKind.HANDOFF_ABANDONED)
         }) { "A response is already recorded for this handoff." }
         val event = CouncilEvent(
             id = UUID.randomUUID().toString(),
@@ -122,6 +123,34 @@ class ConsumerCouncilRelay(directory: File) {
             kind = CouncilEventKind.EXTERNAL_RESPONSE,
             content = normalized,
             provenance = "manual_copy_paste",
+            createdAtEpochMs = nowEpochMs
+        )
+        appendLocked(event, current)
+        event
+    }
+
+    fun abandonHandoff(
+        handoffId: String,
+        provider: CouncilProvider,
+        nowEpochMs: Long = System.currentTimeMillis()
+    ): CouncilEvent = synchronized(lock) {
+        val current = readLocked()
+        val handoff = current.firstOrNull {
+            it.handoffId == handoffId &&
+                it.provider == provider &&
+                it.kind == CouncilEventKind.HANDOFF_PREPARED
+        } ?: throw IllegalArgumentException("That provider handoff is not in Friday's timeline.")
+        require(current.none {
+            it.handoffId == handoffId &&
+                it.kind in setOf(CouncilEventKind.EXTERNAL_RESPONSE, CouncilEventKind.HANDOFF_ABANDONED)
+        }) { "That council handoff is already closed." }
+        val event = CouncilEvent(
+            id = UUID.randomUUID().toString(),
+            handoffId = handoff.handoffId,
+            provider = provider,
+            kind = CouncilEventKind.HANDOFF_ABANDONED,
+            content = "Owner abandoned this handoff; no provider response was received.",
+            provenance = "owner_abandoned",
             createdAtEpochMs = nowEpochMs
         )
         appendLocked(event, current)
