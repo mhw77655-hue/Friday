@@ -15,6 +15,8 @@ object PhoneCommandInterpreter {
                 return PhoneControlCommand.TabletStatus
             "tablet back", "go back on tablet", "ارجع في التابلت", "ارجع على التابلت" ->
                 return PhoneControlCommand.TabletBack
+            "tablet cancel", "cancel tablet", "stop tablet action", "الغاء التابلت", "إلغاء التابلت", "وقف التابلت" ->
+                return PhoneControlCommand.TabletCancel
         }
         Regex("^(?:tablet|tab)\\s+(?:open|launch)\\s+package\\s+([a-z][a-z0-9_]*(?:\\.[a-z0-9_]+)+)$", RegexOption.IGNORE_CASE)
             .matchEntire(cleaned)?.groupValues?.get(1)?.let { return PhoneControlCommand.TabletOpenApp(it) }
@@ -164,6 +166,7 @@ object PhoneCommandInterpreter {
         PhoneControlCommand.ScrollBackward -> "Scroll the active screen up"
         is PhoneControlCommand.OpenApp -> "Launch installed application named ${command.label}"
         PhoneControlCommand.TabletStatus -> "Check the paired Galaxy Tab A7 connection"
+        PhoneControlCommand.TabletCancel -> "Cancel the currently running tablet action"
         is PhoneControlCommand.TabletOpenApp -> "Launch owner-approved tablet package ${command.packageName}"
         is PhoneControlCommand.TabletTapText -> "Tap the unique visible tablet control labelled ${command.text}"
         is PhoneControlCommand.TabletTypeText -> "Enter the explicitly requested text into the focused tablet field"
