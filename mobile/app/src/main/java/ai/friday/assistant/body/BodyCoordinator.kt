@@ -146,6 +146,8 @@ class BodyCoordinator(
     private val phoneCommandOrchestrator by lazy {
         ai.friday.assistant.voice.PhoneCommandOrchestrator(
             decisionTool = {
+                // Friday's local policy remains available without a Jev credential.
+                // The optional remote judge is consulted only when configured.
                 phoneDecisionTool ?: ai.friday.assistant.voice.FridayPhoneDecisionTool { utterance, description, risk ->
                     val key = ai.friday.assistant.voice.JevApiKeyStore(context).read()
                     if (key == null) null else {
@@ -157,8 +159,18 @@ class BodyCoordinator(
             },
             remoteConfigured = { ai.friday.assistant.voice.JevApiKeyStore(context).read() != null },
             execute = { command ->
-                withContext(Dispatchers.Main.immediate) {
-                    ai.friday.assistant.voice.PhoneCommandInterpreter.dispatch(command)
+                when (command) {
+                    ai.friday.assistant.voice.PhoneControlCommand.TabletStatus,
+                    is ai.friday.assistant.voice.PhoneControlCommand.TabletOpenApp,
+                    is ai.friday.assistant.voice.PhoneControlCommand.TabletTapText,
+                    is ai.friday.assistant.voice.PhoneControlCommand.TabletTypeText,
+                    is ai.friday.assistant.voice.PhoneControlCommand.TabletScroll,
+                    is ai.friday.assistant.voice.PhoneControlCommand.TabletSwipe,
+                    ai.friday.assistant.voice.PhoneControlCommand.TabletBack ->
+                        executeRemoteTabletVoiceCommand(command)
+                    else -> withContext(Dispatchers.Main.immediate) {
+                        ai.friday.assistant.voice.PhoneCommandInterpreter.dispatch(command)
+                    }
                 }
             }
         )
@@ -927,6 +939,82 @@ class BodyCoordinator(
 
         generateResponse(text, voiceTurnId)
     }
+
+    private suspend fun executeRemoteTabletVoiceCommand(
+        command: ai.friday.assistant.voice.PhoneControlCommand
+    ): ai.friday.assistant.voice.PhoneControlResult {
+        if (!ai.friday.assistant.livecontrol.FridayLiveControlStore(context)
+                .isVoiceRemoteTabletControlEnabled()
+        ) {
+            return ai.friday.assistant.voice.PhoneControlResult.Unavailable(
+                "Friday voice tablet control is disabled. Enable its separate owner grant in Live Control settings."
+            )
+        }
+
+        return try {
+            val result = when (command) {
+                ai.friday.assistant.voice.PhoneControlCommand.TabletStatus ->
+                    ai.friday.assistant.remoteadb.RemoteTabletOperations.execute(
+                        context, "remote_tablet.status", org.json.JSONObject()
+                    )
+                is ai.friday.assistant.voice.PhoneControlCommand.TabletOpenApp ->
+                    tabletVoiceBatch(org.json.JSONObject().put("kind", "launch_app")
+                        .put("package_name", command.packageName))
+                is ai.friday.assistant.voice.PhoneControlCommand.TabletTapText ->
+                    tabletVoiceBatch(org.json.JSONObject().put("kind", "tap_label")
+                        .put("label", command.text))
+                is ai.friday.assistant.voice.PhoneControlCommand.TabletTypeText ->
+                    tabletVoiceBatch(org.json.JSONObject().put("kind", "type_focused")
+                        .put("text", command.text))
+                is ai.friday.assistant.voice.PhoneControlCommand.TabletScroll ->
+                    tabletVoiceBatch(org.json.JSONObject().put("kind", "scroll_auto")
+                        .put("direction", command.direction))
+                is ai.friday.assistant.voice.PhoneControlCommand.TabletSwipe ->
+                    tabletVoiceBatch(org.json.JSONObject().put("kind", "swipe_auto")
+                        .put("direction", command.direction))
+                ai.friday.assistant.voice.PhoneControlCommand.TabletBack ->
+                    tabletVoiceBatch(org.json.JSONObject().put("kind", "back"))
+                else -> return ai.friday.assistant.voice.PhoneControlResult.Unavailable(
+                    "That is not a tablet voice command."
+                )
+            }
+            if (command == ai.friday.assistant.voice.PhoneControlCommand.TabletStatus) {
+                return if (result.optBoolean("connected", false)) {
+                    ai.friday.assistant.voice.PhoneControlResult.Success
+                } else {
+                    ai.friday.assistant.voice.PhoneControlResult.Unavailable(
+                        "Galaxy Tab A7 is not connected. Pair it in Friday's Remote Tablet settings."
+                    )
+                }
+            }
+            if (result.optString("status") == "completed") {
+                ai.friday.assistant.voice.PhoneControlResult.Success
+            } else {
+                val receipts = result.optJSONArray("receipts")
+                val failure = receipts?.let { array ->
+                    (0 until array.length()).asSequence()
+                        .mapNotNull { array.optJSONObject(it)?.optString("failure_code") }
+                        .firstOrNull { it.isNotBlank() && it != "null" }
+                } ?: "remote_adb_action_not_verified"
+                ai.friday.assistant.voice.PhoneControlResult.Unavailable(
+                    "Tablet action was not verified: $failure"
+                )
+            }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            ai.friday.assistant.voice.PhoneControlResult.Unavailable(
+                "Tablet action failed safely: ${failure.message.orEmpty()}"
+            )
+        }
+    }
+
+    private suspend fun tabletVoiceBatch(step: org.json.JSONObject): org.json.JSONObject =
+        ai.friday.assistant.remoteadb.RemoteTabletOperations.execute(
+            context,
+            "remote_tablet.batch",
+            org.json.JSONObject().put("steps", org.json.JSONArray().put(step))
+        )
 
     private fun handlePhoneFeedback(commandText: String, feedback: String, voiceTurnId: String?) {
         LatencyLayer.ackOnly(commandText, feedback, voiceTurnId = voiceTurnId)
