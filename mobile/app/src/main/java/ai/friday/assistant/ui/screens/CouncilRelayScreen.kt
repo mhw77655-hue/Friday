@@ -175,7 +175,7 @@ fun CouncilRelayScreen() {
                     maxLines = 6
                 )
                 Text(
-                    "Only this task is included. Friday does not automatically attach private memory, files, device data or other chats.",
+                    "Only this task is copied. Friday attaches no other local context; review your text for secrets or sensitive information before opening the provider.",
                     style = FridayType.Technical,
                     color = FridayColors.TextSecondary
                 )
