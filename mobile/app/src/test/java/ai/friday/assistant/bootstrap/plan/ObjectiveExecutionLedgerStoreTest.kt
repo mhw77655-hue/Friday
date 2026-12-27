@@ -235,4 +235,43 @@ class ObjectiveExecutionLedgerStoreTest {
         assertEquals("BUILDER_CHILD_EXECUTION_BLOCKED", deriveObjectiveExecutionState(tasks))
     }
 
+    @Test
+    fun blockedParentWithKnownResourceQuotaFailureCanResumeOnceForANewProviderPool() {
+        val task = org.json.JSONObject()
+            .put("task_type", "OBJECTIVE_SCOPE_ASSESSMENT")
+            .put("status", "BLOCKED")
+            .put("resume_requires_owner_action", true)
+            .put("last_decomposition_error", "Free Builder resources are rate-limited; the durable task will resume after cooldown.")
+            .put("resource_resume_fingerprints", org.json.JSONArray().put("old-pool"))
+
+        assertTrue(shouldResumeBlockedParentForResourceChange(task, "new-pool"))
+        assertFalse(shouldResumeBlockedParentForResourceChange(task, "old-pool"))
+    }
+
+    @Test
+    fun arbitraryFailuresAndOwnerGatedChildTasksNeverAutoResumeOnResourceChange() {
+        val unrelatedFailure = org.json.JSONObject()
+            .put("task_type", "OBJECTIVE_SCOPE_ASSESSMENT")
+            .put("status", "BLOCKED")
+            .put("resume_requires_owner_action", true)
+            .put("last_decomposition_error", "Invalid task schema.")
+        val ownerGatedChild = org.json.JSONObject()
+            .put("task_type", "BOUNDED_DEVELOPMENT_STEP")
+            .put("status", "BLOCKED")
+            .put("resume_requires_owner_action", true)
+            .put("last_decomposition_error", "Free Builder resources are rate-limited.")
+        val exhaustedRecoveryBudget = org.json.JSONObject()
+            .put("task_type", "OBJECTIVE_SCOPE_ASSESSMENT")
+            .put("status", "BLOCKED")
+            .put("resume_requires_owner_action", true)
+            .put("last_decomposition_error", "Free Builder resources are rate-limited.")
+            .put("resource_resume_fingerprints", org.json.JSONArray()
+                .put("pool-1").put("pool-2").put("pool-3").put("pool-4"))
+
+        assertFalse(shouldResumeBlockedParentForResourceChange(unrelatedFailure, "pool-new"))
+        assertFalse(shouldResumeBlockedParentForResourceChange(ownerGatedChild, "pool-new"))
+        assertFalse(shouldResumeBlockedParentForResourceChange(exhaustedRecoveryBudget, "pool-new"))
+    }
+
+
 }
