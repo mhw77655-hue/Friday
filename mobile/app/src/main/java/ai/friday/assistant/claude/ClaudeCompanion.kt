@@ -1109,10 +1109,12 @@ internal object ClaudeCompanionOperations {
                 put(JSONObject().put("id", draft.id).put("site_id", draft.siteId).put("inbox_item_id", draft.inboxItemId)
                     .put("caption", draft.caption.take(300)).put("status", draft.status))
             } }
-            return JSONObject().put("schema", "friday-business-snapshot-v1")
+            return JSONObject().put("schema", "friday-business-snapshot-v2")
                 .put("leads", leads).put("sites", sites).put("inbox", inbox)
                 .put("message_drafts", drafts).put("payments", payments)
                 .put("followups", followups).put("site_content_drafts", contentDrafts)
+                .put("message_draft_creation", "local_only")
+                .put("outbound_contact", "requires_owner_recorded_prior_consent_and_permit_evidence")
                 .put("external_sending", "owner_only").put("payment_confirmation", "owner_only")
                 .put("site_publishing", "owner_only")
                 .put("snapshot_limits", JSONObject().put("leads", 10).put("sites", 10).put("inbox", 5)
