@@ -273,4 +273,68 @@ class ClaudeCompanionPolicyTest {
         assertTrue(ClaudeCompanionPolicy.allows(master.copy(fridayUi = true), "claude.friday.ui.act", fridayUiAction))
     }
 
+    @Test
+    fun genericGithubRestGatewayRequiresSeparateReadWriteAndWorkflowGrants() {
+        val enabled = ClaudeCompanionGrantSnapshot(enabled = true)
+        val read = JSONObject().put("method", "GET").put("endpoint", "contents/README.md")
+        val write = JSONObject().put("method", "POST").put("endpoint", "issues")
+        val workflow = JSONObject().put("method", "POST")
+            .put("endpoint", "actions/workflows/build.yml/dispatches")
+
+        assertFalse(ClaudeCompanionPolicy.allows(enabled, "claude.github.api", read))
+        assertTrue(ClaudeCompanionPolicy.allows(enabled.copy(githubRead = true), "claude.github.api", read))
+        assertFalse(ClaudeCompanionPolicy.allows(enabled.copy(githubRead = true), "claude.github.api", write))
+        assertTrue(ClaudeCompanionPolicy.allows(
+            enabled.copy(githubRead = true, githubWrite = true), "claude.github.api", write
+        ))
+        assertFalse(ClaudeCompanionPolicy.allows(
+            enabled.copy(githubRead = true, githubWrite = true), "claude.github.api", workflow
+        ))
+        assertTrue(ClaudeCompanionPolicy.allows(
+            enabled.copy(githubRead = true, githubWrite = true, githubWorkflowWrite = true),
+            "claude.github.api", workflow
+        ))
+        assertFalse(ClaudeCompanionPolicy.allows(
+            enabled.copy(githubRead = true, githubWrite = true),
+            "claude.github.api", JSONObject().put("method", "PUT").put("endpoint", "contents/README.md")
+        ))
+    }
+
+    @Test
+    fun genericGithubRestGatewayAllowsOnlyExplicitSafeMutationRoutes() {
+        fun validate(method: String, endpoint: String, workflow: Boolean = false) =
+            ClaudeGitHubApiPolicy.validate(method, endpoint, JSONObject(), workflow)
+
+        validate("GET", "contents/README.md")
+        validate("GET", "actions/runs")
+        validate("POST", "issues")
+        validate("POST", "issues/42/comments")
+        validate("POST", "pulls/42/comments")
+        validate("POST", "actions/workflows/build.yml/dispatches", workflow = true)
+        validate("POST", "actions/runs/42/rerun", workflow = true)
+        validate("POST", "actions/runs/42/cancel", workflow = true)
+
+        listOf(
+            "dispatches",
+            "issues/42/labels",
+            "pulls",
+            "pulls/42/merge",
+            "pulls/42/reviews",
+            "git/refs",
+            "releases",
+            "actions/runs/42/rerun"
+        ).forEach { endpoint ->
+            assertThrows(IllegalArgumentException::class.java) {
+                validate("POST", endpoint, workflow = false)
+            }
+        }
+        assertThrows(IllegalArgumentException::class.java) { validate("PUT", "contents/README.md") }
+        assertThrows(IllegalArgumentException::class.java) { validate("PATCH", "issues/42") }
+        assertThrows(IllegalArgumentException::class.java) { validate("DELETE", "issues/42") }
+        assertThrows(IllegalArgumentException::class.java) { validate("POST", "actions/workflows/build.yml/dispatches") }
+        assertThrows(IllegalArgumentException::class.java) { validate("POST", "contents/../README.md") }
+        assertThrows(IllegalArgumentException::class.java) { validate("POST", "issues/%2e%2e/comments") }
+    }
+
+
 }
