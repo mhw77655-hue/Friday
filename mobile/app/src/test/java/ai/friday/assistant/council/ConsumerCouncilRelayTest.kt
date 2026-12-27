@@ -18,7 +18,7 @@ class ConsumerCouncilRelayTest {
         assertTrue(prompt.contains("You are Gemini"))
         assertTrue(prompt.contains("Review the tablet action receipt design."))
         assertTrue(prompt.contains("sends only the task text above"))
-        assertTrue(prompt.contains("review it for sensitive content"))
+        assertTrue(prompt.contains("review every included item for sensitive content"))
         assertTrue(prompt.contains("manually return your response"))
         assertTrue(prompt.contains("Do not claim access to private Friday memory"))
     }
