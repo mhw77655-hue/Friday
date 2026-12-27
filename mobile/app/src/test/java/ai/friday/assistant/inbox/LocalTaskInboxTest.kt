@@ -78,6 +78,67 @@ class LocalTaskInboxTest {
     }
 
     @Test
+    fun `Builder approval review is durable and never becomes executable work`() = runBlocking {
+        val dir = tempDir()
+        val taskInbox = inbox(dir)
+        val request = taskInbox.submitOnce(
+            id = "builder-approval-1234567890abcdef",
+            source = "friday-builder",
+            description = "Review bounded Builder task",
+            capability = "review_builder_task",
+            arguments = mapOf(
+                "builder_task_id" to "objective-f-phase-a",
+                "approval_digest" to "a".repeat(64),
+                "risk" to "MEDIUM"
+            ),
+            requiresApproval = true
+        )
+
+        assertEquals(InboxTaskStatus.WAITING_APPROVAL, request.status)
+        assertTrue(taskInbox.approve(request.id).isFailure)
+        assertTrue(taskInbox.reviewBuilderTask(request.id, accepted = true).isSuccess)
+
+        val reviewed = taskInbox.getTask(request.id)!!
+        assertEquals(InboxTaskStatus.COMPLETED, reviewed.status)
+        assertEquals("owner_approved_bounded_builder_task", reviewed.result?.get("decision"))
+        assertEquals(false, reviewed.result?.get("executed"))
+        assertEquals(null, taskInbox.claimNext())
+        assertTrue(taskInbox.retry(request.id).isFailure)
+
+        val reopened = inbox(dir)
+        awaitCondition { reopened.tasks.value.any { it.id == request.id } }
+        assertEquals(
+            InboxTaskStatus.COMPLETED,
+            reopened.getTask(request.id)!!.status
+        )
+        assertTrue(reopened.reviewBuilderTask(request.id, accepted = true).isSuccess)
+        assertTrue(reopened.reviewBuilderTask(request.id, accepted = false).isFailure)
+    }
+
+    @Test
+    fun `declined Builder approval remains a non-retryable blocked review record`() = runBlocking {
+        val taskInbox = inbox(tempDir())
+        val request = taskInbox.submitOnce(
+            id = "builder-approval-fedcba9876543210",
+            source = "friday-builder",
+            description = "Review bounded Builder task",
+            capability = "review_builder_task",
+            arguments = mapOf(
+                "builder_task_id" to "objective-f-phase-b",
+                "approval_digest" to "b".repeat(64)
+            ),
+            requiresApproval = true
+        )
+
+        assertTrue(taskInbox.reviewBuilderTask(request.id, accepted = false).isSuccess)
+        val declined = taskInbox.getTask(request.id)!!
+        assertEquals(InboxTaskStatus.FAILED, declined.status)
+        assertEquals("owner_declined_bounded_builder_task", declined.result?.get("decision"))
+        assertTrue(taskInbox.retry(request.id).isFailure)
+        assertEquals(null, taskInbox.claimNext())
+    }
+
+    @Test
     fun `claimNext moves a pending task to RUNNING`() = runBlocking {
         val i = inbox(tempDir())
         val task = i.submit("test", "Work", "TASK_SUBMIT", emptyMap())
