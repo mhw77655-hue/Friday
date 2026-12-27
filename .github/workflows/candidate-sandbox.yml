@@ -13,7 +13,7 @@ on:
         required: true
         type: string
       test_profile:
-        description: Fixed profile: android-debug runs build/lint; android-instrumented also runs disposable-emulator instrumentation
+        description: "Fixed profile: android-debug runs build/lint; android-instrumented also runs disposable-emulator instrumentation"
         required: true
         type: string
       ci_failed:
@@ -32,7 +32,7 @@ on:
         required: true
         type: string
       test_profile:
-        description: Fixed verification profile; android-instrumented uses a disposable emulator and runs the instrumented suite
+        description: "Fixed verification profile; android-instrumented uses a disposable emulator and runs the instrumented suite"
         required: true
         type: choice
         options:
