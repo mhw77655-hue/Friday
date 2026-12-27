@@ -220,7 +220,7 @@ jobs:
           node-version: 24.22.1
 
       - name: Install pinned Android NDK for Node shared runtime dependencies
-        if: steps.reuse-runtime.outputs.reused != 'true'
+        if: ${{ steps.reuse_runtime.outputs.reused != 'true' }}
         run: |
           set -euo pipefail
           SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
@@ -237,7 +237,7 @@ jobs:
           echo "ANDROID_NDK_HOME=$SDK_ROOT/ndk/27.3.13750724" >> "$GITHUB_ENV"
 
       - name: Prepare the embedded Android runtime
-        if: steps.reuse-runtime.outputs.reused != 'true'
+        if: ${{ steps.reuse_runtime.outputs.reused != 'true' }}
         run: bash scripts/prepare_omniroute_android.sh
 
       - name: Upload pinned Friday OmniRoute runtime
@@ -1346,13 +1346,13 @@ jobs:
           echo "::notice::No reusable verified main runtime found; building from the pinned source."
 
       - name: Set up Node.js build host
-        if: steps.reuse-runtime.outputs.reused != 'true'
+        if: ${{ steps.reuse_runtime.outputs.reused != 'true' }}
         uses: actions/setup-node@v4
         with:
           node-version: 24.22.1
 
       - name: Install pinned Android NDK for Node shared runtime dependencies
-        if: steps.reuse-runtime.outputs.reused != 'true'
+        if: ${{ steps.reuse_runtime.outputs.reused != 'true' }}
         run: |
           set -euo pipefail
           SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
@@ -1369,7 +1369,7 @@ jobs:
           echo "ANDROID_NDK_HOME=$SDK_ROOT/ndk/27.3.13750724" >> "$GITHUB_ENV"
 
       - name: Prepare the embedded Android runtime
-        if: steps.reuse-runtime.outputs.reused != 'true'
+        if: ${{ steps.reuse_runtime.outputs.reused != 'true' }}
         run: bash scripts/prepare_omniroute_android.sh
 
       - name: Upload pinned Friday OmniRoute runtime
