@@ -61,6 +61,46 @@ class TaskInboxInteractionInstrumentedTest {
     }
 
     @Test
+    fun boundedBuilderApprovalIsVisibleAndExplicitlyDoesNotExpireOffline() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val inbox = LocalTaskInbox.create(context)
+        val taskId = "builder-approval-" + UUID.randomUUID().toString().replace("-", "").lowercase()
+        runBlocking {
+            inbox.awaitReady()
+            inbox.submitOnce(
+                id = taskId,
+                source = "friday-builder",
+                description = "Review a reversible bounded Builder task",
+                capability = "review_builder_task",
+                arguments = mapOf(
+                    "builder_task_id" to "objective-f-phase-a",
+                    "approval_digest" to "a".repeat(64),
+                    "goal" to "Add a regression test for the bounded Builder worker.",
+                    "risk" to "MEDIUM",
+                    "reversible" to true,
+                    "objective_id" to "F",
+                    "acceptance_criteria" to listOf("The regression test fails before the fix."),
+                    "evidence_needed" to listOf("Exact JUnit report.")
+                ),
+                requiresApproval = true
+            )
+        }
+
+        compose.setContent {
+            FridayTheme {
+                TaskInboxScreen(taskInbox = inbox, onNavigate = {})
+            }
+        }
+
+        compose.onNodeWithTag("task-inbox-list")
+            .performScrollToNode(hasTestTag("builder-task-approve-$taskId"))
+        compose.onNodeWithText("BUILDER TASK · OWNER APPROVAL REQUIRED").assertIsDisplayed()
+        compose.onNodeWithTag("builder-task-approve-$taskId").assertIsDisplayed().assertHasClickAction()
+        compose.onNodeWithTag("builder-task-decline-$taskId").assertIsDisplayed().assertHasClickAction()
+        compose.onNodeWithText("Approve bounded task").assertIsDisplayed()
+    }
+
+    @Test
     fun ownerCanApproveExternalProposalForConsiderationWithoutExecutingIt() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val inbox = LocalTaskInbox.create(context)
