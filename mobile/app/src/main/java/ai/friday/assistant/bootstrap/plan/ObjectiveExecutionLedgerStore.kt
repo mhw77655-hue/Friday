@@ -867,8 +867,6 @@ internal fun deriveObjectiveExecutionState(tasks: JSONArray): String {
             !ObjectiveTaskDependencyGate.areSatisfied(task, tasks)
     }
     return when {
-        entries.any { it.optString("status") == "CANDIDATE_PUBLISHED" } ->
-            "CANDIDATE_PUBLISHED_AWAITING_INDEPENDENT_VERIFICATION"
         children.any { it.optString("status") == "EXECUTING" } ->
             "BUILDER_CHILD_EXECUTION_IN_PROGRESS"
         parents.any { it.optString("status") == "QUEUED" } ->
@@ -885,6 +883,8 @@ internal fun deriveObjectiveExecutionState(tasks: JSONArray): String {
             "BUILDER_CHILD_EXECUTION_BLOCKED"
         children.any { it.optString("status") == "BLOCKED" } ->
             "BUILDER_CHILD_EXECUTION_BLOCKED"
+        entries.any { it.optString("status") == "CANDIDATE_PUBLISHED" } ->
+            "CANDIDATE_PUBLISHED_AWAITING_INDEPENDENT_VERIFICATION"
         else -> "ALL_OBJECTIVES_DECOMPOSED_AWAITING_EXECUTOR"
     }
 }
