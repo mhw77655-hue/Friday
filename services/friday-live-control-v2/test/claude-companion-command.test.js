@@ -43,7 +43,7 @@ test("Claude companion operations use the independently versioned v4 manifest", 
       operation === "claude.business.followup.schedule" ? { lead_id: 1, due_at_epoch_ms: 1 } :
       operation === "claude.business.payment.record_pending" ? { amount_minor: 100 } :
       operation === "claude.business.site_content.create_draft" ? { site_id: 1, inbox_item_id: 1 } : {};
-    assert.equal(command(operation, args).manifest_hash, CLAUDE_COMPANION_MANIFEST_HASH);
+    assert.equal(command(operation, args).manifest_hash, CLAUDE_MCP_MANIFEST_HASH);
   }
   for (const operation of ["claude.obsidian.status", "claude.obsidian.list", "claude.obsidian.search",
     "claude.obsidian.read", "claude.skills.list", "claude.skills.read",
@@ -88,7 +88,7 @@ test("accepts repository, folder and single-file GitHub skill URLs", () => {
     "https://github.com/owner/repo/blob/main/SKILL.md"
   ]) {
     assert.equal(command("claude.skills.import", { repository_url }).manifest_hash,
-      CLAUDE_COMPANION_MANIFEST_HASH, repository_url);
+      CLAUDE_MCP_MANIFEST_HASH, repository_url);
   }
 });
 
@@ -96,9 +96,9 @@ test("Claude full skill bundles expose bounded typed list/read/export operations
   const id = "0123456789abcdef01234567";
   assert.equal(command("claude.skills.bundle.import", {
     repository_url: "https://github.com/anthropics/skills/tree/main/skills/pdf"
-  }).manifest_hash, CLAUDE_COMPANION_MANIFEST_HASH);
+  }).manifest_hash, CLAUDE_MCP_MANIFEST_HASH);
   assert.equal(command("claude.skills.bundle.list_files", { bundle_id: id }).manifest_hash,
-    CLAUDE_COMPANION_MANIFEST_HASH);
+    CLAUDE_MCP_MANIFEST_HASH);
   assert.equal(command("claude.skills.bundle.read_file", {
     bundle_id: id, path: "references/guide.md"
   }).manifest_hash, CLAUDE_COMPANION_MANIFEST_HASH);
