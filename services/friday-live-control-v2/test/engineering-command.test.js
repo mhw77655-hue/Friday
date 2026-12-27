@@ -337,6 +337,48 @@ test("Claude remote tablet actions are bounded typed ui.act commands with no she
   ), /arguments_invalid/);
 });
 
+test("Claude repository REST gateway exposes reads and only allowlisted POST mutations", () => {
+  const read = buildEngineeringCommand(
+    "claude.github.api",
+    { method: "GET", endpoint: "contents/README.md", query: { ref: "main" }, repository: "mhw77655-hue/Friday" },
+    "claude-github-rest-read-0001", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  const issue = buildEngineeringCommand(
+    "claude.github.api",
+    { method: "POST", endpoint: "issues", body: { title: "Audit", body: "Inspect a regression." } },
+    "claude-github-rest-issue-0001", revision, 1_800_000_000_000, "CLAUDE"
+  );
+  const workflow = buildEngineeringCommand(
+    "claude.github.api",
+    { method: "POST", endpoint: "actions/workflows/build.yml/dispatches", body: { ref: "main" } },
+    "claude-github-rest-workflow-0001", revision, 1_800_000_000_000, "CLAUDE"
+  );
+
+  assert.equal(read.actor, "CLAUDE");
+  assert.equal(read.arguments.endpoint, "contents/README.md");
+  assert.equal(issue.arguments.endpoint, "issues");
+  assert.equal(workflow.arguments.endpoint, "actions/workflows/build.yml/dispatches");
+  assert.ok(CLAUDE_MCP_OPERATIONS.has("claude.github.api"));
+  assert.ok(!CLAUDE_MCP_READ_ONLY_OPERATIONS.has("claude.github.api"));
+
+  assert.throws(() => buildEngineeringCommand(
+    "claude.github.api", { method: "POST", endpoint: "dispatches", body: { event_type: "x" } },
+    "claude-github-rest-dispatch-denied", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "claude.github.api", { method: "POST", endpoint: "pulls/42/merge", body: {} },
+    "claude-github-rest-merge-denied", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "claude.github.api", { method: "PUT", endpoint: "contents/README.md", body: {} },
+    "claude-github-rest-put-denied", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "claude.github.api", { method: "GET", endpoint: "contents/../README.md" },
+    "claude-github-rest-traversal-denied", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
+});
+
 test("Claude endpoint emits an actor-bound v5 command identity without changing the ChatGPT command contract", () => {
   const command = buildEngineeringCommand(
     "claude.github.read_file",
