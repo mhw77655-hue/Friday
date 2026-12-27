@@ -5,6 +5,8 @@ import ai.friday.assistant.diagnostics.FridayTaskProposal
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -127,13 +129,9 @@ class LocalTaskInboxTest {
             requiresApproval = true
         )
         val results = listOf(
-            kotlinx.coroutines.async(kotlinx.coroutines.Dispatchers.Default) {
-                taskInbox.reviewBuilderTask(request.id, accepted = true)
-            },
-            kotlinx.coroutines.async(kotlinx.coroutines.Dispatchers.Default) {
-                taskInbox.reviewBuilderTask(request.id, accepted = false)
-            }
-        ).let { it.awaitAll() }
+            async { taskInbox.reviewBuilderTask(request.id, accepted = true) },
+            async { taskInbox.reviewBuilderTask(request.id, accepted = false) }
+        ).awaitAll()
 
         assertEquals("only one conflicting decision may win", 1, results.count { it.isSuccess })
         val final = taskInbox.getTask(request.id)!!
