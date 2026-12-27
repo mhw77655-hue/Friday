@@ -77,6 +77,20 @@ class ConsumerCouncilRelayTest {
     }
 
     @Test
+    fun `owner can abandon a pending handoff and it remains auditable`() {
+        val relay = ConsumerCouncilRelay(Files.createTempDirectory("friday-council").toFile())
+        val handoff = relay.prepareHandoff(CouncilProvider.CLAUDE, "Review the release gate.")
+        val abandoned = relay.abandonHandoff(handoff.id, CouncilProvider.CLAUDE)
+
+        assertEquals(CouncilEventKind.HANDOFF_ABANDONED, abandoned.kind)
+        assertEquals("owner_abandoned", abandoned.provenance)
+        assertTrue(runCatching {
+            relay.recordResponse(handoff.id, CouncilProvider.CLAUDE, "Late answer")
+        }.isFailure)
+        assertEquals(2, relay.timeline().size)
+    }
+
+    @Test
     fun `blank and oversized tasks are rejected without creating timeline entries`() {
         val relay = ConsumerCouncilRelay(Files.createTempDirectory("friday-council").toFile())
 
