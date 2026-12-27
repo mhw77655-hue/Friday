@@ -2122,7 +2122,7 @@ internal object FridayEngineeringCommandBridge {
         "claude.friday.builder.status", "claude.friday.builder.kick",
         "claude.friday.runtime.refresh_inventory",
         "claude.github.status", "claude.github.tree", "claude.github.read_file",
-        "claude.github.read_commit", "claude.github.inventory",
+        "claude.github.read_commit", "claude.github.inventory", "claude.github.api",
         "claude.github.issues.list", "claude.github.issues.read",
         "claude.github.pulls.list", "claude.github.pulls.read", "claude.github.actions.runs",
         "claude.github.actions.jobs", "claude.github.actions.logs",
