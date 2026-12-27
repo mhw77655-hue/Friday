@@ -246,7 +246,7 @@ internal fun RemoteTabletSettingsSection(context: Context) {
                 onCheckedChange = { scopeOwnerApproved = it },
                 enabled = !busy
             )
-            Text("I approve Claude controlling the inspected app and sharing its non-sensitive UI with Friday.")
+            Text("I approve Friday's connected AI and local voice clients controlling this app and sharing its non-sensitive UI with Friday.")
         }
         approvedPackages.forEach { packageName ->
             Row(
