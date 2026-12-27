@@ -890,7 +890,7 @@ internal object ClaudeCompanionOperations {
                 "claude.business.message.create_draft" -> {
                     requireBusinessWrite(context)
                     requireOnlyKeys(args, setOf("lead_id", "channel", "recipient", "body"))
-                    val leadId = optionalLong(args, "lead_id")
+                    val leadId = requiredLong(args, "lead_id")
                     val db = ai.friday.assistant.business.BusinessLedgerDatabase(context)
                     try {
                         val channel = requiredString(args, "channel", 24).uppercase()
