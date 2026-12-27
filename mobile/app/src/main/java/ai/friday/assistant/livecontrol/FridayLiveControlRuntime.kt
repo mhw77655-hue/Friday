@@ -94,6 +94,8 @@ object FridayLiveControlRuntime {
         FridayLiveControlStore(context).isEngineeringControlEnabled()
     fun isRemoteTabletControlEnabled(context: Context): Boolean =
         FridayLiveControlStore(context).isRemoteTabletControlEnabled()
+    fun isVoiceRemoteTabletControlEnabled(context: Context): Boolean =
+        FridayLiveControlStore(context).isVoiceRemoteTabletControlEnabled()
     fun status(context: Context): String = FridayLiveControlStore(context).statusLine()
     fun statusCode(context: Context): String = FridayLiveControlStore(context).status().code
     fun isRunning(context: Context): Boolean = client?.isRunning == true
@@ -145,6 +147,9 @@ object FridayLiveControlRuntime {
 
     fun setRemoteTabletControlEnabled(context: Context, enabled: Boolean): Boolean =
         FridayLiveControlStore(context).setRemoteTabletControlEnabled(enabled)
+
+    fun setVoiceRemoteTabletControlEnabled(context: Context, enabled: Boolean): Boolean =
+        FridayLiveControlStore(context).setVoiceRemoteTabletControlEnabled(enabled)
 
     /** First-time pairing only. Reuses an existing device ID and Keystore key if present. */
     suspend fun enroll(context: Context, serverUrlInput: String, pairingCode: String) = withContext(Dispatchers.IO) {
