@@ -13,7 +13,7 @@ on:
         required: true
         type: string
       test_profile:
-        description: Owner-authorized build/lint-only verification profile; no test suites or emulator
+        description: Fixed profile: android-debug runs build/lint; android-instrumented also runs disposable-emulator instrumentation
         required: true
         type: string
       ci_failed:
@@ -68,7 +68,7 @@ jobs:
           set -euo pipefail
           [[ "$TASK_ID" =~ ^[A-Za-z0-9._-]{3,80}$ ]]
           [[ "$CANDIDATE_SHA" =~ ^[0-9a-f]{40}$ ]]
-          [[ "$TEST_PROFILE" == "android-debug" ]]
+          [[ "$TEST_PROFILE" == "android-debug" || "$TEST_PROFILE" == "android-instrumented" ]]
 
       - name: Checkout exact candidate commit
         uses: actions/checkout@v4
@@ -252,7 +252,7 @@ jobs:
           if [[ "$TEST_PROFILE" == "android-instrumented" && "$KVM_OUTCOME" != "success" ]]; then RESULT=failure; fi
           echo "outcome=$RESULT" >> "$GITHUB_OUTPUT"
 
-      - name: "Record owner policy: automated test suites are disabled"
+      - name: "Record unit-test rerun policy: disabled"
         id: confirm_tests
         if: always()
         shell: bash
