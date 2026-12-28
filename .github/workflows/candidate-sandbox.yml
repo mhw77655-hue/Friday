@@ -682,7 +682,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p friday-candidate-rea-evidence
-          for FILE in candidate-rea-evidence.json candidate-rea-summary.json; do
+          for FILE in candidate-rea-evidence.json candidate-rea-summary.json candidate-friday-assimilation.json; do
             SOURCE="$RUNNER_TEMP/friday-candidate-rea/evidence/$FILE"
             if [[ -f "$SOURCE" ]]; then cp "$SOURCE" friday-candidate-rea-evidence/; fi
           done
