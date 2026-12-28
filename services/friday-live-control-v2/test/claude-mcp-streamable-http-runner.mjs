@@ -14,7 +14,10 @@ recordClaudeMcpDiagnostic({
   rpc_method: "notifications/cancelled",
   protocol_version: "2025-06-18",
   request_id_present: false,
-  status: 400
+  status: 400,
+  aud: "https://friday.example.test/claude/mcp",
+  iss: "https://auth.example.test/auth/v1",
+  client_id_present: true
 });
 const diagnosticProbe = getClaudeMcpDiagnostics(1).recent_events[0];
 recordChatGptMcpDiagnostic({
@@ -182,6 +185,9 @@ try {
     diagnosticMethodPreserved: diagnosticProbe.rpc_method === "notifications/cancelled" &&
       diagnosticProbe.protocol_version === "2025-06-18" &&
       diagnosticProbe.request_id_present === false,
+    claudeAuthMetadataPreserved: diagnosticProbe.aud === "https://friday.example.test/claude/mcp" &&
+      diagnosticProbe.iss === "https://auth.example.test/auth/v1" &&
+      diagnosticProbe.client_id_present === true,
     chatgptDiagnosticMethodPreserved: chatgptDiagnosticProbe.rpc_method === "notifications/cancelled" &&
       chatgptDiagnosticProbe.protocol_version === "2025-06-18" &&
       chatgptDiagnosticProbe.request_id_present === false,
@@ -210,6 +216,9 @@ try {
       diagnosticProbe.rpc_method !== "notifications/cancelled" ||
       diagnosticProbe.protocol_version !== "2025-06-18" ||
       diagnosticProbe.request_id_present !== false ||
+      diagnosticProbe.aud !== "https://friday.example.test/claude/mcp" ||
+      diagnosticProbe.iss !== "https://auth.example.test/auth/v1" ||
+      diagnosticProbe.client_id_present !== true ||
       chatgptDiagnosticProbe.rpc_method !== "notifications/cancelled" ||
       chatgptDiagnosticProbe.protocol_version !== "2025-06-18" ||
       chatgptDiagnosticProbe.request_id_present !== false ||
