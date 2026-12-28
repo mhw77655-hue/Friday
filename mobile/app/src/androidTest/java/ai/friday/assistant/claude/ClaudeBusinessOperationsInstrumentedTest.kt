@@ -106,6 +106,10 @@ class ClaudeBusinessOperationsInstrumentedTest {
         grants.setEnabled(true)
         grants.setBusinessReadEnabled(true)
         grants.setBusinessWriteEnabled(true)
+        assertTrue(grants.allows(
+            "claude.business.site.create_draft",
+            JSONObject().put("lead_id", 1).put("title", "Allowed draft")
+        ))
 
         val database = ai.friday.assistant.business.BusinessLedgerDatabase(context)
         val leadId = database.createLead("Example workshop")
