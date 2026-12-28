@@ -5681,3 +5681,18 @@ Implementation must extend the existing ExperienceRecord, memory consolidation/p
 4. Demonstrate a live low-risk repair through decomposition, candidate creation, exact-SHA sandbox, REA, regression-first repair, independent verification and reviewable PR.
 5. Complete real Claude, Gemini CLI and Antigravity client sessions, each with separate owner OAuth consent and Friday vault grants; test read, write, revoke and cross-provider denial.
 6. Only after these gates pass, declare the cloud side accepted. CI success, healthy Railway status, applied migration or a provider route alone is not end-to-end acceptance.
+
+## 2026-12-28 OAuth consent bypass repaired and verified
+
+- PR #652 merged at `c5fa8abfcd4f8167776392f5c0b85f5103de6224`. Its service workflow `52395181677` passed on the exact head. The Android build workflow was queued; this PR changed only cloud service/migration/test files, so the exact service workflow is the relevant executable gate.
+- Applied Supabase migration `20261228220537_friday_mcp_owner_consent_fail_closed`. The production access-token hook now requires a nonblank `sub` and an exact active `auth.oauth_consents` row for Gemini/Antigravity. Missing subject, missing consent or revoked consent maps to the non-routable `/invalid-client` audience.
+- Before the fix, a transaction-scoped live reproduction proved that an allowlisted Gemini client with no `sub` received the Gemini audience. The transaction was rolled back; a follow-up query confirmed no temporary client remained.
+- After applying the fix, a second transaction-scoped production test returned:
+  - missing subject -> `/invalid-client`;
+  - no consent -> `/invalid-client`;
+  - active exact consent -> `/gemini/mcp`;
+  - revoked consent -> `/invalid-client`.
+  The test client and consent were rolled back; no provider client or owner consent was persisted.
+- The first audience migration is recorded by Supabase as version `20261228215518`; the repository source filename is now aligned to that exact version. The consent-fix migration is recorded as `20261228220537`; its source filename is aligned to that exact version too. This prevents duplicate pending migration versions.
+- Existing ChatGPT/Claude OAuth routes were not changed. No Gemini/Antigravity client was registered and no provider grant was enabled.
+- Remaining cloud acceptance is unchanged: real provider OAuth/client sessions and per-provider vault read/write/revocation round trips; phone reconnection; eligible no-additional-payment OmniRoute inference resource; durable supervisor consultation port; and a live Builder -> REA -> repair -> independent verification cycle.

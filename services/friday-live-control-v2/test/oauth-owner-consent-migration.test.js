@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 const migration = readFileSync(new URL(
-  "../supabase/migrations/20261228220500_friday_mcp_owner_consent_fail_closed.sql",
+  "../supabase/migrations/20261228220537_friday_mcp_owner_consent_fail_closed.sql",
   import.meta.url
 ), "utf8");
 
