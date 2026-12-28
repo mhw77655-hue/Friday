@@ -86,8 +86,10 @@ jobs:
               "APK digest matches sandbox": rea.get("apk_sha256") == summary.get("apk_sha256"),
               "report digest matches sandbox": rea.get("report_sha256") == summary.get("rea_report_sha256"),
               "report digest valid": bool(re.fullmatch(r"[0-9a-f]{64}", rea.get("report_sha256", ""))),
-              "canonical evidence IDs present": len(rea.get("evidence_ids", [])) > 0,
-              "canonical evidence records present": len(rea.get("evidence_records", [])) > 0,
+              "canonical evidence IDs present": bool(rea.get("evidence_ids")) and all(
+                  isinstance(item, str) and re.fullmatch(r"ev_[0-9a-f]{64}", item)
+                  for item in rea.get("evidence_ids", [])
+              ),
               "assimilation packet named": rea.get("assimilation_packet") == "candidate-friday-assimilation.json",
               "assimilation packet digest valid": bool(re.fullmatch(r"[0-9a-f]{64}", rea.get("assimilation_packet_sha256", ""))),
           }
@@ -107,6 +109,18 @@ jobs:
               checks["assimilation schema"] = packet.get("schema") == "friday.rea-assimilation/v1"
               checks["assimilation target revision"] = packet.get("target", {}).get("revision") == expected_sha
               checks["assimilation target digest"] = packet.get("target", {}).get("sha256") == summary.get("apk_sha256")
+              records = packet.get("evidence_records", [])
+              record_ids = [
+                  record.get("evidence_id")
+                  for record in records
+                  if isinstance(record, dict) and isinstance(record.get("evidence_id"), str)
+              ]
+              summary_ids = rea.get("evidence_ids", [])
+              checks["canonical evidence records present"] = bool(records) and len(record_ids) == len(records)
+              checks["canonical evidence IDs match records"] = (
+                  len(record_ids) == len(set(record_ids)) and set(record_ids) == set(summary_ids)
+              )
+              checks["assimilation status ready for review"] = packet.get("status") == "ready_for_review"
               checks["assimilation remains non-executable"] = packet.get("assimilation", {}).get("execution_allowed") is False
           failed = [name for name, passed in checks.items() if not passed]
           if failed:
@@ -116,7 +130,7 @@ jobs:
               "apk_sha256": summary["apk_sha256"],
               "rea_version": rea["rea_version"],
               "evidence_count": len(rea["evidence_ids"]),
-              "finding_count": len(rea.get("findings", [])),
+              "finding_count": len(packet.get("findings", [])),
               "assimilation_schema": "friday.rea-assimilation/v1",
               "checks": checks,
           }, indent=2))
