@@ -60,6 +60,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.math.BigDecimal
 import java.util.Locale
+import java.time.Instant
 
 private val BusinessHeading = FridayType.Display.copy(fontSize = 20.sp, lineHeight = 26.sp)
 
@@ -113,6 +114,17 @@ fun BusinessWorkspaceScreen() {
 
     var draftLead by remember { mutableStateOf<BusinessLead?>(null) }
     var draftBody by remember { mutableStateOf("") }
+    var whatsappAuthorizedLeadIds by remember { mutableStateOf(emptySet<Long>()) }
+    var consentLead by remember { mutableStateOf<BusinessLead?>(null) }
+    var consentEvidenceReference by remember { mutableStateOf("") }
+    var permitEvidenceReference by remember { mutableStateOf("") }
+    var senderIdentity by remember { mutableStateOf("") }
+    var senderAddress by remember { mutableStateOf("") }
+    var marketingPurpose by remember { mutableStateOf("Direct marketing offer for a demo website") }
+    var optOutMechanism by remember { mutableStateOf("Reply STOP to opt out") }
+    var consentAtIso by remember { mutableStateOf("") }
+    var consentChannels by remember { mutableStateOf(setOf("WHATSAPP")) }
+    var ownerAttested by remember { mutableStateOf(false) }
     var paymentLeadId by remember { mutableStateOf<Long?>(null) }
     var paymentInboxId by remember { mutableStateOf<Long?>(null) }
     var paymentAmount by remember { mutableStateOf("") }
@@ -136,6 +148,9 @@ fun BusinessWorkspaceScreen() {
             )
         }
         leads = snapshot.leads
+        whatsappAuthorizedLeadIds = withContext(Dispatchers.IO) {
+            snapshot.leads.filter { database.canContactLead(it.id, "WHATSAPP") }.map { it.id }.toSet()
+        }
         inbox = snapshot.inbox
         drafts = snapshot.drafts
         payments = snapshot.payments
@@ -221,23 +236,51 @@ fun BusinessWorkspaceScreen() {
                             Text(listOf(lead.phone, lead.email).filter { it.isNotBlank() }.joinToString(" • ").ifBlank { "No contact details" }, style = FridayType.Technical)
                             Text("Stage: ${lead.stage}", style = FridayType.Technical.copy(color = FridayColors.TextSecondary))
                             if (lead.notes.isNotBlank()) Text(lead.notes, style = FridayType.Body)
+                            Text(
+                                if (whatsappAuthorizedLeadIds.contains(lead.id)) "WhatsApp: prior consent recorded"
+                                else "Outreach blocked: record prior consent and permit/exemption evidence first.",
+                                style = FridayType.Technical.copy(color = FridayColors.TextSecondary)
+                            )
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 TextButton(onClick = {
                                     runTask {
                                         withContext(Dispatchers.IO) {
-                                            database.scheduleFollowUp(lead.id, System.currentTimeMillis() + 24 * 60 * 60 * 1000L, "Follow up with ${lead.name}")
+                                            database.scheduleFollowUp(lead.id, System.currentTimeMillis() + 24 * 60 * 60 * 1000L, "Follow up with " + lead.name)
                                         }
                                     }
                                 }) { Text("Remind tomorrow") }
-                                TextButton(onClick = {
-                                    if (lead.phone.isBlank()) {
-                                        Toast.makeText(context, "Add a phone number first.", Toast.LENGTH_SHORT).show()
-                                    } else {
-                                        draftLead = lead
-                                        draftBody = ""
-                                    }
-                                }) { Text("Draft WhatsApp") }
                                 TextButton(onClick = { siteLeadId = lead.id; siteTitle = ""; siteUrl = "" }) { Text("Add site") }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                TextButton(onClick = {
+                                    consentLead = lead
+                                    consentEvidenceReference = ""
+                                    permitEvidenceReference = ""
+                                    senderIdentity = ""
+                                    senderAddress = ""
+                                    marketingPurpose = "Direct marketing offer for a demo website"
+                                    optOutMechanism = "Reply STOP to opt out"
+                                    consentAtIso = ""
+                                    consentChannels = setOf("WHATSAPP")
+                                    ownerAttested = false
+                                }) { Text("Record consent evidence") }
+                                TextButton(
+                                    enabled = whatsappAuthorizedLeadIds.contains(lead.id),
+                                    onClick = {
+                                        if (lead.phone.isBlank()) {
+                                            Toast.makeText(context, "Add a phone number first.", Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            draftLead = lead
+                                            draftBody = ""
+                                        }
+                                    }
+                                ) { Text("Draft WhatsApp") }
+                                TextButton(
+                                    enabled = whatsappAuthorizedLeadIds.contains(lead.id),
+                                    onClick = {
+                                        runTask { withContext(Dispatchers.IO) { database.revokeContactAuthorization(lead.id) } }
+                                    }
+                                ) { Text("Revoke") }
                             }
                         }
                     }
@@ -488,6 +531,114 @@ fun BusinessWorkspaceScreen() {
                 ) { Text("Open Termux") }
             }
         }
+    }
+
+    if (consentLead != null) {
+        AlertDialog(
+            onDismissRequest = { consentLead = null },
+            title = { Text("Record prior contact consent") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Only record consent the business already gave. A public listing or published phone number is not consent. Verify the applicable direct electronic marketing licence/permit or documented exemption and evidence yourself. Friday adds the sender identity, valid contact address, direct-marketing purpose and opt-out disclosure to every generated draft.",
+                        style = FridayType.Technical.copy(color = FridayColors.TextSecondary)
+                    )
+                    Text("Allowed channels", style = FridayType.Technical)
+                    listOf("WHATSAPP", "SMS", "EMAIL").forEach { channel ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(
+                                checked = consentChannels.contains(channel),
+                                onCheckedChange = { checked ->
+                                    consentChannels = if (checked) consentChannels + channel else consentChannels - channel
+                                }
+                            )
+                            Text(channel)
+                        }
+                    }
+                    OutlinedTextField(
+                        value = consentAtIso,
+                        onValueChange = { consentAtIso = it },
+                        label = { Text("Prior consent time (ISO-8601 UTC)") },
+                        placeholder = { Text("2026-12-20T12:00:00Z") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = consentEvidenceReference,
+                        onValueChange = { consentEvidenceReference = it },
+                        label = { Text("Consent evidence reference") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = permitEvidenceReference,
+                        onValueChange = { permitEvidenceReference = it },
+                        label = { Text("Direct-marketing licence / permit or exemption evidence reference") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = senderIdentity,
+                        onValueChange = { senderIdentity = it },
+                        label = { Text("Sender identity") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = senderAddress,
+                        onValueChange = { senderAddress = it },
+                        label = { Text("Valid sender contact address") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = marketingPurpose,
+                        onValueChange = { marketingPurpose = it },
+                        label = { Text("Direct-marketing purpose (include these words)") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = optOutMechanism,
+                        onValueChange = { optOutMechanism = it },
+                        label = { Text("Easy opt-out / withdrawal instructions") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = ownerAttested, onCheckedChange = { ownerAttested = it })
+                        Text("I checked both records and attest this is accurate.")
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = ownerAttested && consentChannels.isNotEmpty() &&
+                        consentEvidenceReference.isNotBlank() && permitEvidenceReference.isNotBlank() &&
+                        senderIdentity.isNotBlank() && senderAddress.isNotBlank() &&
+                        marketingPurpose.contains("direct marketing", ignoreCase = true) &&
+                        optOutMechanism.isNotBlank() && consentAtIso.isNotBlank(),
+                    onClick = {
+                        val lead = consentLead ?: return@TextButton
+                        val consentAt = runCatching { Instant.parse(consentAtIso.trim()).toEpochMilli() }.getOrNull()
+                        if (consentAt == null || consentAt >= System.currentTimeMillis()) {
+                            Toast.makeText(context, "Enter a valid prior consent time in UTC.", Toast.LENGTH_LONG).show()
+                        } else {
+                            runTask {
+                                withContext(Dispatchers.IO) {
+                                    database.recordContactAuthorization(
+                                        lead.id, consentChannels, consentEvidenceReference,
+                                        consentAt, permitEvidenceReference, senderIdentity,
+                                        senderAddress, marketingPurpose, optOutMechanism,
+                                        ownerConfirmed = true
+                                    )
+                                }
+                                consentLead = null
+                            }
+                        }
+                    }
+                ) { Text("Save owner attestation") }
+            },
+            dismissButton = { TextButton(onClick = { consentLead = null }) { Text("Cancel") } }
+        )
     }
 
     if (draftLead != null) {

@@ -1,6 +1,7 @@
 package ai.friday.assistant.business
 
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.After
@@ -55,9 +56,23 @@ class BusinessLedgerDatabaseInstrumentedTest {
         assertTrue(database.attachInboxToLead(imageId, leadId))
 
         val siteDraftId = database.createSiteContentDraft(siteId, imageId, "New product photo")
+        assertFalse(database.canContactLead(leadId, "WHATSAPP"))
+        assertTrue(database.recordContactAuthorization(
+            leadId, setOf("WHATSAPP"), "test://prior-consent/record-1",
+            System.currentTimeMillis() - 60_000, "test://permit-or-exemption/record-1",
+            "Friday Demo Studio", "Cairo, Egypt; contact: owner@example.test",
+            "Direct marketing offer for a demo website", "Reply STOP to opt out",
+            ownerConfirmed = true
+        ))
+        assertTrue(database.canContactLead(leadId, "WHATSAPP"))
+        assertFalse(database.canContactLead(leadId, "SMS"))
         val messageId = database.createMessageDraft(
             leadId, "WHATSAPP", "+201001234567", "Hello, the first website draft is ready."
         )
+        val completeDraftBody = database.listMessageDrafts().first().body
+        assertTrue(completeDraftBody.contains("Friday Demo Studio"))
+        assertTrue(completeDraftBody.contains("Direct marketing purpose:"))
+        assertTrue(completeDraftBody.contains("Reply STOP to opt out"))
         assertTrue(database.markMessageOpened(messageId))
 
         val paymentId = database.createPayment(
@@ -85,6 +100,8 @@ class BusinessLedgerDatabaseInstrumentedTest {
         assertEquals(1, restarted.listSites().size)
         assertEquals(2, restarted.listInbox().size)
         assertEquals("OPENED_IN_EXTERNAL_APP", restarted.listMessageDrafts().first().status)
+        assertTrue(restarted.listMessageDrafts().first().contactAllowed)
+        assertTrue(restarted.canContactLead(leadId, "WHATSAPP"))
         assertEquals("CONFIRMED_BY_OWNER", restarted.listPayments().first().status)
         assertEquals(1, restarted.listSiteContentDrafts().count { it.id == siteDraftId })
         val storedMediaPath = restarted.listInbox().first { it.id == imageId }.mediaPath!!
@@ -92,6 +109,62 @@ class BusinessLedgerDatabaseInstrumentedTest {
         assertTrue(restarted.listSiteContentDrafts().isEmpty())
         assertFalse(File(storedMediaPath).exists())
         restarted.close()
+    }
+
+    @Test
+    fun versionTwoLedgerMigratesForwardToConsentTable() {
+        val file = context.getDatabasePath("friday-business-ledger.db")
+        file.parentFile?.mkdirs()
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { legacy ->
+            legacy.execSQL("CREATE TABLE leads (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, phone TEXT NOT NULL DEFAULT '', email TEXT NOT NULL DEFAULT '', stage TEXT NOT NULL DEFAULT 'LEAD', notes TEXT NOT NULL DEFAULT '', next_follow_up_at INTEGER, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)")
+            legacy.execSQL("INSERT INTO leads(id,name,created_at,updated_at) VALUES (1,'Legacy lead',1,1)")
+            legacy.version = 2
+        }
+        val upgraded = BusinessLedgerDatabase(context)
+        assertNull(upgraded.getContactAuthorization(1))
+        assertTrue(upgraded.recordContactAuthorization(
+            1, setOf("WHATSAPP"), "test://legacy-prior-consent",
+            System.currentTimeMillis() - 60_000, "test://legacy-permit",
+            "Friday Demo Studio", "Cairo, Egypt; contact: owner@example.test",
+            "Direct marketing offer for a demo website", "Reply STOP to opt out",
+            ownerConfirmed = true
+        ))
+        assertTrue(upgraded.canContactLead(1, "WHATSAPP"))
+        assertEquals("Friday Demo Studio", upgraded.getContactAuthorization(1)?.senderIdentity)
+        assertEquals("Reply STOP to opt out", upgraded.getContactAuthorization(1)?.optOutMechanism)
+        upgraded.close()
+    }
+
+    @Test
+    fun messageDraftAndExternalOpenAreBlockedWithoutPriorConsentAndAfterRevocation() {
+        val database = BusinessLedgerDatabase(context)
+        val leadId = database.createLead("Consent gate")
+        assertFalse(database.canContactLead(leadId, "WHATSAPP"))
+        assertTrue(runCatching {
+            database.createMessageDraft(leadId, "WHATSAPP", "+201001234567", "Unsolicited message")
+        }.isFailure)
+        assertTrue(runCatching {
+            database.recordContactAuthorization(
+                leadId, setOf("WHATSAPP"), "test://consent/evidence",
+                System.currentTimeMillis() - 60_000, "test://permit/evidence",
+                "Friday Demo Studio", "Cairo, Egypt; contact: owner@example.test",
+                "Website offer without purpose disclosure", "Reply STOP to opt out",
+                ownerConfirmed = true
+            )
+        }.isFailure)
+        assertTrue(database.recordContactAuthorization(
+            leadId, setOf("WHATSAPP"), "test://consent/evidence",
+            System.currentTimeMillis() - 60_000, "test://permit/evidence",
+            "Friday Demo Studio", "Cairo, Egypt; contact: owner@example.test",
+            "Direct marketing offer for a demo website", "Reply STOP to opt out",
+            ownerConfirmed = true
+        ))
+        val draftId = database.createMessageDraft(leadId, "WHATSAPP", "+201001234567", "Owner-reviewed")
+        assertTrue(database.revokeContactAuthorization(leadId))
+        assertFalse(database.canContactLead(leadId, "WHATSAPP"))
+        assertFalse(database.markMessageOpened(draftId))
+        assertEquals("DRAFT", database.listMessageDrafts().single().status)
+        database.close()
     }
 
     @Test

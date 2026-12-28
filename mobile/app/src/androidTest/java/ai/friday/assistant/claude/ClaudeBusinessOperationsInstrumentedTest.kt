@@ -1,6 +1,7 @@
 package ai.friday.assistant.claude
 
 import android.content.Context
+import ai.friday.assistant.business.BusinessLedgerDatabase
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.io.File
@@ -76,6 +77,21 @@ class ClaudeBusinessOperationsInstrumentedTest {
         )
         assertTrue(site.getBoolean("created"))
 
+        assertTrue(runCatching {
+            ClaudeCompanionOperations.execute(
+                context, "claude.business.message.create_draft",
+                JSONObject().put("lead_id", leadId).put("channel", "WHATSAPP")
+                    .put("recipient", "+201001234567").put("body", "Blocked without prior consent.")
+            )
+        }.isFailure)
+        val ledger = BusinessLedgerDatabase(context)
+        assertTrue(ledger.recordContactAuthorization(
+            leadId, setOf("WHATSAPP"), "test://prior-consent/claude-fixture",
+            System.currentTimeMillis() - 60_000, "test://permit-or-exemption/claude-fixture",
+            "Friday Demo Studio", "Cairo, Egypt; contact: owner@example.test",
+            "Direct marketing offer for a demo website", "Reply STOP to opt out",
+            ownerConfirmed = true
+        ))
         val draft = ClaudeCompanionOperations.execute(
             context, "claude.business.message.create_draft",
             JSONObject().put("lead_id", leadId).put("channel", "WHATSAPP")
@@ -95,6 +111,15 @@ class ClaudeBusinessOperationsInstrumentedTest {
         assertEquals(1, snapshot.getJSONArray("leads").length())
         assertEquals(1, snapshot.getJSONArray("sites").length())
         assertEquals(1, snapshot.getJSONArray("message_drafts").length())
+        assertTrue(snapshot.getJSONArray("leads").getJSONObject(0)
+            .getJSONArray("contact_authorized_channels").toString().contains("WHATSAPP"))
+        assertTrue(snapshot.getJSONArray("message_drafts").getJSONObject(0).getBoolean("contact_allowed"))
+        val consentLead = snapshot.getJSONArray("leads").getJSONObject(0)
+        assertEquals("Friday Demo Studio", consentLead.getString("contact_sender_identity"))
+        assertTrue(consentLead.getString("contact_marketing_purpose").contains("direct marketing", ignoreCase = true))
+        val consentDraftBody = snapshot.getJSONArray("message_drafts").getJSONObject(0).getString("body")
+        assertTrue(consentDraftBody.contains("Friday Demo Studio"))
+        assertTrue(consentDraftBody.contains("Reply STOP to opt out"))
         assertEquals("PENDING", snapshot.getJSONArray("payments").getJSONObject(0).getString("status"))
         assertEquals("owner_only", snapshot.getString("payment_confirmation"))
         assertEquals("owner_only", snapshot.getString("external_sending"))

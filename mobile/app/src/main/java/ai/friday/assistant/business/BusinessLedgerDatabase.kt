@@ -56,6 +56,21 @@ data class BusinessInboxItem(
     val createdAt: Long
 )
 
+data class BusinessContactAuthorization(
+    val leadId: Long,
+    val channels: Set<String>,
+    val consentEvidenceReference: String,
+    val consentAtEpochMs: Long,
+    val permitEvidenceReference: String,
+    val senderIdentity: String,
+    val senderAddress: String,
+    val marketingPurpose: String,
+    val optOutMechanism: String,
+    val ownerConfirmed: Boolean,
+    val updatedAtEpochMs: Long,
+    val revokedAtEpochMs: Long?
+)
+
 data class BusinessMessageDraft(
     val id: Long,
     val leadId: Long?,
@@ -64,7 +79,8 @@ data class BusinessMessageDraft(
     val body: String,
     val status: String,
     val createdAt: Long,
-    val openedAt: Long?
+    val openedAt: Long?,
+    val contactAllowed: Boolean = false
 )
 
 data class BusinessPayment(
@@ -127,9 +143,16 @@ class BusinessLedgerDatabase(context: Context) :
         db.beginTransaction()
         try {
             if (oldVersion < 1) {
-                SCHEMA.filterNot { it == SITE_ARTIFACTS_SCHEMA }.forEach { statement -> db.execSQL(statement) }
+                SCHEMA.filterNot { it == SITE_ARTIFACTS_SCHEMA || it == CONTACT_AUTHORIZATION_SCHEMA }.forEach { statement -> db.execSQL(statement) }
             }
             if (oldVersion < 2) db.execSQL(SITE_ARTIFACTS_SCHEMA)
+            if (oldVersion < 3) db.execSQL(CONTACT_AUTHORIZATION_SCHEMA_V3)
+            if (oldVersion < 4) {
+                db.execSQL("ALTER TABLE contact_authorizations ADD COLUMN sender_identity TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE contact_authorizations ADD COLUMN sender_address TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE contact_authorizations ADD COLUMN marketing_purpose TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE contact_authorizations ADD COLUMN opt_out_mechanism TEXT NOT NULL DEFAULT ''")
+            }
             // Future schema changes must add forward-only ALTER TABLE migrations.
             db.setTransactionSuccessful()
         } finally {
@@ -455,15 +478,104 @@ class BusinessLedgerDatabase(context: Context) :
     }
 
     @Synchronized
+    fun recordContactAuthorization(
+        leadId: Long,
+        channels: Set<String>,
+        consentEvidenceReference: String,
+        consentAtEpochMs: Long,
+        permitEvidenceReference: String,
+        senderIdentity: String,
+        senderAddress: String,
+        marketingPurpose: String,
+        optOutMechanism: String,
+        ownerConfirmed: Boolean
+    ): Boolean {
+        require(getLead(leadId) != null) { "business_lead_not_found" }
+        require(channels.isNotEmpty() && channels.all { it in MESSAGE_CHANNELS }) { "business_contact_channels_invalid" }
+        require(consentEvidenceReference.isNotBlank() && consentEvidenceReference.length <= 512) { "business_consent_evidence_invalid" }
+        require(permitEvidenceReference.isNotBlank() && permitEvidenceReference.length <= 512) { "business_permit_evidence_invalid" }
+        require(senderIdentity.isNotBlank() && senderIdentity.length <= 120) { "business_sender_identity_invalid" }
+        require(senderAddress.isNotBlank() && senderAddress.length <= 256) { "business_sender_address_invalid" }
+        require(marketingPurpose.contains("direct marketing", ignoreCase = true) && marketingPurpose.length <= 240) { "business_direct_marketing_purpose_required" }
+        require(optOutMechanism.isNotBlank() && optOutMechanism.length <= 240) { "business_opt_out_mechanism_required" }
+        require(consentAtEpochMs in 1 until System.currentTimeMillis()) { "business_consent_must_precede_contact" }
+        require(ownerConfirmed) { "business_contact_owner_confirmation_required" }
+        val now = System.currentTimeMillis()
+        val values = ContentValues().apply {
+            put("lead_id", leadId)
+            put("channels_csv", channels.sorted().joinToString(","))
+            put("consent_evidence_reference", consentEvidenceReference.trim())
+            put("consent_at_epoch_ms", consentAtEpochMs)
+            put("permit_evidence_reference", permitEvidenceReference.trim())
+            put("sender_identity", senderIdentity.trim())
+            put("sender_address", senderAddress.trim())
+            put("marketing_purpose", marketingPurpose.trim())
+            put("opt_out_mechanism", optOutMechanism.trim())
+            put("owner_confirmed", 1)
+            put("updated_at_epoch_ms", now)
+            putNull("revoked_at_epoch_ms")
+        }
+        return writableDatabase.insertWithOnConflict(
+            "contact_authorizations", null, values, SQLiteDatabase.CONFLICT_REPLACE
+        ) != -1L
+    }
+
+    fun getContactAuthorization(leadId: Long): BusinessContactAuthorization? =
+        readableDatabase.rawQuery(
+            "SELECT channels_csv,consent_evidence_reference,consent_at_epoch_ms,permit_evidence_reference,sender_identity,sender_address,marketing_purpose,opt_out_mechanism,owner_confirmed,updated_at_epoch_ms,revoked_at_epoch_ms FROM contact_authorizations WHERE lead_id = ?",
+            arrayOf(leadId.toString())
+        ).use { cursor ->
+            if (!cursor.moveToFirst()) null else BusinessContactAuthorization(
+                leadId,
+                cursor.getString(0).split(',').filter { it.isNotBlank() }.toSet(),
+                cursor.getString(1), cursor.getLong(2), cursor.getString(3),
+                cursor.getString(4), cursor.getString(5), cursor.getString(6), cursor.getString(7),
+                cursor.getInt(8) == 1, cursor.getLong(9),
+                if (cursor.isNull(10)) null else cursor.getLong(10)
+            )
+        }
+
+    fun canContactLead(leadId: Long, channel: String, nowEpochMs: Long = System.currentTimeMillis()): Boolean {
+        if (channel !in MESSAGE_CHANNELS || nowEpochMs <= 0L) return false
+        val authorization = getContactAuthorization(leadId) ?: return false
+        return authorization.ownerConfirmed && authorization.revokedAtEpochMs == null &&
+            authorization.channels.contains(channel) && authorization.consentAtEpochMs in 1 until nowEpochMs &&
+            authorization.consentEvidenceReference.isNotBlank() && authorization.permitEvidenceReference.isNotBlank() &&
+            authorization.senderIdentity.isNotBlank() && authorization.senderAddress.isNotBlank() &&
+            authorization.marketingPurpose.contains("direct marketing", ignoreCase = true) &&
+            authorization.optOutMechanism.isNotBlank()
+    }
+
+    @Synchronized
+    fun revokeContactAuthorization(leadId: Long): Boolean = writableDatabase.update(
+        "contact_authorizations",
+        ContentValues().apply { put("revoked_at_epoch_ms", System.currentTimeMillis()) },
+        "lead_id = ? AND revoked_at_epoch_ms IS NULL", arrayOf(leadId.toString())
+    ) == 1
+
+    @Synchronized
     fun createMessageDraft(leadId: Long?, channel: String, recipient: String, body: String): Long {
         require(channel in MESSAGE_CHANNELS && recipient.isNotBlank() && recipient.length <= 254)
         require(body.isNotBlank() && body.toByteArray(Charsets.UTF_8).size <= MAX_MESSAGE_BYTES)
-        if (leadId != null) require(getLead(leadId) != null) { "business_lead_not_found" }
+        require(leadId != null && getLead(leadId) != null) { "business_lead_not_found" }
+        require(canContactLead(leadId, channel)) { "business_contact_not_authorized" }
+        val authorization = getContactAuthorization(leadId) ?: throw IllegalStateException("business_contact_not_authorized")
+        val disclosure = "\n\n${authorization.senderIdentity}\n${authorization.senderAddress}\n" +
+            "Direct marketing purpose: ${authorization.marketingPurpose}\n" +
+            "To opt out: ${authorization.optOutMechanism}"
+        val trimmedBody = body.trim()
+        val completeBody = if (
+            trimmedBody.contains(authorization.senderIdentity) &&
+            trimmedBody.contains(authorization.senderAddress) &&
+            trimmedBody.contains(authorization.marketingPurpose) &&
+            trimmedBody.contains(authorization.optOutMechanism)
+        ) trimmedBody else trimmedBody + disclosure
+        require(completeBody.toByteArray(Charsets.UTF_8).size <= MAX_MESSAGE_BYTES) { "business_message_with_disclosure_too_large" }
         return writableDatabase.insertOrThrow("message_queue", null, ContentValues().apply {
             if (leadId != null) put("lead_id", leadId) else putNull("lead_id")
             put("channel", channel)
             put("recipient", recipient.trim())
-            put("body", body.trim())
+            put("body", completeBody)
             put("status", "DRAFT")
             put("created_at", System.currentTimeMillis())
         })
@@ -479,11 +591,21 @@ class BusinessLedgerDatabase(context: Context) :
     }
 
     @Synchronized
-    fun markMessageOpened(draftId: Long): Boolean = writableDatabase.update(
-        "message_queue",
-        ContentValues().apply { put("status", "OPENED_IN_EXTERNAL_APP"); put("opened_at", System.currentTimeMillis()) },
-        "id = ? AND status = 'DRAFT'", arrayOf(draftId.toString())
-    ) == 1
+    fun markMessageOpened(draftId: Long): Boolean {
+        val draft = readableDatabase.rawQuery(
+            "SELECT lead_id,channel FROM message_queue WHERE id = ? AND status = 'DRAFT'",
+            arrayOf(draftId.toString())
+        ).use { cursor ->
+            if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getLong(0) to cursor.getString(1) else null
+        } ?: return false
+        val (leadId, channel) = draft
+        if (!canContactLead(leadId, channel)) return false
+        return writableDatabase.update(
+            "message_queue",
+            ContentValues().apply { put("status", "OPENED_IN_EXTERNAL_APP"); put("opened_at", System.currentTimeMillis()) },
+            "id = ? AND status = 'DRAFT'", arrayOf(draftId.toString())
+        ) == 1
+    }
 
     @Synchronized
     fun createPayment(
@@ -645,10 +767,15 @@ class BusinessLedgerDatabase(context: Context) :
         getStringOrNull(5), getStringOrNull(6), getInt(7) == 1, getString(8),
         if (isNull(9)) null else getLong(9), getLong(10)
     )
-    private fun Cursor.toMessageDraft() = BusinessMessageDraft(
-        getLong(0), if (isNull(1)) null else getLong(1), getString(2), getString(3),
-        getString(4), getString(5), getLong(6), if (isNull(7)) null else getLong(7)
-    )
+    private fun Cursor.toMessageDraft(): BusinessMessageDraft {
+        val leadId = if (isNull(1)) null else getLong(1)
+        val channel = getString(2)
+        return BusinessMessageDraft(
+            getLong(0), leadId, channel, getString(3), getString(4), getString(5),
+            getLong(6), if (isNull(7)) null else getLong(7),
+            contactAllowed = leadId?.let { canContactLead(it, channel) } ?: false
+        )
+    }
     private fun Cursor.toPayment() = BusinessPayment(
         getLong(0), if (isNull(1)) null else getLong(1), getLong(2), getString(3), getString(4),
         getString(5), getString(6), if (isNull(7)) null else getLong(7), getString(8), getLong(9),
@@ -663,10 +790,14 @@ class BusinessLedgerDatabase(context: Context) :
     private fun Cursor.getStringOrNull(index: Int): String? = if (isNull(index)) null else getString(index)
 
     companion object {
+        private const val CONTACT_AUTHORIZATION_SCHEMA_V3 =
+            "CREATE TABLE contact_authorizations (lead_id INTEGER PRIMARY KEY REFERENCES leads(id) ON DELETE CASCADE, channels_csv TEXT NOT NULL, consent_evidence_reference TEXT NOT NULL, consent_at_epoch_ms INTEGER NOT NULL, permit_evidence_reference TEXT NOT NULL, owner_confirmed INTEGER NOT NULL DEFAULT 0, updated_at_epoch_ms INTEGER NOT NULL, revoked_at_epoch_ms INTEGER)"
+        private const val CONTACT_AUTHORIZATION_SCHEMA =
+            "CREATE TABLE contact_authorizations (lead_id INTEGER PRIMARY KEY REFERENCES leads(id) ON DELETE CASCADE, channels_csv TEXT NOT NULL, consent_evidence_reference TEXT NOT NULL, consent_at_epoch_ms INTEGER NOT NULL, permit_evidence_reference TEXT NOT NULL, sender_identity TEXT NOT NULL, sender_address TEXT NOT NULL, marketing_purpose TEXT NOT NULL, opt_out_mechanism TEXT NOT NULL, owner_confirmed INTEGER NOT NULL DEFAULT 0, updated_at_epoch_ms INTEGER NOT NULL, revoked_at_epoch_ms INTEGER)"
         private const val SITE_ARTIFACTS_SCHEMA =
             "CREATE TABLE site_artifacts (id INTEGER PRIMARY KEY AUTOINCREMENT, site_id INTEGER NOT NULL REFERENCES sites(id) ON DELETE CASCADE, relative_path TEXT NOT NULL, mime_type TEXT NOT NULL, sha256 TEXT NOT NULL, bytes INTEGER NOT NULL CHECK(bytes > 0), updated_at INTEGER NOT NULL, UNIQUE(site_id, relative_path))"
         private const val DATABASE_NAME = "friday-business-ledger.db"
-        private const val SCHEMA_VERSION = 2
+        private const val SCHEMA_VERSION = 4
         const val MAX_INBOX_TEXT_BYTES = 32 * 1024
         const val MAX_NOTIFICATION_BYTES = 8 * 1024
         const val MAX_MESSAGE_BYTES = 8 * 1024
@@ -718,7 +849,8 @@ class BusinessLedgerDatabase(context: Context) :
             "CREATE INDEX idx_business_followup_due ON followups(status, due_at)",
             "CREATE TABLE site_content_drafts (id INTEGER PRIMARY KEY AUTOINCREMENT, site_id INTEGER NOT NULL REFERENCES sites(id) ON DELETE CASCADE, inbox_item_id INTEGER NOT NULL REFERENCES inbox_items(id) ON DELETE CASCADE, caption TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'NEEDS_OWNER_PUBLISH', created_at INTEGER NOT NULL, published_at INTEGER)"
 ,
-            SITE_ARTIFACTS_SCHEMA
+            SITE_ARTIFACTS_SCHEMA,
+            CONTACT_AUTHORIZATION_SCHEMA
         )
     }
 }
