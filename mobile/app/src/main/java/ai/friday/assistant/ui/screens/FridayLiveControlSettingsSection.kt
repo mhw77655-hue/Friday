@@ -229,7 +229,7 @@ internal fun FridayLiveControlSettingsSection(context: Context) {
             Column(modifier = Modifier.weight(1f)) {
                 Text("Allow ChatGPT to read the shared Obsidian vault", style = FridayType.Body)
                 Text(
-                    "Separate ChatGPT grant through Friday. Uses the vault folder selected in Claude Companion settings, but does not reuse Claude's consent. Reads only bounded Markdown notes; hidden config files and credentials are excluded.",
+                    "Separate ChatGPT grant through Friday. Uses the vault folder selected in Claude Companion settings, but does not reuse Claude's consent. Reads bounded Markdown notes and excludes hidden paths; note contents are not secret-scanned, so keep credentials out of the shared vault.",
                     style = FridayType.Label
                 )
             }
