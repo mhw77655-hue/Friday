@@ -19,7 +19,19 @@ dependencyResolutionManagement {
         // Keep the ADB host's SPAKE2 dependency on JitPack only.
         exclusiveContent {
             forRepository {
-                maven { url = uri("https://jitpack.io") }
+                // SPAKE2-Java 1.0.5 is hosted only on JitPack. Route this
+        // group exclusively there so transient Maven Central failures for
+        // a non-existent Central artifact cannot abort dependency resolution.
+        exclusiveContent {
+            forRepository {
+                maven {
+                    url = uri("https://jitpack.io")
+                }
+            }
+            filter {
+                includeGroup("com.github.Flyfish233")
+            }
+        }
             }
             filter {
                 includeGroup("com.github.Flyfish233")
