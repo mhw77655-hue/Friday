@@ -172,6 +172,25 @@ class OmniRouteCloudProviderTest {
     }
 
     @Test
+    fun `generic upstream server failure never authorizes a different provider`() {
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setResponseCode(500).setBody("internal provider details"))
+        server.start()
+        try {
+            val result = OmniRouteCloudProvider(
+                Credentials(server.url("/").toString(), "omni-test-api-key-1234567890")
+            ).generate("Task")
+            assertTrue(result is CloudResult.Failure)
+            result as CloudResult.Failure
+            assertFalse("unknown provider failure must not authorize a possibly billable fallback", result.fallbackAllowed)
+            assertFalse(result.rateLimited)
+            assertFalse(result.reason.contains("internal provider details"))
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
     fun `unhealthy embedded runtime is rejected before transmission`() {
         val provider = OmniRouteCloudProvider(
             Credentials("http://127.0.0.1:20128", "omni-test-api-key-1234567890"),
