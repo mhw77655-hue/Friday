@@ -7,6 +7,7 @@ import {
   ENGINEERING_READ_ONLY_OPERATIONS,
   CHATGPT_ENGINEERING_OPERATIONS,
   CHATGPT_ENGINEERING_READ_ONLY_OPERATIONS,
+  ANTIGRAVITY_MCP_OPERATIONS,
   ENGINEERING_ARGUMENT_CONTRACTS,
   SHARED_VAULT_ARGUMENT_CONTRACTS,
   CLAUDE_MCP_OPERATIONS,
@@ -111,6 +112,29 @@ test("ChatGPT shared Obsidian gateway is bounded and does not change existing pr
   assert.throws(() => buildEngineeringCommand(
     "vault.create", { path: "note.txt", content: "x" }, "chatgpt-vault-extension-01", revision
   ), /arguments_invalid/);
+});
+
+test("Antigravity is an isolated shared-vault actor with its own signed command identity", () => {
+  assert.deepEqual([...ANTIGRAVITY_MCP_OPERATIONS].sort(),
+    ["vault.create", "vault.list", "vault.read", "vault.search", "vault.status", "vault.update"]);
+  const read = buildEngineeringCommand(
+    "vault.read", { path: "Friday Council/Current State.md" },
+    "antigravity-vault-read-001", revision, 1_800_000_000_000, "ANTIGRAVITY"
+  );
+  assert.equal(read.actor, "ANTIGRAVITY");
+  assert.equal(read.manifest_hash, LEGACY_ENGINEERING_MANIFEST_HASH);
+  assert.ok(ANTIGRAVITY_MCP_OPERATIONS.has(read.operation));
+  assert.ok(!CHATGPT_ENGINEERING_READ_ONLY_OPERATIONS.has("vault.create"));
+  assert.throws(() => buildEngineeringCommand(
+    "models.load_model", { provider_type: "LOCAL_GGUF", model_id: "qwen3-0.6b" },
+    "antigravity-cannot-load-01", revision, 1_800_000_000_000, "ANTIGRAVITY"
+  ), /not_allowlisted/);
+  const expectedIdentity = '{"operation":"vault.read","actor":"ANTIGRAVITY","arguments":{"path":"Friday Council/Current State.md"},"manifest_hash":' +
+    JSON.stringify(LEGACY_ENGINEERING_MANIFEST_HASH) +
+    ',"source_revision":' + JSON.stringify(revision) +
+    ',"idempotency_key":"antigravity-vault-read-001"}';
+  assert.equal(read.identity_sha256, createHash("sha256").update(expectedIdentity).digest("hex"));
+  assert.equal(read.command_id, "cmd-" + createHash("sha256").update("ANTIGRAVITY:antigravity-vault-read-001").digest("hex").slice(0, 32));
 });
 
 test("builds the exact Android-compatible command identity and stable command id", () => {
