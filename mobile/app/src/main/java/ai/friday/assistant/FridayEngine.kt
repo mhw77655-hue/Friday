@@ -459,10 +459,8 @@ object FridayEngine {
             // upload, no network hop). Built here because they are android-bound
             // FILES; they are handed to the composition root, which wires them
             // into the one cognitive engine and the one turn pipeline.
-            val turnTraceStore = ai.friday.assistant.trace.JsonlTurnTraceStore(
-                file = java.io.File(appContext.filesDir, "traces/turn_traces.jsonl"),
-                initiallyEnabled = ai.friday.assistant.trace.TurnTraceCapturePreference(appContext).isEnabled()
-            )
+            val turnTraceStore = ai.friday.assistant.trace.TurnTraceCapturePreference(appContext)
+                .createStore(java.io.File(appContext.filesDir, "traces/turn_traces.jsonl"))
             FridayEngine.turnTraceStore = turnTraceStore
 
             val clock: () -> Long = { System.currentTimeMillis() }
