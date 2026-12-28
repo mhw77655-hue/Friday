@@ -99,8 +99,8 @@ export const ENGINEERING_ARGUMENT_CONTRACTS = Object.freeze({
     optional: Object.freeze(["self_test"])
   }),
   "device.packages.scan": Object.freeze({ required: Object.freeze([]), optional: Object.freeze([]) }),
-  "device.packages.page": Object.freeze({ required: Object.freeze(["offset", "limit"]), optional: Object.freeze([]) }),
-
+  "device.packages.page": Object.freeze({ required: Object.freeze(["offset", "limit"]), optional: Object.freeze([]) })
+});
 
 export const CLAUDE_COMPANION_ARGUMENT_CONTRACTS = Object.freeze({
   "claude.obsidian.status": Object.freeze({ required: Object.freeze([]), optional: Object.freeze([]) }),
