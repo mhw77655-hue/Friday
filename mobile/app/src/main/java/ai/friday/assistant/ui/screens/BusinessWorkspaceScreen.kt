@@ -626,7 +626,9 @@ fun BusinessWorkspaceScreen() {
                                 withContext(Dispatchers.IO) {
                                     database.recordContactAuthorization(
                                         lead.id, consentChannels, consentEvidenceReference,
-                                        consentAt, permitEvidenceReference, ownerConfirmed = true
+                                        consentAt, permitEvidenceReference, senderIdentity,
+                                        senderAddress, marketingPurpose, optOutMechanism,
+                                        ownerConfirmed = true
                                     )
                                 }
                                 consentLead = null
