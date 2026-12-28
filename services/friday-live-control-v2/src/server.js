@@ -907,20 +907,18 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
       };
     }
   });
-  if (isClaude) {
-    mcp.registerTool("friday_connection_diagnostics", {
-      description: "Read-only, secret-safe diagnostics for recent Claude MCP requests on this Railway process. Shows authorization reason codes, allowlisted issuer/audience, client-id presence, RPC stage and HTTP status. It never returns tokens, email addresses, subjects, client IDs or request bodies. The in-memory history resets when this process restarts.",
-      inputSchema: { limit: z.number().int().min(1).max(50).optional() },
-      _meta: { securitySchemes: [{ type: "oauth2", scopes: ["openid", "email", "offline_access"] }] }
-    }, async ({ limit = 50 } = {}) => ({
-      content: [{ type: "text", text: JSON.stringify({
-        service: "friday-live-control-v2",
-        actor: "CLAUDE",
-        mcp_server_version: "6.0.0",
-        ...getClaudeMcpDiagnostics(limit)
-      }) }]
-    }));
-  }
+  mcp.registerTool("friday_connection_diagnostics", {
+    description: `Read-only, secret-safe diagnostics for recent ${isClaude ? "Claude" : "ChatGPT"} MCP requests on this Railway process. Shows bounded RPC method, protocol version, request-id presence, HTTP status and safe error codes. It never returns tokens, email addresses, subjects, client IDs or request bodies. The in-memory history resets when this process restarts.`,
+    inputSchema: { limit: z.number().int().min(1).max(50).optional() },
+    _meta: { securitySchemes: [{ type: "oauth2", scopes: ["openid", "email", "offline_access"] }] }
+  }, async ({ limit = 50 } = {}) => ({
+    content: [{ type: "text", text: JSON.stringify({
+      service: "friday-live-control-v2",
+      actor,
+      mcp_server_version: isClaude ? "6.0.0" : "2.0.0",
+      ...(isClaude ? getClaudeMcpDiagnostics(limit) : getChatGptMcpDiagnostics(limit))
+    }) }]
+  }));
   return mcp;
 }
 
