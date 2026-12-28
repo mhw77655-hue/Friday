@@ -46,7 +46,7 @@ class TurnTraceStoreTest {
         )
         files.add(f)
         files.add(File(f.parentFile, f.name + ".completions.jsonl"))
-        return JsonlTurnTraceStore(f)
+        return JsonlTurnTraceStore(f, initiallyEnabled = true)
     }
 
     private fun sampleRecord(outputText: String? = "Noted."): TurnTraceRecord =
