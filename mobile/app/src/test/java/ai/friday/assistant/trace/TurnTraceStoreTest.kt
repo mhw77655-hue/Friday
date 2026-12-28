@@ -74,6 +74,21 @@ class TurnTraceStoreTest {
         )
 
     @Test
+    fun `trace capture is disabled by default until owner consent is granted`() {
+        val file = File(
+            System.getProperty("java.io.tmpdir"),
+            "turn-trace-default-off-${System.nanoTime()}.jsonl"
+        )
+        files.add(file)
+        val store = JsonlTurnTraceStore(file)
+
+        assertFalse("raw conversation capture must be opt-in", store.enabled)
+        store.append(sampleRecord())
+        assertEquals("no private trace bytes are written without consent", 0L, file.length())
+        assertEquals(0L, store.count())
+    }
+
+    @Test
     fun `full record JSON round trip preserves every AC2 field`() {
         val store = newStore()
         val expected = sampleRecord()
