@@ -12,8 +12,8 @@ OUT="$ROOT/friday-omniroute-android-runtime.zip"
 NODE_TAG="v24.22.1-0"
 NODE_URL="https://github.com/fogtape/nodejs-mobile/releases/download/$NODE_TAG/nodejs-mobile-android-24.22.1-0.zip"
 NODE_SHA256="d6fd9f610fe5d81fede8f0d400c5a62723247725a19831835f15abf4f0604250"
-OMNIROUTE_REF="release/v3.8.55"
-OMNIROUTE_COMMIT="a4bb92e665c001956af30134db55e52e430dadb2"
+OMNIROUTE_REF="release/v3.8.56"
+OMNIROUTE_COMMIT="1644dcc888f310047d4938f003ea535579475485"
 WREQ_VERSION="3.2.0"
 
 command -v curl >/dev/null
