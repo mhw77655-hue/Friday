@@ -578,7 +578,7 @@ internal object SharedObsidianVaultOperations {
             }
             "vault.read" -> {
                 only("path")
-                ClaudeObsidianVault.read(context, text("path", 500), access)
+                ClaudeObsidianVault.read(context, text("path", 500), access, maxBytes = 48 * 1024)
             }
             "vault.create", "vault.update" -> {
                 only("path", "content")
