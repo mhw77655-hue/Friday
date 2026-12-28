@@ -6,6 +6,7 @@ import ai.friday.assistant.BuildConfig
 import ai.friday.assistant.claude.ClaudeCompanionOperations
 import ai.friday.assistant.claude.ClaudeCompanionStore
 import ai.friday.assistant.claude.ClaudeGitHubOperations
+import ai.friday.assistant.claude.SharedObsidianVaultOperations
 import ai.friday.assistant.remoteadb.RemoteTabletOperations
 import ai.friday.assistant.diagnostics.ProcessExitDiagnostics
 import ai.friday.assistant.bootstrap.plan.ObjectiveExecutionLedgerStore
@@ -361,6 +362,10 @@ internal object FridayEngineeringCommandBridge {
         "objectives.status",
         "builder.status",
         "system.graph",
+        "vault.status",
+        "vault.list",
+        "vault.search",
+        "vault.read",
         "claude.obsidian.status",
         "claude.obsidian.list",
         "claude.obsidian.search",
@@ -484,6 +489,8 @@ internal object FridayEngineeringCommandBridge {
                 FridayDevicePackageInventory.page(context, offset, limit)
             }
             "system.graph" -> systemGraph(args)
+            "vault.status", "vault.list", "vault.search", "vault.read", "vault.create", "vault.update" ->
+                SharedObsidianVaultOperations.execute(context, actor, dispatchOperation, args)
             "objectives.status" -> objectivesStatus(context, args)
             "builder.status" -> builderStatus(context, args)
             "builder.kick" -> builderKick(context, args)
