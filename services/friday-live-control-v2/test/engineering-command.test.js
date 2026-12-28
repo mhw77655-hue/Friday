@@ -99,6 +99,18 @@ test("ChatGPT shared Obsidian gateway is bounded and does not change existing pr
     "vault.read", { path: "note.md", include_hidden: true },
     "chatgpt-vault-extra-key-01", revision
   ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "vault.list", { path: ".obsidian" }, "chatgpt-vault-hidden-0001", revision
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "vault.read", { path: "notes\\\\private.md" }, "chatgpt-vault-backslash-01", revision
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "vault.search", { query: "Friday", limit: 21 }, "chatgpt-vault-limit-0001", revision
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "vault.create", { path: "note.txt", content: "x" }, "chatgpt-vault-extension-01", revision
+  ), /arguments_invalid/);
 });
 
 test("builds the exact Android-compatible command identity and stable command id", () => {
