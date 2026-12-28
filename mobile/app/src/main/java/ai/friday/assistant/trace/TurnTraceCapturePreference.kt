@@ -1,6 +1,7 @@
 package ai.friday.assistant.trace
 
 import android.content.Context
+import java.io.File
 
 /**
  * Explicit owner consent for recording raw conversation/model-prompt traces.
@@ -17,6 +18,10 @@ class TurnTraceCapturePreference(context: Context) {
     fun setEnabled(enabled: Boolean) {
         preferences.edit().putBoolean(KEY_ENABLED, enabled).apply()
     }
+
+    /** The production composition uses this factory so consent and store state cannot drift. */
+    fun createStore(file: File): JsonlTurnTraceStore =
+        JsonlTurnTraceStore(file = file, initiallyEnabled = isEnabled())
 
     companion object {
         const val PREFERENCES_NAME = "friday_settings"
