@@ -67,12 +67,16 @@ const pendingEngineeringCommands = new Map();
 const pendingEngineeringStatuses = new Map();
 const knownEngineeringCommands = new Map();
 const rateBuckets = new Map();
-const recentClaudeMcpDiagnostics = [];
-const MAX_CLAUDE_MCP_DIAGNOSTICS = 100;
+const recentMcpDiagnostics = [];
+const MAX_MCP_DIAGNOSTICS = 100;
+const MCP_DIAGNOSTIC_ACTORS = new Set(["CHATGPT", "CLAUDE", "GEMINI", "ANTIGRAVITY"]);
+const MCP_DIAGNOSTIC_ENDPOINTS = new Set(["/mcp", "/claude/mcp", "/gemini/mcp", "/antigravity/mcp"]);
 
-export function recordClaudeMcpDiagnostic(input) {
+export function recordMcpDiagnostic(input) {
   if (!input || typeof input !== "object") return;
   const event = { at_epoch_ms: Date.now() };
+  if (MCP_DIAGNOSTIC_ACTORS.has(input.actor)) event.actor = input.actor;
+  if (MCP_DIAGNOSTIC_ENDPOINTS.has(input.endpoint)) event.endpoint = input.endpoint;
   if (["authorization", "routing", "discovery", "rpc", "pre_transport"].includes(input.stage)) {
     event.stage = input.stage;
   }
@@ -90,6 +94,7 @@ export function recordClaudeMcpDiagnostic(input) {
   if (typeof input.request_id_present === "boolean") {
     event.request_id_present = input.request_id_present;
   }
+  if (typeof input.request_is_batch === "boolean") event.request_is_batch = input.request_is_batch;
   if (Number.isInteger(input.status) && input.status >= 100 && input.status <= 599) {
     event.status = input.status;
   }
@@ -102,12 +107,12 @@ export function recordClaudeMcpDiagnostic(input) {
   }
   if (typeof input.iss === "string") event.iss = input.iss.slice(0, 512);
   if (typeof input.client_id_present === "boolean") event.client_id_present = input.client_id_present;
-  recentClaudeMcpDiagnostics.push(event);
-  if (recentClaudeMcpDiagnostics.length > MAX_CLAUDE_MCP_DIAGNOSTICS) recentClaudeMcpDiagnostics.shift();
+  recentMcpDiagnostics.push(event);
+  if (recentMcpDiagnostics.length > MAX_MCP_DIAGNOSTICS) recentMcpDiagnostics.shift();
 }
 
-export function getClaudeMcpDiagnostics(limit = 50) {
-  const recent = recentClaudeMcpDiagnostics.slice(-Math.max(1, Math.min(50, limit)));
+export function getMcpDiagnostics(limit = 50) {
+  const recent = recentMcpDiagnostics.slice(-Math.max(1, Math.min(50, limit)));
   const statusCounts = {};
   for (const event of recent) {
     if (event.status !== undefined) statusCounts[event.status] = (statusCounts[event.status] || 0) + 1;
@@ -115,15 +120,25 @@ export function getClaudeMcpDiagnostics(limit = 50) {
   const lastToolsList = [...recent].reverse().find(event => event.rpc_method === "tools/list") || null;
   return {
     scope: "this_railway_process_only",
-    ring_buffer_capacity: MAX_CLAUDE_MCP_DIAGNOSTICS,
+    ring_buffer_capacity: MAX_MCP_DIAGNOSTICS,
     returned_events: recent.length,
     status_counts: statusCounts,
     last_tools_list: lastToolsList ? {
       at_epoch_ms: lastToolsList.at_epoch_ms,
+      actor: lastToolsList.actor ?? null,
+      endpoint: lastToolsList.endpoint ?? null,
       status: lastToolsList.status
     } : null,
     recent_events: recent
   };
+}
+
+// Backward-compatible names retained for existing Claude diagnostics callers/tests.
+export function recordClaudeMcpDiagnostic(input) {
+  recordMcpDiagnostic({ ...input, actor: "CLAUDE", endpoint: "/claude/mcp" });
+}
+export function getClaudeMcpDiagnostics(limit = 50) {
+  return getMcpDiagnostics(limit);
 }
 
 function rateLimited(request, label, maximum, windowMs) {
