@@ -1451,7 +1451,8 @@ export function buildEngineeringCommand(
       throw new Error("engineering_command_arguments_invalid");
     }
   }
-  const maximumArgumentBytes = actor === "CLAUDE" || CLAUDE_COMPANION_OPERATIONS.has(operation)
+  const maximumArgumentBytes = actor === "CLAUDE" ||
+    CLAUDE_COMPANION_OPERATIONS.has(operation) || SHARED_VAULT_OPERATIONS.has(operation)
     ? 40 * 1024 : 8 * 1024;
   if (Buffer.byteLength(canonicalEngineeringJson(args), "utf8") > maximumArgumentBytes) {
     throw new Error("engineering_command_arguments_too_large");
