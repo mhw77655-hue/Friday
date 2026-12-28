@@ -210,8 +210,16 @@ class TurnTraceStoreTest {
 
         store.setEnabled(false)
         store.append(sampleRecord())
+        store.complete(
+            "disabled-exchange",
+            "must not be stored",
+            "model-x",
+            10L,
+            TurnTrace.GenerationStatus.SUCCEEDED
+        )
         assertEquals("disabled append must not touch the file (negative control)",
             enabledLen, f.length())
+        assertEquals("disabled completion must not create its journal", false, store.completionTraceFile.exists())
         assertEquals("count stays at the enabled-write count", 1, store.count())
 
         store.setEnabled(true)
