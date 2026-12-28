@@ -78,8 +78,16 @@ export function recordClaudeMcpDiagnostic(input) {
   if (["GET", "POST", "PUT", "DELETE", "OPTIONS"].includes(input.http_method)) {
     event.http_method = input.http_method;
   }
-  if (["initialize", "notifications/initialized", "tools/list", "tools/call", "other"].includes(input.rpc_method)) {
+  if (typeof input.rpc_method === "string" &&
+      /^[A-Za-z0-9_./-]{1,64}$/.test(input.rpc_method)) {
     event.rpc_method = input.rpc_method;
+  }
+  if (typeof input.protocol_version === "string" &&
+      /^20\\d{2}-\\d{2}-\\d{2}$/.test(input.protocol_version)) {
+    event.protocol_version = input.protocol_version;
+  }
+  if (typeof input.request_id_present === "boolean") {
+    event.request_id_present = input.request_id_present;
   }
   if (Number.isInteger(input.status) && input.status >= 100 && input.status <= 599) {
     event.status = input.status;
@@ -97,7 +105,7 @@ export function recordClaudeMcpDiagnostic(input) {
   if (recentClaudeMcpDiagnostics.length > MAX_CLAUDE_MCP_DIAGNOSTICS) recentClaudeMcpDiagnostics.shift();
 }
 
-function getClaudeMcpDiagnostics(limit = 50) {
+export function getClaudeMcpDiagnostics(limit = 50) {
   const recent = recentClaudeMcpDiagnostics.slice(-Math.max(1, Math.min(50, limit)));
   const statusCounts = {};
   for (const event of recent) {
@@ -495,34 +503,41 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
 
 
   mcp.registerTool("friday_engineering_capabilities", {
-    description: "List the exact typed operation IDs supported by the Live Control v2 Android executor, along with the manifest hash and the authorization class enforced on-device. This is a source declaration, not proof that every operation is currently available on the phone.",
+    description: isClaude
+      ? "Read a compact Friday capability summary and manifest identity. Use friday_tool_search to discover exact operations and arguments only when needed; this avoids loading the entire operation catalogue into every task."
+      : "List the exact typed operation IDs supported by the Live Control v2 Android executor, along with the manifest hash and authorization class enforced on-device.",
     inputSchema: {},
     _meta: { securitySchemes: [{ type: "oauth2", scopes: ["openid", "email", "offline_access"] }] }
   }, async () => {
     const deviceId = activeConnectedDeviceId();
     const connection = deviceId ? connectedDevices.get(deviceId) : null;
-    return {
-      content: [{ type: "text", text: JSON.stringify({
-        manifest_version: isClaude ? 5 : 4,
-        manifest_hash: isClaude ? CLAUDE_MCP_MANIFEST_HASH : CLAUDE_COMPANION_MANIFEST_HASH,
-        v3_manifest_hash: ENGINEERING_MANIFEST_HASH,
-        v4_manifest_hash: CLAUDE_COMPANION_MANIFEST_HASH,
-        legacy_manifest_hash: LEGACY_ENGINEERING_MANIFEST_HASH,
-        argument_contracts: isClaude ? CLAUDE_MCP_ARGUMENT_CONTRACTS : ENGINEERING_ARGUMENT_CONTRACTS_V4,
-        source_revision: connection?.capabilityManifestSourceRevision ?? null,
-        runtime_availability_verified: false,
-        specialized_tools: [
-          { id: "friday_tool_search", actions: ["search"], authorization: "read_only" },
-          { id: "friday_engineering_batch", actions: ["batch_read"], authorization: "read_only_operations_only" },
-          { id: "friday_tablet_control", actions: ["status", "execute"], authorization: "remote_tablet_owner_grant" },
-          { id: "skill:friday-project-fastlane", kind: "skill", source: "skills/friday-project-fastlane/SKILL.md", authorization: "read_only" }
-        ],
-        operations: [...operationSet].map(id => ({
-          id,
-          authorization: engineeringAuthorization(id, actor)
-        }))
-      }) }]
+    const summary = {
+      manifest_version: isClaude ? 5 : 4,
+      manifest_hash: isClaude ? CLAUDE_MCP_MANIFEST_HASH : CLAUDE_COMPANION_MANIFEST_HASH,
+      v3_manifest_hash: ENGINEERING_MANIFEST_HASH,
+      v4_manifest_hash: CLAUDE_COMPANION_MANIFEST_HASH,
+      legacy_manifest_hash: LEGACY_ENGINEERING_MANIFEST_HASH,
+      source_revision: connection?.capabilityManifestSourceRevision ?? null,
+      runtime_availability_verified: false,
+      specialized_tools: [
+        { id: "friday_tool_search", actions: ["search"], authorization: "read_only" },
+        { id: "friday_engineering_batch", actions: ["batch_read"], authorization: "read_only_operations_only" },
+        { id: "friday_tablet_control", actions: ["status", "execute"], authorization: "remote_tablet_owner_grant" },
+        { id: "skill:friday-project-fastlane", kind: "skill", source: "skills/friday-project-fastlane/SKILL.md", authorization: "read_only" }
+      ]
     };
+    if (isClaude) {
+      summary.operation_count = operationSet.size;
+      summary.operation_discovery_tool = "friday_tool_search";
+      summary.operation_catalog_mode = "progressive_disclosure";
+    } else {
+      summary.argument_contracts = ENGINEERING_ARGUMENT_CONTRACTS_V4;
+      summary.operations = [...operationSet].map(id => ({
+        id,
+        authorization: engineeringAuthorization(id, actor)
+      }));
+    }
+    return { content: [{ type: "text", text: JSON.stringify(summary) }] };
   });
 
   const readOnlySet = isClaude ? CLAUDE_MCP_READ_ONLY_OPERATIONS : CHATGPT_ENGINEERING_READ_ONLY_OPERATIONS;
@@ -1084,13 +1099,14 @@ const httpServer = http.createServer(async (request, response) => {
       if (!owner) return;
       const body = await readJson(request);
       const rpcMethod = typeof body?.method === "string" &&
-        ["initialize", "notifications/initialized", "tools/list", "tools/call"].includes(body.method)
-        ? body.method : "other";
+        /^[A-Za-z0-9_./-]{1,64}$/.test(body.method) ? body.method : "other";
       response.once("finish", () => {
         const diagnostic = {
           stage: "rpc",
           http_method: request.method,
           rpc_method: rpcMethod,
+          protocol_version: request.headers["mcp-protocol-version"] || "",
+          request_id_present: body?.id !== undefined,
           status: response.statusCode
         };
         recordClaudeMcpDiagnostic(diagnostic);
