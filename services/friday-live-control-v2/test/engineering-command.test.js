@@ -658,3 +658,36 @@ test("Claude can operate the local business ledger only through bounded, typed o
     "claude-business-invalid-03", revision, 1_800_000_000_000, "CLAUDE"
   ), /arguments_invalid/);
 });
+
+
+test("Claude can create a local business website draft without inventing a public URL", () => {
+  const operation = "claude.business.site.create_draft";
+  assert.ok(CLAUDE_MCP_OPERATIONS.has(operation));
+  assert.deepEqual(CLAUDE_MCP_ARGUMENT_CONTRACTS[operation].required, ["lead_id", "title"]);
+  assert.deepEqual(CLAUDE_MCP_ARGUMENT_CONTRACTS[operation].optional, []);
+
+  const command = buildEngineeringCommand(
+    operation,
+    { lead_id: 7, title: "Arabic-first workshop site" },
+    "claude-business-draft-01",
+    revision,
+    1_800_000_000_000,
+    "CLAUDE"
+  );
+  assert.equal(command.actor, "CLAUDE");
+  assert.equal(command.manifest_hash, CLAUDE_MCP_MANIFEST_HASH);
+  assert.deepEqual(command.arguments, { lead_id: 7, title: "Arabic-first workshop site" });
+
+  assert.throws(() => buildEngineeringCommand(
+    operation, { lead_id: 7 }, "claude-business-draft-02", revision,
+    1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    operation, { lead_id: "7", title: "Draft" }, "claude-business-draft-03", revision,
+    1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    operation, { lead_id: 7, title: "Draft", public_url: "https://fake.example" },
+    "claude-business-draft-04", revision, 1_800_000_000_000, "CLAUDE"
+  ), /arguments_invalid/);
+});
