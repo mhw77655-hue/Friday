@@ -130,6 +130,8 @@ class BusinessLedgerDatabaseInstrumentedTest {
             ownerConfirmed = true
         ))
         assertTrue(upgraded.canContactLead(1, "WHATSAPP"))
+        assertEquals("Friday Demo Studio", upgraded.getContactAuthorization(1)?.senderIdentity)
+        assertEquals("Reply STOP to opt out", upgraded.getContactAuthorization(1)?.optOutMechanism)
         upgraded.close()
     }
 
