@@ -1328,6 +1328,7 @@ const httpServer = http.createServer(async (request, response) => {
     }
 
     if (request.method === "POST" && url.pathname === "/antigravity/mcp") {
+      if (rateLimited(request, "antigravity-mcp", 60, 60_000)) return sendJson(response, 429, { error: "rate_limited" });
       const owner = await ownerOnly(request, response, {
         resource: `https://${PUBLIC_HOST}/antigravity/mcp`,
         resourceMetadataPath: "/.well-known/oauth-protected-resource/antigravity/mcp"
@@ -1352,6 +1353,7 @@ const httpServer = http.createServer(async (request, response) => {
     }
 
     if (request.method === "POST" && url.pathname === "/gemini/mcp") {
+      if (rateLimited(request, "gemini-mcp", 60, 60_000)) return sendJson(response, 429, { error: "rate_limited" });
       const owner = await ownerOnly(request, response, {
         resource: `https://${PUBLIC_HOST}/gemini/mcp`,
         resourceMetadataPath: "/.well-known/oauth-protected-resource/gemini/mcp"
