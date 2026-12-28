@@ -565,6 +565,7 @@ internal object SharedObsidianVaultOperations {
             "vault.status" -> {
                 only()
                 require(access.connectionEnabled) { "obsidian_actor_connection_disabled" }
+                require(access.readEnabled) { "obsidian_read_consent_required" }
                 ClaudeObsidianVault.status(context, access)
             }
             "vault.list" -> {
