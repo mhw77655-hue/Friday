@@ -908,20 +908,18 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
       };
     }
   });
-  if (isExternalAgent) {
-    mcp.registerTool("friday_connection_diagnostics", {
-      description: "Read-only, secret-safe diagnostics for recent Claude MCP requests on this Railway process. Shows authorization reason codes, allowlisted issuer/audience, client-id presence, RPC stage and HTTP status. It never returns tokens, email addresses, subjects, client IDs or request bodies. The in-memory history resets when this process restarts.",
-      inputSchema: { limit: z.number().int().min(1).max(50).optional() },
-      _meta: { securitySchemes: [{ type: "oauth2", scopes: ["openid", "email", "offline_access"] }] }
-    }, async ({ limit = 50 } = {}) => ({
-      content: [{ type: "text", text: JSON.stringify({
-        service: "friday-live-control-v2",
-        actor,
-        mcp_server_version: "6.0.0",
-        ...getClaudeMcpDiagnostics(limit)
-      }) }]
-    }));
-  }
+  mcp.registerTool("friday_connection_diagnostics", {
+    description: "Read-only, secret-safe diagnostics for recent Friday MCP requests across authenticated agents. Shows actor, endpoint, safe RPC method, protocol version, authorization reason codes and HTTP status. It never returns tokens, email addresses, subjects, client IDs or request bodies. The in-memory history resets when this process restarts.",
+    inputSchema: { limit: z.number().int().min(1).max(50).optional() },
+    _meta: { securitySchemes: [{ type: "oauth2", scopes: ["openid", "email", "offline_access"] }] }
+  }, async ({ limit = 50 } = {}) => ({
+    content: [{ type: "text", text: JSON.stringify({
+      service: "friday-live-control-v2",
+      actor,
+      mcp_server_version: isExternalAgent ? "7.0.0" : "3.0.0",
+      ...getMcpDiagnostics(limit)
+    }) }]
+  }));
   return mcp;
 }
 
