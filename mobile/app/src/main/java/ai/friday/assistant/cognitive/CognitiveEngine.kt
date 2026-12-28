@@ -366,7 +366,8 @@ class CognitiveEngine(
         modelCall: (suspend (String) -> String)? = null,
         sendBlock: ((String) -> Unit)? = null,
         interlocutor: String? = null,
-        allowModelWake: Boolean = true
+        allowModelWake: Boolean = true,
+        traceCorrelationId: String? = null
     ): CognitiveTurnResult = ai.friday.assistant.diagnostics.FridayRuntimeTrace.traceSuspend(
         "cognition.process_turn",
         "cognitive_engine",
@@ -377,7 +378,8 @@ class CognitiveEngine(
         captureMemory = true
     ) {
         processInternal(
-            userText, sessionContext, memoryItems, modelCall, sendBlock, interlocutor, allowModelWake
+            userText, sessionContext, memoryItems, modelCall, sendBlock, interlocutor, allowModelWake,
+            traceCorrelationId
         )
     }
 
@@ -395,7 +397,8 @@ class CognitiveEngine(
          */
         interlocutor: String? = null,
         /** Skip model wake/admission when Friday runs her local cognition alone. */
-        allowModelWake: Boolean = true
+        allowModelWake: Boolean = true,
+        traceCorrelationId: String? = null
     ): CognitiveTurnResult {
         // TURN-TRACE stage timing: the "embed" stage is the input-understanding
         // phase — intent inference + the representational context built by
@@ -428,7 +431,8 @@ class CognitiveEngine(
                 outputText = null,
                 generationPayload = null,
                 crossSessionMemories = emptyList(),
-                stageTimingsMs = traceTimings(embedMs, 0, 0, 0, 0)
+                stageTimingsMs = traceTimings(embedMs, 0, 0, 0, 0),
+                correlationId = traceCorrelationId
             )
             return CognitiveTurnResult(
                 cognitiveResult = cognitiveResult,
@@ -697,7 +701,8 @@ class CognitiveEngine(
                     description = "successor=${it.likelyNext}; baseline=${"%.3f".format(it.baselineConfidence)}; reflexEligible=${it.reflexEligible}",
                     confidence = it.confidence
                 ))
-            } ?: emptyList()
+            } ?: emptyList(),
+            correlationId = traceCorrelationId
         )
 
         return CognitiveTurnResult(
@@ -823,6 +828,7 @@ class CognitiveEngine(
         crossSessionMemories: List<String>,
         stageTimingsMs: Map<String, Long>,
         predictions: List<ai.friday.assistant.trace.TurnTrace.TracePrediction> = emptyList(),
+        correlationId: String? = null,
         // FORGET-PROPAGATION (AC6): when true the text-bearing fields are
         // blanked AT WRITE so the forget turn's own trace never carries the
         // forgotten content — the record still exists, with id, turn index,
@@ -845,7 +851,8 @@ class CognitiveEngine(
                 outputText = if (redactText) null else outputText,
                 generationPayload = if (redactText) null else generationPayload,
                 crossSessionMemories = if (redactText) emptyList() else crossSessionMemories,
-                stageTimingsMs = stageTimingsMs
+                stageTimingsMs = stageTimingsMs,
+                correlationId = correlationId
             )
         )
         // PROVENANCE-LEDGER: the trace record is a derived artifact of this
@@ -942,7 +949,8 @@ class CognitiveEngine(
                 generationPayload = null,
                 crossSessionMemories = emptyList(),
                 stageTimingsMs = traceTimings(embedMs, 0, 0, 0, 0),
-                redactText = true
+                redactText = true,
+                correlationId = traceCorrelationId
             )
             return CognitiveTurnResult(
                 cognitiveResult = cognitiveResult,
