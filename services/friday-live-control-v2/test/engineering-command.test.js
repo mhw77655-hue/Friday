@@ -85,8 +85,8 @@ test("ChatGPT shared Obsidian gateway is bounded and does not change existing pr
   assert.ok(CHATGPT_ENGINEERING_READ_ONLY_OPERATIONS.has("vault.status"));
   assert.ok(CHATGPT_ENGINEERING_READ_ONLY_OPERATIONS.has("vault.read"));
   assert.ok(!CHATGPT_ENGINEERING_READ_ONLY_OPERATIONS.has("vault.create"));
-  assert.deepEqual(ENGINEERING_ARGUMENT_CONTRACTS["vault.search"].required, ["query"]);
-  assert.deepEqual(ENGINEERING_ARGUMENT_CONTRACTS["vault.update"].required, ["path", "content"]);
+  assert.deepEqual(SHARED_VAULT_ARGUMENT_CONTRACTS["vault.search"].required, ["query"]);
+  assert.deepEqual(SHARED_VAULT_ARGUMENT_CONTRACTS["vault.update"].required, ["path", "content"]);
 
   assert.throws(() => buildEngineeringCommand(
     "vault.read", { path: "../secrets.txt" }, "chatgpt-vault-traversal-01", revision
