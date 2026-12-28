@@ -14,6 +14,35 @@ const ENGINEERING_V3_READ_ONLY_OPERATIONS = new Set([
   "diagnostics.failures", "diagnostics.process_exits", "events.observe",
   "objectives.status", "builder.status", "system.graph"
 ]);
+const SHARED_VAULT_OPERATIONS = new Set([
+  "vault.status", "vault.list", "vault.search", "vault.read", "vault.create", "vault.update"
+]);
+const SHARED_VAULT_READ_ONLY_OPERATIONS = new Set([
+  "vault.status", "vault.list", "vault.search", "vault.read"
+]);
+export const SHARED_VAULT_ARGUMENT_CONTRACTS = Object.freeze({
+  "vault.status": Object.freeze({ required: Object.freeze([]), optional: Object.freeze([]) }),
+  "vault.list": Object.freeze({
+    required: Object.freeze([]), optional: Object.freeze(["path", "limit"]),
+    limits: Object.freeze({ path: 500, limit: Object.freeze([1, 50]) })
+  }),
+  "vault.search": Object.freeze({
+    required: Object.freeze(["query"]), optional: Object.freeze(["path", "limit"]),
+    limits: Object.freeze({ query: 120, path: 500, limit: Object.freeze([1, 20]) })
+  }),
+  "vault.read": Object.freeze({
+    required: Object.freeze(["path"]), optional: Object.freeze([]),
+    limits: Object.freeze({ path: 500 })
+  }),
+  "vault.create": Object.freeze({
+    required: Object.freeze(["path", "content"]), optional: Object.freeze([]),
+    limits: Object.freeze({ path: 500, content: 16384 })
+  }),
+  "vault.update": Object.freeze({
+    required: Object.freeze(["path", "content"]), optional: Object.freeze([]),
+    limits: Object.freeze({ path: 500, content: 16384 })
+  })
+});
 
 export const CLAUDE_COMPANION_OPERATIONS = new Set([
   "claude.obsidian.status", "claude.obsidian.list", "claude.obsidian.search",
@@ -44,8 +73,12 @@ export const ENGINEERING_OPERATIONS = new Set([
 // ChatGPT receives only the provider-neutral engineering surface. Claude's
 // companion operations remain isolated behind the Claude MCP actor and its
 // separate owner-grant store.
-export const CHATGPT_ENGINEERING_OPERATIONS = new Set(ENGINEERING_V3_OPERATIONS);
-export const CHATGPT_ENGINEERING_READ_ONLY_OPERATIONS = new Set(ENGINEERING_V3_READ_ONLY_OPERATIONS);
+export const CHATGPT_ENGINEERING_OPERATIONS = new Set([
+  ...ENGINEERING_V3_OPERATIONS, ...SHARED_VAULT_OPERATIONS
+]);
+export const CHATGPT_ENGINEERING_READ_ONLY_OPERATIONS = new Set([
+  ...ENGINEERING_V3_READ_ONLY_OPERATIONS, ...SHARED_VAULT_READ_ONLY_OPERATIONS
+]);
 
 export const ENGINEERING_READ_ONLY_OPERATIONS = new Set([
   ...ENGINEERING_V3_READ_ONLY_OPERATIONS, ...CLAUDE_COMPANION_READ_ONLY_OPERATIONS
@@ -1226,6 +1259,53 @@ export function buildTabletControlArguments(action, steps) {
   throw new Error("engineering_command_arguments_invalid");
 }
 
+function isSafeSharedVaultPath(value, allowRoot) {
+  if (typeof value !== "string" || value.length > 500) return false;
+  if (value === "") return allowRoot;
+  if (value.startsWith("/") || value.endsWith("/") || value.includes("\\")) return false;
+  const segments = value.split("/");
+  return segments.length <= 16 && segments.every(segment =>
+    segment.length > 0 && segment.length <= 120 &&
+    segment !== "." && segment !== ".." && !segment.startsWith(".") &&
+    !/[\\:*?"<>|\u0000-\u001f]/u.test(segment)
+  );
+}
+
+function validateSharedVaultArguments(operation, args, argumentKeys) {
+  const contract = SHARED_VAULT_ARGUMENT_CONTRACTS[operation];
+  if (!contract) throw new Error("engineering_command_arguments_invalid");
+  const allowed = [...contract.required, ...contract.optional].sort();
+  if (contract.required.some(key => !Object.hasOwn(args, key)) ||
+      argumentKeys.some(key => !allowed.includes(key))) {
+    throw new Error("engineering_command_arguments_invalid");
+  }
+  if (Object.hasOwn(args, "path")) {
+    const allowRoot = operation === "vault.list" || operation === "vault.search";
+    if (!isSafeSharedVaultPath(args.path, allowRoot)) {
+      throw new Error("engineering_command_arguments_invalid");
+    }
+    if (!allowRoot && !args.path.toLowerCase().endsWith(".md")) {
+      throw new Error("engineering_command_arguments_invalid");
+    }
+  }
+  if (Object.hasOwn(args, "limit")) {
+    const maximum = operation === "vault.search" ? 20 : 50;
+    if (!Number.isSafeInteger(args.limit) || args.limit < 1 || args.limit > maximum) {
+      throw new Error("engineering_command_arguments_invalid");
+    }
+  }
+  if (operation === "vault.search" &&
+      (typeof args.query !== "string" || args.query.trim().length < 1 || args.query.length > 120)) {
+    throw new Error("engineering_command_arguments_invalid");
+  }
+  if (operation === "vault.create" || operation === "vault.update") {
+    if (typeof args.content !== "string" || Buffer.byteLength(args.content, "utf8") < 1 ||
+        Buffer.byteLength(args.content, "utf8") > 16 * 1024) {
+      throw new Error("engineering_command_arguments_invalid");
+    }
+  }
+}
+
 export function buildEngineeringCommand(
   operation, argumentsValue, idempotencyKey, sourceRevision, now = Date.now(), actor = null
 ) {
@@ -1242,6 +1322,9 @@ export function buildEngineeringCommand(
     ? argumentsValue : {};
   const argumentKeys = Object.keys(args).sort();
   const validationOperation = CLAUDE_FRIDAY_OPERATION_MAP[operation] || operation;
+  if (operation.startsWith("vault.")) {
+    validateSharedVaultArguments(operation, args, argumentKeys);
+  }
   if (CLAUDE_COMPANION_OPERATIONS.has(operation)) {
     validateClaudeCompanionArguments(operation, args, argumentKeys);
   } else if (CLAUDE_MCP_BUSINESS_OPERATIONS.has(operation)) {
@@ -1368,7 +1451,8 @@ export function buildEngineeringCommand(
       throw new Error("engineering_command_arguments_invalid");
     }
   }
-  const maximumArgumentBytes = actor === "CLAUDE" || CLAUDE_COMPANION_OPERATIONS.has(operation)
+  const maximumArgumentBytes = actor === "CLAUDE" ||
+    CLAUDE_COMPANION_OPERATIONS.has(operation) || SHARED_VAULT_OPERATIONS.has(operation)
     ? 40 * 1024 : 8 * 1024;
   if (Buffer.byteLength(canonicalEngineeringJson(args), "utf8") > maximumArgumentBytes) {
     throw new Error("engineering_command_arguments_too_large");

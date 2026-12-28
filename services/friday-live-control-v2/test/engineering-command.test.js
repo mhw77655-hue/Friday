@@ -8,6 +8,7 @@ import {
   CHATGPT_ENGINEERING_OPERATIONS,
   CHATGPT_ENGINEERING_READ_ONLY_OPERATIONS,
   ENGINEERING_ARGUMENT_CONTRACTS,
+  SHARED_VAULT_ARGUMENT_CONTRACTS,
   CLAUDE_MCP_OPERATIONS,
   CLAUDE_MCP_MANIFEST_HASH,
   CLAUDE_MCP_READ_ONLY_OPERATIONS,
@@ -19,8 +20,17 @@ import {
 
 const revision = "166b3ecfb4609005446e7476cee5062d3adf7dac";
 
-test("ChatGPT and Claude companion operation surfaces are isolated", () => {
+test("ChatGPT and Claude companion operation surfaces are isolated while the shared vault is provider-neutral", () => {
   assert.ok(CHATGPT_ENGINEERING_OPERATIONS.has("memory.query"));
+  assert.ok(CHATGPT_ENGINEERING_OPERATIONS.has("vault.status"));
+  assert.ok(CHATGPT_ENGINEERING_OPERATIONS.has("vault.list"));
+  assert.ok(CHATGPT_ENGINEERING_OPERATIONS.has("vault.search"));
+  assert.ok(CHATGPT_ENGINEERING_OPERATIONS.has("vault.read"));
+  assert.ok(CHATGPT_ENGINEERING_OPERATIONS.has("vault.create"));
+  assert.ok(CHATGPT_ENGINEERING_OPERATIONS.has("vault.update"));
+  assert.ok(CHATGPT_ENGINEERING_READ_ONLY_OPERATIONS.has("vault.read"));
+  assert.ok(CHATGPT_ENGINEERING_READ_ONLY_OPERATIONS.has("vault.search"));
+  assert.ok(!CHATGPT_ENGINEERING_READ_ONLY_OPERATIONS.has("vault.create"));
   assert.ok(!CHATGPT_ENGINEERING_OPERATIONS.has("claude.obsidian.read"));
   assert.ok(!CHATGPT_ENGINEERING_OPERATIONS.has("claude.business.snapshot"));
   assert.ok(!CHATGPT_ENGINEERING_READ_ONLY_OPERATIONS.has("claude.obsidian.read"));
@@ -36,6 +46,71 @@ test("ChatGPT and Claude companion operation surfaces are isolated", () => {
   );
   assert.equal(claudeRead.actor, "CLAUDE");
   assert.ok(CLAUDE_MCP_OPERATIONS.has(claudeRead.operation));
+
+  const sharedRead = buildEngineeringCommand(
+    "vault.read", { path: "Friday Council/README.md" },
+    "chatgpt-shared-vault-read-01", revision, 1_800_000_000_000
+  );
+  assert.equal(sharedRead.actor, undefined);
+  assert.equal(sharedRead.manifest_hash, LEGACY_ENGINEERING_MANIFEST_HASH);
+  assert.ok(CHATGPT_ENGINEERING_READ_ONLY_OPERATIONS.has(sharedRead.operation));
+
+  const sharedWrite = buildEngineeringCommand(
+    "vault.create", { path: "Friday Council/Handoffs/ChatGPT.md", content: "Verified handoff" },
+    "chatgpt-shared-vault-write-01", revision, 1_800_000_000_000
+  );
+  assert.equal(sharedWrite.actor, undefined);
+  assert.ok(!CHATGPT_ENGINEERING_READ_ONLY_OPERATIONS.has(sharedWrite.operation));
+  assert.deepEqual(SHARED_VAULT_ARGUMENT_CONTRACTS["vault.create"].required, ["path", "content"]);
+  assert.deepEqual(SHARED_VAULT_ARGUMENT_CONTRACTS["vault.read"].required, ["path"]);
+});
+
+test("ChatGPT shared Obsidian gateway is bounded and does not change existing provider manifest hashes", () => {
+  assert.equal(ENGINEERING_MANIFEST_HASH, "391a33664e45e65ba6112412c8df60a2ccd513ce72c51b03ab0d87b2aee9322d");
+  assert.equal(CLAUDE_MCP_MANIFEST_HASH, "5d24f0097ae34cf8ac68e9d9ae5cf4d6feb55bf0e8694a343accd3235c1abe25");
+  const status = buildEngineeringCommand(
+    "vault.status", {}, "chatgpt-vault-status-0001", revision, 1_800_000_000_000
+  );
+  const read = buildEngineeringCommand(
+    "vault.read", { path: "Friday Council/Handoffs/README.md" },
+    "chatgpt-vault-read-00001", revision, 1_800_000_000_000
+  );
+  const write = buildEngineeringCommand(
+    "vault.create", { path: "Friday Council/Handoffs/ChatGPT.md", content: "Verified handoff" },
+    "chatgpt-vault-write-001", revision, 1_800_000_000_000
+  );
+  assert.equal(status.manifest_hash, LEGACY_ENGINEERING_MANIFEST_HASH);
+  assert.equal(read.manifest_hash, LEGACY_ENGINEERING_MANIFEST_HASH);
+  assert.equal(write.manifest_hash, LEGACY_ENGINEERING_MANIFEST_HASH);
+  assert.ok(CHATGPT_ENGINEERING_READ_ONLY_OPERATIONS.has("vault.status"));
+  assert.ok(CHATGPT_ENGINEERING_READ_ONLY_OPERATIONS.has("vault.read"));
+  assert.ok(!CHATGPT_ENGINEERING_READ_ONLY_OPERATIONS.has("vault.create"));
+  assert.deepEqual(SHARED_VAULT_ARGUMENT_CONTRACTS["vault.search"].required, ["query"]);
+  assert.deepEqual(SHARED_VAULT_ARGUMENT_CONTRACTS["vault.update"].required, ["path", "content"]);
+
+  assert.throws(() => buildEngineeringCommand(
+    "vault.read", { path: "../secrets.txt" }, "chatgpt-vault-traversal-01", revision
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "vault.create", { path: "note.md", content: "x".repeat(16_385) },
+    "chatgpt-vault-oversize-01", revision
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "vault.read", { path: "note.md", include_hidden: true },
+    "chatgpt-vault-extra-key-01", revision
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "vault.list", { path: ".obsidian" }, "chatgpt-vault-hidden-0001", revision
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "vault.read", { path: "notes\\\\private.md" }, "chatgpt-vault-backslash-01", revision
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "vault.search", { query: "Friday", limit: 21 }, "chatgpt-vault-limit-0001", revision
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "vault.create", { path: "note.txt", content: "x" }, "chatgpt-vault-extension-01", revision
+  ), /arguments_invalid/);
 });
 
 test("builds the exact Android-compatible command identity and stable command id", () => {

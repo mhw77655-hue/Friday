@@ -71,10 +71,59 @@ class FridayLiveControlStoreTest {
     }
 
     @Test
+    fun sharedVaultGrantsDefaultOffAndWriteRequiresRead() {
+        val store = FridayLiveControlStore(FakeSharedPreferences(), legacyRelay(), legacyTunnel(true, true))
+        assertTrue(store.isEnabled())
+        assertFalse(store.isSharedVaultReadEnabled())
+        assertFalse(store.isSharedVaultWriteEnabled())
+        assertFalse("write cannot be enabled without read consent", store.setSharedVaultWriteEnabled(true))
+
+        assertTrue(store.setSharedVaultReadEnabled(true))
+        assertTrue(store.isSharedVaultReadEnabled())
+        assertTrue(store.setSharedVaultWriteEnabled(true))
+        assertTrue(store.isSharedVaultWriteEnabled())
+
+        assertFalse("revoking read must revoke write too", store.setSharedVaultReadEnabled(false))
+        assertFalse(store.isSharedVaultReadEnabled())
+        assertFalse(store.isSharedVaultWriteEnabled())
+    }
+
+    @Test
+    fun sharedVaultWriteRequiresAndLosesTheEngineeringGrant() {
+        val store = FridayLiveControlStore(FakeSharedPreferences(), legacyRelay(), legacyTunnel(true, true))
+        assertTrue(store.setSharedVaultReadEnabled(true))
+        assertTrue(store.setSharedVaultWriteEnabled(true))
+        assertTrue(store.isSharedVaultWriteEnabled())
+
+        assertFalse(store.setEngineeringControlEnabled(false))
+        assertFalse(store.isSharedVaultWriteEnabled())
+        assertFalse("write cannot be re-enabled without the engineering grant", store.setSharedVaultWriteEnabled(true))
+    }
+
+    @Test
+    fun sharedVaultGrantsAreRevokedWhenLiveControlIsDisabled() {
+        val store = FridayLiveControlStore(FakeSharedPreferences(), legacyRelay(), legacyTunnel(true, true))
+        assertTrue(store.setSharedVaultReadEnabled(true))
+        assertTrue(store.setSharedVaultWriteEnabled(true))
+
+        assertFalse(store.setEnabled(false))
+        assertFalse(store.isSharedVaultReadEnabled())
+        assertFalse(store.isSharedVaultWriteEnabled())
+
+        assertTrue(store.setEnabled(true))
+        assertFalse("re-enabling the connection must not restore old vault consent", store.isSharedVaultReadEnabled())
+        assertFalse(store.isSharedVaultWriteEnabled())
+    }
+
+    @Test
     fun serverRevocationKeepsIdentityButDropsGrants() {
         val store = FridayLiveControlStore(FakeSharedPreferences(), legacyRelay(), legacyTunnel(true, true))
+        store.setSharedVaultReadEnabled(true)
+        store.setSharedVaultWriteEnabled(true)
         store.markRevokedByServer()
         assertFalse(store.isEnabled())
+        assertFalse(store.isSharedVaultReadEnabled())
+        assertFalse(store.isSharedVaultWriteEnabled())
         assertFalse(store.isEnrolled())
         assertEquals(deviceId, store.deviceId())
         assertEquals(FridayLiveControlStatus.REVOKED, store.status())
