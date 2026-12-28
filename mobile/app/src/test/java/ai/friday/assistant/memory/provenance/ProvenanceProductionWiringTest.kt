@@ -65,7 +65,7 @@ class ProvenanceProductionWiringTest {
     private fun newTraceStore(): JsonlTurnTraceStore {
         val f = File(System.getProperty("java.io.tmpdir"), "provenance-trace-${System.nanoTime()}.jsonl")
         files.add(f)
-        return JsonlTurnTraceStore(f)
+        return JsonlTurnTraceStore(f, initiallyEnabled = true)
     }
 
     /** A real engine whose memory retrieval answers with one fixture memory M1. */
