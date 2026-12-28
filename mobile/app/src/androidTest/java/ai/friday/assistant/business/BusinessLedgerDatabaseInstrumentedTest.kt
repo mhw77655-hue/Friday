@@ -141,6 +141,15 @@ class BusinessLedgerDatabaseInstrumentedTest {
         assertTrue(runCatching {
             database.createMessageDraft(leadId, "WHATSAPP", "+201001234567", "Unsolicited message")
         }.isFailure)
+        assertTrue(runCatching {
+            database.recordContactAuthorization(
+                leadId, setOf("WHATSAPP"), "test://consent/evidence",
+                System.currentTimeMillis() - 60_000, "test://permit/evidence",
+                "Friday Demo Studio", "Cairo, Egypt; contact: owner@example.test",
+                "Website offer without purpose disclosure", "Reply STOP to opt out",
+                ownerConfirmed = true
+            )
+        }.isFailure)
         assertTrue(database.recordContactAuthorization(
             leadId, setOf("WHATSAPP"), "test://consent/evidence",
             System.currentTimeMillis() - 60_000, "test://permit/evidence",
