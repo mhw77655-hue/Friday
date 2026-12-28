@@ -8,6 +8,7 @@ import {
   CHATGPT_ENGINEERING_OPERATIONS,
   CHATGPT_ENGINEERING_READ_ONLY_OPERATIONS,
   ENGINEERING_ARGUMENT_CONTRACTS,
+  SHARED_VAULT_ARGUMENT_CONTRACTS,
   CLAUDE_MCP_OPERATIONS,
   CLAUDE_MCP_MANIFEST_HASH,
   CLAUDE_MCP_READ_ONLY_OPERATIONS,
@@ -60,8 +61,8 @@ test("ChatGPT and Claude companion operation surfaces are isolated while the sha
   );
   assert.equal(sharedWrite.actor, undefined);
   assert.ok(!CHATGPT_ENGINEERING_READ_ONLY_OPERATIONS.has(sharedWrite.operation));
-  assert.deepEqual(ENGINEERING_ARGUMENT_CONTRACTS["vault.create"].required, ["path", "content"]);
-  assert.deepEqual(ENGINEERING_ARGUMENT_CONTRACTS["vault.read"].required, ["path"]);
+  assert.deepEqual(SHARED_VAULT_ARGUMENT_CONTRACTS["vault.create"].required, ["path", "content"]);
+  assert.deepEqual(SHARED_VAULT_ARGUMENT_CONTRACTS["vault.read"].required, ["path"]);
 });
 
 test("ChatGPT shared Obsidian gateway is bounded and uses the existing legacy command envelope", () => {
