@@ -72,7 +72,7 @@ grant execute on function public.friday_mcp_access_token_hook(jsonb) to supabase
 do $$
 declare
   test_client_id uuid := gen_random_uuid();
-  test_user_id uuid := gen_random_uuid();
+  test_user_id uuid;
   test_consent_id uuid := gen_random_uuid();
   result_missing_subject jsonb;
   result_without_consent jsonb;
@@ -81,6 +81,11 @@ declare
   invalid_audience constant text := 'https://friday-inspection-production.up.railway.app/invalid-client';
   gemini_audience constant text := 'https://friday-inspection-production.up.railway.app/gemini/mcp';
 begin
+  select id into test_user_id from auth.users order by created_at limit 1;
+  if test_user_id is null then
+    raise exception 'A test Auth user is required to validate temporary owner consent';
+  end if;
+
   insert into auth.oauth_clients (
     id, registration_type, redirect_uris, grant_types, client_name,
     client_type, token_endpoint_auth_method
