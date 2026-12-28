@@ -3,6 +3,7 @@ package ai.friday.assistant.claude
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import java.io.File
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -19,6 +20,8 @@ class ClaudeBusinessOperationsInstrumentedTest {
     @Before
     fun setUp() {
         context.deleteDatabase("friday-business-ledger.db")
+        File(context.filesDir, "business-sites").deleteRecursively()
+        File(context.filesDir, "business-site-exports").deleteRecursively()
         context.getSharedPreferences("claude_companion_permissions", Context.MODE_PRIVATE)
             .edit().clear().commit()
     }
@@ -26,6 +29,8 @@ class ClaudeBusinessOperationsInstrumentedTest {
     @After
     fun tearDown() {
         context.deleteDatabase("friday-business-ledger.db")
+        File(context.filesDir, "business-sites").deleteRecursively()
+        File(context.filesDir, "business-site-exports").deleteRecursively()
         context.getSharedPreferences("claude_companion_permissions", Context.MODE_PRIVATE)
             .edit().clear().commit()
     }
@@ -89,6 +94,90 @@ class ClaudeBusinessOperationsInstrumentedTest {
         assertEquals("PENDING", snapshot.getJSONArray("payments").getJSONObject(0).getString("status"))
         assertEquals("owner_only", snapshot.getString("payment_confirmation"))
         assertEquals("owner_only", snapshot.getString("external_sending"))
+    }
+
+    @Test
+    fun claudeCanWriteReadPreviewAndExportStaticSiteFilesThroughFriday() = kotlinx.coroutines.runBlocking {
+        val grants = ClaudeCompanionStore(context)
+        grants.setEnabled(true)
+        grants.setBusinessReadEnabled(true)
+        grants.setBusinessWriteEnabled(true)
+
+        val database = ai.friday.assistant.business.BusinessLedgerDatabase(context)
+        val leadId = database.createLead("Example workshop")
+        val siteId = database.createSite(leadId, "Example workshop site", "https://example.test")
+        database.close()
+
+        val html = """<!doctype html><html lang="ar" dir="rtl"><head><title>ورشة المثال</title></head><body><h1>ورشة المثال</h1><p>معلومات مؤكدة فقط.</p></body></html>"""
+        val written = ClaudeCompanionOperations.execute(
+            context,
+            "claude.business.site_file.write",
+            JSONObject().put("site_id", siteId).put("path", "index.html")
+                .put("mime_type", "text/html").put("content", html)
+        )
+        assertTrue(written.getBoolean("written"))
+        assertEquals(64, written.getString("sha256").length)
+
+        val listing = ClaudeCompanionOperations.execute(
+            context, "claude.business.site_file.list", JSONObject().put("site_id", siteId)
+        )
+        assertEquals(1, listing.getInt("count"))
+
+        val read = ClaudeCompanionOperations.execute(
+            context,
+            "claude.business.site_file.read",
+            JSONObject().put("site_id", siteId).put("path", "index.html")
+        )
+        assertEquals(html, read.getString("content"))
+        assertEquals(written.getString("sha256"), read.getString("sha256"))
+
+        val preview = ClaudeCompanionOperations.execute(
+            context, "claude.business.site.preview", JSONObject().put("site_id", siteId)
+        )
+        assertTrue(preview.getBoolean("preview_ready"))
+        assertEquals("Friday Business Workspace > Sites > Preview draft", preview.getString("preview_location"))
+
+        val export = ClaudeCompanionOperations.execute(
+            context, "claude.business.site.export", JSONObject().put("site_id", siteId)
+        )
+        assertTrue(export.getBoolean("export_ready"))
+        assertTrue(export.getLong("bytes") > 0L)
+        assertEquals(64, export.getString("sha256").length)
+
+        val deleted = ClaudeCompanionOperations.execute(
+            context,
+            "claude.business.site_file.delete",
+            JSONObject().put("site_id", siteId).put("path", "index.html")
+        )
+        assertTrue(deleted.getBoolean("deleted"))
+    }
+
+    @Test
+    fun claudeCannotWriteActiveOrExecutableWebsiteContent() = kotlinx.coroutines.runBlocking {
+        val grants = ClaudeCompanionStore(context)
+        grants.setEnabled(true)
+        grants.setBusinessWriteEnabled(true)
+        val database = ai.friday.assistant.business.BusinessLedgerDatabase(context)
+        val leadId = database.createLead("Example workshop")
+        val siteId = database.createSite(leadId, "Example workshop site", "https://example.test")
+        database.close()
+
+        assertTrue(runCatching {
+            ClaudeCompanionOperations.execute(
+                context,
+                "claude.business.site_file.write",
+                JSONObject().put("site_id", siteId).put("path", "script.js")
+                    .put("mime_type", "application/javascript").put("content", "alert(1)")
+            )
+        }.isFailure)
+        assertTrue(runCatching {
+            ClaudeCompanionOperations.execute(
+                context,
+                "claude.business.site_file.write",
+                JSONObject().put("site_id", siteId).put("path", "index.html")
+                    .put("mime_type", "text/html").put("content", "<script>alert(1)</script>")
+            )
+        }.isFailure)
     }
 
     @Test
