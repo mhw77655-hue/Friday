@@ -226,7 +226,7 @@ internal object ClaudeCompanionPolicy {
             "claude.business.snapshot",
             "claude.business.site_file.list", "claude.business.site_file.read",
             "claude.business.site.preview", "claude.business.site.export" -> grants.businessRead
-            "claude.business.lead.create", "claude.business.site.create",
+            "claude.business.lead.create", "claude.business.site.create", "claude.business.site.create_draft",
             "claude.business.message.create_draft", "claude.business.followup.schedule",
             "claude.business.payment.record_pending", "claude.business.site_content.create_draft",
             "claude.business.site_file.write", "claude.business.site_file.attach_inbox_media",
@@ -871,6 +871,19 @@ internal object ClaudeCompanionOperations {
                             optionalString(args, "notes", 8_000) ?: ""
                         )
                         JSONObject().put("created", true).put("lead_id", id).put("stage", "LEAD")
+                    } finally { db.close() }
+                }
+                "claude.business.site.create_draft" -> {
+                    requireBusinessWrite(context)
+                    requireOnlyKeys(args, setOf("lead_id", "title"))
+                    val db = ai.friday.assistant.business.BusinessLedgerDatabase(context)
+                    try {
+                        val id = db.createDraftSite(
+                            requiredLong(args, "lead_id"),
+                            requiredString(args, "title", 120)
+                        )
+                        JSONObject().put("created", true).put("site_id", id)
+                            .put("status", "DRAFT").put("public_url", JSONObject.NULL)
                     } finally { db.close() }
                 }
                 "claude.business.site.create" -> {
