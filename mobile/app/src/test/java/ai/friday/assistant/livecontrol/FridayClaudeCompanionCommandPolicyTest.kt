@@ -106,4 +106,21 @@ class FridayClaudeCompanionCommandPolicyTest {
     }
 
 
+
+    @Test
+    fun v6ManifestAddsLocalBusinessDraftWithoutChangingV5Authority() {
+        val operation = "claude.business.site.create_draft"
+        val v6 = FridayEngineeringCommandBridge.CLAUDE_COMPANION_MANIFEST_V6_HASH
+        assertEquals("5d24f0097ae34cf8ac68e9d9ae5cf4d6feb55bf0e8694a343accd3235c1abe25", v6)
+        assertTrue(FridayEngineeringCommandBridge.isManifestHashAllowedForCommand(
+            v6, operation, JSONObject().put("lead_id", 1).put("title", "Draft")
+        ))
+        assertFalse(FridayEngineeringCommandBridge.isManifestHashAllowedForCommand(
+            FridayEngineeringCommandBridge.CLAUDE_COMPANION_MANIFEST_V5_HASH,
+            operation,
+            JSONObject().put("lead_id", 1).put("title", "Draft")
+        ))
+        assertTrue(FridayEngineeringCommandBridge.requiresStandingEngineeringAuthorization(operation))
+    }
+
 }
