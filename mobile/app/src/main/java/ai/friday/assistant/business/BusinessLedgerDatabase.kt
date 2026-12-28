@@ -210,6 +210,27 @@ class BusinessLedgerDatabase(context: Context) :
         })
     }
 
+    /**
+     * Create a local-only website draft before a public URL or deployment exists.
+     * An empty URL plus DRAFT status is explicit state, never a fabricated address.
+     */
+    @Synchronized
+    fun createDraftSite(leadId: Long, title: String): Long {
+        require(getLead(leadId) != null) { "business_lead_not_found" }
+        val cleanTitle = title.trim()
+        require(cleanTitle.isNotEmpty() && cleanTitle.length <= 120) { "business_site_title_invalid" }
+        val now = System.currentTimeMillis()
+        return writableDatabase.insertOrThrow("sites", null, ContentValues().apply {
+            put("lead_id", leadId)
+            put("title", cleanTitle)
+            put("url", "")
+            put("platform", "CUSTOM")
+            put("status", "DRAFT")
+            put("created_at", now)
+            put("updated_at", now)
+        })
+    }
+
     fun listSites(): List<BusinessSite> = readableDatabase.rawQuery(
         "SELECT id,lead_id,title,url,platform,status,created_at,updated_at FROM sites ORDER BY updated_at DESC",
         null
