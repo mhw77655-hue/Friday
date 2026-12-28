@@ -210,6 +210,7 @@ class WallClockAllowlistTest {
         put("model/AndroidResourceSnapshot.kt", 2)
         put("model/InferenceService.kt", 1)
         put("model/storage/ResidentModelBootstrapWorker.kt", 1)
+        put("model/storage/UniversalGgufImporter.kt", 1)
         put("model/ModelManager.kt", 1)
         put("model/asm/NanoAwareAarch64AsmBackend.kt", 5)
         put("model/ShizukuMemoryTelemetry.kt", 2)
@@ -315,6 +316,10 @@ class WallClockAllowlistTest {
         put(
             "model/storage/ResidentModelBootstrapWorker.kt",
             "the persisted updatedAtEpochMs value timestamps bootstrap-state transitions for diagnostics and restart recovery"
+        )
+        put(
+            "model/storage/UniversalGgufImporter.kt",
+            "the import-time stale-partial retention check; this is storage hygiene for a user-triggered file import, not a cognitive or turn-decision timestamp"
         )
         put("model/ModelManager.kt", "the injected clock default; the ONE root passes the host clock, so the tier cooldown is host-time")
         put("model/asm/NanoAwareAarch64AsmBackend.kt", "four System.nanoTime start reads plus one shared elapsed-time end read measure worker load, generation and native POINT embedding duration; none timestamps a cognitive decision")

@@ -587,6 +587,10 @@ private fun OfflineModelLibrary(
                     importedModels = universalImporter.installed()
                 } catch (cancelled: CancellationException) {
                     throw cancelled
+                } catch (duplicate: ai.friday.assistant.model.storage.DuplicateModelAlreadyInstalledException) {
+                    // The importer's DUPLICATE state carries a user-facing notice;
+                    // this is a successful no-copy outcome, not an import failure.
+                    importError = null
                 } catch (failure: Exception) {
                     importError = failure.message ?: "Universal GGUF import failed."
                 } finally {
@@ -654,7 +658,7 @@ private fun OfflineModelLibrary(
                     universalImportLauncher.launch(intent)
                 }
             ) { Text("Import any GGUF model") }
-            if (universalImportState.phase !in setOf("IDLE", "COMPLETE", "FAILED", "CANCELLED")) {
+            if (universalImportState.phase !in setOf("IDLE", "COMPLETE", "DUPLICATE", "FAILED", "CANCELLED")) {
                 Text(
                     "Universal import: ${universalImportState.phase} · ${universalImportState.copiedBytes / (1024L * 1024L)} MB",
                     style = FridayType.Technical.copy(fontSize = 11.sp, color = FridayColors.TextSecondary)
@@ -963,6 +967,9 @@ private fun OfflineModelLibrary(
                         )
                     }
                 }
+            }
+            universalImportState.notice?.let {
+                Text(it, color = FridayColors.TextSecondary, style = FridayType.Technical)
             }
             importError?.takeIf { importState.error == null }?.let {
                 Text(it, color = FridayColors.CoreWarning, style = FridayType.Technical)

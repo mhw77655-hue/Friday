@@ -72,7 +72,8 @@ data class FridayInspectionSnapshot(
     val sttFailureCount: Int = 0,
     val sttLastFailureCode: String = "UNKNOWN",
     val speechRecognitionEnUs: String = "UNKNOWN",
-    val speechRecognitionArEg: String = "UNKNOWN"
+    val speechRecognitionArEg: String = "UNKNOWN",
+    val storageUsage: JSONObject? = null
 ) {
     private fun inferenceReadiness(): String = when {
         inferenceActiveGenerationCount > 0 -> "generating"
@@ -155,6 +156,7 @@ data class FridayInspectionSnapshot(
         } ?: JSONObject.NULL)
         .put("available_memory_bytes", availableMemoryBytes)
         .put("available_storage_bytes", availableStorageBytes)
+        .put("storage_usage", storageUsage?.let { JSONObject(it.toString()) } ?: JSONObject.NULL)
         .put("event_count", eventCount)
         .put("failure_count", failureCount)
         .put("turn_stage_counts", closedCounts(TurnDiagnosticJournal.Stage.values().map { it.name }, turnStageCounts))
@@ -180,7 +182,8 @@ data class FridayInspectionSnapshot(
             .put("personal_files_or_memory_included", false)
             .put("credentials_or_tokens_included", false)
             .put("model_import_error_text_included", false)
-            .put("raw_events_or_failure_messages_included", false))
+            .put("raw_events_or_failure_messages_included", false)
+            .put("storage_paths_or_filenames_included", false))
 
     /**
      * Versioned, privacy-bounded transport projection. The richer v1 local
@@ -240,6 +243,7 @@ data class FridayInspectionSnapshot(
             .put("voice_ping_latency_ms", voicePingLatencyMs?.coerceAtLeast(0L) ?: JSONObject.NULL)
             .put("available_memory_bytes", availableMemoryBytes)
             .put("available_storage_bytes", availableStorageBytes)
+            .put("storage_usage", local.optJSONObject("storage_usage") ?: JSONObject.NULL)
             .put("event_count", eventCount)
             .put("failure_count", failureCount)
             .put("engineering_command_queue", engineeringCommandQueue?.let { JSONObject(it.toString()) } ?: JSONObject.NULL)
@@ -250,7 +254,8 @@ data class FridayInspectionSnapshot(
                 .put("personal_files_or_memory_included", false)
                 .put("credentials_or_tokens_included", false)
                 .put("model_import_error_text_included", false)
-                .put("raw_events_or_failure_messages_included", false))
+                .put("raw_events_or_failure_messages_included", false)
+                .put("storage_paths_or_filenames_included", false))
     }
 
     companion object {
@@ -269,7 +274,7 @@ data class FridayInspectionSnapshot(
         private val VOICE_TURN_STAGES = setOf("RECOGNIZER_CREATED", "SPEECH_SESSION_STARTED", "FINAL_TRANSCRIPT_RECEIVED", "EMPTY_RECOGNITION_RESULT", "RECOGNIZER_FAILED", "TURN_ACCEPTED", "COGNITION_COMPLETED", "REPLY_DELIVERED", "TTS_STARTED", "TTS_COMPLETED", "TTS_INTERRUPTED", "TURN_CANCELLED")
         private val STT_FAILURE_CODES = setOf("UNKNOWN", "ON_DEVICE_UNAVAILABLE", "PLATFORM_RECOGNIZER_ERROR", "STT_TIMEOUT", "LOCAL_STT_FAILURE", "MIC_CAPTURE_FAILURE", "STT_FAILURE")
         private val SPEECH_LANGUAGE_SUPPORT_STATES = setOf("UNKNOWN", "CHECK_PENDING", "CHECK_ERROR", "SERVICE_UNAVAILABLE", "UNSUPPORTED_API", "INSTALLED_EXACT", "INSTALLED_LANGUAGE_ONLY", "PENDING_DOWNLOAD_EXACT", "PENDING_DOWNLOAD_LANGUAGE_ONLY", "DOWNLOADABLE_EXACT", "DOWNLOADABLE_LANGUAGE_ONLY", "UNSUPPORTED")
-        private val MODEL_IMPORT_PHASES = setOf("IDLE", "OPENING_SOURCE", "COPYING", "VERIFYING", "PROMOTING", "COMPLETE", "FAILED", "CANCELLED")
+        private val MODEL_IMPORT_PHASES = setOf("IDLE", "OPENING_SOURCE", "COPYING", "VERIFYING", "PROMOTING", "COMPLETE", "DUPLICATE", "FAILED", "CANCELLED")
         private val ACTIVE_MODEL_IMPORT_PHASES = setOf("OPENING_SOURCE", "COPYING", "VERIFYING", "PROMOTING")
         private val MODEL_IMPORT_ERROR_CODES = setOf(
             "SOURCE_ACCESS_DENIED", "SOURCE_OPEN_TIMEOUT", "SOURCE_READ_TIMEOUT", "PINNED_DIGEST_NOT_CONFIGURED",
