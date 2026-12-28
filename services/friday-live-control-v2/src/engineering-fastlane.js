@@ -77,6 +77,64 @@ export function validateEngineeringBatch(items, operationSet, readOnlySet) {
   });
 }
 
+const MAX_BATCH_RESULT_BYTES = 16 * 1024;
+const MAX_BATCH_RESULT_ITEMS = 8;
+
+function compactBatchEntrySummary(item) {
+  const summary = {
+    operation: String(item?.operation ?? "unknown").slice(0, 128),
+    status: String(item?.status ?? "unknown").slice(0, 24),
+    output_truncated: true,
+    reason: "batch_output_budget_exceeded"
+  };
+  if (typeof item?.error === "string") summary.error = item.error.slice(0, 240);
+  return summary;
+}
+
+/** Keep every operation's status while enforcing one aggregate MCP output budget. */
+export function compactEngineeringBatchResults(results) {
+  const source = Array.isArray(results) ? results : [];
+  const items = source.slice(0, MAX_BATCH_RESULT_ITEMS);
+  const compacted = [];
+  let responseTruncated = source.length > items.length;
+
+  for (let index = 0; index < items.length; index++) {
+    const item = items[index] ?? {};
+    const candidate = {
+      operation: String(item.operation ?? "unknown").slice(0, 128),
+      status: String(item.status ?? "unknown").slice(0, 24)
+    };
+    if (item.result !== undefined) candidate.result = compactEngineeringResult(item.result);
+    if (typeof item.error === "string") candidate.error = item.error.slice(0, 1_600);
+
+    const remaining = items.length - index - 1;
+    const proposed = {
+      results: [...compacted, candidate],
+      response_truncated: responseTruncated,
+      max_response_bytes: MAX_BATCH_RESULT_BYTES
+    };
+    const bytes = Buffer.byteLength(JSON.stringify(proposed), "utf8");
+    const reservedForRemainingSummaries = remaining * 512;
+    if (bytes + reservedForRemainingSummaries <= MAX_BATCH_RESULT_BYTES) {
+      compacted.push(candidate);
+      continue;
+    }
+
+    responseTruncated = true;
+    compacted.push(compactBatchEntrySummary(item));
+    for (let rest = index + 1; rest < items.length; rest++) {
+      compacted.push(compactBatchEntrySummary(items[rest]));
+    }
+    break;
+  }
+
+  return {
+    results: compacted,
+    response_truncated: responseTruncated,
+    max_response_bytes: MAX_BATCH_RESULT_BYTES
+  };
+}
+
 export function compactEngineeringResult(value, depth = 0) {
   if (depth > 5) return "[depth-limited]";
   if (typeof value === "string") {
