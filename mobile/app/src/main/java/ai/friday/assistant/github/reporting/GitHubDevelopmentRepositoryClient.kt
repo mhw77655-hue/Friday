@@ -1226,8 +1226,8 @@ class GitHubDevelopmentRepositoryClient(
     ): Long? {
         require(taskId.matches(Regex("[A-Za-z0-9._-]{3,80}"))) { "Sandbox task id is malformed." }
         require(candidateSha.matches(Regex("[0-9a-f]{40}"))) { "Sandbox candidate SHA is invalid." }
-        require(testProfile == "android-debug") {
-            "Only the owner-authorized Android build/lint profile is permitted; automated test suites and emulator jobs are disabled."
+        require(testProfile in setOf("android-debug", "android-instrumented")) {
+            "Only the fixed Android debug or instrumented sandbox profiles are permitted."
         }
         val payload = JSONObject()
             .put("ref", "main")
@@ -1255,11 +1255,23 @@ class GitHubDevelopmentRepositoryClient(
     }
 
     /**
-     * Owner-authorized policy: Builder candidates may run build/lint verification only.
-     * Failed instrumentation/emulator checks never escalate this worker into test execution.
+     * Run the emulator profile only when the exact failed workflow evidence identifies
+     * an instrumentation/emulator lane. JVM, lint, build and unknown failures remain
+     * on the debug profile; this never turns arbitrary check text into a workflow input.
      */
-    @Suppress("UNUSED_PARAMETER")
-    fun selectCandidateSandboxProfile(checkDetails: List<String>): String = "android-debug"
+    fun selectCandidateSandboxProfile(checkDetails: List<String>): String {
+        val instrumentedFailure = checkDetails.any { detail ->
+            val value = detail.lowercase()
+            val failedEvidence = value.startsWith("failed-job:") || value.startsWith("failed-step:")
+            val failedConclusion = value.endsWith(":failure") ||
+                value.endsWith(":timed_out") || value.endsWith(":action_required")
+            val instrumentedSurface = listOf(
+                "instrument", "emulator", "virtual phone", "phone twin", "disposable android phone"
+            ).any(value::contains)
+            failedEvidence && failedConclusion && instrumentedSurface
+        }
+        return if (instrumentedFailure) "android-instrumented" else "android-debug"
+    }
 
     /** Read the exact run returned by a workflow trigger before list indexing catches up. */
     fun findOpenCodeBuilderRunById(runId: Long, taskId: String): OpenCodeBuilderRun? {
@@ -1501,7 +1513,41 @@ class GitHubDevelopmentRepositoryClient(
             details += "$name:$status:$conclusion"
             if (status == "completed") {
                 completed++
-                if (conclusion !in setOf("success", "neutral", "skipped")) failed++
+                if (conclusion !in setOf("success", "neutral", "skipped")) {
+                    failed++
+                    // Only failed workflow runs need job-level detail. This is
+                    // bounded, read-only Actions metadata used to choose the
+                    // fixed verification profile; no job command is executed.
+                    val runId = run.optLong("id", -1L)
+                    if (runId > 0L && details.size < 100) {
+                        val jobs = runCatching {
+                            getJson(apiRoot + "/actions/runs/" + runId + "/jobs?per_page=100")
+                                .optJSONArray("jobs")
+                        }.getOrNull()
+                        if (jobs == null) {
+                            details += "failed-job-evidence-unavailable:$name"
+                        } else {
+                            for (jobIndex in 0 until jobs.length()) {
+                                if (details.size >= 100) break
+                                val job = jobs.optJSONObject(jobIndex) ?: continue
+                                val jobConclusion = job.optString("conclusion")
+                                if (jobConclusion in setOf("success", "neutral", "skipped")) continue
+                                val jobName = job.optString("name", "unnamed-job").take(120)
+                                details += "failed-job:$jobName:$jobConclusion"
+                                val steps = job.optJSONArray("steps") ?: JSONArray()
+                                for (stepIndex in 0 until steps.length()) {
+                                    if (details.size >= 100) break
+                                    val step = steps.optJSONObject(stepIndex) ?: continue
+                                    val stepConclusion = step.optString("conclusion")
+                                    if (stepConclusion !in setOf("failure", "timed_out", "action_required")) continue
+                                    details += "failed-step:" +
+                                        step.optString("name", "unnamed-step").take(120) +
+                                        ":$stepConclusion"
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
         val combined = getJson(apiRoot + "/commits/" + commitSha + "/status")
