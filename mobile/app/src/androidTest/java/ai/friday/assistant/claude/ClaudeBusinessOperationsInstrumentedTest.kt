@@ -47,6 +47,10 @@ class ClaudeBusinessOperationsInstrumentedTest {
                 context, "claude.business.lead.create", JSONObject().put("name", "Denied lead")
             )
         }.isFailure)
+        assertFalse(store.allows(
+            "claude.business.site.create_draft",
+            JSONObject().put("lead_id", 1).put("title", "Denied draft")
+        ))
 
         store.setBusinessReadEnabled(true)
         val empty = ClaudeCompanionOperations.execute(context, "claude.business.snapshot", JSONObject())
