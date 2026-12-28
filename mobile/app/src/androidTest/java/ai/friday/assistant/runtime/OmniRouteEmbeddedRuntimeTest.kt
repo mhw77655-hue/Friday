@@ -84,6 +84,27 @@ class OmniRouteEmbeddedRuntimeTest {
                 assertTrue(provisioned.id.isNotBlank())
                 assertTrue(provisioned.secret.length in 20..512)
 
+                // Record the restricted key's visible model catalogue before
+                // the inference probe. A 404 can mean either an unavailable model
+                // or an unexpected route/key-policy mismatch; the status alone
+                // cannot distinguish those cases.
+                val visibleModels = URL("http://127.0.0.1:20128/v1/models")
+                    .openConnection() as HttpURLConnection
+                visibleModels.connectTimeout = 5_000
+                visibleModels.readTimeout = 5_000
+                visibleModels.setRequestProperty("Authorization", "Bearer ${provisioned.secret}")
+                try {
+                    val status = visibleModels.responseCode
+                    val body = (if (status in 200..299) visibleModels.inputStream else visibleModels.errorStream)
+                        ?.bufferedReader()?.use { it.readText() }.orEmpty()
+                    android.util.Log.i(
+                        "FridayOmniRouteAcceptance",
+                        "restrictedModelsStatus=$status body=${body.take(12_000)}"
+                    )
+                } finally {
+                    visibleModels.disconnect()
+                }
+
                 // Exercise the real upstream auto/subscription route using the
                 // restricted inference key. The clean emulator has no provider
                 // connections, so the correct outcome is a fail-closed 503,
@@ -105,10 +126,17 @@ class OmniRouteEmbeddedRuntimeTest {
                                 .toByteArray()
                         )
                     }
+                    val status = subscriptionInference.responseCode
+                    val body = (if (status in 200..299) subscriptionInference.inputStream else subscriptionInference.errorStream)
+                        ?.bufferedReader()?.use { it.readText() }.orEmpty()
+                    android.util.Log.i(
+                        "FridayOmniRouteAcceptance",
+                        "subscriptionInferenceStatus=$status body=${body.take(12_000)}"
+                    )
                     assertEquals(
-                        "An empty subscription-only pool must fail closed with HTTP 503",
+                        "An empty subscription-only pool must fail closed with HTTP 503; response=$body",
                         503,
-                        subscriptionInference.responseCode
+                        status
                     )
                 } finally {
                     subscriptionInference.disconnect()
