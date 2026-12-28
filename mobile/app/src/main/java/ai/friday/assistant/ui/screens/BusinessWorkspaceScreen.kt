@@ -118,6 +118,10 @@ fun BusinessWorkspaceScreen() {
     var consentLead by remember { mutableStateOf<BusinessLead?>(null) }
     var consentEvidenceReference by remember { mutableStateOf("") }
     var permitEvidenceReference by remember { mutableStateOf("") }
+    var senderIdentity by remember { mutableStateOf("") }
+    var senderAddress by remember { mutableStateOf("") }
+    var marketingPurpose by remember { mutableStateOf("Direct marketing offer for a demo website") }
+    var optOutMechanism by remember { mutableStateOf("Reply STOP to opt out") }
     var consentAtIso by remember { mutableStateOf("") }
     var consentChannels by remember { mutableStateOf(setOf("WHATSAPP")) }
     var ownerAttested by remember { mutableStateOf(false) }
@@ -252,6 +256,10 @@ fun BusinessWorkspaceScreen() {
                                     consentLead = lead
                                     consentEvidenceReference = ""
                                     permitEvidenceReference = ""
+                                    senderIdentity = ""
+                                    senderAddress = ""
+                                    marketingPurpose = "Direct marketing offer for a demo website"
+                                    optOutMechanism = "Reply STOP to opt out"
                                     consentAtIso = ""
                                     consentChannels = setOf("WHATSAPP")
                                     ownerAttested = false
@@ -532,7 +540,7 @@ fun BusinessWorkspaceScreen() {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "Only record consent the business already gave. A public listing or published phone number is not consent. You must verify the underlying consent and the applicable direct-marketing permit or documented exemption yourself.",
+                        "Only record consent the business already gave. A public listing or published phone number is not consent. Verify the applicable permit/exemption and evidence yourself. Friday adds the sender identity, valid contact address, direct-marketing purpose and opt-out disclosure to every generated draft.",
                         style = FridayType.Technical.copy(color = FridayColors.TextSecondary)
                     )
                     Text("Allowed channels", style = FridayType.Technical)
@@ -569,6 +577,32 @@ fun BusinessWorkspaceScreen() {
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    OutlinedTextField(
+                        value = senderIdentity,
+                        onValueChange = { senderIdentity = it },
+                        label = { Text("Sender identity") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = senderAddress,
+                        onValueChange = { senderAddress = it },
+                        label = { Text("Valid sender contact address") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = marketingPurpose,
+                        onValueChange = { marketingPurpose = it },
+                        label = { Text("Direct-marketing purpose (include these words)") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = optOutMechanism,
+                        onValueChange = { optOutMechanism = it },
+                        label = { Text("Easy opt-out / withdrawal instructions") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = ownerAttested, onCheckedChange = { ownerAttested = it })
                         Text("I checked both records and attest this is accurate.")
@@ -579,7 +613,9 @@ fun BusinessWorkspaceScreen() {
                 TextButton(
                     enabled = ownerAttested && consentChannels.isNotEmpty() &&
                         consentEvidenceReference.isNotBlank() && permitEvidenceReference.isNotBlank() &&
-                        consentAtIso.isNotBlank(),
+                        senderIdentity.isNotBlank() && senderAddress.isNotBlank() &&
+                        marketingPurpose.contains("direct marketing", ignoreCase = true) &&
+                        optOutMechanism.isNotBlank() && consentAtIso.isNotBlank(),
                     onClick = {
                         val lead = consentLead ?: return@TextButton
                         val consentAt = runCatching { Instant.parse(consentAtIso.trim()).toEpochMilli() }.getOrNull()
