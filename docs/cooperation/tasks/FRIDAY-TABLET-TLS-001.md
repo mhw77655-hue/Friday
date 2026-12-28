@@ -1,10 +1,10 @@
 # Task FRIDAY-TABLET-TLS-001 — independent tablet transport security review
 
 - Task ID: FRIDAY-TABLET-TLS-001
-- Created at (UTC): 2026-12-26
+- Created at (UTC): 2026-12-28
 - Repository: mhw77655-hue/Friday
 - Base branch: main
-- Exact base commit SHA: 0c7c9510023103dce10309d2ce49c29f7f40f884
+- Exact base commit SHA: c00ef6fcbbea2ccbc4c9e12714dec7fd45c78835
 - Outcome: determine the smallest correct way to authenticate the Galaxy Tab A7 ADB-over-Wi-Fi peer against the identity captured during pairing, and specify regression tests.
 - Non-goals: no broad tablet rewrite, no trust-all fallback, no bypass of Android pairing, no real device operation.
 - Allowed paths: read-only review of tablet implementation; proposed patch may touch only tablet transport/security and its tests on an isolated branch.
