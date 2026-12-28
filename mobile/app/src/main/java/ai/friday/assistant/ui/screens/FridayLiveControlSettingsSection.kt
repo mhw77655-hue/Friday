@@ -37,7 +37,7 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun FridayLiveControlSettingsSection(context: Context) {
     val appContext = context.applicationContext
-    var serverUrl by remember { mutableStateOf("") }
+    var serverUrl by remember { mutableStateOf(FridayLiveControlRuntime.serverUrl(appContext)) }
     var pairingCode by remember { mutableStateOf("") }
     var enrolled by remember { mutableStateOf(FridayLiveControlRuntime.isEnrolled(appContext)) }
     var enabled by remember { mutableStateOf(FridayLiveControlRuntime.isEnabled(appContext)) }
@@ -57,6 +57,7 @@ internal fun FridayLiveControlSettingsSection(context: Context) {
     val lifecycleOwner = LocalLifecycleOwner.current
 
     fun refresh() {
+        serverUrl = FridayLiveControlRuntime.serverUrl(appContext)
         enrolled = FridayLiveControlRuntime.isEnrolled(appContext)
         enabled = FridayLiveControlRuntime.isEnabled(appContext)
         engineeringEnabled = FridayLiveControlRuntime.isEngineeringControlEnabled(appContext)
@@ -122,7 +123,7 @@ internal fun FridayLiveControlSettingsSection(context: Context) {
         }
         Text("LIVE CONTROL", style = FridayType.Technical, color = FridayColors.CoreIdle)
         Text(
-            "Friday keeps one outbound, device-authenticated connection to the Live Control service so authorized ChatGPT and Claude clients can inspect Friday and invoke the typed operations declared by the installed build. It is OFF until you turn it on, and pairing alone never connects. While it is on, Friday shows a visible foreground notification so the connection survives when you switch apps. Turning it off closes the connection immediately.",
+            "Friday keeps one outbound, device-authenticated connection to the Live Control service so authorized ChatGPT, Claude and Antigravity clients can inspect Friday and invoke the typed operations declared by the installed build. It is OFF until you turn it on, and pairing alone never connects. While it is on, Friday shows a visible foreground notification so the connection survives when you switch apps. Turning it off closes the connection immediately.",
             style = FridayType.Label,
             color = FridayColors.TextPrimary
         )
@@ -310,7 +311,7 @@ internal fun FridayLiveControlSettingsSection(context: Context) {
             )
         }
         Text(
-            "Antigravity remote MCP endpoint: use the Friday Live Control host with /antigravity/mcp. Supabase OAuth is separate from ChatGPT and Claude tokens.",
+            "Antigravity remote MCP endpoint: " + if (serverUrl.isNotBlank()) serverUrl.trimEnd('/') + "/antigravity/mcp" else "Pair Live Control to reveal the endpoint." + " Supabase OAuth is separate from ChatGPT and Claude tokens.",
             style = FridayType.Label
         )
         Row(
