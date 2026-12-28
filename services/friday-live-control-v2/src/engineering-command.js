@@ -7,12 +7,14 @@ const ENGINEERING_V3_OPERATIONS = new Set([
   "models.set_active_provider", "models.load_model", "models.unload_model", "models.refresh_health",
   "runtime.status", "diagnostics.status", "diagnostics.process_exits", "diagnostics.failures",
   "events.observe", "ui.snapshot", "ui.act", "system.graph", "runtime.refresh_inventory",
-  "objectives.status", "builder.status", "builder.kick", "device.packages.scan", "device.packages.page"
+  "objectives.status", "builder.status", "builder.kick", "device.packages.scan", "device.packages.page",
+  "vault.status", "vault.list", "vault.search", "vault.read", "vault.create", "vault.update"
 ]);
 const ENGINEERING_V3_READ_ONLY_OPERATIONS = new Set([
   "tasks.list", "models.status", "runtime.status", "diagnostics.status",
   "diagnostics.failures", "diagnostics.process_exits", "events.observe",
-  "objectives.status", "builder.status", "system.graph"
+  "objectives.status", "builder.status", "system.graph",
+  "vault.status", "vault.list", "vault.search", "vault.read"
 ]);
 
 export const CLAUDE_COMPANION_OPERATIONS = new Set([
@@ -66,7 +68,28 @@ export const ENGINEERING_ARGUMENT_CONTRACTS = Object.freeze({
     optional: Object.freeze(["self_test"])
   }),
   "device.packages.scan": Object.freeze({ required: Object.freeze([]), optional: Object.freeze([]) }),
-  "device.packages.page": Object.freeze({ required: Object.freeze(["offset", "limit"]), optional: Object.freeze([]) })
+  "device.packages.page": Object.freeze({ required: Object.freeze(["offset", "limit"]), optional: Object.freeze([]) }),
+  "vault.status": Object.freeze({ required: Object.freeze([]), optional: Object.freeze([]) }),
+  "vault.list": Object.freeze({
+    required: Object.freeze([]), optional: Object.freeze(["path", "limit"]),
+    limits: Object.freeze({ path: 500, limit: Object.freeze([1, 50]) })
+  }),
+  "vault.search": Object.freeze({
+    required: Object.freeze(["query"]), optional: Object.freeze(["path", "limit"]),
+    limits: Object.freeze({ query: 120, path: 500, limit: Object.freeze([1, 20]) })
+  }),
+  "vault.read": Object.freeze({
+    required: Object.freeze(["path"]), optional: Object.freeze([]),
+    limits: Object.freeze({ path: 500 })
+  }),
+  "vault.create": Object.freeze({
+    required: Object.freeze(["path", "content"]), optional: Object.freeze([]),
+    limits: Object.freeze({ path: 500, content: 16384 })
+  }),
+  "vault.update": Object.freeze({
+    required: Object.freeze(["path", "content"]), optional: Object.freeze([]),
+    limits: Object.freeze({ path: 500, content: 16384 })
+  })
 });
 
 export const CLAUDE_COMPANION_ARGUMENT_CONTRACTS = Object.freeze({
