@@ -13,6 +13,19 @@ Friday is the gateway and authority. The agents do not share private chat histor
 
 The phone app displays the exact base URL and provider-specific endpoints in Settings > Live Control. Do not invent or hardcode a hostname from an old build.
 
+## OAuth audience routing (required before provider sign-in)
+
+The connected `friday-auth` Supabase project currently has OAuth 2.1 clients dynamically registered for ChatGPT and Claude only. The existing access-token hook maps Claude separately and must not let every unknown client inherit ChatGPT's `/mcp` audience. PR #650 adds a migration that explicitly maps known provider name/callback combinations and gives unknown clients a non-routable audience. It also requires an active owner-approved OAuth consent for Antigravity and Gemini.
+
+After PR #650 passes CI and is merged, apply its migration to the `friday-auth` project before connecting the new providers. Dynamic Client Registration is already in use in this project; no service-role key belongs in any client config.
+
+Expected registered client metadata:
+- Antigravity App: client name `Google Antigravity`, redirect URI `https://antigravity.google/oauth-callback`.
+- Antigravity Remote Agents: client name `Google Antigravity Remote`, redirect URI `https://antigravity.google.com/oauth/callback`.
+- Gemini CLI: client name `Gemini CLI MCP Client`, loopback redirect URI `http://localhost:<random-port>/oauth/callback`.
+
+Only approve the request when the client name and redirect URI match the provider you are actually connecting. The OAuth consent page identifies the owner and shows the requesting client/scopes; Friday's own read/write vault grants remain separate. Gemini CLI cloud-workstation callback URLs are not currently allowlisted; use a local CLI session unless that support is explicitly added and tested.
+
 ## Owner grants
 
 1. Pair and enable Friday Live Control on the Friday phone.
