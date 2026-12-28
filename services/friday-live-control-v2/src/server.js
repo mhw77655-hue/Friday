@@ -68,9 +68,11 @@ const pendingEngineeringStatuses = new Map();
 const knownEngineeringCommands = new Map();
 const rateBuckets = new Map();
 const recentClaudeMcpDiagnostics = [];
+const recentChatGptMcpDiagnostics = [];
 const MAX_CLAUDE_MCP_DIAGNOSTICS = 100;
+const MAX_CHATGPT_MCP_DIAGNOSTICS = 100;
 
-export function recordClaudeMcpDiagnostic(input) {
+function recordSafeMcpDiagnostic(buffer, input, capacity, { includeAuthMetadata = false } = {}) {
   if (!input || typeof input !== "object") return;
   const event = { at_epoch_ms: Date.now() };
   if (["authorization", "routing", "discovery", "rpc", "pre_transport"].includes(input.stage)) {
@@ -96,18 +98,20 @@ export function recordClaudeMcpDiagnostic(input) {
   for (const key of ["reason_code", "code"]) {
     if (typeof input[key] === "string" && /^[a-z0-9_]{1,64}$/.test(input[key])) event[key] = input[key];
   }
-  if (typeof input.aud === "string") event.aud = input.aud.slice(0, 512);
-  else if (Array.isArray(input.aud)) {
-    event.aud = input.aud.slice(0, 8).filter(value => typeof value === "string").map(value => value.slice(0, 512));
+  if (includeAuthMetadata) {
+    if (typeof input.aud === "string") event.aud = input.aud.slice(0, 512);
+    else if (Array.isArray(input.aud)) {
+      event.aud = input.aud.slice(0, 8).filter(value => typeof value === "string").map(value => value.slice(0, 512));
+    }
+    if (typeof input.iss === "string") event.iss = input.iss.slice(0, 512);
+    if (typeof input.client_id_present === "boolean") event.client_id_present = input.client_id_present;
   }
-  if (typeof input.iss === "string") event.iss = input.iss.slice(0, 512);
-  if (typeof input.client_id_present === "boolean") event.client_id_present = input.client_id_present;
-  recentClaudeMcpDiagnostics.push(event);
-  if (recentClaudeMcpDiagnostics.length > MAX_CLAUDE_MCP_DIAGNOSTICS) recentClaudeMcpDiagnostics.shift();
+  buffer.push(event);
+  if (buffer.length > capacity) buffer.shift();
 }
 
-export function getClaudeMcpDiagnostics(limit = 50) {
-  const recent = recentClaudeMcpDiagnostics.slice(-Math.max(1, Math.min(50, limit)));
+function readSafeMcpDiagnostics(buffer, capacity, limit = 50) {
+  const recent = buffer.slice(-Math.max(1, Math.min(50, limit)));
   const statusCounts = {};
   for (const event of recent) {
     if (event.status !== undefined) statusCounts[event.status] = (statusCounts[event.status] || 0) + 1;
@@ -115,7 +119,7 @@ export function getClaudeMcpDiagnostics(limit = 50) {
   const lastToolsList = [...recent].reverse().find(event => event.rpc_method === "tools/list") || null;
   return {
     scope: "this_railway_process_only",
-    ring_buffer_capacity: MAX_CLAUDE_MCP_DIAGNOSTICS,
+    ring_buffer_capacity: capacity,
     returned_events: recent.length,
     status_counts: statusCounts,
     last_tools_list: lastToolsList ? {
@@ -124,6 +128,22 @@ export function getClaudeMcpDiagnostics(limit = 50) {
     } : null,
     recent_events: recent
   };
+}
+
+export function recordClaudeMcpDiagnostic(input) {
+  recordSafeMcpDiagnostic(recentClaudeMcpDiagnostics, input, MAX_CLAUDE_MCP_DIAGNOSTICS, { includeAuthMetadata: true });
+}
+
+export function getClaudeMcpDiagnostics(limit = 50) {
+  return readSafeMcpDiagnostics(recentClaudeMcpDiagnostics, MAX_CLAUDE_MCP_DIAGNOSTICS, limit);
+}
+
+export function recordChatGptMcpDiagnostic(input) {
+  recordSafeMcpDiagnostic(recentChatGptMcpDiagnostics, input, MAX_CHATGPT_MCP_DIAGNOSTICS);
+}
+
+export function getChatGptMcpDiagnostics(limit = 50) {
+  return readSafeMcpDiagnostics(recentChatGptMcpDiagnostics, MAX_CHATGPT_MCP_DIAGNOSTICS, limit);
 }
 
 function rateLimited(request, label, maximum, windowMs) {
@@ -195,12 +215,15 @@ function oauthChallenge({
 
 function logOwnerRejection(reasonCode, claims, resource) {
   const diagnostic = ownerRejectionDiagnostic(reasonCode, claims);
+  const event = {
+    stage: "authorization",
+    status: reasonCode === "owner_access_denied" ? 403 : 401,
+    ...diagnostic
+  };
   if (resource === `https://${PUBLIC_HOST}/claude/mcp`) {
-    recordClaudeMcpDiagnostic({
-      stage: "authorization",
-      status: reasonCode === "owner_access_denied" ? 403 : 401,
-      ...diagnostic
-    });
+    recordClaudeMcpDiagnostic(event);
+  } else if (resource === `https://${PUBLIC_HOST}/mcp`) {
+    recordChatGptMcpDiagnostic(event);
   }
   console.warn("[ownerOnly] OAuth request rejected " + JSON.stringify(diagnostic));
 }
@@ -895,20 +918,18 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
       };
     }
   });
-  if (isClaude) {
-    mcp.registerTool("friday_connection_diagnostics", {
-      description: "Read-only, secret-safe diagnostics for recent Claude MCP requests on this Railway process. Shows authorization reason codes, allowlisted issuer/audience, client-id presence, RPC stage and HTTP status. It never returns tokens, email addresses, subjects, client IDs or request bodies. The in-memory history resets when this process restarts.",
-      inputSchema: { limit: z.number().int().min(1).max(50).optional() },
-      _meta: { securitySchemes: [{ type: "oauth2", scopes: ["openid", "email", "offline_access"] }] }
-    }, async ({ limit = 50 } = {}) => ({
-      content: [{ type: "text", text: JSON.stringify({
-        service: "friday-live-control-v2",
-        actor: "CLAUDE",
-        mcp_server_version: "6.0.0",
-        ...getClaudeMcpDiagnostics(limit)
-      }) }]
-    }));
-  }
+  mcp.registerTool("friday_connection_diagnostics", {
+    description: `Read-only, secret-safe diagnostics for recent ${isClaude ? "Claude" : "ChatGPT"} MCP requests on this Railway process. Shows bounded RPC method, protocol version, request-id presence, HTTP status and safe error codes. It never returns tokens, email addresses, subjects, client IDs or request bodies. The in-memory history resets when this process restarts.`,
+    inputSchema: { limit: z.number().int().min(1).max(50).optional() },
+    _meta: { securitySchemes: [{ type: "oauth2", scopes: ["openid", "email", "offline_access"] }] }
+  }, async ({ limit = 50 } = {}) => ({
+    content: [{ type: "text", text: JSON.stringify({
+      service: "friday-live-control-v2",
+      actor,
+      mcp_server_version: isClaude ? "6.0.0" : "2.0.0",
+      ...(isClaude ? getClaudeMcpDiagnostics(limit) : getChatGptMcpDiagnostics(limit))
+    }) }]
+  }));
   return mcp;
 }
 
@@ -918,9 +939,11 @@ const httpServer = http.createServer(async (request, response) => {
     const url = new URL(request.url || "/", "https://" + (request.headers.host || "localhost"));
     requestPath = url.pathname;
     if (url.pathname !== "/health" && !hostAllowed(request)) {
-      if (url.pathname === "/claude/mcp") recordClaudeMcpDiagnostic({
+      const diagnostic = {
         stage: "routing", http_method: request.method, status: 421, code: "host_not_allowed"
-      });
+      };
+      if (url.pathname === "/claude/mcp") recordClaudeMcpDiagnostic(diagnostic);
+      if (url.pathname === "/mcp") recordChatGptMcpDiagnostic(diagnostic);
       return sendJson(response, 421, { error: "host_not_allowed" });
     }
 
@@ -1083,6 +1106,20 @@ const httpServer = http.createServer(async (request, response) => {
       const owner = await ownerOnly(request, response);
       if (!owner) return;
       const body = await readJson(request);
+      const rpcMethod = typeof body?.method === "string" &&
+        /^[A-Za-z0-9_./-]{1,64}$/.test(body.method) ? body.method : "other";
+      response.once("finish", () => {
+        const diagnostic = {
+          stage: "rpc",
+          http_method: request.method,
+          rpc_method: rpcMethod,
+          protocol_version: request.headers["mcp-protocol-version"] || "",
+          request_id_present: body?.id !== undefined,
+          status: response.statusCode
+        };
+        recordChatGptMcpDiagnostic(diagnostic);
+        console.info("[chatgpt-mcp] request " + JSON.stringify(diagnostic));
+      });
       audit("mcp_request");
       const mcp = createMcpServer();
       const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
@@ -1128,17 +1165,20 @@ const httpServer = http.createServer(async (request, response) => {
   } catch (error) {
     const status = error instanceof SyntaxError ? 400 :
       error?.message === "request_too_large" ? 413 : 500;
+    const code = status === 400 ? "invalid_json" :
+      status === 413 ? "request_too_large" : "internal_error";
+    const diagnostic = {
+      http_method: request.method,
+      stage: "pre_transport",
+      status,
+      code
+    };
     if (requestPath === "/claude/mcp") {
-      const code = status === 400 ? "invalid_json" :
-        status === 413 ? "request_too_large" : "internal_error";
-      const diagnostic = {
-        http_method: request.method,
-        stage: "pre_transport",
-        status,
-        code
-      };
       recordClaudeMcpDiagnostic(diagnostic);
       console.warn("[claude-mcp] request failed " + JSON.stringify(diagnostic));
+    } else if (requestPath === "/mcp") {
+      recordChatGptMcpDiagnostic(diagnostic);
+      console.warn("[chatgpt-mcp] request failed " + JSON.stringify(diagnostic));
     }
     return sendJson(response, status, { error: status === 500 ? "internal_error" : "invalid_request" });
   }

@@ -8,15 +8,26 @@ process.env.NODE_ENV ??= "test";
 const ownsStateDirectory = !process.env.FRIDAY_STATE_PATH;
 const stateDirectory = ownsStateDirectory ? await mkdtemp(join(tmpdir(), "friday-mcp-runner-")) : null;
 if (stateDirectory) process.env.FRIDAY_STATE_PATH = join(stateDirectory, "state.json");
-const { createMcpServer, recordClaudeMcpDiagnostic, getClaudeMcpDiagnostics } = await import("../src/server.js");
+const { createMcpServer, recordClaudeMcpDiagnostic, getClaudeMcpDiagnostics, recordChatGptMcpDiagnostic, getChatGptMcpDiagnostics } = await import("../src/server.js");
 recordClaudeMcpDiagnostic({
+  stage: "rpc",
+  rpc_method: "notifications/cancelled",
+  protocol_version: "2025-06-18",
+  request_id_present: false,
+  status: 400,
+  aud: "https://friday.example.test/claude/mcp",
+  iss: "https://auth.example.test/auth/v1",
+  client_id_present: true
+});
+const diagnosticProbe = getClaudeMcpDiagnostics(1).recent_events[0];
+recordChatGptMcpDiagnostic({
   stage: "rpc",
   rpc_method: "notifications/cancelled",
   protocol_version: "2025-06-18",
   request_id_present: false,
   status: 400
 });
-const diagnosticProbe = getClaudeMcpDiagnostics(1).recent_events[0];
+const chatgptDiagnosticProbe = getChatGptMcpDiagnostics(1).recent_events[0];
 
 async function readBody(request) {
   const chunks = [];
@@ -149,6 +160,17 @@ try {
   const chatgptCapabilitiesPayload = await readRpcResponse(chatgptCapabilitiesResponse);
   const chatgptCapabilitiesText = chatgptCapabilitiesPayload.result.content.find(item => item.type === "text")?.text;
   const chatgptCapabilities = JSON.parse(chatgptCapabilitiesText || "{}");
+  const chatgptDiagnosticsResponse = await fetch(chatgptEndpoint, {
+    method: "POST",
+    headers: { ...headers, "mcp-protocol-version": chatgptProtocolVersion },
+    body: JSON.stringify({
+      jsonrpc: "2.0", id: 7, method: "tools/call",
+      params: { name: "friday_connection_diagnostics", arguments: { limit: 5 } }
+    })
+  });
+  const chatgptDiagnosticsPayload = await readRpcResponse(chatgptDiagnosticsResponse);
+  const chatgptDiagnosticsText = chatgptDiagnosticsPayload.result.content.find(item => item.type === "text")?.text;
+  const chatgptDiagnostics = JSON.parse(chatgptDiagnosticsText || "{}");
 
   console.log(JSON.stringify({
     initializeStatus: initializeResponse.status,
@@ -163,13 +185,26 @@ try {
     diagnosticMethodPreserved: diagnosticProbe.rpc_method === "notifications/cancelled" &&
       diagnosticProbe.protocol_version === "2025-06-18" &&
       diagnosticProbe.request_id_present === false,
+    claudeAuthMetadataPreserved: diagnosticProbe.aud === "https://friday.example.test/claude/mcp" &&
+      diagnosticProbe.iss === "https://auth.example.test/auth/v1" &&
+      diagnosticProbe.client_id_present === true,
+    chatgptDiagnosticMethodPreserved: chatgptDiagnosticProbe.rpc_method === "notifications/cancelled" &&
+      chatgptDiagnosticProbe.protocol_version === "2025-06-18" &&
+      chatgptDiagnosticProbe.request_id_present === false,
     chatgptInitializeStatus: chatgptInitializeResponse.status,
     chatgptInitializedNotificationStatus: chatgptNotificationResponse.status,
     chatgptToolsListStatus: chatgptToolsResponse.status,
     chatgptToolNames: chatgptToolsPayload.result.tools.map(tool => tool.name),
     chatgptCapabilitiesStatus: chatgptCapabilitiesResponse.status,
     chatgptCapabilitiesHasInlineContracts: Object.hasOwn(chatgptCapabilities, "argument_contracts"),
-    chatgptCapabilitiesHasExpandedOperations: Array.isArray(chatgptCapabilities.operations)
+    chatgptCapabilitiesHasExpandedOperations: Array.isArray(chatgptCapabilities.operations),
+    chatgptDiagnosticsStatus: chatgptDiagnosticsResponse.status,
+    chatgptDiagnosticsActor: chatgptDiagnostics.actor,
+    chatgptDiagnosticsMethodPreserved: chatgptDiagnostics.recent_events?.some(event =>
+      event.rpc_method === "notifications/cancelled" &&
+      event.protocol_version === "2025-06-18" &&
+      event.request_id_present === false
+    )
   }));
   if (initializeResponse.status !== 200 || ![200, 202, 204].includes(notificationResponse.status) ||
       toolsResponse.status !== 200 || !Array.isArray(toolsPayload?.result?.tools) ||
@@ -181,12 +216,25 @@ try {
       diagnosticProbe.rpc_method !== "notifications/cancelled" ||
       diagnosticProbe.protocol_version !== "2025-06-18" ||
       diagnosticProbe.request_id_present !== false ||
+      diagnosticProbe.aud !== "https://friday.example.test/claude/mcp" ||
+      diagnosticProbe.iss !== "https://auth.example.test/auth/v1" ||
+      diagnosticProbe.client_id_present !== true ||
+      chatgptDiagnosticProbe.rpc_method !== "notifications/cancelled" ||
+      chatgptDiagnosticProbe.protocol_version !== "2025-06-18" ||
+      chatgptDiagnosticProbe.request_id_present !== false ||
       chatgptInitializeResponse.status !== 200 ||
       ![200, 202, 204].includes(chatgptNotificationResponse.status) ||
       chatgptToolsResponse.status !== 200 || !Array.isArray(chatgptToolsPayload?.result?.tools) ||
       chatgptCapabilitiesResponse.status !== 200 ||
       !Object.hasOwn(chatgptCapabilities, "argument_contracts") ||
-      !Array.isArray(chatgptCapabilities.operations)) {
+      !Array.isArray(chatgptCapabilities.operations) ||
+      chatgptDiagnosticsResponse.status !== 200 ||
+      chatgptDiagnostics.actor !== "CHATGPT" ||
+      !chatgptDiagnostics.recent_events?.some(event =>
+        event.rpc_method === "notifications/cancelled" &&
+        event.protocol_version === "2025-06-18" &&
+        event.request_id_present === false
+      )) {
     process.exitCode = 1;
   }
 } catch (error) {
