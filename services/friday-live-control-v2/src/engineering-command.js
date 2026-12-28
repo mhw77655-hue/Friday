@@ -73,6 +73,8 @@ export const ENGINEERING_OPERATIONS = new Set([
 // ChatGPT receives only the provider-neutral engineering surface. Claude's
 // companion operations remain isolated behind the Claude MCP actor and its
 // separate owner-grant store.
+export const ANTIGRAVITY_MCP_OPERATIONS = new Set(SHARED_VAULT_OPERATIONS);
+
 export const CHATGPT_ENGINEERING_OPERATIONS = new Set([
   ...ENGINEERING_V3_OPERATIONS, ...SHARED_VAULT_OPERATIONS
 ]);
@@ -1309,8 +1311,9 @@ function validateSharedVaultArguments(operation, args, argumentKeys) {
 export function buildEngineeringCommand(
   operation, argumentsValue, idempotencyKey, sourceRevision, now = Date.now(), actor = null
 ) {
-  if (actor !== null && actor !== "CLAUDE") throw new Error("engineering_command_actor_invalid");
-  const allowedOperations = actor === "CLAUDE" ? CLAUDE_MCP_OPERATIONS : CHATGPT_ENGINEERING_OPERATIONS;
+  if (actor !== null && actor !== "CLAUDE" && actor !== "ANTIGRAVITY") throw new Error("engineering_command_actor_invalid");
+  const allowedOperations = actor === "CLAUDE" ? CLAUDE_MCP_OPERATIONS :
+    actor === "ANTIGRAVITY" ? ANTIGRAVITY_MCP_OPERATIONS : CHATGPT_ENGINEERING_OPERATIONS;
   if (!allowedOperations.has(operation)) throw new Error("engineering_operation_not_allowlisted");
   if (typeof idempotencyKey !== "string" || !/^[A-Za-z0-9._:-]{8,128}$/.test(idempotencyKey)) {
     throw new Error("engineering_command_idempotency_invalid");
@@ -1464,7 +1467,7 @@ export function buildEngineeringCommand(
       : usesV3Manifest(operation, args)
         ? ENGINEERING_MANIFEST_HASH
         : LEGACY_ENGINEERING_MANIFEST_HASH;
-  const actorField = actor === "CLAUDE" ? ',"actor":"CLAUDE"' : "";
+  const actorField = actor ? ',"actor":' + quoteEngineeringJsonString(actor) : "";
   const identityPayload = '{"operation":' + quoteEngineeringJsonString(operation) +
     actorField +
     ',"arguments":' + canonicalEngineeringJson(args) +
@@ -1472,7 +1475,7 @@ export function buildEngineeringCommand(
     ',"source_revision":' + quoteEngineeringJsonString(sourceRevision.toLowerCase()) +
     ',"idempotency_key":' + quoteEngineeringJsonString(idempotencyKey) + '}';
   const identitySha256 = createHash("sha256").update(identityPayload).digest("hex");
-  const commandIdSeed = actor === "CLAUDE" ? "CLAUDE:" + idempotencyKey : idempotencyKey;
+  const commandIdSeed = actor ? actor + ":" + idempotencyKey : idempotencyKey;
   const commandId = "cmd-" + createHash("sha256").update(commandIdSeed).digest("hex").slice(0, 32);
   return {
     schema: "friday-engineering-command-v2",
