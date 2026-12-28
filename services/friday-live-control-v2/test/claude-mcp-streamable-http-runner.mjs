@@ -8,15 +8,20 @@ process.env.NODE_ENV ??= "test";
 const ownsStateDirectory = !process.env.FRIDAY_STATE_PATH;
 const stateDirectory = ownsStateDirectory ? await mkdtemp(join(tmpdir(), "friday-mcp-runner-")) : null;
 if (stateDirectory) process.env.FRIDAY_STATE_PATH = join(stateDirectory, "state.json");
-const { createMcpServer, recordClaudeMcpDiagnostic, getClaudeMcpDiagnostics } = await import("../src/server.js");
-recordClaudeMcpDiagnostic({
+const {
+  createMcpServer, recordMcpDiagnostic, getMcpDiagnostics, MCP_AGENT_ENDPOINTS
+} = await import("../src/server.js");
+recordMcpDiagnostic({
+  actor: "ANTIGRAVITY",
+  endpoint: "/antigravity/mcp",
   stage: "rpc",
   rpc_method: "notifications/cancelled",
   protocol_version: "2025-06-18",
   request_id_present: false,
+  request_is_batch: false,
   status: 400
 });
-const diagnosticProbe = getClaudeMcpDiagnostics(1).recent_events[0];
+const diagnosticProbe = getMcpDiagnostics(1).recent_events[0];
 
 async function readBody(request) {
   const chunks = [];
@@ -36,6 +41,61 @@ async function readRpcResponse(response) {
   return JSON.parse(raw);
 }
 
+async function inspectAgent(endpoint, clientName, idStart, headers) {
+  const initializeResponse = await fetch(endpoint, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      jsonrpc: "2.0", id: idStart, method: "initialize",
+      params: {
+        protocolVersion: "2025-06-18",
+        capabilities: {},
+        clientInfo: { name: clientName, version: "1.0.0" }
+      }
+    })
+  });
+  const initialized = await readRpcResponse(initializeResponse);
+  const protocolVersion = initialized.result.protocolVersion;
+  const notificationResponse = await fetch(endpoint, {
+    method: "POST",
+    headers: { ...headers, "mcp-protocol-version": protocolVersion },
+    body: JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized", params: {} })
+  });
+  await notificationResponse.text();
+  const toolsResponse = await fetch(endpoint, {
+    method: "POST",
+    headers: { ...headers, "mcp-protocol-version": protocolVersion },
+    body: JSON.stringify({ jsonrpc: "2.0", id: idStart + 1, method: "tools/list", params: {} })
+  });
+  const toolsPayload = await readRpcResponse(toolsResponse);
+  const capabilitiesResponse = await fetch(endpoint, {
+    method: "POST",
+    headers: { ...headers, "mcp-protocol-version": protocolVersion },
+    body: JSON.stringify({
+      jsonrpc: "2.0", id: idStart + 2, method: "tools/call",
+      params: { name: "friday_engineering_capabilities", arguments: {} }
+    })
+  });
+  const capabilitiesPayload = await readRpcResponse(capabilitiesResponse);
+  const capabilitiesText = capabilitiesPayload.result.content.find(item => item.type === "text")?.text;
+  const capabilities = JSON.parse(capabilitiesText || "{}");
+  const searchResponse = await fetch(endpoint, {
+    method: "POST",
+    headers: { ...headers, "mcp-protocol-version": protocolVersion },
+    body: JSON.stringify({
+      jsonrpc: "2.0", id: idStart + 3, method: "tools/call",
+      params: { name: "friday_tool_search", arguments: { query: "Obsidian", limit: 20 } }
+    })
+  });
+  const searchPayload = await readRpcResponse(searchResponse);
+  const searchText = searchPayload.result.content.find(item => item.type === "text")?.text;
+  return {
+    initializeResponse, notificationResponse, toolsResponse, toolsPayload,
+    capabilitiesResponse, capabilities, searchResponse,
+    searchResults: JSON.parse(searchText || "[]")
+  };
+}
+
 const server = createServer(async (request, response) => {
   let mcp;
   let transport;
@@ -43,7 +103,8 @@ const server = createServer(async (request, response) => {
     const body = await readBody(request);
     // Production uses a stateless MCP server/transport for each HTTP POST.
     const path = new URL(request.url, "http://127.0.0.1").pathname;
-    mcp = createMcpServer({ actor: path === "/claude/mcp" ? "CLAUDE" : "CHATGPT" });
+    const agentRoute = MCP_AGENT_ENDPOINTS[path];
+    mcp = createMcpServer({ actor: agentRoute?.actor || "CHATGPT" });
     transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
     await mcp.connect(transport);
     response.on("close", () => {
@@ -149,6 +210,26 @@ try {
   const chatgptCapabilitiesPayload = await readRpcResponse(chatgptCapabilitiesResponse);
   const chatgptCapabilitiesText = chatgptCapabilitiesPayload.result.content.find(item => item.type === "text")?.text;
   const chatgptCapabilities = JSON.parse(chatgptCapabilitiesText || "{}");
+  const chatgptSearchResponse = await fetch(chatgptEndpoint, {
+    method: "POST",
+    headers: { ...headers, "mcp-protocol-version": chatgptProtocolVersion },
+    body: JSON.stringify({
+      jsonrpc: "2.0", id: 7, method: "tools/call",
+      params: { name: "friday_tool_search", arguments: { query: "Obsidian", limit: 20 } }
+    })
+  });
+  const chatgptSearchPayload = await readRpcResponse(chatgptSearchResponse);
+  const chatgptSearchText = chatgptSearchPayload.result.content.find(item => item.type === "text")?.text;
+  const chatgptSearchResults = JSON.parse(chatgptSearchText || "[]");
+
+  const gemini = await inspectAgent(
+    `http://127.0.0.1:${server.address().port}/gemini/mcp`,
+    "friday-gemini-mcp-test", 20, headers
+  );
+  const antigravity = await inspectAgent(
+    `http://127.0.0.1:${server.address().port}/antigravity/mcp`,
+    "friday-antigravity-mcp-test", 30, headers
+  );
 
   console.log(JSON.stringify({
     initializeStatus: initializeResponse.status,
@@ -160,9 +241,29 @@ try {
     capabilitiesHasInlineContracts: Object.hasOwn(capabilities, "argument_contracts"),
     capabilitiesHasExpandedOperations: Array.isArray(capabilities.operations),
     capabilitiesOperationCount: capabilities.operation_count ?? capabilities.operations?.length ?? 0,
-    diagnosticMethodPreserved: diagnosticProbe.rpc_method === "notifications/cancelled" &&
+    diagnosticMethodPreserved: diagnosticProbe.actor === "ANTIGRAVITY" &&
+      diagnosticProbe.endpoint === "/antigravity/mcp" &&
+      diagnosticProbe.rpc_method === "notifications/cancelled" &&
       diagnosticProbe.protocol_version === "2025-06-18" &&
       diagnosticProbe.request_id_present === false,
+    chatgptSharedObsidianSearch: chatgptSearchResults.some(item => item.id === "claude.obsidian.read"),
+    chatgptBusinessIsolated: !chatgptSearchResults.some(item => item.id === "claude.business.snapshot"),
+    gemini: {
+      initialize: gemini.initializeResponse.status,
+      tools: gemini.toolsResponse.status,
+      compactCapabilities: !Object.hasOwn(gemini.capabilities, "argument_contracts") &&
+        !Array.isArray(gemini.capabilities.operations),
+      obsidianSearch: gemini.searchResults.some(item => item.id === "claude.obsidian.read"),
+      businessSearch: gemini.searchResults.some(item => item.id === "claude.business.snapshot")
+    },
+    antigravity: {
+      initialize: antigravity.initializeResponse.status,
+      tools: antigravity.toolsResponse.status,
+      compactCapabilities: !Object.hasOwn(antigravity.capabilities, "argument_contracts") &&
+        !Array.isArray(antigravity.capabilities.operations),
+      obsidianSearch: antigravity.searchResults.some(item => item.id === "claude.obsidian.read"),
+      businessSearch: antigravity.searchResults.some(item => item.id === "claude.business.snapshot")
+    },
     chatgptInitializeStatus: chatgptInitializeResponse.status,
     chatgptInitializedNotificationStatus: chatgptNotificationResponse.status,
     chatgptToolsListStatus: chatgptToolsResponse.status,
