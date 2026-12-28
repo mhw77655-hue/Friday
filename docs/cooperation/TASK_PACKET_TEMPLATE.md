@@ -1,38 +1,40 @@
-# Friday collaboration task packet template
+# Friday collaboration task capsule template
 
-Copy this file to `docs/cooperation/tasks/<task-id>.md`.
+Created and owned by Friday. Store the canonical task state in Friday's durable task ledger; write accepted human-readable decisions and handoffs to the authorized Obsidian vault.
 
-- Task ID:
+- Friday task ID:
 - Created at (UTC):
-- Repository:
-- Base branch:
-- Exact base commit SHA:
+- Agent identity:
+- Repository (if code task):
+- Base branch and exact commit SHA (if code task):
 - Outcome:
 - Non-goals:
-- Allowed paths:
+- Allowed paths/tools/actions:
 - Protected constraints:
-- Acceptance tests:
-- Physical/device evidence required:
 - Data classification:
 - External transmission allowed? (default NO):
-- Compute / cost ceiling:
+- Obsidian note references and content hashes:
+- Context capsule hash:
+- Input/output token ceiling:
+- Compute/cost ceiling:
+- Acceptance tests:
+- Physical/device evidence required:
+- Independent verifier:
 - Stop conditions:
-- ChatGPT result path:
-- Claude result path:
-- Gemini result path:
-- Integrator:
+- Result destination (Friday task ID / Obsidian handoff note):
+- GitHub PR/commit reference (when applicable):
 
 ## Agent instructions
 
-Inspect only the stated base SHA. Do not assume prior reports are current. Distinguish source existence, CI pass, runtime reachability and physical acceptance. Never invent test results. Do not edit the shared task packet; write a separate result file.
+Read the task capsule and only the Obsidian excerpts Friday supplied. Do not connect directly to the vault or fetch unrelated history. Do not assume prior reports are current. Distinguish source existence, CI pass, runtime reachability and physical acceptance. Never invent test results. Do not overwrite the task capsule or another agent's handoff.
 
 Result format:
-1. Agent and session/run reference
-2. Base SHA inspected
+1. Agent identity and session/run reference
+2. Friday task ID and context hashes inspected
 3. Facts with paths and line references
 4. Hypotheses (clearly labeled)
 5. Proposed change / patch commit
 6. Tests actually run and raw outcomes
 7. Security/privacy review
 8. Risks and dissent
-9. Unresolved questions / blockers
+9. Unresolved blockers
