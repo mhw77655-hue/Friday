@@ -71,6 +71,24 @@ const recentMcpDiagnostics = [];
 const MAX_MCP_DIAGNOSTICS = 100;
 const MCP_DIAGNOSTIC_ACTORS = new Set(["CHATGPT", "CLAUDE", "GEMINI", "ANTIGRAVITY"]);
 const MCP_DIAGNOSTIC_ENDPOINTS = new Set(["/mcp", "/claude/mcp", "/gemini/mcp", "/antigravity/mcp"]);
+export const MCP_AGENT_ENDPOINTS = Object.freeze({
+  "/claude/mcp": Object.freeze({
+    actor: "CLAUDE",
+    resourceMetadataPath: "/.well-known/oauth-protected-resource/claude/mcp",
+    rateLabel: "claude-mcp"
+  }),
+  "/gemini/mcp": Object.freeze({
+    actor: "GEMINI",
+    resourceMetadataPath: "/.well-known/oauth-protected-resource/gemini/mcp",
+    rateLabel: "gemini-mcp"
+  }),
+  "/antigravity/mcp": Object.freeze({
+    actor: "ANTIGRAVITY",
+    resourceMetadataPath: "/.well-known/oauth-protected-resource/antigravity/mcp",
+    rateLabel: "antigravity-mcp"
+  })
+});
+
 
 export function recordMcpDiagnostic(input) {
   if (!input || typeof input !== "object") return;
@@ -210,8 +228,13 @@ function oauthChallenge({
 
 function logOwnerRejection(reasonCode, claims, resource) {
   const diagnostic = ownerRejectionDiagnostic(reasonCode, claims);
-  if (resource === `https://${PUBLIC_HOST}/claude/mcp`) {
-    recordClaudeMcpDiagnostic({
+  const agentEntry = Object.entries(MCP_AGENT_ENDPOINTS)
+    .find(([path]) => resource === `https://${PUBLIC_HOST}${path}`);
+  const endpoint = agentEntry?.[0] || (resource === `https://${PUBLIC_HOST}/mcp` ? "/mcp" : null);
+  if (endpoint) {
+    recordMcpDiagnostic({
+      actor: agentEntry?.[1].actor || "CHATGPT",
+      endpoint,
       stage: "authorization",
       status: reasonCode === "owner_access_denied" ? 403 : 401,
       ...diagnostic
