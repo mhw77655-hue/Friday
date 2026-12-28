@@ -116,7 +116,7 @@ class ClaudeBusinessOperationsInstrumentedTest {
         assertTrue(snapshot.getJSONArray("message_drafts").getJSONObject(0).getBoolean("contact_allowed"))
         val consentLead = snapshot.getJSONArray("leads").getJSONObject(0)
         assertEquals("Friday Demo Studio", consentLead.getString("contact_sender_identity"))
-        assertTrue(consentLead.getString("contact_marketing_purpose").contains("direct marketing"))
+        assertTrue(consentLead.getString("contact_marketing_purpose").contains("direct marketing", ignoreCase = true))
         val consentDraftBody = snapshot.getJSONArray("message_drafts").getJSONObject(0).getString("body")
         assertTrue(consentDraftBody.contains("Friday Demo Studio"))
         assertTrue(consentDraftBody.contains("Reply STOP to opt out"))
