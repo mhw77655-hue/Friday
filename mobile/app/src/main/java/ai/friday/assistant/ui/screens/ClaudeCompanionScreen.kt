@@ -55,7 +55,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private const val CLAUDE_MCP_ENDPOINT = "https://friday-inspection-production.up.railway.app/claude/mcp"
+private const val FRIDAY_MCP_BASE_URL = "https://friday-inspection-production.up.railway.app"
+private const val CHATGPT_MCP_ENDPOINT = "$FRIDAY_MCP_BASE_URL/mcp"
+private const val CLAUDE_MCP_ENDPOINT = "$FRIDAY_MCP_BASE_URL/claude/mcp"
+private const val GEMINI_MCP_ENDPOINT = "$FRIDAY_MCP_BASE_URL/gemini/mcp"
+private const val ANTIGRAVITY_MCP_ENDPOINT = "$FRIDAY_MCP_BASE_URL/antigravity/mcp"
 
 @Composable
 fun ClaudeCompanionScreen() {
@@ -131,7 +135,7 @@ fun ClaudeCompanionScreen() {
                     githubTokenInput = ""
                     githubCredentialConfigured = true
                     showGitHubTokenEntry = false
-                    githubCredentialMessage = "Saved encrypted on this phone. The token is never sent to Claude."
+                    githubCredentialMessage = "Saved encrypted on this phone. The token is never sent to any agent."
                 },
                 onFailure = { failure ->
                     githubCredentialMessage = failure.message?.take(160) ?: "Could not save the GitHub credential."
@@ -215,28 +219,48 @@ fun ClaudeCompanionScreen() {
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Claude Companion", style = FridayType.Display, color = FridayColors.TextPrimary)
+        Text("Friday Agent Gateway", style = FridayType.Display, color = FridayColors.TextPrimary)
         Text(
-            "A permission-controlled bridge from Claude to this Friday installation. It reuses Friday's existing authenticated Live Control MCP service; it does not create another tunnel.",
+            "One authenticated gateway for ChatGPT, Claude, Gemini CLI and Antigravity. Every agent reaches this Friday installation through its own OAuth identity; Obsidian stays behind Friday and uses the shared owner-controlled permissions below.",
             style = FridayType.Body,
             color = FridayColors.TextSecondary
         )
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("MCP CONNECTION", style = FridayType.Technical, color = FridayColors.CoreIdle)
-                Text("Use this existing endpoint in Claude's custom connector settings:", style = FridayType.Label)
-                Text(CLAUDE_MCP_ENDPOINT, style = FridayType.Technical, color = FridayColors.TextPrimary)
-                Button(
-                    onClick = {
-                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        clipboard.setPrimaryClip(ClipData.newPlainText("Friday MCP endpoint", CLAUDE_MCP_ENDPOINT))
-                        message = "MCP endpoint copied."
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("Copy MCP endpoint") }
+                Text("FRIDAY MCP ENDPOINTS", style = FridayType.Technical, color = FridayColors.CoreIdle)
                 Text(
-                    "Create this connector on claude.ai web: Customize → Connectors → Add → Custom → Web. Choose OAuth → Automatic registration (DCR). DCR must be enabled in Friday's existing Supabase project under Authentication → OAuth Server. Then it syncs to Claude mobile; enable it in a chat from + → Connectors.",
+                    "Each provider has a separate OAuth resource and actor identity. All agent memory and Obsidian access is routed through Friday; the vault is never exposed directly.",
+                    style = FridayType.Label,
+                    color = FridayColors.TextSecondary
+                )
+                listOf(
+                    "ChatGPT" to CHATGPT_MCP_ENDPOINT,
+                    "Claude" to CLAUDE_MCP_ENDPOINT,
+                    "Gemini CLI" to GEMINI_MCP_ENDPOINT,
+                    "Antigravity" to ANTIGRAVITY_MCP_ENDPOINT
+                ).forEach { (agentName, endpoint) ->
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(agentName, style = FridayType.Label, color = FridayColors.TextPrimary)
+                            TextButton(onClick = {
+                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                clipboard.setPrimaryClip(ClipData.newPlainText("Friday $agentName MCP endpoint", endpoint))
+                                message = "$agentName MCP endpoint copied."
+                            }) { Text("Copy") }
+                        }
+                        Text(endpoint, style = FridayType.Technical, color = FridayColors.TextSecondary)
+                    }
+                }
+                Text(
+                    "Claude: create a custom connector on claude.ai web → Customize → Connectors → Add → Custom → Web. Choose OAuth → Automatic registration (DCR). DCR must be enabled in Friday's existing Supabase project under Authentication → OAuth Server; then enable the connector in Claude mobile from + → Connectors. Gemini support is for Gemini CLI; Antigravity uses its remote MCP connector.",
                     style = FridayType.Label,
                     color = FridayColors.TextSecondary
                 )
@@ -255,10 +279,10 @@ fun ClaudeCompanionScreen() {
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("CLAUDE ACCESS", style = FridayType.Technical, color = FridayColors.CoreIdle)
+                Text("SHARED AGENT PERMISSIONS", style = FridayType.Technical, color = FridayColors.CoreIdle)
                 PermissionSwitch(
-                    title = "Enable Claude Companion",
-                    detail = "Master switch for all Claude companion tools. Off by default.",
+                    title = "Enable Friday Agent Gateway",
+                    detail = "Master switch for authenticated external agents: Claude, Gemini CLI and Antigravity. ChatGPT shares the Obsidian read/write grants through its own MCP identity. Off by default.",
                     checked = enabled,
                     onChange = {
                         store.setEnabled(it)
@@ -266,7 +290,7 @@ fun ClaudeCompanionScreen() {
                     }
                 )
                 Text(
-                    "This is a separate grant. It does not inherit the existing ChatGPT engineering permission. Disable it at any time to block every Claude companion operation.",
+                    "These are shared owner grants for authenticated Friday agents. Each provider keeps a distinct OAuth actor identity, but Obsidian read/write access is controlled here once for the whole gateway. Disable the master switch to block external-agent companion operations.",
                     style = FridayType.Label,
                     color = FridayColors.TextSecondary
                 )
@@ -277,37 +301,37 @@ fun ClaudeCompanionScreen() {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("FRIDAY OPERATIONS", style = FridayType.Technical, color = FridayColors.CoreIdle)
                 Text(
-                    "These grants let Claude use the same typed Friday control surface. Each capability remains independently disabled until you enable it.",
+                    "These grants let authenticated agents use Friday's existing typed control surface. Each capability remains independently disabled until you enable it; no agent connects directly to the Obsidian vault.",
                     style = FridayType.Label,
                     color = FridayColors.TextSecondary
                 )
                 PermissionSwitch(
-                    title = "Allow Claude to read Business Workspace",
+                    title = "Allow agents to read Business Workspace",
                     detail = "Reads leads, contacts, sites, shared inbox evidence, drafts, follow-ups and payment records. Off by default.",
                     checked = businessReadEnabled,
                     onChange = { store.setBusinessReadEnabled(it); businessReadEnabled = it }
                 )
                 PermissionSwitch(
-                    title = "Allow Claude to create Business Workspace records",
+                    title = "Allow agents to create Business Workspace records",
                     detail = "Can add leads, website references, message drafts, follow-ups, pending payment records and site-content drafts. Cannot send messages, confirm payments or publish sites.",
                     checked = businessWriteEnabled,
                     onChange = { store.setBusinessWriteEnabled(it); businessWriteEnabled = it }
                 )
                 PermissionSwitch(
-                    title = "Allow Claude to read Friday memory",
+                    title = "Allow agents to read Friday memory",
                     detail = "Query and inspect bounded memory history. Off by default.",
                     checked = memoryReadEnabled,
                     onChange = { store.setFridayMemoryReadEnabled(it); memoryReadEnabled = it }
                 )
                 PermissionSwitch(
-                    title = "Allow Claude to add memory facts",
+                    title = "Allow agents to add memory facts",
                     detail = "Adds facts only; no memory deletion or bulk rewrite.",
                     checked = memoryWriteEnabled,
                     onChange = { store.setFridayMemoryWriteEnabled(it); memoryWriteEnabled = it }
                 )
                 PermissionSwitch(
-                    title = "Allow Claude to inspect and operate Friday's UI",
-                    detail = "Requires Android accessibility and an approved app below. Claude operates only on the isolated virtual display; unapproved apps remain blocked.",
+                    title = "Allow agents to inspect and operate Friday's UI",
+                    detail = "Requires Android accessibility and an approved app below. Agents operate only on the isolated virtual display; unapproved apps remain blocked.",
                     checked = fridayUiEnabled,
                     enabled = !(showGitHubTokenEntry && githubTokenInput.isNotBlank()),
                     onChange = {
@@ -355,25 +379,25 @@ fun ClaudeCompanionScreen() {
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Approve installed app") }
                 PermissionSwitch(
-                    title = "Allow Claude to inspect device packages",
+                    title = "Allow agents to inspect device packages",
                     detail = "Read-only inventory; requires the existing supported device inspection path.",
                     checked = deviceInspectionEnabled,
                     onChange = { store.setFridayDeviceInspectionEnabled(it); deviceInspectionEnabled = it }
                 )
                 PermissionSwitch(
-                    title = "Allow Claude to control the paired Galaxy Tab A7",
-                    detail = "Requires an owner-paired, TLS-pinned tablet connection. Claude can request bounded Chrome UI observations and typed action batches; pairing and certificate revocation remain owner-only.",
+                    title = "Allow agents to control the paired Galaxy Tab A7",
+                    detail = "Requires an owner-paired, TLS-pinned tablet connection. Agents can request bounded Chrome UI observations and typed action batches; pairing and certificate revocation remain owner-only.",
                     checked = remoteTabletEnabled,
                     onChange = { store.setRemoteTabletEnabled(it); remoteTabletEnabled = it }
                 )
                 PermissionSwitch(
-                    title = "Allow Claude to manage local models",
+                    title = "Allow agents to manage local models",
                     detail = "Switch providers, load/unload registered models and run health checks.",
                     checked = modelControlEnabled,
                     onChange = { store.setFridayModelControlEnabled(it); modelControlEnabled = it }
                 )
                 PermissionSwitch(
-                    title = "Allow Claude to start Friday Builder work",
+                    title = "Allow agents to start Friday Builder work",
                     detail = "Only starts an eligible configured worker. If Builder status reports no eligible worker, the kick remains blocked.",
                     checked = builderEnabled,
                     onChange = { store.setFridayBuilderEnabled(it); builderEnabled = it }
@@ -423,13 +447,13 @@ fun ClaudeCompanionScreen() {
                             .onSuccess {
                                 approvedRepositories = store.approvedGitHubRepositories().sorted()
                                 repositoryToApprove = ""
-                                githubVerificationMessage = "Repository approved locally. GitHub access is still checked when Claude uses it."
+                                githubVerificationMessage = "Repository approved locally. GitHub access is still checked when an agent uses it."
                             }
                             .onFailure { githubVerificationMessage = it.message ?: "Repository approval failed." }
                     },
                     enabled = repositoryToApprove.contains("/") && repositoryToApprove.length <= 202,
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Approve repository for Claude") }
+                ) { Text("Approve repository for Friday agents") }
                 TextButton(
                     onClick = { uriHandler.openUri("https://github.com/settings/personal-access-tokens/new") },
                     modifier = Modifier.fillMaxWidth()
@@ -484,25 +508,25 @@ fun ClaudeCompanionScreen() {
                     Text(githubVerificationMessage, style = FridayType.Label, color = FridayColors.TextSecondary)
                 }
                 PermissionSwitch(
-                    title = "Allow Claude to read the Friday repository",
+                    title = "Allow agents to read the Friday repository",
                     detail = "Browse source, plans, issues, pull requests, commits and GitHub Actions evidence. Token stays on the phone.",
                     checked = githubReadEnabled,
                     onChange = { store.setGitHubReadEnabled(it); githubReadEnabled = it }
                 )
                 PermissionSwitch(
-                    title = "Allow Claude to prepare candidate changes and PRs",
+                    title = "Allow agents to prepare candidate changes and PRs",
                     detail = "Requires GitHub read access too. Creates bounded candidate branches and pull requests; it cannot merge or publish releases.",
                     checked = githubWriteEnabled,
                     onChange = { store.setGitHubWriteEnabled(it); githubWriteEnabled = it }
                 )
                 PermissionSwitch(
-                    title = "Allow Claude to use GitHub workflow-level writes",
+                    title = "Allow agents to use GitHub workflow-level writes",
                     detail = "Separate high-impact grant. Enables bounded patch-workflow dispatch and separately gated workflow-file candidate edits. Patch dispatch needs Actions: write; direct workflow-file edits also need Workflows: write. Changes remain review-only PRs.",
                     checked = githubWorkflowWriteEnabled,
                     onChange = { store.setGitHubWorkflowWriteEnabled(it); githubWorkflowWriteEnabled = it }
                 )
                 Text(
-                    "Friday's repository is always available. Additional owner/name repositories must be explicitly approved above and must also be accessible to the stored GitHub credential. Friday never returns the token to Claude. Candidate changes can target ordinary repository paths; secret and signing paths are blocked. Merges, releases, signing and destructive actions remain owner-controlled.",
+                    "Friday's repository is always available. Additional owner/name repositories must be explicitly approved above and must also be accessible to the stored GitHub credential. Friday never returns the token to any agent. Candidate changes can target ordinary repository paths; secret and signing paths are blocked. Merges, releases, signing and destructive actions remain owner-controlled.",
                     style = FridayType.Label,
                     color = FridayColors.TextSecondary
                 )
@@ -545,7 +569,7 @@ fun ClaudeCompanionScreen() {
                                                         current.baseBranch != pending.baseBranch ||
                                                         current.state != "open" || current.merged) {
                                                         store.removePendingGitHubMerge(pending.repository, pending.number)
-                                                        throw IllegalStateException("PR changed after the request. Ask Claude to request a fresh approval.")
+                                                        throw IllegalStateException("PR changed after the request. Request a fresh approval from Friday request a fresh approval.")
                                                     }
                                                     require(current.mergeable != false) { "GitHub reports merge conflicts or a blocked merge." }
                                                     client.mergePullRequest(pending.number, pending.headSha)
@@ -588,7 +612,7 @@ fun ClaudeCompanionScreen() {
                     Text("Choose Obsidian vault folder")
                 }
                 PermissionSwitch(
-                    title = "Allow Claude to read notes",
+                    title = "Allow agents to read notes",
                     detail = "Search, list and read Markdown notes in the selected vault.",
                     checked = readEnabled,
                     onChange = {
@@ -597,8 +621,8 @@ fun ClaudeCompanionScreen() {
                     }
                 )
                 PermissionSwitch(
-                    title = "Allow Claude to create and edit notes",
-                    detail = "Separate write grant. Claude cannot delete notes through this bridge.",
+                    title = "Allow agents to create and edit notes",
+                    detail = "Separate write grant. Agents cannot delete notes through this bridge.",
                     checked = writeEnabled,
                     onChange = {
                         store.setObsidianWriteEnabled(it)
@@ -648,7 +672,7 @@ fun ClaudeCompanionScreen() {
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Install Friday engineering skill") }
                 Text(
-                    "Complete bundles persist in Friday across conversations. Claude can list files, read individual files and export bundles in bounded pages through MCP. Imported scripts remain inert and are never run automatically. This does not install them into Anthropic's separate account-level Skills library.",
+                    "Complete bundles persist in Friday across conversations. Agents can list files, read individual files and export bundles in bounded pages through MCP. Imported scripts remain inert and are never run automatically. This does not install them into Anthropic's separate account-level Skills library.",
                     style = FridayType.Label,
                     color = FridayColors.TextSecondary
                 )
