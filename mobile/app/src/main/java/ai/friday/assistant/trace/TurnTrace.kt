@@ -21,6 +21,9 @@ import java.io.File
  */
 object TurnTrace {
 
+    /** Observable execution outcome; this is not a claim about hidden model reasoning. */
+    enum class GenerationStatus { SUCCEEDED, FAILED, CANCELLED, MODEL_FREE, UNKNOWN }
+
     /** Canonical per-stage latency keys (order preserved in the record). */
     const val STAGE_EMBED = "embed"
     const val STAGE_RETRIEVE = "retrieve"
@@ -81,7 +84,12 @@ object TurnTrace {
         val outputText: String?,
         val generationPayload: String?,
         val crossSessionMemories: List<String>,
-        val stageTimingsMs: Map<String, Long>
+        val stageTimingsMs: Map<String, Long>,
+        /** Correlates the cognitive prompt with the later asynchronous model completion. */
+        val correlationId: String? = null,
+        /** Resolved model identity when the host can prove which model served this turn. */
+        val modelId: String? = null,
+        val generationStatus: GenerationStatus? = null
     ) {
         fun toJson(): JSONObject = JSONObject()
             .put("id", id)
@@ -104,6 +112,9 @@ object TurnTrace {
             .put("generationPayload", generationPayload ?: JSONObject.NULL)
             .put("crossSessionMemories", JSONArray(crossSessionMemories))
             .put("stageTimingsMs", JSONObject(stageTimingsMs))
+            .put("correlationId", correlationId ?: JSONObject.NULL)
+            .put("modelId", modelId ?: JSONObject.NULL)
+            .put("generationStatus", generationStatus?.name ?: JSONObject.NULL)
 
         companion object {
             fun fromJson(json: JSONObject): TurnTraceRecord = TurnTraceRecord(
@@ -146,7 +157,12 @@ object TurnTrace {
                                 put(k, o.getLong(k))
                             }
                         }
-                    }
+                    },
+                correlationId = json.optString("correlationId").takeIf { it.isNotBlank() && it != "null" },
+                modelId = json.optString("modelId").takeIf { it.isNotBlank() && it != "null" },
+                generationStatus = json.optString("generationStatus")
+                    .takeIf { it.isNotBlank() && it != "null" }
+                    ?.let { runCatching { GenerationStatus.valueOf(it) }.getOrNull() }
             )
         }
     }
@@ -195,6 +211,16 @@ interface TurnTraceStore {
     val enabled: Boolean
     fun setEnabled(enabled: Boolean)
     fun append(record: TurnTrace.TurnTraceRecord)
+
+    /** Append the asynchronous completion for an already-recorded exchange. */
+    fun complete(
+        correlationId: String,
+        outputText: String?,
+        modelId: String?,
+        durationMs: Long,
+        status: TurnTrace.GenerationStatus
+    ) = Unit
+
     fun count(): Long
 
     /** The stored raw input text of a past turn, for replay. */
@@ -250,6 +276,9 @@ class JsonlTurnTraceStore(
     /** The append-only local trace file. */
     val traceFile: File get() = file
 
+    /** Separate append-only completion journal; base turn records are never rewritten on reply. */
+    val completionTraceFile: File get() = File(file.parentFile, file.name + ".completions.jsonl")
+
     override fun append(record: TurnTrace.TurnTraceRecord) {
         if (!_enabled) return
         file.parentFile?.mkdirs()
@@ -257,6 +286,36 @@ class JsonlTurnTraceStore(
         synchronized(this) {
             if (!_enabled) return
             file.appendText("$line\n", Charsets.UTF_8)
+        }
+    }
+
+    override fun complete(
+        correlationId: String,
+        outputText: String?,
+        modelId: String?,
+        durationMs: Long,
+        status: TurnTrace.GenerationStatus
+    ) {
+        if (!_enabled) return
+        require(correlationId.isNotBlank()) { "Trace completion correlation ID must not be blank." }
+        require(durationMs >= 0L) { "Trace completion duration cannot be negative." }
+        val permittedOutput = outputText?.takeIf {
+            it.isNotBlank() && status in setOf(
+                TurnTrace.GenerationStatus.SUCCEEDED,
+                TurnTrace.GenerationStatus.MODEL_FREE
+            )
+        }
+        val event = JSONObject()
+            .put("correlationId", correlationId)
+            .put("completedAtMs", System.currentTimeMillis())
+            .put("outputText", permittedOutput ?: JSONObject.NULL)
+            .put("modelId", modelId ?: JSONObject.NULL)
+            .put("durationMs", durationMs)
+            .put("status", status.name)
+        synchronized(this) {
+            if (!_enabled) return
+            completionTraceFile.parentFile?.mkdirs()
+            completionTraceFile.appendText(event.toString() + "\n", Charsets.UTF_8)
         }
     }
 
@@ -276,8 +335,8 @@ class JsonlTurnTraceStore(
     /** Ordered list of every stored record (replay/id lookups read the file). */
     fun readRecords(): List<TurnTrace.TurnTraceRecord> {
         if (!file.exists()) return emptyList()
-        val records = mutableListOf<TurnTrace.TurnTraceRecord>()
         synchronized(this) {
+            val records = mutableListOf<TurnTrace.TurnTraceRecord>()
             file.useLines { lines ->
                 for (line in lines) {
                     if (line.isBlank()) continue
@@ -285,8 +344,50 @@ class JsonlTurnTraceStore(
                         .onSuccess { records.add(it) }
                 }
             }
+            val completions = readCompletionEvents()
+                .filter { it.correlationId.isNotBlank() }
+                .associateBy { it.correlationId }
+            return records.map { record ->
+                val correlation = record.correlationId ?: return@map record
+                val completion = completions[correlation] ?: return@map record
+                record.copy(
+                    outputText = completion.outputText,
+                    modelId = completion.modelId,
+                    generationStatus = completion.status,
+                    stageTimingsMs = record.stageTimingsMs +
+                        (TurnTrace.STAGE_GENERATE to completion.durationMs)
+                )
+            }
         }
-        return records
+    }
+
+    private data class CompletionEvent(
+        val correlationId: String,
+        val outputText: String?,
+        val modelId: String?,
+        val durationMs: Long,
+        val status: TurnTrace.GenerationStatus
+    )
+
+    private fun readCompletionEvents(): List<CompletionEvent> {
+        if (!completionTraceFile.exists()) return emptyList()
+        val events = mutableListOf<CompletionEvent>()
+        completionTraceFile.useLines { lines ->
+            for (line in lines) {
+                if (line.isBlank()) continue
+                runCatching {
+                    val json = JSONObject(line)
+                    CompletionEvent(
+                        correlationId = json.getString("correlationId"),
+                        outputText = json.optString("outputText").takeIf { it.isNotBlank() && it != "null" },
+                        modelId = json.optString("modelId").takeIf { it.isNotBlank() && it != "null" },
+                        durationMs = json.getLong("durationMs").coerceAtLeast(0L),
+                        status = TurnTrace.GenerationStatus.valueOf(json.getString("status"))
+                    )
+                }.onSuccess(events::add)
+            }
+        }
+        return events
     }
 
     // FORGET-PROPAGATION: the trace-file surface of a forget. Only the explicit
@@ -312,8 +413,11 @@ class JsonlTurnTraceStore(
             }
         }
         if (redacted > 0) {
+            // Explicit forgetting is the sole compaction path: fold surviving
+            // completion events into the base log, while redacted outputs stay blank.
             file.writeText("", Charsets.UTF_8)
             rewritten.forEach { file.appendText("${it.toJson()}\n", Charsets.UTF_8) }
+            completionTraceFile.writeText("", Charsets.UTF_8)
         }
         redacted
     }
