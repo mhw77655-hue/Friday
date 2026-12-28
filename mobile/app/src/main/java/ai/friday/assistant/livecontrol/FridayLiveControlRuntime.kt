@@ -160,6 +160,15 @@ object FridayLiveControlRuntime {
     fun setSharedVaultWriteEnabled(context: Context, enabled: Boolean): Boolean =
         FridayLiveControlStore(context).setSharedVaultWriteEnabled(enabled)
 
+    fun isAntigravityVaultReadEnabled(context: Context): Boolean =
+        FridayLiveControlStore(context).isAntigravityVaultReadEnabled()
+    fun isAntigravityVaultWriteEnabled(context: Context): Boolean =
+        FridayLiveControlStore(context).isAntigravityVaultWriteEnabled()
+    fun setAntigravityVaultReadEnabled(context: Context, enabled: Boolean): Boolean =
+        FridayLiveControlStore(context).setAntigravityVaultReadEnabled(enabled)
+    fun setAntigravityVaultWriteEnabled(context: Context, enabled: Boolean): Boolean =
+        FridayLiveControlStore(context).setAntigravityVaultWriteEnabled(enabled)
+
     /** First-time pairing only. Reuses an existing device ID and Keystore key if present. */
     suspend fun enroll(context: Context, serverUrlInput: String, pairingCode: String) = withContext(Dispatchers.IO) {
         val store = FridayLiveControlStore(context)
