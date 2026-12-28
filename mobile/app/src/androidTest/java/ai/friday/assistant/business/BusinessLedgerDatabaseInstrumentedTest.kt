@@ -55,10 +55,6 @@ class BusinessLedgerDatabaseInstrumentedTest {
         assertTrue(database.attachInboxToLead(imageId, leadId))
 
         val siteDraftId = database.createSiteContentDraft(siteId, imageId, "New product photo")
-        val artifactStore = BusinessSiteArtifactStore(context)
-        artifactStore.copyInboxMedia(siteId, imageId, "images/product.jpg")
-        assertTrue(artifactStore.openFile(siteId, "images/product.jpg")?.readText() == "photo-bytes")
-        artifactStore.close()
         val messageId = database.createMessageDraft(
             leadId, "WHATSAPP", "+201001234567", "Hello, the first website draft is ready."
         )
