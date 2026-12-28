@@ -46,6 +46,8 @@ internal fun FridayLiveControlSettingsSection(context: Context) {
     var voiceRemoteTabletEnabled by remember { mutableStateOf(FridayLiveControlRuntime.isVoiceRemoteTabletControlEnabled(appContext)) }
     var sharedVaultReadEnabled by remember { mutableStateOf(FridayLiveControlRuntime.isSharedVaultReadEnabled(appContext)) }
     var sharedVaultWriteEnabled by remember { mutableStateOf(FridayLiveControlRuntime.isSharedVaultWriteEnabled(appContext)) }
+    var antigravityVaultReadEnabled by remember { mutableStateOf(FridayLiveControlRuntime.isAntigravityVaultReadEnabled(appContext)) }
+    var antigravityVaultWriteEnabled by remember { mutableStateOf(FridayLiveControlRuntime.isAntigravityVaultWriteEnabled(appContext)) }
     var status by remember { mutableStateOf(FridayLiveControlRuntime.status(appContext)) }
     var message by remember { mutableStateOf("") }
     var liveInventory by remember { mutableStateOf(LiveCapabilityInventory.capture(sourceRevision = BuildConfig.SOURCE_REVISION)) }
@@ -62,6 +64,8 @@ internal fun FridayLiveControlSettingsSection(context: Context) {
         voiceRemoteTabletEnabled = FridayLiveControlRuntime.isVoiceRemoteTabletControlEnabled(appContext)
         sharedVaultReadEnabled = FridayLiveControlRuntime.isSharedVaultReadEnabled(appContext)
         sharedVaultWriteEnabled = FridayLiveControlRuntime.isSharedVaultWriteEnabled(appContext)
+        antigravityVaultReadEnabled = FridayLiveControlRuntime.isAntigravityVaultReadEnabled(appContext)
+        antigravityVaultWriteEnabled = FridayLiveControlRuntime.isAntigravityVaultWriteEnabled(appContext)
         status = FridayLiveControlRuntime.status(appContext)
         if (enabled) FridayLiveControlRuntime.start(appContext)
     }
@@ -263,6 +267,52 @@ internal fun FridayLiveControlSettingsSection(context: Context) {
                 }
             )
         }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Allow Antigravity to read the shared Obsidian vault", style = FridayType.Body)
+                Text(
+                    "Independent Antigravity read grant through Friday. It does not inherit ChatGPT or Claude permissions. Reads bounded Markdown notes from the owner-selected vault folder.",
+                    style = FridayType.Label
+                )
+            }
+            Switch(
+                checked = antigravityVaultReadEnabled,
+                enabled = enrolled && enabled && !busy,
+                onCheckedChange = { next ->
+                    FridayLiveControlRuntime.setAntigravityVaultReadEnabled(appContext, next)
+                    refresh()
+                }
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Allow Antigravity to write proposals to the shared Obsidian vault", style = FridayType.Body)
+                Text(
+                    "Separate write grant. Requires Antigravity read access and the standing engineering-control grant. Friday allows Markdown create/update only; no delete or arbitrary file access.",
+                    style = FridayType.Label
+                )
+            }
+            Switch(
+                checked = antigravityVaultWriteEnabled,
+                enabled = enrolled && enabled && engineeringEnabled && antigravityVaultReadEnabled && !busy,
+                onCheckedChange = { next ->
+                    FridayLiveControlRuntime.setAntigravityVaultWriteEnabled(appContext, next)
+                    refresh()
+                }
+            )
+        }
+        Text(
+            "Antigravity remote MCP endpoint: use the Friday Live Control host with /antigravity/mcp. Supabase OAuth is separate from ChatGPT and Claude tokens.",
+            style = FridayType.Label
+        )
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
