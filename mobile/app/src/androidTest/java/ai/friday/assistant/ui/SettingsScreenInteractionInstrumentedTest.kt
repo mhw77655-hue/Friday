@@ -288,12 +288,24 @@ class SettingsScreenInteractionInstrumentedTest {
                 true
             }.getOrDefault(false)
         }
+        val runtimeToggleBeforeTap = compose.onNodeWithTag("friday_runtime_toggle").fetchSemanticsNode()
+        android.util.Log.i(
+            "FRIDAY_RUNTIME_TOGGLE_TAP",
+            "beforeTap boundsInRoot=${runtimeToggleBeforeTap.boundsInRoot} semantics=${runtimeToggleBeforeTap.config} prefEnabled=${prefs.getBoolean("keep_alive_enabled", false)}"
+        )
+        // Exercise the actual pointer path only after the full hit target is
+        // inside the viewport; capture the exact hit target and post-tap state
+        // so a no-op tap is distinguishable from a preference/service failure.
         compose.onNodeWithTag("friday_runtime_toggle")
             .assertIsDisplayed()
             .assertIsOff()
-            // Exercise the actual pointer path only after the full hit target is
-            // inside the viewport; assertIsDisplayed alone permits clipped nodes.
             .performTouchInput { click() }
+        compose.waitForIdle()
+        val runtimeToggleAfterTap = compose.onNodeWithTag("friday_runtime_toggle").fetchSemanticsNode()
+        android.util.Log.i(
+            "FRIDAY_RUNTIME_TOGGLE_TAP",
+            "afterTap boundsInRoot=${runtimeToggleAfterTap.boundsInRoot} semantics=${runtimeToggleAfterTap.config} prefEnabled=${prefs.getBoolean("keep_alive_enabled", false)}"
+        )
         compose.waitUntil(10_000) {
             runCatching {
                 compose.onNodeWithTag("friday_runtime_toggle").assertIsOn()
