@@ -136,7 +136,7 @@ class LatencyPipelineTest {
         assertEquals("verified-looking answer", completions.single()[1])
         assertEquals("qwen-test-model", completions.single()[2])
         assertTrue((completions.single()[3] as Long) >= 0L)
-        assertEquals("SUCCEEDED", completions.single()[4])
+        assertEquals(ai.friday.assistant.trace.TurnTrace.GenerationStatus.SUCCEEDED, completions.single()[4])
     }
 
     @Test
