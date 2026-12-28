@@ -227,6 +227,7 @@ class WallClockAllowlistTest {
         put("onefriday/AndroidPlatformPorts.kt", 6)
         put("resolution/FuzzyCommandResolver.kt", 1)
         put("threads/ThreadObjects.kt", 1)
+        put("trace/TurnTrace.kt", 1)
     }
 
     /** Why each file is allowed to keep exactly that many reads. */
@@ -331,6 +332,7 @@ class WallClockAllowlistTest {
         put("onefriday/AndroidPlatformPorts.kt", "two adapter constructor defaults (AndroidPlatformPorts and AndroidPlatformStores) plus monotonic start/end reads and the injected journal clock read for durable turn-journal acknowledgement timing; Android root supplies the shared clock")
         put("resolution/FuzzyCommandResolver.kt", "nowMs default on the recency-aware match")
         put("threads/ThreadObjects.kt", "the tracker's injected now default; a host that wants host-time decay passes it")
+        put("trace/TurnTrace.kt", "completedAtMs timestamps the observable model-completion event for the local trace; it records event time and does not influence cognition or routing")
     }
 
     // ── machinery ────────────────────────────────────────────────────────────
