@@ -560,8 +560,8 @@ class BusinessLedgerDatabase(context: Context) :
         require(leadId != null && getLead(leadId) != null) { "business_lead_not_found" }
         require(canContactLead(leadId, channel)) { "business_contact_not_authorized" }
         val authorization = getContactAuthorization(leadId) ?: throw IllegalStateException("business_contact_not_authorized")
-        val disclosure = "\\n\\n${authorization.senderIdentity}\\n${authorization.senderAddress}\\n" +
-            "Direct marketing purpose: ${authorization.marketingPurpose}\\n" +
+        val disclosure = "\n\n${authorization.senderIdentity}\n${authorization.senderAddress}\n" +
+            "Direct marketing purpose: ${authorization.marketingPurpose}\n" +
             "To opt out: ${authorization.optOutMechanism}"
         val trimmedBody = body.trim()
         val completeBody = if (
