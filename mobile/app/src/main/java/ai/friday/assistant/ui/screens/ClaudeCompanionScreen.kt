@@ -537,7 +537,7 @@ fun ClaudeCompanionScreen() {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("GITHUB MERGE APPROVALS", style = FridayType.Technical, color = FridayColors.CoreIdle)
                 Text(
-                    "Claude can prepare merge requests, but it cannot merge. A merge happens only after you tap Approve & merge here; Friday re-checks the PR head SHA and target branch before sending the merge.",
+                    "Agents can prepare merge requests, but they cannot merge. A merge happens only after you tap Approve & merge here; Friday re-checks the PR head SHA and target branch before sending the merge.",
                     style = FridayType.Label,
                     color = FridayColors.TextSecondary
                 )
