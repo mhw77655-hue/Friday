@@ -1201,6 +1201,10 @@ internal object ClaudeCompanionOperations {
                     .put("email", lead.email).put("stage", lead.stage).put("notes", lead.notes.take(300))
                     .put("contact_authorized_channels", JSONArray(authorization?.channels?.sorted() ?: emptyList<String>()))
                     .put("contact_authorization_owner_confirmed", authorization?.ownerConfirmed == true)
+                    .put("contact_sender_identity", authorization?.senderIdentity ?: "")
+                    .put("contact_sender_address", authorization?.senderAddress ?: "")
+                    .put("contact_marketing_purpose", authorization?.marketingPurpose ?: "")
+                    .put("contact_opt_out_mechanism", authorization?.optOutMechanism ?: "")
                     .put("next_follow_up_at", lead.nextFollowUpAt ?: JSONObject.NULL))
             } }
             val sites = JSONArray().apply { db.listSites().take(10).forEach { site ->
