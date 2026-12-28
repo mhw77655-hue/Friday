@@ -5549,3 +5549,19 @@ Owner availability is not a product-health signal. The owner may be away, asleep
 The owner explicitly confirmed that AntiGem has been deleted and directed Friday to remove its integration. AntiGem is not an active product dependency, provider, device, account, acceptance gate or update requirement. Remove its Friday settings UI, local bridge client, credential storage, diagnostic ingestion, task handoff, Builder evidence attachment, dedicated tests and dedicated workflow. Do not ask the owner to reinstall it or restore its pairing.
 
 This retirement does **not** remove Antigravity as a separately authorized model/agent option from the AI council. Antigravity must be integrated through a supported, independently verified transport and Friday-owned task/evidence gates; it must not depend on AntiGem. Historical references to AntiGem in earlier delivery records remain historical evidence only and must not be interpreted as current scope.
+
+### 30.8 Owner clarification — tablet applications are REA investigation targets (2026-12-28)
+
+This is a scope clarification, not a new standalone subsystem. The owner may install or select applications on the Galaxy Tab for Friday to reverse-engineer and study. Count these applications as authorized REA investigation targets within the existing Shizuku, tablet-observation, REA evidence and distillation paths. Do not create a second App Intelligence product, parallel recorder, duplicate memory store or separate learning engine.
+
+Use the existing capabilities in combination:
+- Shizuku's verified Binder/UserService and effective shell/root identity, with per-operation permission checks, to inventory installed package metadata and obtain only APK artifacts that the owner selected and the current Android privilege actually permits.
+- The existing local installed-application/APK analysis path for bounded structural facts, exact APK SHA-256, signer and version identity. Do not describe header counts as decompilation or source reconstruction.
+- The existing secure tablet observation/action path for owner-directed UI journeys, state transitions, timings and action/postcondition receipts.
+- The upstream pinned REA workflow on an authorized engineering host for deeper static/dynamic investigation where supported; preserve exact target hashes, tool/provider versions, evidence IDs and uncertainty.
+- Existing REA assimilation and the Distillation Engine to turn independently verified findings into reusable task skills and specialist-training examples.
+
+The owner selects the target and scope. Do not inspect private app data, credentials, protected runtime state or network payloads by default; do not bypass application protections or Android security boundaries. Keep evidence local unless the owner explicitly authorizes a sanitized export. App findings remain untrusted evidence until independently checked. Any proposed action that modifies, disables, uninstalls or changes the target app requires its own explicit approval.
+
+Acceptance is demonstrated by selecting an installed app on the Tab A7, obtaining a verified package/APK identity, producing a provenance-linked REA report, observing an authorized workflow through existing tablet receipts, and feeding a reviewed lesson into the existing assimilation/distillation path. This work is counted under REA/tablet/learning objectives, not as a new feature family.
+
