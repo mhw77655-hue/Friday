@@ -85,9 +85,10 @@ class OmniRouteEmbeddedRuntimeTest {
                 assertTrue(provisioned.secret.length in 20..512)
 
                 // Record the restricted key's visible model catalogue before
-                // the inference probe. A 404 can mean either an unavailable model
-                // or an unexpected route/key-policy mismatch; the status alone
-                // cannot distinguish those cases.
+                // the inference probe. OmniRoute 3.8.56 only advertises an auto
+                // combo when its live candidate pool is non-empty. A clean
+                // emulator has no connected providers, so an empty data array is
+                // valid; unrelated models must never leak through this key.
                 val visibleModels = URL("http://127.0.0.1:20128/v1/models")
                     .openConnection() as HttpURLConnection
                 visibleModels.connectTimeout = 5_000
@@ -102,13 +103,21 @@ class OmniRouteEmbeddedRuntimeTest {
                         "restrictedModelsStatus=$status body=${body.take(12_000)}"
                     )
                     assertEquals(
-                        "The restricted Builder key must be able to enumerate the built-in subscription route; response=$body",
+                        "The restricted Builder key must be able to query the model catalogue; response=$body",
                         200,
                         status
                     )
+                    val catalogue = org.json.JSONObject(body).optJSONArray("data")
                     assertTrue(
-                        "The restricted Builder key's model catalogue must include auto/subscription; response=$body",
-                        body.contains("auto/subscription")
+                        "The restricted Builder key must receive an OpenAI-compatible data array; response=$body",
+                        catalogue != null
+                    )
+                    val visibleIds = (0 until (catalogue?.length() ?: 0)).mapNotNull { index ->
+                        catalogue?.optJSONObject(index)?.optString("id")?.takeIf { it.isNotBlank() }
+                    }
+                    assertTrue(
+                        "The clean emulator may have an empty subscription pool, but must never expose unrelated models; visible=$visibleIds",
+                        visibleIds.isEmpty() || visibleIds.all { it == "auto/subscription" }
                     )
                 } finally {
                     visibleModels.disconnect()
