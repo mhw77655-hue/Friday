@@ -49,7 +49,7 @@ class ForgetPropagationTest {
 
     private fun newLedger(): JsonlProvenanceLedger = JsonlProvenanceLedger(newFile("ledger"))
 
-    private fun newTraceStore(): JsonlTurnTraceStore = JsonlTurnTraceStore(newFile("trace"))
+    private fun newTraceStore(): JsonlTurnTraceStore = JsonlTurnTraceStore(newFile("trace"), initiallyEnabled = true)
 
     // ── Tombstone registry ───────────────────────────────────────────────────
 
