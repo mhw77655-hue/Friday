@@ -593,7 +593,6 @@ internal object ClaudeGitHubOperations {
             }
         }
 
-    private const val MAX_FILE_RESPONSE_CHARS = 12 * 1024
     private const val MAX_TEXT_RESPONSE_CHARS = 12 * 1024
     private const val MAX_CANDIDATE_FILE_BYTES = 1024 * 1024
     private const val MAX_CANDIDATE_TOTAL_BYTES = 5 * 1024 * 1024
