@@ -928,9 +928,11 @@ const httpServer = http.createServer(async (request, response) => {
     const url = new URL(request.url || "/", "https://" + (request.headers.host || "localhost"));
     requestPath = url.pathname;
     if (url.pathname !== "/health" && !hostAllowed(request)) {
-      if (url.pathname === "/claude/mcp") recordClaudeMcpDiagnostic({
+      const diagnostic = {
         stage: "routing", http_method: request.method, status: 421, code: "host_not_allowed"
-      });
+      };
+      if (url.pathname === "/claude/mcp") recordClaudeMcpDiagnostic(diagnostic);
+      if (url.pathname === "/mcp") recordChatGptMcpDiagnostic(diagnostic);
       return sendJson(response, 421, { error: "host_not_allowed" });
     }
 
@@ -1093,6 +1095,20 @@ const httpServer = http.createServer(async (request, response) => {
       const owner = await ownerOnly(request, response);
       if (!owner) return;
       const body = await readJson(request);
+      const rpcMethod = typeof body?.method === "string" &&
+        /^[A-Za-z0-9_./-]{1,64}$/.test(body.method) ? body.method : "other";
+      response.once("finish", () => {
+        const diagnostic = {
+          stage: "rpc",
+          http_method: request.method,
+          rpc_method: rpcMethod,
+          protocol_version: request.headers["mcp-protocol-version"] || "",
+          request_id_present: body?.id !== undefined,
+          status: response.statusCode
+        };
+        recordChatGptMcpDiagnostic(diagnostic);
+        console.info("[chatgpt-mcp] request " + JSON.stringify(diagnostic));
+      });
       audit("mcp_request");
       const mcp = createMcpServer();
       const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
@@ -1138,17 +1154,20 @@ const httpServer = http.createServer(async (request, response) => {
   } catch (error) {
     const status = error instanceof SyntaxError ? 400 :
       error?.message === "request_too_large" ? 413 : 500;
+    const code = status === 400 ? "invalid_json" :
+      status === 413 ? "request_too_large" : "internal_error";
+    const diagnostic = {
+      http_method: request.method,
+      stage: "pre_transport",
+      status,
+      code
+    };
     if (requestPath === "/claude/mcp") {
-      const code = status === 400 ? "invalid_json" :
-        status === 413 ? "request_too_large" : "internal_error";
-      const diagnostic = {
-        http_method: request.method,
-        stage: "pre_transport",
-        status,
-        code
-      };
       recordClaudeMcpDiagnostic(diagnostic);
       console.warn("[claude-mcp] request failed " + JSON.stringify(diagnostic));
+    } else if (requestPath === "/mcp") {
+      recordChatGptMcpDiagnostic(diagnostic);
+      console.warn("[chatgpt-mcp] request failed " + JSON.stringify(diagnostic));
     }
     return sendJson(response, status, { error: status === 500 ? "internal_error" : "invalid_request" });
   }
