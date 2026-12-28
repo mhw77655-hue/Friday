@@ -301,6 +301,8 @@ try {
       Object.hasOwn(capabilities, "argument_contracts") ||
       Array.isArray(capabilities.operations) ||
       !Number.isInteger(capabilities.operation_count) || capabilities.operation_count < 1 ||
+      diagnosticProbe.actor !== "ANTIGRAVITY" ||
+      diagnosticProbe.endpoint !== "/antigravity/mcp" ||
       diagnosticProbe.rpc_method !== "notifications/cancelled" ||
       diagnosticProbe.protocol_version !== "2025-06-18" ||
       diagnosticProbe.request_id_present !== false ||
@@ -308,8 +310,25 @@ try {
       ![200, 202, 204].includes(chatgptNotificationResponse.status) ||
       chatgptToolsResponse.status !== 200 || !Array.isArray(chatgptToolsPayload?.result?.tools) ||
       chatgptCapabilitiesResponse.status !== 200 ||
-      !Object.hasOwn(chatgptCapabilities, "argument_contracts") ||
-      !Array.isArray(chatgptCapabilities.operations)) {
+      Object.hasOwn(chatgptCapabilities, "argument_contracts") ||
+      Array.isArray(chatgptCapabilities.operations) ||
+      !Number.isInteger(chatgptCapabilities.operation_count) ||
+      !chatgptSearchResults.some(item => item.id === "claude.obsidian.read") ||
+      chatgptBusinessResults.some(item => item.id === "claude.business.snapshot") ||
+      gemini.initializeResponse.status !== 200 ||
+      ![200, 202, 204].includes(gemini.notificationResponse.status) ||
+      gemini.toolsResponse.status !== 200 ||
+      gemini.capabilitiesResponse.status !== 200 ||
+      !Number.isInteger(gemini.capabilities.operation_count) ||
+      !gemini.searchResults.some(item => item.id === "claude.obsidian.read") ||
+      !gemini.businessResults.some(item => item.id === "claude.business.snapshot") ||
+      antigravity.initializeResponse.status !== 200 ||
+      ![200, 202, 204].includes(antigravity.notificationResponse.status) ||
+      antigravity.toolsResponse.status !== 200 ||
+      antigravity.capabilitiesResponse.status !== 200 ||
+      !Number.isInteger(antigravity.capabilities.operation_count) ||
+      !antigravity.searchResults.some(item => item.id === "claude.obsidian.read") ||
+      !antigravity.businessResults.some(item => item.id === "claude.business.snapshot")) {
     process.exitCode = 1;
   }
 } catch (error) {
