@@ -19,8 +19,17 @@ import {
 
 const revision = "166b3ecfb4609005446e7476cee5062d3adf7dac";
 
-test("ChatGPT and Claude companion operation surfaces are isolated", () => {
+test("ChatGPT and Claude companion operation surfaces are isolated while the shared vault is provider-neutral", () => {
   assert.ok(CHATGPT_ENGINEERING_OPERATIONS.has("memory.query"));
+  assert.ok(CHATGPT_ENGINEERING_OPERATIONS.has("vault.status"));
+  assert.ok(CHATGPT_ENGINEERING_OPERATIONS.has("vault.list"));
+  assert.ok(CHATGPT_ENGINEERING_OPERATIONS.has("vault.search"));
+  assert.ok(CHATGPT_ENGINEERING_OPERATIONS.has("vault.read"));
+  assert.ok(CHATGPT_ENGINEERING_OPERATIONS.has("vault.create"));
+  assert.ok(CHATGPT_ENGINEERING_OPERATIONS.has("vault.update"));
+  assert.ok(CHATGPT_ENGINEERING_READ_ONLY_OPERATIONS.has("vault.read"));
+  assert.ok(CHATGPT_ENGINEERING_READ_ONLY_OPERATIONS.has("vault.search"));
+  assert.ok(!CHATGPT_ENGINEERING_READ_ONLY_OPERATIONS.has("vault.create"));
   assert.ok(!CHATGPT_ENGINEERING_OPERATIONS.has("claude.obsidian.read"));
   assert.ok(!CHATGPT_ENGINEERING_OPERATIONS.has("claude.business.snapshot"));
   assert.ok(!CHATGPT_ENGINEERING_READ_ONLY_OPERATIONS.has("claude.obsidian.read"));
@@ -36,6 +45,23 @@ test("ChatGPT and Claude companion operation surfaces are isolated", () => {
   );
   assert.equal(claudeRead.actor, "CLAUDE");
   assert.ok(CLAUDE_MCP_OPERATIONS.has(claudeRead.operation));
+
+  const sharedRead = buildEngineeringCommand(
+    "vault.read", { path: "Friday Council/README.md" },
+    "chatgpt-shared-vault-read-01", revision, 1_800_000_000_000
+  );
+  assert.equal(sharedRead.actor, undefined);
+  assert.equal(sharedRead.manifest_hash, LEGACY_ENGINEERING_MANIFEST_HASH);
+  assert.ok(CHATGPT_ENGINEERING_READ_ONLY_OPERATIONS.has(sharedRead.operation));
+
+  const sharedWrite = buildEngineeringCommand(
+    "vault.create", { path: "Friday Council/Handoffs/ChatGPT.md", content: "Verified handoff" },
+    "chatgpt-shared-vault-write-01", revision, 1_800_000_000_000
+  );
+  assert.equal(sharedWrite.actor, undefined);
+  assert.ok(!CHATGPT_ENGINEERING_READ_ONLY_OPERATIONS.has(sharedWrite.operation));
+  assert.deepEqual(ENGINEERING_ARGUMENT_CONTRACTS["vault.create"].required, ["path", "content"]);
+  assert.deepEqual(ENGINEERING_ARGUMENT_CONTRACTS["vault.read"].required, ["path"]);
 });
 
 test("builds the exact Android-compatible command identity and stable command id", () => {
