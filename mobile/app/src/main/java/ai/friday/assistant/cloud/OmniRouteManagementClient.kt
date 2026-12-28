@@ -136,7 +136,8 @@ class OmniRouteManagementClient(
             val allowedModels = json.optJSONArray("allowedModels")
             val policyMatches =
                 json.optString("modelAccessMode") == "restricted" &&
-                allowedModels?.length() == 1 &&
+                allowedModels != null &&
+                allowedModels.length() == 1 &&
                 allowedModels.optString(0) == OmniRouteCloudProvider.SUBSCRIPTION_ONLY_MODEL &&
                 json.optBoolean("noLog")
             if (!policyMatches) {
