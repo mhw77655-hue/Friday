@@ -146,7 +146,7 @@ class OmniRouteCloudProviderTest {
             assertTrue(result is CloudResult.Failure)
             result as CloudResult.Failure
             assertTrue(result.rateLimited)
-            assertTrue(result.fallbackAllowed)
+            assertFalse("quota exhaustion must not trigger an unclassified or paid provider fallback", result.fallbackAllowed)
             assertFalse(result.reason.contains("provider details are private"))
         } finally {
             server.shutdown()
