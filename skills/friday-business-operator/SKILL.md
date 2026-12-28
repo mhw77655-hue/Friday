@@ -67,8 +67,12 @@ Build the personalized package before proposing it to the business. Do not stop 
 ### Preview and publishing truth
 
 - Prepare a clearly labelled concept preview before outreach. Keep it noindex/private until the owner approves publication.
-- Friday currently has no accepted website artifact store, safe local preview, export or deployment integration. Do not claim that a website is persisted inside Friday, publicly hosted or deployed unless the relevant tool actually exists and returns verifiable success.
-- If no safe preview/export tool is available, produce the complete static files in the available deliverable output, state exactly where they are, and mark preview/deployment as not done. Do not use paid hosting or create an account without approval.
+- Friday's local Business Workspace has an app-private static-site artifact store, integrity-checked file reads, a local preview WebView and ZIP export. These are local draft capabilities, not public hosting or deployment.
+- The preview disables JavaScript, forms, file access, remote subresources and mixed content. Only the supported bounded static formats are accepted. Do not add scripts, trackers, remote assets or executable content.
+- A local website can be created before a public URL exists with `claude.business.site.create_draft`. Its status is `DRAFT` and its public URL is null; never invent a domain or present the local preview as publicly accessible.
+- Use `claude.business.site_file.write` for bounded text assets (for example `index.html` and CSS), `claude.business.site_file.attach_inbox_media` for digest-verified approved inbox images, `claude.business.site_file.list/read` to inspect saved files, `claude.business.site.preview` to check local preview readiness, and `claude.business.site.export` to prepare a ZIP. `claude.business.site_file.delete` removes an individual draft asset.
+- The MCP write payload is bounded (16,384 characters per text content field and 24 KiB UTF-8 at the Android bridge); artifact path and MIME allowlists apply. A tool result for preview/export is metadata and an instruction for the owner to open Preview or Export ZIP in Friday's Business Workspace; it does not deliver a public URL or transfer the ZIP bytes to Claude.
+- No public deployment/publishing provider is currently established by these local tools. Do not claim a site is hosted, published, indexed or delivered until a separate approved deployment action returns a verifiable receipt.
 
 ## Friday Business Workspace integration
 
@@ -83,7 +87,13 @@ When Claude Companion is connected, use Friday's local Business Workspace instea
    - `claude.business.payment.record_pending` — record a possible payment as pending, never received.
    - `claude.business.site_content.create_draft` — save content tied to an existing site and shared inbox evidence.
 3. If the phone is disconnected, a grant is off, or an operation fails, report the exact failure and do not claim the record was saved.
-4. The current MCP bridge does not yet provide website source-file storage, preview/export/deploy, lead-stage updates or inbox-to-lead attachment. Do not imply those actions are supported. Use the Friday Workspace UI or owner-approved process where required and mark unavailable MCP operations as blocked.
+4. The MCP bridge now provides draft-first site creation and bounded website artifact operations:
+   - `claude.business.site.create_draft` — create a local draft without inventing a public URL.
+   - `claude.business.site_file.write/list/read/delete` — manage supported local static text assets.
+   - `claude.business.site_file.attach_inbox_media` — copy digest-verified inbox media into the site.
+   - `claude.business.site.preview` — check local preview readiness; the owner opens the preview in Friday.
+   - `claude.business.site.export` — prepare a ZIP; the owner saves/shares it from Friday.
+   Public deployment, public publishing, lead-stage mutation and automatic inbox-to-lead attachment remain unavailable through this MCP bridge. Use the Friday Workspace UI or owner-approved process where required and report unavailable operations as blocked.
 5. Obsidian/project notes are optional human-readable mirrors only. The local Friday Business Workspace ledger is canonical when available. Never pretend a mirror or ledger was updated.
 
 The business read and write grants are independent. The master Claude switch must also be enabled. Never try to bypass a disabled grant.
