@@ -5549,3 +5549,31 @@ Owner availability is not a product-health signal. The owner may be away, asleep
 The owner explicitly confirmed that AntiGem has been deleted and directed Friday to remove its integration. AntiGem is not an active product dependency, provider, device, account, acceptance gate or update requirement. Remove its Friday settings UI, local bridge client, credential storage, diagnostic ingestion, task handoff, Builder evidence attachment, dedicated tests and dedicated workflow. Do not ask the owner to reinstall it or restore its pairing.
 
 This retirement does **not** remove Antigravity as a separately authorized model/agent option from the AI council. Antigravity must be integrated through a supported, independently verified transport and Friday-owned task/evidence gates; it must not depend on AntiGem. Historical references to AntiGem in earlier delivery records remain historical evidence only and must not be interpreted as current scope.
+
+
+## 30.8 Verified continuation checkpoint — 2026-12-28
+
+This checkpoint records repository changes and CI evidence only. It does not declare the integrated update ready.
+
+### Merged into main
+
+- **PR #634 — REA evidence contract:** merged. Exact-head build, instrumented sandbox contract and pinned REA candidate contract passed (runs `52262506811`, `52262506801`, `52262506837`). The earlier #628 failure was a verifier defect: it looked for `evidence_records` in the compact summary rather than in `candidate-friday-assimilation.json`. The corrected contract validates canonical evidence IDs, exact ID-set equality, packet status, immutable candidate identity and hashes.
+- **PR #635 — raw trace privacy:** merged as `536bf2dc78d6244b6b54b7853317affaa76c325d`. `JsonlTurnTraceStore` now defaults disabled; the production composition root applies the existing owner preference; Settings exposes explicit opt-in and immediate revocation; tests verify no write without consent and no future writes after revocation. Exact-head build passed (run `52331802695`).
+- **PR #641 — MCP diagnostics:** merged as `0a85523ba801bab4127f37ede8690b8f71d71ae4`. ChatGPT and Claude receive separate bounded, secret-safe MCP connection diagnostics. Exact-head build and dedicated Live Control v2 suite passed (runs `52326777689`, `52326777720`).
+
+### Current candidates — not merged
+
+- **PR #637 — embedded OmniRoute 3.8.56:** current candidate head `649986f16a93ff43e6534bd14f543b3bf31a0e16`, based on current main `536bf2dc78d6244b6b54b7853317affaa76c325d`. The earlier instrumentation failure was an invalid test assumption: upstream 3.8.56 advertises an auto-combo only when its live candidate pool is non-empty; the clean emulator has no provider connection and correctly returns HTTP 200 with an empty `data` array. The corrected test permits an empty catalogue but rejects unrelated model exposure and still requires inference to fail closed with HTTP 503. Builder key provisioning now validates `modelAccessMode=restricted`, sole allowlist `auto/subscription` and `noLog=true`; unsafe keys are revoked, and a failed revocation is surfaced without returning the secret. Latest exact-head CI run `52341132698`: all six JVM shards and aggregate evidence passed; embedded runtime preparation and whole-repository source audit were still running at checkpoint.
+- **PR #642 — observable model completion traces:** rebased on the consent-enabled mainline. It correlates a production turn through cognition and the asynchronous model reply, then appends output/model identity/generation duration/status to a separate local completion journal. It does not capture hidden chain-of-thought and does not treat generation success as factual correctness. Current head `bfb497230aef81508960253c87acda965769917c`; run `52342477165` queued at checkpoint. The preceding run found a test-fixture error (the negative-control base record defaulted to non-null output); the fixture was corrected to start with null output. Revalidate exact head before merge.
+
+### Tablet and installed-device truth
+
+- Mainline already contains the production-wired KADB remote-tablet transport, persisted endpoint, per-app owner scope, typed launch/snapshot/screenshot/tap/type/scroll/swipe/back operations, postcondition receipts, compact UI projection, and the Claude/ChatGPT Live Control tablet MCP tool. PR #568 was closed as a stale stacked candidate because its mainline equivalents are newer and its extra transport-independent policy/parser classes were not wired into the production executor. This is source-level integration only; it is not physical acceptance.
+- Fresh Live Control status reported `connected=false`, `enrolled=true`, `revoked=false`. No tablet command was sent. The disconnected session is not a product failure or owner rejection. Physical Tab A7 pairing, owner grant, app-scope checks, action accuracy/latency and unknown-outcome recovery remain unverified.
+- The earlier Keep Friday alive Settings timeout was not reproduced on a fresh candidate run; no root cause is established. Keep it classified as unreproduced/flaky until a captured failing trace identifies the cause.
+
+### Scope and release boundary
+
+- AntiGem application integration is retired per owner direction. Antigravity remains a separately authorized AI-council option; it must not depend on AntiGem.
+- PR #523 remains unmerged until its Q8_0 memory accounting undercount is corrected and independently verified.
+- The integrated update remains **INCOMPLETE**: no integrated production-signed APK, new release, phone installation or physical tablet acceptance is established by this checkpoint. Continue with exact-head CI, OmniRoute provider acceptance, trace-to-verified-dataset work, Builder/REA execution proof, AI council, business delivery and the final integrated release gates.
