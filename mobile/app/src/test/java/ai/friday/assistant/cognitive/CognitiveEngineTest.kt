@@ -70,7 +70,7 @@ class CognitiveEngineTest {
             System.getProperty("java.io.tmpdir"),
             "cognitive-trace-${System.nanoTime()}.jsonl"
         )
-        val store = JsonlTurnTraceStore(file)
+        val store = JsonlTurnTraceStore(file, initiallyEnabled = true)
         try {
             val tracedEngine = CognitiveEngine(
                 scope = scope,
