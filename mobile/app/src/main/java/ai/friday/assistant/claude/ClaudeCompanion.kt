@@ -395,14 +395,20 @@ internal object ClaudeObsidianVault {
             .put("truncated", queue.isNotEmpty() || filesScanned >= MAX_SEARCH_FILES || bytesScanned >= MAX_SEARCH_BYTES)
     }
 
-    fun read(context: Context, path: String, access: ObsidianVaultAccess): JSONObject {
+    fun read(
+        context: Context,
+        path: String,
+        access: ObsidianVaultAccess,
+        maxBytes: Int = MAX_NOTE_BYTES
+    ): JSONObject {
+        require(maxBytes in 1..MAX_NOTE_BYTES) { "obsidian_read_limit_invalid" }
         val parts = ClaudeVaultPathPolicy.markdownPath(path)
         val file = resolveFile(requireReadRoot(context, access), parts)
         require(file.isFile) { "obsidian_note_not_found" }
-        val bytes = readDocument(context, file, MAX_NOTE_BYTES)
+        val bytes = readDocument(context, file, maxBytes)
         return JSONObject().put("path", parts.joinToString("/"))
             .put("content", String(bytes, Charsets.UTF_8))
-            .put("truncated", file.length() > bytes.size || bytes.size == MAX_NOTE_BYTES)
+            .put("truncated", file.length() > bytes.size || bytes.size == maxBytes)
             .put("size_bytes_read", bytes.size)
     }
 
