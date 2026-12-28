@@ -789,32 +789,33 @@ internal object ClaudeCompanionOperations {
                 "claude.obsidian.status" -> {
                     requireOnlyKeys(args, emptySet())
                     require(ClaudeCompanionStore(context).isEnabled()) { "claude_companion_disabled" }
-                    ClaudeObsidianVault.status(context)
+                    ClaudeObsidianVault.status(context, obsidianAccess(context))
                 }
                 "claude.obsidian.list" -> {
                     requireRead(context)
                     requireOnlyKeys(args, setOf("path", "limit"))
                     ClaudeObsidianVault.list(context, optionalString(args, "path", 500) ?: "",
-                        optionalInt(args, "limit", 20, 1, 50))
+                        optionalInt(args, "limit", 20, 1, 50), obsidianAccess(context))
                 }
                 "claude.obsidian.search" -> {
                     requireRead(context)
                     requireOnlyKeys(args, setOf("query", "path", "limit"))
                     ClaudeObsidianVault.search(context, requiredString(args, "query", 120),
-                        optionalString(args, "path", 500) ?: "", optionalInt(args, "limit", 10, 1, 20))
+                        optionalString(args, "path", 500) ?: "", optionalInt(args, "limit", 10, 1, 20),
+                        obsidianAccess(context))
                 }
                 "claude.obsidian.read" -> {
                     requireRead(context)
                     requireOnlyKeys(args, setOf("path"))
-                    ClaudeObsidianVault.read(context, requiredString(args, "path", 500))
+                    ClaudeObsidianVault.read(context, requiredString(args, "path", 500), obsidianAccess(context))
                 }
                 "claude.obsidian.create", "claude.obsidian.update" -> {
                     requireWrite(context)
                     requireOnlyKeys(args, setOf("path", "content"))
                     val path = requiredString(args, "path", 500)
                     val content = requiredString(args, "content", 64 * 1024)
-                    if (operation.endsWith(".create")) ClaudeObsidianVault.create(context, path, content)
-                    else ClaudeObsidianVault.update(context, path, content)
+                    if (operation.endsWith(".create")) ClaudeObsidianVault.create(context, path, content, obsidianAccess(context))
+                    else ClaudeObsidianVault.update(context, path, content, obsidianAccess(context))
                 }
                 "claude.skills.list" -> {
                     requireEnabled(context)
@@ -1082,6 +1083,15 @@ internal object ClaudeCompanionOperations {
                 else -> throw IllegalArgumentException("claude_operation_not_supported")
             }
         }
+
+    private fun obsidianAccess(context: Context): ObsidianVaultAccess {
+        val store = ClaudeCompanionStore(context)
+        return ObsidianVaultAccess(
+            connectionEnabled = store.isEnabled(),
+            readEnabled = store.isObsidianReadEnabled(),
+            writeEnabled = store.isObsidianWriteEnabled()
+        )
+    }
 
     private fun requireBusinessRead(context: Context) {
         val store = ClaudeCompanionStore(context)
