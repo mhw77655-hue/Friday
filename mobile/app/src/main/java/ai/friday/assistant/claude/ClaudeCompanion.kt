@@ -510,6 +510,97 @@ internal object ClaudeObsidianVault {
     }
 }
 
+/**
+ * Provider-neutral Obsidian gateway. The selected SAF vault URI is shared,
+ * but each provider's read/write consent remains independent.
+ */
+internal object SharedObsidianVaultOperations {
+    suspend fun execute(
+        context: Context,
+        actor: String,
+        operation: String,
+        args: JSONObject
+    ): JSONObject = withContext(Dispatchers.IO) {
+        val access = when (actor) {
+            "CHATGPT" -> FridayLiveControlStore(context).let { store ->
+                ObsidianVaultAccess(
+                    connectionEnabled = store.isEnabled(),
+                    readEnabled = store.isSharedVaultReadEnabled(),
+                    writeEnabled = store.isSharedVaultWriteEnabled()
+                )
+            }
+            "CLAUDE" -> ClaudeCompanionStore(context).let { store ->
+                ObsidianVaultAccess(
+                    connectionEnabled = store.isEnabled(),
+                    readEnabled = store.isObsidianReadEnabled(),
+                    writeEnabled = store.isObsidianWriteEnabled()
+                )
+            }
+            else -> throw IllegalArgumentException("obsidian_actor_invalid")
+        }
+        fun only(vararg allowed: String) {
+            val accepted = allowed.toSet()
+            require(args.keys().asSequence().all { it in accepted }) { "obsidian_argument_keys_invalid" }
+        }
+        fun text(key: String, maximum: Int, required: Boolean = true): String {
+            val value = args.opt(key)
+            if (value == null || value == JSONObject.NULL) {
+                require(!required) { "obsidian_${key}_required" }
+                return ""
+            }
+            require(value is String && value.length <= maximum && (!required || value.isNotBlank())) {
+                "obsidian_${key}_invalid"
+            }
+            return value
+        }
+        fun integer(key: String, default: Int, minimum: Int, maximum: Int): Int {
+            val value = if (args.has(key)) args.opt(key) else default
+            require(value is Number && value.toDouble() % 1.0 == 0.0 &&
+                value.toInt() in minimum..maximum) { "obsidian_${key}_invalid" }
+            return (value as Number).toInt()
+        }
+        when (operation) {
+            "vault.status" -> {
+                only()
+                require(access.connectionEnabled) { "obsidian_actor_connection_disabled" }
+                ClaudeObsidianVault.status(context, access)
+            }
+            "vault.list" -> {
+                only("path", "limit")
+                ClaudeObsidianVault.list(
+                    context,
+                    text("path", 500, required = false),
+                    integer("limit", 20, 1, 50),
+                    access
+                )
+            }
+            "vault.search" -> {
+                only("query", "path", "limit")
+                ClaudeObsidianVault.search(
+                    context,
+                    text("query", 120),
+                    text("path", 500, required = false),
+                    integer("limit", 10, 1, 20),
+                    access
+                )
+            }
+            "vault.read" -> {
+                only("path")
+                ClaudeObsidianVault.read(context, text("path", 500), access)
+            }
+            "vault.create", "vault.update" -> {
+                only("path", "content")
+                require(access.writeEnabled) { "obsidian_write_consent_required" }
+                val path = text("path", 500)
+                val content = text("content", 16 * 1024)
+                if (operation == "vault.create") ClaudeObsidianVault.create(context, path, content, access)
+                else ClaudeObsidianVault.update(context, path, content, access)
+            }
+            else -> throw IllegalArgumentException("obsidian_operation_not_allowlisted")
+        }
+    }
+}
+
 internal data class ClaudeGitHubRepository(val owner: String, val repository: String)
 
 /** branch == null means the repository's default branch; path == null means the whole repository or branch. */
