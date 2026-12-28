@@ -60,7 +60,9 @@ class UnifiedProcessAlgorithm(
         /** True only for a locally hosted/offline neural backend. */
         val allowLocalModelWake: Boolean,
         /** The supplied sender must itself be bound to the offline human runtime. */
-        val sendBlock: (String) -> Unit
+        val sendBlock: (String) -> Unit,
+        /** Opaque per-exchange correlation used only to join local trace events. */
+        val traceCorrelationId: String? = null
     )
 
     data class ProcessContext internal constructor(

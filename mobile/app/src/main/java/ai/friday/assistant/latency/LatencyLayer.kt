@@ -366,6 +366,8 @@ class LatencyPipeline(
     private val sessionContext: () -> TurnContext? = { null },
     private val replyDelivery: (String) -> String = FridayReplyDelivery::deliver,
     private val nowMs: () -> Long = { System.currentTimeMillis() },
+    /** Monotonic source for end-to-end and model-generation durations. */
+    private val nowNs: () -> Long = System::nanoTime,
     private val cognitiveEngine: ai.friday.assistant.cognitive.CognitiveEngine? = null,
     /** Local expression path used when no model can answer. */
     private val modelFreeReply: ((String) -> String?)? = null,
@@ -376,7 +378,13 @@ class LatencyPipeline(
     /** Links a received reply to the user experience that preceded it. */
     private val outcomeObserver: (String, String) -> Unit = { _, _ -> },
     /** The shared adaptive process coordinator installed by TurnPathAssembly. */
-    private val processAlgorithm: ai.friday.assistant.process.UnifiedProcessAlgorithm? = null
+    private val processAlgorithm: ai.friday.assistant.process.UnifiedProcessAlgorithm? = null,
+    /** Current model identity, only read after a successful model completion. */
+    private val modelIdProvider: () -> String? = { null },
+    /** App-local completion sink joins the delivered output to its base trace. */
+    private val traceCompletionObserver: (
+        String, String?, String?, Long, ai.friday.assistant.trace.TurnTrace.GenerationStatus
+    ) -> Unit = { _, _, _, _, _ -> }
 ) {
 
     private val _turns = MutableStateFlow<List<Turn>>(emptyList())
@@ -385,9 +393,20 @@ class LatencyPipeline(
     val turns: StateFlow<List<Turn>> = _turns.asStateFlow()
     val phase: StateFlow<LatencyLayer.Phase> = _phase.asStateFlow()
 
+    private data class PendingReply(
+        val id: Long,
+        val input: String?,
+        val voiceTurnId: String?,
+        val traceCorrelationId: String?,
+        val startedNs: Long
+    )
+
+    private val traceSessionId = java.util.UUID.randomUUID().toString()
     private val pending = ArrayDeque<Long>()
     private val pendingInputs = LinkedHashMap<Long, String>()
     private val pendingVoiceTurnIds = LinkedHashMap<Long, String>()
+    private val pendingTraceCorrelationIds = LinkedHashMap<Long, String>()
+    private val pendingStartedNs = LinkedHashMap<Long, Long>()
     private val pendingLock = Any()
     private val turnsLock = Any()
     private val exchangeCounter = AtomicLong(0)
@@ -408,6 +427,8 @@ class LatencyPipeline(
     ) {
         if (text.isBlank()) return
         val id = exchangeCounter.incrementAndGet()
+        val startedNs = nowNs()
+        val traceCorrelationId = "$traceSessionId-$id"
         ai.friday.assistant.diagnostics.FridayTurnDiagnostics.record(
             id, ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.INPUT_ACCEPTED
         )
@@ -468,7 +489,8 @@ class LatencyPipeline(
                                     sessionContext = sessionContext(),
                                     interlocutor = interlocutor,
                                     allowLocalModelWake = false,
-                                    sendBlock = {}
+                                    sendBlock = {},
+                                    traceCorrelationId = traceCorrelationId
                                 )
                             )
                         }
@@ -484,7 +506,8 @@ class LatencyPipeline(
                                     sessionContext = sessionContext(),
                                     sendBlock = {},
                                     interlocutor = interlocutor,
-                                    allowModelWake = false
+                                    allowModelWake = false,
+                                    traceCorrelationId = traceCorrelationId
                                 )
                             }
                         }.isSuccess
@@ -498,6 +521,14 @@ class LatencyPipeline(
                 if (processAlgorithm == null && localReply != null) {
                     runCatching { outcomeObserver(text, localReply) }
                 }
+                completeTrace(
+                    traceCorrelationId,
+                    outputText = localReply,
+                    modelId = null,
+                    startedNs = startedNs,
+                    status = if (localReply != null) ai.friday.assistant.trace.TurnTrace.GenerationStatus.MODEL_FREE
+                        else ai.friday.assistant.trace.TurnTrace.GenerationStatus.FAILED
+                )
                 val settledText = localReply
                     ?: "I'm here, but my local expression capability is not available right now."
                 if (localReply != null) {
@@ -542,6 +573,8 @@ class LatencyPipeline(
                 pending.addLast(id)
                 pendingInputs[id] = text
                 voiceTurnId?.let { pendingVoiceTurnIds[id] = it }
+                pendingTraceCorrelationIds[id] = traceCorrelationId
+                pendingStartedNs[id] = startedNs
             }
             ai.friday.assistant.diagnostics.FridayTurnDiagnostics.record(
                 id, ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.COGNITION_STARTED,
@@ -549,6 +582,12 @@ class LatencyPipeline(
             )
             val engine = cognitiveEngine
             val algorithm = processAlgorithm
+            // Start the generation clock at the actual model dispatch, not at
+            // user-input acceptance; cognition/retrieval are separate stages.
+            val tracedBridgeSend: (String) -> Unit = { prompt ->
+                synchronized(pendingLock) { pendingStartedNs[id] = nowNs() }
+                bridgeSend(prompt)
+            }
             if (algorithm != null) {
                 val processResult = kotlinx.coroutines.runBlocking {
                     algorithm.processTurn(
@@ -557,7 +596,8 @@ class LatencyPipeline(
                             sessionContext = ctx,
                             interlocutor = interlocutor,
                             allowLocalModelWake = true,
-                            sendBlock = bridgeSend
+                            sendBlock = tracedBridgeSend,
+                            traceCorrelationId = traceCorrelationId
                         )
                     )
                 }
@@ -571,6 +611,8 @@ class LatencyPipeline(
                         pending.remove(id)
                         pendingInputs.remove(id)
                         pendingVoiceTurnIds.remove(id)
+                        pendingTraceCorrelationIds.remove(id)
+                        pendingStartedNs.remove(id)
                     }
                     ai.friday.assistant.diagnostics.FridayTurnDiagnostics.record(
                         id, ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.LOCAL_FALLBACK_SELECTED,
@@ -579,6 +621,13 @@ class LatencyPipeline(
                     appendTurn(Turn(fromFriday = true, text = localReply, providerSucceeded = false, voiceTurnId = voiceTurnId, cognitionCompleted = processResult.success))
                     logTurn(true, localReply)
                     reactorFirstSegment()
+                    completeTrace(
+                        traceCorrelationId,
+                        outputText = localReply,
+                        modelId = null,
+                        startedNs = startedNs,
+                        status = ai.friday.assistant.trace.TurnTrace.GenerationStatus.MODEL_FREE
+                    )
                     _phase.value = LatencyLayer.Phase.REPLYING
                     ai.friday.assistant.diagnostics.FridayTurnDiagnostics.record(
                         id, ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.SPEECH_HANDOFF,
@@ -603,10 +652,13 @@ class LatencyPipeline(
                 }
             } else if (engine != null) {
                 kotlinx.coroutines.runBlocking {
-                    engine.process(text, ctx, sendBlock = bridgeSend, interlocutor = interlocutor)
+                    engine.process(
+                        text, ctx, sendBlock = tracedBridgeSend, interlocutor = interlocutor,
+                        traceCorrelationId = traceCorrelationId
+                    )
                 }
             } else {
-                bridgeSend(text)
+                tracedBridgeSend(text)
             }
         }
 
@@ -622,12 +674,25 @@ class LatencyPipeline(
         scheduleDelayed(RESPONSE_TIMEOUT_MS) {
             val expired = synchronized(pendingLock) {
                 if (pending.remove(id)) {
-                    pendingInputs.remove(id) to pendingVoiceTurnIds.remove(id)
+                    PendingReply(
+                        id = id,
+                        input = pendingInputs.remove(id),
+                        voiceTurnId = pendingVoiceTurnIds.remove(id),
+                        traceCorrelationId = pendingTraceCorrelationIds.remove(id),
+                        startedNs = pendingStartedNs.remove(id) ?: startedNs
+                    )
                 } else null
             }
             if (expired != null) {
-                val expiredInput = expired.first.orEmpty()
-                val expiredVoiceTurnId = expired.second
+                val expiredInput = expired.input.orEmpty()
+                val expiredVoiceTurnId = expired.voiceTurnId
+                completeTrace(
+                    expired.traceCorrelationId,
+                    outputText = null,
+                    modelId = null,
+                    startedNs = expired.startedNs,
+                    status = ai.friday.assistant.trace.TurnTrace.GenerationStatus.FAILED
+                )
                 ai.friday.assistant.diagnostics.FridayTurnDiagnostics.record(
                     id,
                     ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.TURN_TIMED_OUT,
@@ -745,17 +810,23 @@ class LatencyPipeline(
         dispatch {
             val matched = synchronized(pendingLock) {
                 val id = pending.removeFirstOrNull() ?: return@synchronized null
-                Triple(id, pendingInputs.remove(id), pendingVoiceTurnIds.remove(id))
+                PendingReply(
+                    id = id,
+                    input = pendingInputs.remove(id),
+                    voiceTurnId = pendingVoiceTurnIds.remove(id),
+                    traceCorrelationId = pendingTraceCorrelationIds.remove(id),
+                    startedNs = pendingStartedNs.remove(id) ?: nowNs()
+                )
             } ?: return@dispatch
-            val matchedTurn = matched.first
+            val matchedTurn = matched.id
             ai.friday.assistant.diagnostics.FridayTurnDiagnostics.record(
                 matchedTurn, ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.MODEL_REPLY_RECEIVED,
                 ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Route.MODEL,
                 ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Outcome.SUCCEEDED
             )
             runCatching {
-                if (processAlgorithm != null) processAlgorithm.recordDeliveredOutcome(matched.second.orEmpty(), reply)
-                else outcomeObserver(matched.second.orEmpty(), reply)
+                if (processAlgorithm != null) processAlgorithm.recordDeliveredOutcome(matched.input.orEmpty(), reply)
+                else outcomeObserver(matched.input.orEmpty(), reply)
             }
 
             _phase.value = LatencyLayer.Phase.REPLYING
@@ -768,9 +839,22 @@ class LatencyPipeline(
             )
             val outbound = replyDelivery(reply)
             // Provider/runtime success is not factual verification of the reply.
-            val providerSucceeded = bridgeStatus().startsWith("ok (")
+            val currentBridgeStatus = bridgeStatus()
+            val generationStatus = when {
+                currentBridgeStatus.startsWith("ok (") -> ai.friday.assistant.trace.TurnTrace.GenerationStatus.SUCCEEDED
+                currentBridgeStatus.contains("cancel", ignoreCase = true) -> ai.friday.assistant.trace.TurnTrace.GenerationStatus.CANCELLED
+                else -> ai.friday.assistant.trace.TurnTrace.GenerationStatus.FAILED
+            }
+            completeTrace(
+                matched.traceCorrelationId,
+                outputText = if (generationStatus == ai.friday.assistant.trace.TurnTrace.GenerationStatus.SUCCEEDED) reply else null,
+                modelId = if (generationStatus == ai.friday.assistant.trace.TurnTrace.GenerationStatus.SUCCEEDED) modelIdProvider() else null,
+                startedNs = matched.startedNs,
+                status = generationStatus
+            )
+            val providerSucceeded = generationStatus == ai.friday.assistant.trace.TurnTrace.GenerationStatus.SUCCEEDED
 
-            appendTurn(Turn(fromFriday = true, text = outbound, providerSucceeded = providerSucceeded, voiceTurnId = matched.third, cognitionCompleted = true))
+            appendTurn(Turn(fromFriday = true, text = outbound, providerSucceeded = providerSucceeded, voiceTurnId = matched.voiceTurnId, cognitionCompleted = true))
             logTurn(true, outbound)
 
             ai.friday.assistant.diagnostics.FridayTurnDiagnostics.record(
@@ -827,12 +911,18 @@ class LatencyPipeline(
 
         dispatch {
             val unresolved = synchronized(pendingLock) {
-                val items = pending.mapNotNull { pendingId ->
-                    val input = pendingInputs.remove(pendingId)
-                    val voiceTurnId = pendingVoiceTurnIds.remove(pendingId)
-                    input?.let { Triple(pendingId, it, voiceTurnId) }
+                val items = pending.map { pendingId ->
+                    PendingReply(
+                        id = pendingId,
+                        input = pendingInputs.remove(pendingId),
+                        voiceTurnId = pendingVoiceTurnIds.remove(pendingId),
+                        traceCorrelationId = pendingTraceCorrelationIds.remove(pendingId),
+                        startedNs = pendingStartedNs.remove(pendingId) ?: nowNs()
+                    )
                 }
                 pending.clear()
+                pendingTraceCorrelationIds.clear()
+                pendingStartedNs.clear()
                 pendingVoiceTurnIds.clear()
                 items
             }
@@ -841,10 +931,20 @@ class LatencyPipeline(
                 appendTurn(Turn(fromFriday = true, text = SOFT_ERROR_TEXT, providerSucceeded = false))
                 logTurn(true, SOFT_ERROR_TEXT)
             } else {
-                val localReplies = unresolved.mapNotNull { (pendingId, input, voiceTurnId) ->
+                val localReplies = unresolved.mapNotNull { pendingReply ->
+                    val pendingId = pendingReply.id
+                    val input = pendingReply.input.orEmpty()
+                    val voiceTurnId = pendingReply.voiceTurnId
                     val reply = runCatching { modelFreeReply?.invoke(input) }.getOrNull()
                         ?.takeIf { it.isNotBlank() }
                     if (reply == null) {
+                        completeTrace(
+                            pendingReply.traceCorrelationId,
+                            outputText = null,
+                            modelId = null,
+                            startedNs = pendingReply.startedNs,
+                            status = ai.friday.assistant.trace.TurnTrace.GenerationStatus.FAILED
+                        )
                         ai.friday.assistant.diagnostics.FridayTurnDiagnostics.record(
                             pendingId,
                             ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.TURN_SETTLED,
@@ -855,6 +955,13 @@ class LatencyPipeline(
                         )
                         null
                     } else {
+                        completeTrace(
+                            pendingReply.traceCorrelationId,
+                            outputText = reply,
+                            modelId = null,
+                            startedNs = pendingReply.startedNs,
+                            status = ai.friday.assistant.trace.TurnTrace.GenerationStatus.MODEL_FREE
+                        )
                         ai.friday.assistant.diagnostics.FridayTurnDiagnostics.record(
                             pendingId,
                             ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.LOCAL_FALLBACK_SELECTED,
@@ -894,6 +1001,18 @@ class LatencyPipeline(
             }
             reactorUtteranceDone()
         }
+    }
+
+    private fun completeTrace(
+        correlationId: String?,
+        outputText: String?,
+        modelId: String?,
+        startedNs: Long,
+        status: ai.friday.assistant.trace.TurnTrace.GenerationStatus
+    ) {
+        if (correlationId.isNullOrBlank()) return
+        val durationMs = ((nowNs() - startedNs).coerceAtLeast(0L)) / 1_000_000L
+        runCatching { traceCompletionObserver(correlationId, outputText, modelId, durationMs, status) }
     }
 
     // ------------------------------------------------------------- internals

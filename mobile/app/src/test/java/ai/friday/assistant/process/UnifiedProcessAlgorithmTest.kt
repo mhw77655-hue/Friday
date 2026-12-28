@@ -50,6 +50,27 @@ class UnifiedProcessAlgorithmTest {
     }
 
     @Test
+    fun `trace correlation id is preserved through the process request`() = runBlocking {
+        val observed = mutableListOf<String?>()
+        val algorithm = UnifiedProcessAlgorithm(
+            cognitiveProcess = { request -> observed += request.traceCorrelationId }
+        )
+
+        algorithm.processTurn(
+            UnifiedProcessAlgorithm.TurnRequest(
+                text = "trace this turn",
+                sessionContext = null,
+                interlocutor = null,
+                allowLocalModelWake = true,
+                sendBlock = {},
+                traceCorrelationId = "session-7-exchange-4"
+            )
+        )
+
+        assertEquals(listOf("session-7-exchange-4"), observed)
+    }
+
+    @Test
     fun `offline neural route uses only supplied local sender and learns only delivered outcome`() = runBlocking {
         val order = mutableListOf<String>()
         val algorithm = UnifiedProcessAlgorithm(
