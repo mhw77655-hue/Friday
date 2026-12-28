@@ -114,6 +114,49 @@ class OmniRouteManagementClientTest {
     }
 
     @Test
+    fun `unverified key policy is never returned when emergency revocation fails`() {
+        val server = MockWebServer()
+        server.enqueue(
+            MockResponse()
+                .addHeader("Set-Cookie", "auth_token=owner-session; Path=/; HttpOnly")
+                .setHeader("Content-Type", "application/json")
+                .setBody("""{"success":true}""")
+        )
+        server.enqueue(MockResponse().setBody("""{"token":"csrf-create"}"""))
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(201)
+                .setBody("""{"id":"key-unsafe-2","key":"sk-friday-inference-key-secret-1234567890","modelAccessMode":"all","allowedModels":[],"noLog":false}""")
+        )
+        server.enqueue(MockResponse().setBody("""{"token":"csrf-revoke"}"""))
+        server.enqueue(MockResponse().setResponseCode(403))
+        server.start()
+        try {
+            val client = OmniRouteManagementClient()
+            assertTrue(client.login(server.url("/").toString(), "owner-password") is OmniRouteManagementLoginResult.Authenticated)
+            val failure = client.createBuilderInferenceKey().exceptionOrNull()
+            assertTrue("unsafe key policy must fail closed", failure != null)
+            assertTrue(
+                "owner must be told that the unexpected key needs manual revocation",
+                failure?.message.orEmpty().contains("revoke the unexpected key")
+            )
+            assertFalse(
+                "the one-time secret must not appear in the failure message",
+                failure?.message.orEmpty().contains("sk-friday-inference-key-secret-1234567890")
+            )
+            assertEquals("/api/auth/login", server.takeRequest().path)
+            assertEquals("/api/auth/csrf", server.takeRequest().path)
+            assertEquals("/api/keys", server.takeRequest().path)
+            assertEquals("/api/auth/csrf", server.takeRequest().path)
+            val revoke = server.takeRequest()
+            assertEquals("DELETE", revoke.method)
+            assertEquals("/api/keys/key-unsafe-2", revoke.path)
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
     fun `mfa is completed before inference key provisioning`() {
         val server = MockWebServer()
         server.enqueue(
