@@ -112,8 +112,8 @@ class TurnTraceStoreTest {
     @Test
     fun `completion is joined only to the matching exchange correlation`() {
         val store = newStore()
-        store.append(sampleRecord().copy(id = "base-a", correlationId = "exchange-a"))
-        store.append(sampleRecord().copy(id = "base-b", correlationId = "exchange-b"))
+        store.append(sampleRecord(outputText = null).copy(id = "base-a", correlationId = "exchange-a"))
+        store.append(sampleRecord(outputText = null).copy(id = "base-b", correlationId = "exchange-b"))
 
         store.complete(
             correlationId = "exchange-b",
