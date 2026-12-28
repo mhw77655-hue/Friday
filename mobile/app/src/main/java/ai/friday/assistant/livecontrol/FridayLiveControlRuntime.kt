@@ -151,6 +151,15 @@ object FridayLiveControlRuntime {
     fun setVoiceRemoteTabletControlEnabled(context: Context, enabled: Boolean): Boolean =
         FridayLiveControlStore(context).setVoiceRemoteTabletControlEnabled(enabled)
 
+    fun isSharedVaultReadEnabled(context: Context): Boolean =
+        FridayLiveControlStore(context).isSharedVaultReadEnabled()
+    fun isSharedVaultWriteEnabled(context: Context): Boolean =
+        FridayLiveControlStore(context).isSharedVaultWriteEnabled()
+    fun setSharedVaultReadEnabled(context: Context, enabled: Boolean): Boolean =
+        FridayLiveControlStore(context).setSharedVaultReadEnabled(enabled)
+    fun setSharedVaultWriteEnabled(context: Context, enabled: Boolean): Boolean =
+        FridayLiveControlStore(context).setSharedVaultWriteEnabled(enabled)
+
     /** First-time pairing only. Reuses an existing device ID and Keystore key if present. */
     suspend fun enroll(context: Context, serverUrlInput: String, pairingCode: String) = withContext(Dispatchers.IO) {
         val store = FridayLiveControlStore(context)
