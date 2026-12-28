@@ -217,9 +217,11 @@ internal object ClaudeCompanionPolicy {
     ): Boolean {
         if (!grants.enabled) return false
         return when (operation) {
-            "claude.obsidian.status", "claude.skills.list", "claude.skills.read" -> true
-            "claude.obsidian.list", "claude.obsidian.search", "claude.obsidian.read" -> grants.obsidianRead
-            "claude.obsidian.create", "claude.obsidian.update" -> grants.obsidianWrite
+            "claude.obsidian.status", "claude.skills.list", "claude.skills.read", "vault.status" -> true
+            "claude.obsidian.list", "claude.obsidian.search", "claude.obsidian.read",
+            "vault.list", "vault.search", "vault.read" -> grants.obsidianRead
+            "claude.obsidian.create", "claude.obsidian.update",
+            "vault.create", "vault.update" -> grants.obsidianWrite
             "claude.skills.import", "claude.skills.bundle.import" -> grants.skillImport
             "claude.skills.bundle.list_files", "claude.skills.bundle.read_file",
             "claude.skills.bundle.export" -> true
