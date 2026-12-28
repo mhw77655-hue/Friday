@@ -82,6 +82,7 @@ class FridayLiveControlStore internal constructor(
         if (!allowed) {
             editor.putBoolean(KEY_SHARED_VAULT_WRITE, false)
             editor.putBoolean(KEY_ANTIGRAVITY_VAULT_WRITE, false)
+            editor.putBoolean(KEY_GEMINI_VAULT_WRITE, false)
         }
         check(editor.commit()) { "Could not persist Friday engineering authorization." }
         return allowed
@@ -152,6 +153,31 @@ class FridayLiveControlStore internal constructor(
         return allowed
     }
 
+    /** Separate Gemini vault grants; never inherit ChatGPT, Claude or Antigravity consent. */
+    fun isGeminiVaultReadEnabled(): Boolean =
+        prefs.getBoolean(KEY_GEMINI_VAULT_READ, false) && isEnabled()
+
+    fun isGeminiVaultWriteEnabled(): Boolean =
+        prefs.getBoolean(KEY_GEMINI_VAULT_WRITE, false) &&
+            isGeminiVaultReadEnabled() && isEngineeringControlEnabled()
+
+    fun setGeminiVaultReadEnabled(enabled: Boolean): Boolean {
+        val allowed = enabled && isEnabled()
+        val editor = prefs.edit().putBoolean(KEY_GEMINI_VAULT_READ, allowed)
+        if (!allowed) editor.putBoolean(KEY_GEMINI_VAULT_WRITE, false)
+        check(editor.commit()) { "Could not persist Gemini shared-vault read authorization." }
+        return allowed
+    }
+
+    fun setGeminiVaultWriteEnabled(enabled: Boolean): Boolean {
+        val allowed = enabled && isEnabled() && isEngineeringControlEnabled() &&
+            isGeminiVaultReadEnabled()
+        check(prefs.edit().putBoolean(KEY_GEMINI_VAULT_WRITE, allowed).commit()) {
+            "Could not persist Gemini shared-vault write authorization."
+        }
+        return allowed
+    }
+
     /** Persist a brand-new pairing. Authorization stays OFF until the owner enables it. */
     fun saveEnrollment(serverUrl: String, deviceId: String) {
         check(
@@ -167,6 +193,8 @@ class FridayLiveControlStore internal constructor(
                 .putBoolean(KEY_SHARED_VAULT_WRITE, false)
                 .putBoolean(KEY_ANTIGRAVITY_VAULT_READ, false)
                 .putBoolean(KEY_ANTIGRAVITY_VAULT_WRITE, false)
+                .putBoolean(KEY_GEMINI_VAULT_READ, false)
+                .putBoolean(KEY_GEMINI_VAULT_WRITE, false)
                 .putLong(KEY_CONSENTED_AT, 0L)
                 .putString(KEY_STATUS, FridayLiveControlStatus.DISABLED.code)
                 .putInt(KEY_STATUS_DETAIL, 0)
@@ -290,6 +318,8 @@ class FridayLiveControlStore internal constructor(
         private const val KEY_SHARED_VAULT_WRITE = "shared_vault_write_enabled"
         private const val KEY_ANTIGRAVITY_VAULT_READ = "antigravity_vault_read_enabled"
         private const val KEY_ANTIGRAVITY_VAULT_WRITE = "antigravity_vault_write_enabled"
+        private const val KEY_GEMINI_VAULT_READ = "gemini_vault_read_enabled"
+        private const val KEY_GEMINI_VAULT_WRITE = "gemini_vault_write_enabled"
         private const val KEY_CONSENTED_AT = "consented_at_epoch_ms"
         private const val KEY_STATUS = "status_code"
         private const val KEY_STATUS_DETAIL = "status_detail"
