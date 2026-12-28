@@ -88,6 +88,8 @@ class ClaudeBusinessOperationsInstrumentedTest {
         assertTrue(ledger.recordContactAuthorization(
             leadId, setOf("WHATSAPP"), "test://prior-consent/claude-fixture",
             System.currentTimeMillis() - 60_000, "test://permit-or-exemption/claude-fixture",
+            "Friday Demo Studio", "Cairo, Egypt; contact: owner@example.test",
+            "Direct marketing offer for a demo website", "Reply STOP to opt out",
             ownerConfirmed = true
         ))
         val draft = ClaudeCompanionOperations.execute(
