@@ -1,7 +1,7 @@
 # FRIDAY — The Unified Vision and Delivery Plan
 
-**Plan revision:** 2026-12-23  
-**Last reconciled:** 2026-12-23 — owner clarified Friday's human-world/machine-world definition and the current ChatGPT engineering / Claude business responsibility split; this is a vision reconciliation, not a fresh release-status audit  
+**Plan revision:** 2026-12-28  
+**Last reconciled:** 2026-12-28 — owner retired the deleted AntiGem application integration; all other agreed update requirements remain active  
 **Status:** sole active delivery plan  
 **Product:** Friday — one continuing digital individual  
 **Android identity:** `ai.friday.assistant`  
@@ -5542,3 +5542,10 @@ Owner availability is not a product-health signal. The owner may be away, asleep
 - When the owner returns, surface a concise digest of queued approvals and material verified changes, not an alarm backlog. Keep the full evidence and run history available for inspection.
 
 **Acceptance:** automated tests must cover owner absence without escalation, offline network deferral without retry-budget consumption, durable queue survival across process restart, reconnect/resume, duplicate-failure deduplication and explicit approval gating. Physical-device claims still require physical-device evidence.
+
+
+### 30.7 Owner decision — retire AntiGem application integration (2026-12-28)
+
+The owner explicitly confirmed that AntiGem has been deleted and directed Friday to remove its integration. AntiGem is not an active product dependency, provider, device, account, acceptance gate or update requirement. Remove its Friday settings UI, local bridge client, credential storage, diagnostic ingestion, task handoff, Builder evidence attachment, dedicated tests and dedicated workflow. Do not ask the owner to reinstall it or restore its pairing.
+
+This retirement does **not** remove Antigravity as a separately authorized model/agent option from the AI council. Antigravity must be integrated through a supported, independently verified transport and Friday-owned task/evidence gates; it must not depend on AntiGem. Historical references to AntiGem in earlier delivery records remain historical evidence only and must not be interpreted as current scope.
