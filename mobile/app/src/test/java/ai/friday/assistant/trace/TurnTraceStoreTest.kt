@@ -85,6 +85,40 @@ class TurnTraceStoreTest {
     }
 
     @Test
+    fun `async completion joins by correlation id without rewriting the base trace`() {
+        val store = newStore()
+        val base = sampleRecord().copy(correlationId = "exchange-7")
+        store.append(base)
+        val baseBytes = store.traceFile.readBytes()
+
+        store.complete(
+            correlationId = "exchange-7",
+            outputText = "model answer",
+            modelId = "qwen3.5-test",
+            durationMs = 1234L,
+            status = "SUCCEEDED"
+        )
+
+        val completed = store.readRecords().single()
+        assertEquals("model answer", completed.outputText)
+        assertEquals("qwen3.5-test", completed.modelId)
+        assertEquals("SUCCEEDED", completed.generationStatus)
+        assertEquals(1234L, completed.stageTimingsMs[TurnTrace.STAGE_GENERATE])
+        assertTrue("completion is append-only and separate from the original turn record",
+            baseBytes.contentEquals(store.traceFile.readBytes()))
+    }
+
+    @Test
+    fun `forget redacts a correlated async model completion too`() {
+        val store = newStore()
+        store.append(sampleRecord().copy(correlationId = "exchange-forget"))
+        store.complete("exchange-forget", "private phrase from the owner", "model-x", 20L, "SUCCEEDED")
+
+        assertEquals(1, store.redactContaining("private phrase"))
+        assertNull(store.readRecords().single().outputText)
+    }
+
+    @Test
     fun `null model output survives the JSON round trip`() {
         val store = newStore()
         val expected = sampleRecord()
