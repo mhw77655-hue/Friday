@@ -19,23 +19,51 @@ import {
 
 const revision = "166b3ecfb4609005446e7476cee5062d3adf7dac";
 
-test("ChatGPT and Claude companion operation surfaces are isolated", () => {
+test("all Friday agents can access the same owner-granted Obsidian vault through Friday", () => {
   assert.ok(CHATGPT_ENGINEERING_OPERATIONS.has("memory.query"));
-  assert.ok(!CHATGPT_ENGINEERING_OPERATIONS.has("claude.obsidian.read"));
+  assert.ok(CHATGPT_ENGINEERING_OPERATIONS.has("claude.obsidian.read"));
+  assert.ok(CHATGPT_ENGINEERING_OPERATIONS.has("claude.obsidian.create"));
+  assert.ok(CHATGPT_ENGINEERING_READ_ONLY_OPERATIONS.has("claude.obsidian.read"));
   assert.ok(!CHATGPT_ENGINEERING_OPERATIONS.has("claude.business.snapshot"));
-  assert.ok(!CHATGPT_ENGINEERING_READ_ONLY_OPERATIONS.has("claude.obsidian.read"));
+  assert.ok(!CHATGPT_ENGINEERING_OPERATIONS.has("claude.github.api"));
 
-  assert.throws(() => buildEngineeringCommand(
+  const chatgptRead = buildEngineeringCommand(
     "claude.obsidian.read", { path: "Friday Council/README.md" },
-    "chatgpt-cannot-claude-01", revision, 1_800_000_000_000
-  ), /not_allowlisted/);
+    "chatgpt-shared-obsidian-01", revision, 1_800_000_000_000
+  );
+  assert.equal(chatgptRead.actor, undefined);
+  assert.equal(chatgptRead.operation, "claude.obsidian.read");
 
   const claudeRead = buildEngineeringCommand(
     "claude.obsidian.read", { path: "Friday Council/README.md" },
-    "claude-can-obsidian-001", revision, 1_800_000_000_000, "CLAUDE"
+    "claude-shared-obsidian-01", revision, 1_800_000_000_000, "CLAUDE"
   );
   assert.equal(claudeRead.actor, "CLAUDE");
-  assert.ok(CLAUDE_MCP_OPERATIONS.has(claudeRead.operation));
+
+  const geminiRead = buildEngineeringCommand(
+    "claude.obsidian.read", { path: "Friday Council/README.md" },
+    "gemini-shared-obsidian-01", revision, 1_800_000_000_000, "GEMINI"
+  );
+  const antigravityRead = buildEngineeringCommand(
+    "claude.obsidian.read", { path: "Friday Council/README.md" },
+    "antigravity-shared-obsidian-01", revision, 1_800_000_000_000, "ANTIGRAVITY"
+  );
+  assert.equal(geminiRead.actor, "GEMINI");
+  assert.equal(antigravityRead.actor, "ANTIGRAVITY");
+  assert.ok(CLAUDE_MCP_OPERATIONS.has(geminiRead.operation));
+  assert.ok(CLAUDE_MCP_OPERATIONS.has(antigravityRead.operation));
+
+  assert.throws(() => buildEngineeringCommand(
+    "claude.business.snapshot", {}, "chatgpt-business-denied-01", revision, 1_800_000_000_000
+  ), /not_allowlisted/);
+  assert.throws(() => buildEngineeringCommand(
+    "claude.github.api", { method: "GET", endpoint: "repos" },
+    "chatgpt-github-denied-01", revision, 1_800_000_000_000
+  ), /not_allowlisted/);
+  assert.throws(() => buildEngineeringCommand(
+    "claude.obsidian.read", { path: "Friday Council/README.md" },
+    "invalid-agent-actor-01", revision, 1_800_000_000_000, "NOT_AN_AGENT"
+  ), /actor_invalid/);
 });
 
 test("builds the exact Android-compatible command identity and stable command id", () => {
