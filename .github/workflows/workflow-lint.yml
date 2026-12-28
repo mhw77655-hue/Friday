@@ -38,7 +38,7 @@ jobs:
         run: |
           set -euo pipefail
           # Deleted workflow paths no longer exist in the checkout and must not be linted.
-git diff --diff-filter=ACMRT --name-only "$BASE_SHA" "$HEAD_SHA" -- '.github/workflows/*.yml' > "$RUNNER_TEMP/workflows.txt"
+          git diff --diff-filter=ACMRT --name-only "$BASE_SHA" "$HEAD_SHA" -- '.github/workflows/*.yml' > "$RUNNER_TEMP/workflows.txt"
           if [[ ! -s "$RUNNER_TEMP/workflows.txt" ]]; then
             echo "No workflow files changed."
             exit 0
