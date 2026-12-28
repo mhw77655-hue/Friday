@@ -452,6 +452,28 @@ function isGithubSkillUrl(value) {
   return parts[2] === "tree" || (rest.length > 0 && rest[rest.length - 1] === "SKILL.md");
 }
 
+function validateClaudeMcpBusinessArguments(operation, args, argumentKeys) {
+  const contract = CLAUDE_MCP_BUSINESS_ARGUMENT_CONTRACTS[operation];
+  if (!contract) throw new Error("engineering_command_arguments_invalid");
+  const allowed = [...contract.required, ...contract.optional];
+  if (contract.required.some(key => !Object.hasOwn(args, key)) ||
+      argumentKeys.some(key => !allowed.includes(key))) {
+    throw new Error("engineering_command_arguments_invalid");
+  }
+  for (const key of allowed) {
+    if (!Object.hasOwn(args, key)) continue;
+    const maximum = contract.limits[key];
+    if (maximum === Number.MAX_SAFE_INTEGER) {
+      if (!Number.isSafeInteger(args[key]) || args[key] <= 0) {
+        throw new Error("engineering_command_arguments_invalid");
+      }
+    } else if (typeof args[key] !== "string" || args[key].length > maximum ||
+        (contract.required.includes(key) && args[key].trim().length === 0)) {
+      throw new Error("engineering_command_arguments_invalid");
+    }
+  }
+}
+
 function validateClaudeCompanionArguments(operation, args, argumentKeys) {
   const contract = CLAUDE_COMPANION_ARGUMENT_CONTRACTS[operation];
   const allowed = [...contract.required, ...contract.optional];
@@ -1222,6 +1244,8 @@ export function buildEngineeringCommand(
   const validationOperation = CLAUDE_FRIDAY_OPERATION_MAP[operation] || operation;
   if (CLAUDE_COMPANION_OPERATIONS.has(operation)) {
     validateClaudeCompanionArguments(operation, args, argumentKeys);
+  } else if (CLAUDE_MCP_BUSINESS_OPERATIONS.has(operation)) {
+    validateClaudeMcpBusinessArguments(operation, args, argumentKeys);
   } else if (CLAUDE_GITHUB_OPERATIONS.has(operation)) {
     validateClaudeGitHubArguments(operation, args, argumentKeys);
   }
