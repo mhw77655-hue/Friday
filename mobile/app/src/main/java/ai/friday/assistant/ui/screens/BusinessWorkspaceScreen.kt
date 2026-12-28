@@ -540,7 +540,7 @@ fun BusinessWorkspaceScreen() {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "Only record consent the business already gave. A public listing or published phone number is not consent. Verify the applicable permit/exemption and evidence yourself. Friday adds the sender identity, valid contact address, direct-marketing purpose and opt-out disclosure to every generated draft.",
+                        "Only record consent the business already gave. A public listing or published phone number is not consent. Verify the applicable direct electronic marketing licence/permit or documented exemption and evidence yourself. Friday adds the sender identity, valid contact address, direct-marketing purpose and opt-out disclosure to every generated draft.",
                         style = FridayType.Technical.copy(color = FridayColors.TextSecondary)
                     )
                     Text("Allowed channels", style = FridayType.Technical)
@@ -573,7 +573,7 @@ fun BusinessWorkspaceScreen() {
                     OutlinedTextField(
                         value = permitEvidenceReference,
                         onValueChange = { permitEvidenceReference = it },
-                        label = { Text("Permit / exemption evidence reference") },
+                        label = { Text("Direct-marketing licence / permit or exemption evidence reference") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
