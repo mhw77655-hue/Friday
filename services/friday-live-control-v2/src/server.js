@@ -971,13 +971,16 @@ const httpServer = http.createServer(async (request, response) => {
       });
     }
 
-    if (request.method === "GET" &&
-        url.pathname === "/.well-known/oauth-protected-resource/claude/mcp") {
-      recordClaudeMcpDiagnostic({
+    const agentMetadataEntry = Object.entries(MCP_AGENT_ENDPOINTS)
+      .find(([, route]) => route.resourceMetadataPath === url.pathname);
+    if (request.method === "GET" && agentMetadataEntry) {
+      const [endpoint, route] = agentMetadataEntry;
+      recordMcpDiagnostic({
+        actor: route.actor, endpoint,
         stage: "discovery", http_method: request.method, status: 200, code: "protected_resource_metadata"
       });
       return sendJson(response, 200, {
-        resource: "https://" + PUBLIC_HOST + "/claude/mcp",
+        resource: "https://" + PUBLIC_HOST + endpoint,
         authorization_servers: [SUPABASE_URL + "/auth/v1"],
         scopes_supported: ["openid", "email", "offline_access"],
         bearer_methods_supported: ["header"],
@@ -1112,50 +1115,45 @@ const httpServer = http.createServer(async (request, response) => {
       return sendJson(response, 200, { device_id: deviceId, revoked: true });
     }
 
-    if (request.method === "POST" && url.pathname === "/mcp") {
-      if (rateLimited(request, "mcp", 60, 60_000)) return sendJson(response, 429, { error: "rate_limited" });
-      const owner = await ownerOnly(request, response);
-      if (!owner) return;
-      const body = await readJson(request);
-      audit("mcp_request");
-      const mcp = createMcpServer();
-      const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
-      await mcp.connect(transport);
-      response.on("close", () => { void transport.close(); void mcp.close(); });
-      return await transport.handleRequest(request, response, body);
-    }
-
-    if (request.method === "POST" && url.pathname === "/claude/mcp") {
-      if (rateLimited(request, "claude-mcp", 60, 60_000)) return sendJson(response, 429, { error: "rate_limited" });
+    const agentRoute = MCP_AGENT_ENDPOINTS[url.pathname] || null;
+    if (request.method === "POST" && (url.pathname === "/mcp" || agentRoute)) {
+      const actor = agentRoute?.actor || "CHATGPT";
+      const endpoint = url.pathname;
+      const resourceMetadataPath = agentRoute?.resourceMetadataPath || "/.well-known/oauth-protected-resource";
+      const rateLabel = agentRoute?.rateLabel || "mcp";
+      if (rateLimited(request, rateLabel, 60, 60_000)) {
+        recordMcpDiagnostic({ actor, endpoint, stage: "routing", http_method: request.method, status: 429, code: "rate_limited" });
+        return sendJson(response, 429, { error: "rate_limited" });
+      }
       const owner = await ownerOnly(request, response, {
-        resource: `https://${PUBLIC_HOST}/claude/mcp`,
-        resourceMetadataPath: "/.well-known/oauth-protected-resource/claude/mcp"
+        resource: `https://${PUBLIC_HOST}${endpoint}`,
+        resourceMetadataPath
       });
       if (!owner) return;
       const body = await readJson(request);
-      const rpcMethod = typeof body?.method === "string" &&
-        /^[A-Za-z0-9_./-]{1,64}$/.test(body.method) ? body.method : "other";
+      const rpcMethod = Array.isArray(body) ? "batch" :
+        (typeof body?.method === "string" && /^[A-Za-z0-9_./-]{1,64}$/.test(body.method) ? body.method : "other");
+      const diagnostic = {
+        actor, endpoint, stage: "rpc", http_method: request.method,
+        rpc_method: rpcMethod,
+        protocol_version: request.headers["mcp-protocol-version"] || "",
+        request_id_present: body?.id !== undefined,
+        request_is_batch: Array.isArray(body)
+      };
       response.once("finish", () => {
-        const diagnostic = {
-          stage: "rpc",
-          http_method: request.method,
-          rpc_method: rpcMethod,
-          protocol_version: request.headers["mcp-protocol-version"] || "",
-          request_id_present: body?.id !== undefined,
-          status: response.statusCode
-        };
-        recordClaudeMcpDiagnostic(diagnostic);
-        console.info("[claude-mcp] request " + JSON.stringify(diagnostic));
+        const completed = { ...diagnostic, status: response.statusCode };
+        recordMcpDiagnostic(completed);
+        console.info("[mcp] request " + JSON.stringify(completed));
       });
-      audit("claude_mcp_request");
-      const mcp = createMcpServer({ actor: "CLAUDE" });
+      audit(`${actor.toLowerCase()}_mcp_request`);
+      const mcp = createMcpServer({ actor });
       const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
       await mcp.connect(transport);
       response.on("close", () => { void transport.close(); void mcp.close(); });
       return await transport.handleRequest(request, response, body);
     }
 
-    if (request.method === "GET" && (url.pathname === "/mcp" || url.pathname === "/claude/mcp")) {
+    if (request.method === "GET" && (url.pathname === "/mcp" || agentRoute)) {
       return sendJson(response, 405, { error: "method_not_allowed" });
     }
     return sendJson(response, 404, { error: "not_found" });
