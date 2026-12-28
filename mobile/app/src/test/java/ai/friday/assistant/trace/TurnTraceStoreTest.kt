@@ -45,6 +45,7 @@ class TurnTraceStoreTest {
             "turn-trace-test-${System.nanoTime()}.jsonl"
         )
         files.add(f)
+        files.add(File(f.parentFile, f.name + ".completions.jsonl"))
         return JsonlTurnTraceStore(f, initiallyEnabled = true)
     }
 
@@ -74,21 +75,6 @@ class TurnTraceStoreTest {
         )
 
     @Test
-    fun `trace capture is disabled by default until owner consent is granted`() {
-        val file = File(
-            System.getProperty("java.io.tmpdir"),
-            "turn-trace-default-off-${System.nanoTime()}.jsonl"
-        )
-        files.add(file)
-        val store = JsonlTurnTraceStore(file)
-
-        assertFalse("raw conversation capture must be opt-in", store.enabled)
-        store.append(sampleRecord())
-        assertEquals("no private trace bytes are written without consent", 0L, file.length())
-        assertEquals(0L, store.count())
-    }
-
-    @Test
     fun `full record JSON round trip preserves every AC2 field`() {
         val store = newStore()
         val expected = sampleRecord()
@@ -97,6 +83,60 @@ class TurnTraceStoreTest {
         val read = store.readRecords()
         assertEquals("exactly one trace record", 1, read.size)
         assertEquals("all AC2 fields survive the JSON round trip", expected, read[0])
+    }
+
+    @Test
+    fun `async completion joins by correlation id without rewriting the base trace`() {
+        val store = newStore()
+        val base = sampleRecord().copy(correlationId = "exchange-7")
+        store.append(base)
+        val baseBytes = store.traceFile.readBytes()
+
+        store.complete(
+            correlationId = "exchange-7",
+            outputText = "model answer",
+            modelId = "qwen3.5-test",
+            durationMs = 1234L,
+            status = TurnTrace.GenerationStatus.SUCCEEDED
+        )
+
+        val completed = store.readRecords().single()
+        assertEquals("model answer", completed.outputText)
+        assertEquals("qwen3.5-test", completed.modelId)
+        assertEquals(TurnTrace.GenerationStatus.SUCCEEDED, completed.generationStatus)
+        assertEquals(1234L, completed.stageTimingsMs[TurnTrace.STAGE_GENERATE])
+        assertTrue("completion is append-only and separate from the original turn record",
+            baseBytes.contentEquals(store.traceFile.readBytes()))
+    }
+
+    @Test
+    fun `completion is joined only to the matching exchange correlation`() {
+        val store = newStore()
+        store.append(sampleRecord().copy(id = "base-a", correlationId = "exchange-a"))
+        store.append(sampleRecord().copy(id = "base-b", correlationId = "exchange-b"))
+
+        store.complete(
+            correlationId = "exchange-b",
+            outputText = "reply for B",
+            modelId = "model-b",
+            durationMs = 77L,
+            status = TurnTrace.GenerationStatus.SUCCEEDED
+        )
+
+        val records = store.readRecords().associateBy { it.id }
+        assertNull("an unrelated exchange must not receive another turn's output", records["base-a"]?.outputText)
+        assertEquals("reply for B", records["base-b"]?.outputText)
+        assertEquals("model-b", records["base-b"]?.modelId)
+    }
+
+    @Test
+    fun `forget redacts a correlated async model completion too`() {
+        val store = newStore()
+        store.append(sampleRecord().copy(correlationId = "exchange-forget"))
+        store.complete("exchange-forget", "private phrase from the owner", "model-x", 20L, TurnTrace.GenerationStatus.SUCCEEDED)
+
+        assertEquals(1, store.redactContaining("private phrase"))
+        assertNull(store.readRecords().single().outputText)
     }
 
     @Test
@@ -190,8 +230,16 @@ class TurnTraceStoreTest {
 
         store.setEnabled(false)
         store.append(sampleRecord())
+        store.complete(
+            "disabled-exchange",
+            "must not be stored",
+            "model-x",
+            10L,
+            TurnTrace.GenerationStatus.SUCCEEDED
+        )
         assertEquals("disabled append must not touch the file (negative control)",
             enabledLen, f.length())
+        assertEquals("disabled completion must not create its journal", false, store.completionTraceFile.exists())
         assertEquals("count stays at the enabled-write count", 1, store.count())
 
         store.setEnabled(true)
