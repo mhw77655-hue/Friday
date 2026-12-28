@@ -10,6 +10,7 @@ import ai.friday.assistant.memory.EmbeddingProvider
 import ai.friday.assistant.memory.MemoryGraphStore
 import ai.friday.assistant.memory.provenance.AdapterManifest
 import ai.friday.assistant.memory.provenance.ProvenanceLedger
+import ai.friday.assistant.memory.provenance.TombstoneStore
 import ai.friday.assistant.model.ModelBackend
 import ai.friday.assistant.model.ResourceSnapshot
 import ai.friday.assistant.threads.ThreadTracker
@@ -47,6 +48,9 @@ interface PlatformPorts {
 
     /** Platform-owned durable selection and vault location for imported local models. */
     fun modelSelectionStore(): ai.friday.assistant.model.ModelSelectionStore? = null
+
+    /** Shared local tombstone registry for every production memory carrier. */
+    fun tombstoneStore(): TombstoneStore? = null
 
     /**
      * A LIVE reading of this device's resources at wake-admission time.

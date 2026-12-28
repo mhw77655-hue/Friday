@@ -397,6 +397,8 @@ class CognitiveEngine(
         /** Skip model wake/admission when Friday runs her local cognition alone. */
         allowModelWake: Boolean = true
     ): CognitiveTurnResult {
+        // Finish durable memory loading and apply forget tombstones before retrieval.
+        memoryStore.awaitReady()
         // TURN-TRACE stage timing: the "embed" stage is the input-understanding
         // phase — intent inference + the representational context built by
         // processInput (including its working-memory retrieval).
@@ -408,12 +410,7 @@ class CognitiveEngine(
         // through the real propagation path BEFORE pronoun/clarification routing,
         // so a forget turn is never misrouted and never reaches the model bridge.
         val directiveResult = handleMemoryDirective(userText, cognitiveResult, embedMs)
-        if (directiveResult != null) {
-            val broadForget = Regex("(?i)\\b(forget|erase|delete)\\b.*\\b(all|everything|entire history|all memories)\\b")
-                .containsMatchIn(userText)
-            if (broadForget) expectationEngine?.clearPerson(ai.friday.assistant.identity.WorldModelService.USER_NODE_NAME)
-            return directiveResult
-        }
+        if (directiveResult != null) return directiveResult
 
         // If pronoun resolution is ambiguous, short-circuit with NEEDS_CLARIFICATION
         if (cognitiveResult.pronounResolution.ambiguous) {
@@ -912,33 +909,31 @@ class CognitiveEngine(
      * FORGET-PROPAGATION: route an explicit forget/remember directive through
      * the real conversation path. Called after processInput (so the turn index
      * and working-memory snapshot exist) and before pronoun routing. Returns a
-     * finished DIRECT_REPLY turn when the utterance was a forget directive that
-     * resolved a memory; clears the tombstone for an explicit remember and falls
-     * through to normal routing; null when no directive is present, the
-     * forgetting engine is unwired, or the fragment matched no memory.
+     * finished DIRECT_REPLY turn for every explicit forget directive, whether
+     * its target is in the body store, graph store, or not yet indexed; clears the
+     * tombstone for an explicit remember and falls through to normal routing;
+     * null only when no directive is present or the forgetting engine is unwired.
      */
-    private fun handleMemoryDirective(
+    private suspend fun handleMemoryDirective(
         userText: String,
         cognitiveResult: CognitiveResult,
         embedMs: Long
     ): CognitiveTurnResult? {
-        val forgetter = memoryForgetter ?: return null
-
-        ai.friday.assistant.memory.provenance.MemoryForgetter.forgetFragment(userText)?.let { fragment ->
-            // The REAL memory lookup: this engine's own memory store resolves the
-            // fragment to the concrete memory id + content being forgotten.
-            val target = memoryStore.queryMemories(userText, limit = 10)
-                .firstOrNull { it.content.contains(fragment, ignoreCase = true) }
-            if (target == null) return null
-            forgetter.forget(target.id, target.content)
-            val turnIndex = cognitiveResult.turnIndex
+        val broadForget = Regex("(?i)\\b(forget|erase|delete)\\b.*\\b(all|everything|entire history|all memories)\\b")
+            .containsMatchIn(userText)
+        if (broadForget) {
+            // The current implementation can clear the personal expectation
+            // model, but does not yet provide a verified wipe across every
+            // persistent memory/index/trace carrier. Never claim a full erase.
+            expectationEngine?.clearPerson(ai.friday.assistant.identity.WorldModelService.USER_NODE_NAME)
+            val responseText = "I cannot confirm a full erase: this command only targets the personal expectation model; full deletion across all stored memory carriers is not implemented yet."
             recordTurnTrace(
-                turnIndex = turnIndex,
+                turnIndex = cognitiveResult.turnIndex,
                 inputText = userText,
                 decision = TurnDecision.DIRECT_REPLY,
                 retrievedMemoryIds = cognitiveResult.workingMemorySnapshot.map { it.sourceId },
                 promptSections = TurnTrace.buildPromptSections(userText, "", null),
-                outputText = null,
+                outputText = responseText,
                 generationPayload = null,
                 crossSessionMemories = emptyList(),
                 stageTimingsMs = traceTimings(embedMs, 0, 0, 0, 0),
@@ -946,7 +941,101 @@ class CognitiveEngine(
             )
             return CognitiveTurnResult(
                 cognitiveResult = cognitiveResult,
-                decision = TurnDecision.DIRECT_REPLY
+                decision = TurnDecision.DIRECT_REPLY,
+                responseText = responseText
+            )
+        }
+        val forgetter = memoryForgetter ?: return null
+
+        ai.friday.assistant.memory.provenance.MemoryForgetter.forgetFragment(userText)?.let { fragment ->
+            // Search both memory authorities: the legacy body store and the
+            // graph that owns current production write-back. A body-store hit
+            // must not hide a separate graph node carrying the same forgotten fact.
+            val fingerprint = ai.friday.assistant.memory.provenance.TombstoneFingerprint
+            val fragmentTokens = fingerprint.tokenSet(fragment)
+            fun matchScore(text: String): Double {
+                if (fragmentTokens.isEmpty()) {
+                    return if (text.contains(fragment, ignoreCase = true)) 1.0 else 0.0
+                }
+                val candidateTokens = fingerprint.tokenSet(text)
+                return fragmentTokens.count { it in candidateTokens }.toDouble() /
+                    fragmentTokens.size.toDouble()
+            }
+            fun <T> uniqueBestMatches(candidates: List<Triple<T, String, Double>>): List<Pair<T, String>> {
+                val eligible = candidates.filter { it.third >= 0.75 }
+                if (eligible.isEmpty()) return emptyList()
+                val bestScore = eligible.maxOf { it.third }
+                val winners = eligible.filter { it.third == bestScore }
+                // Duplicate carriers of the same fact are all purged. Different
+                // facts with an equal best score are ambiguous: never delete the
+                // first item merely because a common token happened to match.
+                val normalizedWinnerContent = winners.map {
+                    it.second.trim().lowercase().split(Regex("\\s+")).joinToString(" ")
+                }.distinct()
+                if (normalizedWinnerContent.size != 1) return emptyList()
+                return winners.map { it.first to it.second }
+            }
+
+            val memoryMatches = memoryStore.queryMemories(userText, limit = 20).mapNotNull { item ->
+                val score = matchScore(item.content)
+                if (score > 0.0) Triple(item.id, item.content, score) else null
+            }
+            val memoryTargets = uniqueBestMatches(memoryMatches)
+            val graphMatches = graphStore?.allNodes().orEmpty().mapNotNull { node ->
+                val matchingField = listOf(node.`object`, node.predicate, node.subject)
+                    .maxByOrNull(::matchScore) ?: return@mapNotNull null
+                val score = matchScore(matchingField)
+                if (score > 0.0) Triple(node.id, matchingField, score) else null
+            }.take(50)
+            val graphTargets = uniqueBestMatches(graphMatches)
+            val targets = (memoryTargets + graphTargets).distinctBy { it.first }
+            if (targets.isEmpty()) {
+                val responseText =
+                    "I couldn't identify one specific stored memory to forget. Please include a distinctive detail or number so I don't remove the wrong thing."
+                recordTurnTrace(
+                    turnIndex = cognitiveResult.turnIndex,
+                    inputText = userText,
+                    decision = TurnDecision.DIRECT_REPLY,
+                    retrievedMemoryIds = cognitiveResult.workingMemorySnapshot.map { it.sourceId },
+                    promptSections = TurnTrace.buildPromptSections(userText, "", null),
+                    outputText = responseText,
+                    generationPayload = null,
+                    crossSessionMemories = emptyList(),
+                    stageTimingsMs = traceTimings(embedMs, 0, 0, 0, 0),
+                    redactText = true
+                )
+                return CognitiveTurnResult(
+                    cognitiveResult = cognitiveResult,
+                    decision = TurnDecision.DIRECT_REPLY,
+                    responseText = responseText
+                )
+            }
+            val forgetResults = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                targets.map { (sourceId, content) -> forgetter.forget(sourceId, content) }
+            }
+            val forgetCompleted = forgetResults.isNotEmpty() && forgetResults.all { it.completed }
+            val responseText = if (forgetCompleted) {
+                "Okay — I've applied the forget request to Friday's stored memory."
+            } else {
+                "I couldn't apply that forget request because memory forgetting is disabled."
+            }
+            val turnIndex = cognitiveResult.turnIndex
+            recordTurnTrace(
+                turnIndex = turnIndex,
+                inputText = userText,
+                decision = TurnDecision.DIRECT_REPLY,
+                retrievedMemoryIds = cognitiveResult.workingMemorySnapshot.map { it.sourceId },
+                promptSections = TurnTrace.buildPromptSections(userText, "", null),
+                outputText = responseText,
+                generationPayload = null,
+                crossSessionMemories = emptyList(),
+                stageTimingsMs = traceTimings(embedMs, 0, 0, 0, 0),
+                redactText = true
+            )
+            return CognitiveTurnResult(
+                cognitiveResult = cognitiveResult,
+                decision = TurnDecision.DIRECT_REPLY,
+                responseText = responseText
             )
         }
 

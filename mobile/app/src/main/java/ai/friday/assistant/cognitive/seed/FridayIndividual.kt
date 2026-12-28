@@ -12,6 +12,7 @@ import java.security.SecureRandom
 import java.util.concurrent.ConcurrentHashMap
 import java.util.UUID
 import ai.friday.assistant.cognitive.capability.CapabilityKnowledge
+import ai.friday.assistant.memory.provenance.TombstoneStore
 
 /**
  * The app-local root of Friday's first independent individual.
@@ -23,20 +24,34 @@ import ai.friday.assistant.cognitive.capability.CapabilityKnowledge
 class FridayIndividual private constructor(
     private val directory: File,
     private val nowMs: () -> Long,
-    adaptiveLearningEnabled: Boolean
+    adaptiveLearningEnabled: Boolean,
+    tombstoneStore: TombstoneStore?
 ) {
     /** Preserve the original constructor, including trailing-lambda clock injection. */
     constructor(
         directory: File,
         nowMs: () -> Long = { System.currentTimeMillis() }
-    ) : this(directory, nowMs, true)
+    ) : this(directory, nowMs, true, null)
+
+    constructor(
+        directory: File,
+        nowMs: () -> Long,
+        tombstoneStore: TombstoneStore?
+    ) : this(directory, nowMs, true, tombstoneStore)
 
     /** Controlled learning ablation used by the production-composition experiment. */
     constructor(
         directory: File,
         adaptiveLearningEnabled: Boolean,
         nowMs: () -> Long = { System.currentTimeMillis() }
-    ) : this(directory, nowMs, adaptiveLearningEnabled)
+    ) : this(directory, nowMs, adaptiveLearningEnabled, null)
+
+    constructor(
+        directory: File,
+        adaptiveLearningEnabled: Boolean,
+        nowMs: () -> Long,
+        tombstoneStore: TombstoneStore?
+    ) : this(directory, nowMs, adaptiveLearningEnabled, tombstoneStore)
 
     data class Identity(
         val id: String,
@@ -49,7 +64,8 @@ class FridayIndividual private constructor(
     val identity: Identity = loadOrCreateIdentity(File(directory, "identity.bin"))
     val experience: FridaySeedSubstrate = FridaySeedSubstrate(
         journal = File(directory, "experiences.bin"),
-        nowMs = nowMs
+        nowMs = nowMs,
+        tombstoneStore = tombstoneStore
     )
     /**
      * Evidence-backed character development. Empty until real, attributable

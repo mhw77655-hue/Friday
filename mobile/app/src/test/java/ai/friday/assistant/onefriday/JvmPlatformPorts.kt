@@ -8,6 +8,7 @@ import ai.friday.assistant.memory.EmbeddingProvider
 import ai.friday.assistant.memory.MemoryGraphStore
 import ai.friday.assistant.memory.provenance.AdapterManifest
 import ai.friday.assistant.memory.provenance.ProvenanceLedger
+import ai.friday.assistant.memory.provenance.TombstoneStore
 import ai.friday.assistant.model.ModelBackend
 import ai.friday.assistant.model.ResourceSnapshot
 import ai.friday.assistant.threads.ThreadTracker
@@ -49,12 +50,15 @@ class JvmPlatformPorts(
     private val failureSurface: ai.friday.assistant.failure.FailureSurface,
     private val forgetter: ai.friday.assistant.memory.provenance.MemoryForgetter? = null,
     private val languageModelAvailable: () -> Boolean = { true },
-    private val adaptiveLearning: Boolean = true
+    private val adaptiveLearning: Boolean = true,
+    private val localTombstones: TombstoneStore? = null
 ) : PlatformPorts {
 
     override fun failureSurface(): ai.friday.assistant.failure.FailureSurface = failureSurface
 
     override fun memoryForgetter(): ai.friday.assistant.memory.provenance.MemoryForgetter? = forgetter
+
+    override fun tombstoneStore(): TombstoneStore? = localTombstones
 
     override fun modelScope(): CoroutineScope = scope
 

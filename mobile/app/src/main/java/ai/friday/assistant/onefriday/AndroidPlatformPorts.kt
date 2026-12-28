@@ -2,6 +2,8 @@ package ai.friday.assistant.onefriday
 
 import android.content.Context
 import android.util.Log
+import ai.friday.assistant.memory.provenance.JsonlTombstoneStore
+import ai.friday.assistant.memory.provenance.TombstoneStore
 import ai.friday.assistant.LocalTurnJournal
 import ai.friday.assistant.cloud.CloudProvider
 import ai.friday.assistant.companioncore.presence.CompanionCoreHolder
@@ -54,6 +56,12 @@ class AndroidPlatformPorts(
     // Android UI dispatcher. Reuse the engine Job/exception handler while
     // moving the model manager's work to the IO pool.
     private val backgroundModelScope = CoroutineScope(scope.coroutineContext + Dispatchers.IO)
+
+    private val localTombstoneStore: TombstoneStore by lazy {
+        JsonlTombstoneStore(java.io.File(storageDir, "memory/forget_tombstones.jsonl"))
+    }
+
+    override fun tombstoneStore(): TombstoneStore = localTombstoneStore
 
     // Numeric IDs are deliberately opaque and unique across process restarts.
     // They correlate privacy-bounded lifecycle records without storing message content.

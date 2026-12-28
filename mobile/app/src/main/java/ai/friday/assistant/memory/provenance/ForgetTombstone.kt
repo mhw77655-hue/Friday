@@ -106,6 +106,11 @@ class JsonlTombstoneStore(
     @Volatile
     private var _enabled: Boolean = initiallyEnabled
 
+    @Volatile private var cachedRecords: List<TombstoneRecord>? = null
+    @Volatile private var cachedTokenHashes: Set<String>? = null
+    private var cachedLength: Long = -1L
+    private var cachedModified: Long = -1L
+
     override val enabled: Boolean get() = _enabled
 
     override fun setEnabled(enabled: Boolean) {
@@ -149,6 +154,7 @@ class JsonlTombstoneStore(
             if (!_enabled) return
             file.parentFile?.mkdirs()
             file.appendText("${record.toJson()}\n", Charsets.UTF_8)
+            invalidateCache()
         }
     }
 
@@ -160,7 +166,10 @@ class JsonlTombstoneStore(
             val all = readRecords()
             val kept = all.filter { rec -> rec.tokenHashes.none { it in liftedHashes } }
             val cleared = all.size - kept.size
-            if (cleared > 0) rewrite(kept)
+            if (cleared > 0) {
+                rewrite(kept)
+                invalidateCache()
+            }
             return cleared
         }
     }
@@ -173,19 +182,19 @@ class JsonlTombstoneStore(
         if (candidates.isEmpty()) return false
         val records = readRecords()
         if (records.isEmpty()) return false
-        val stored = records.flatMap { it.tokenHashes }.toSet()
+        val stored = cachedTokenHashes ?: records.flatMap { it.tokenHashes }.toSet()
         return candidates.any { TombstoneFingerprint.sha256Hex(it) in stored }
     }
 
-    override fun count(): Long {
-        if (!file.exists()) return 0L
-        return file.useLines { it.count() }.toLong()
-    }
+    override fun count(): Long = readRecords().size.toLong()
 
-    private fun readRecords(): List<TombstoneRecord> {
-        if (!file.exists()) return emptyList()
+    private fun readRecords(): List<TombstoneRecord> = synchronized(this) {
+        val length = if (file.exists()) file.length() else 0L
+        val modified = if (file.exists()) file.lastModified() else 0L
+        val cached = cachedRecords
+        if (cached != null && length == cachedLength && modified == cachedModified) return@synchronized cached
         val records = mutableListOf<TombstoneRecord>()
-        synchronized(this) {
+        if (file.exists()) {
             file.useLines { lines ->
                 for (line in lines) {
                     if (line.isBlank()) continue
@@ -194,7 +203,18 @@ class JsonlTombstoneStore(
                 }
             }
         }
-        return records
+        cachedRecords = records.toList()
+        cachedTokenHashes = records.flatMap { it.tokenHashes }.toSet()
+        cachedLength = length
+        cachedModified = modified
+        cachedRecords!!
+    }
+
+    private fun invalidateCache() {
+        cachedRecords = null
+        cachedTokenHashes = null
+        cachedLength = -1L
+        cachedModified = -1L
     }
 
     /** Rewrite the whole file (only the explicit-remember path does this). */
