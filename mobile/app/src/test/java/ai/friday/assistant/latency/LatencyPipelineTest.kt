@@ -109,6 +109,31 @@ class LatencyPipelineTest {
     }
 
     @Test
+    fun `delivered model reply completes the exact correlated trace`() {
+        val completions = mutableListOf<List<Any?>>()
+        val p = LatencyPipeline(
+            dispatch = { it() },
+            scheduleDelayed = { _, _ -> },
+            bridgeSend = {},
+            bridgeStatus = { "ok (offline)" },
+            traceCompletionObserver = { correlationId, outputText, modelId, durationMs, status ->
+                completions += listOf(correlationId, outputText, modelId, durationMs, status)
+            },
+            modelIdProvider = { "qwen-test-model" }
+        )
+
+        p.onUserInput("explain this")
+        p.onReplyReady("verified-looking answer")
+
+        assertEquals(1, completions.size)
+        assertEquals("1", completions.single()[0])
+        assertEquals("verified-looking answer", completions.single()[1])
+        assertEquals("qwen-test-model", completions.single()[2])
+        assertTrue((completions.single()[3] as Long) >= 0L)
+        assertEquals("SUCCEEDED", completions.single()[4])
+    }
+
+    @Test
     fun `reply delivery boundary normalizes the reply before recording and speech`() {
         val r = Recorder()
         val p = r.pipeline()
