@@ -89,6 +89,8 @@ object FridayLiveControlRuntime {
         }
 
     fun isEnabled(context: Context): Boolean = FridayLiveControlStore(context).isEnabled()
+    fun serverUrl(context: Context): String = FridayLiveControlStore(context).serverUrl().orEmpty()
+
     fun isEnrolled(context: Context): Boolean = FridayLiveControlStore(context).isEnrolled()
     fun isEngineeringControlEnabled(context: Context): Boolean =
         FridayLiveControlStore(context).isEngineeringControlEnabled()
