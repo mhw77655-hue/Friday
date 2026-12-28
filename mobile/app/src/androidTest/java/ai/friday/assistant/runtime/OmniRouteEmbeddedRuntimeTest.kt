@@ -101,6 +101,15 @@ class OmniRouteEmbeddedRuntimeTest {
                         "FridayOmniRouteAcceptance",
                         "restrictedModelsStatus=$status body=${body.take(12_000)}"
                     )
+                    assertEquals(
+                        "The restricted Builder key must be able to enumerate the built-in subscription route; response=$body",
+                        200,
+                        status
+                    )
+                    assertTrue(
+                        "The restricted Builder key's model catalogue must include auto/subscription; response=$body",
+                        body.contains("auto/subscription")
+                    )
                 } finally {
                     visibleModels.disconnect()
                 }
