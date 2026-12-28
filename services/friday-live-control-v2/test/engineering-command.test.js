@@ -137,6 +137,31 @@ test("Antigravity is an isolated shared-vault actor with its own signed command 
   assert.equal(read.command_id, "cmd-" + createHash("sha256").update("ANTIGRAVITY:antigravity-vault-read-001").digest("hex").slice(0, 32));
 });
 
+test("Antigravity MCP surface is restricted to the shared vault and signs its actor identity", () => {
+  assert.deepEqual([...ANTIGRAVITY_MCP_OPERATIONS].sort(),
+    ["vault.create", "vault.list", "vault.read", "vault.search", "vault.status", "vault.update"]);
+  const read = buildEngineeringCommand(
+    "vault.read", { path: "Friday Council/Current State.md" },
+    "antigravity-vault-read-001", revision, 1_800_000_000_000, "ANTIGRAVITY"
+  );
+  assert.equal(read.actor, "ANTIGRAVITY");
+  assert.equal(read.manifest_hash, LEGACY_ENGINEERING_MANIFEST_HASH);
+  const expectedIdentity = '{"operation":"vault.read","actor":"ANTIGRAVITY","arguments":{"path":"Friday Council/Current State.md"},"manifest_hash":' +
+    JSON.stringify(LEGACY_ENGINEERING_MANIFEST_HASH) +
+    ',"source_revision":' + JSON.stringify(revision) +
+    ',"idempotency_key":"antigravity-vault-read-001"}';
+  assert.equal(read.identity_sha256, createHash("sha256").update(expectedIdentity).digest("hex"));
+  assert.equal(read.command_id, "cmd-" + createHash("sha256").update("ANTIGRAVITY:antigravity-vault-read-001").digest("hex").slice(0, 32));
+  assert.throws(() => buildEngineeringCommand(
+    "memory.query", {}, "antigravity-memory-not-allowed", revision,
+    1_800_000_000_000, "ANTIGRAVITY"
+  ), /not_allowlisted/);
+  assert.throws(() => buildEngineeringCommand(
+    "claude.obsidian.read", { path: "Friday Council/Current State.md" },
+    "antigravity-claude-not-allowed", revision, 1_800_000_000_000, "ANTIGRAVITY"
+  ), /not_allowlisted/);
+});
+
 test("builds the exact Android-compatible command identity and stable command id", () => {
   const command = buildEngineeringCommand(
     "memory.query",
