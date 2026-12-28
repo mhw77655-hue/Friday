@@ -217,11 +217,9 @@ internal object ClaudeCompanionPolicy {
     ): Boolean {
         if (!grants.enabled) return false
         return when (operation) {
-            "claude.obsidian.status", "claude.skills.list", "claude.skills.read", "vault.status" -> true
-            "claude.obsidian.list", "claude.obsidian.search", "claude.obsidian.read",
-            "vault.list", "vault.search", "vault.read" -> grants.obsidianRead
-            "claude.obsidian.create", "claude.obsidian.update",
-            "vault.create", "vault.update" -> grants.obsidianWrite
+            "claude.obsidian.status", "claude.skills.list", "claude.skills.read" -> true
+            "claude.obsidian.list", "claude.obsidian.search", "claude.obsidian.read" -> grants.obsidianRead
+            "claude.obsidian.create", "claude.obsidian.update" -> grants.obsidianWrite
             "claude.skills.import", "claude.skills.bundle.import" -> grants.skillImport
             "claude.skills.bundle.list_files", "claude.skills.bundle.read_file",
             "claude.skills.bundle.export" -> true
@@ -523,23 +521,13 @@ internal object SharedObsidianVaultOperations {
         operation: String,
         args: JSONObject
     ): JSONObject = withContext(Dispatchers.IO) {
-        val access = when (actor) {
-            "CHATGPT" -> FridayLiveControlStore(context).let { store ->
-                ObsidianVaultAccess(
-                    connectionEnabled = store.isEnabled(),
-                    readEnabled = store.isSharedVaultReadEnabled(),
-                    writeEnabled = store.isSharedVaultWriteEnabled()
-                )
-            }
-            "CLAUDE" -> ClaudeCompanionStore(context).let { store ->
-                ObsidianVaultAccess(
-                    connectionEnabled = store.isEnabled(),
-                    readEnabled = store.isObsidianReadEnabled(),
-                    writeEnabled = store.isObsidianWriteEnabled()
-                )
-            }
-            else -> throw IllegalArgumentException("obsidian_actor_invalid")
-        }
+        require(actor == "CHATGPT") { "obsidian_actor_invalid" }
+        val store = FridayLiveControlStore(context)
+        val access = ObsidianVaultAccess(
+            connectionEnabled = store.isEnabled(),
+            readEnabled = store.isSharedVaultReadEnabled(),
+            writeEnabled = store.isSharedVaultWriteEnabled()
+        )
         fun only(vararg allowed: String) {
             val accepted = allowed.toSet()
             require(args.keys().asSequence().all { it in accepted }) { "obsidian_argument_keys_invalid" }
