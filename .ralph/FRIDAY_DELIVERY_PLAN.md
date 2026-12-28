@@ -5588,3 +5588,19 @@ A candidate distillation path must:
 
 Do not assume the phone can efficiently train a model, that a provider exposes token usage or reasoning internals, or that a smaller model is automatically better. If no compatible open model/license and actual zero-cost training resources are available, deliver the validated dataset/benchmark and measured feasibility result without claiming a trained specialist. No paid cloud or provider-entitlement pooling is allowed.
 
+### 30.10 Owner clarification — Friday is the gateway for the AI council and shared Obsidian context (2026-12-28)
+
+Friday's Android app is the owner's control point and the authoritative gateway for project context, task state, memory, REA, optimization, Obsidian access and capability execution. ChatGPT, Claude, Gemini, Antigravity and future authorized agents are replaceable collaborators/workers; they do not become independent memory authorities and do not receive unrestricted direct access to the owner's private data.
+
+The required collaboration shape is:
+- Each agent receives a compact, task-scoped context capsule assembled by Friday from the existing objective ledger, relevant Obsidian notes, verified lessons, decisions and evidence. Do not replay whole conversation histories or duplicate large context when a verified summary/reference suffices.
+- Agents request additional context or actions through Friday's typed, allowlisted gateway. Friday applies per-agent identity, scope, consent, redaction, rate/resource budgets and provenance before serving a request.
+- Obsidian remains the owner's existing knowledge workspace. Friday mediates authorized read/write access; agents do not need separate vault credentials or a second shared-memory platform. Friday records the source note/revision and the task/agent that used or proposed a change.
+- Agent outputs, disagreements and evidence return through the existing objective/task inbox and ledger. Friday preserves provenance, dissent and independent verification; one agent's assertion is not automatically trusted or promoted.
+- Friday reuses verified memories, skills and task traces to reduce repeated context and token use. High-cost model calls are reserved for tasks that benefit from them; validated specialists and local methods handle eligible repeatable work.
+- Friday remains the gate for protected actions and integrations, but not an opaque gatekeeper: the owner can inspect, challenge, approve, pause, revoke or take over.
+
+Do not introduce Notion or another hosted knowledge hub as a new source of truth, do not create a second memory/task timeline, and do not give each model direct unbounded access to the Obsidian vault. This owner clarification supersedes any earlier proposal that placed shared context in a separate external workspace. Provider-specific transport is still required and must use supported interfaces; consumer AI sessions cannot be summoned or read without an authorized transport.
+
+Acceptance: demonstrate two distinct authorized agent identities receiving different minimal task capsules from Friday, retrieving the same approved Obsidian source through Friday's gateway, returning independently attributable results into the same objective/task record, and having Friday reconcile disagreement with evidence. Measure prompt/context tokens and repeat-task savings against full-history prompting. Verify revoked agents cannot retrieve vault content or perform actions.
+
