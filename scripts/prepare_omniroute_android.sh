@@ -76,10 +76,15 @@ for ABI in arm64-v8a x86_64; do
 done
 
 echo "[Friday OmniRoute] Checking out pinned OmniRoute $OMNIROUTE_REF"
-git clone --depth 1 --branch "$OMNIROUTE_REF" https://github.com/cheaper-inference/OmniRoute.git "$OMNIROUTE_DIR"
+# A release branch can advance after its release commit is tagged. Fetch the
+# reviewed immutable commit directly instead of cloning the moving branch head.
+git init "$OMNIROUTE_DIR"
+git -C "$OMNIROUTE_DIR" remote add origin https://github.com/cheaper-inference/OmniRoute.git
+git -C "$OMNIROUTE_DIR" fetch --depth 1 origin "$OMNIROUTE_COMMIT"
+git -C "$OMNIROUTE_DIR" checkout --detach FETCH_HEAD
 ACTUAL_OMNIROUTE_COMMIT="$(git -C "$OMNIROUTE_DIR" rev-parse HEAD)"
 test "$ACTUAL_OMNIROUTE_COMMIT" = "$OMNIROUTE_COMMIT" || {
-  echo "::error::OmniRoute source revision changed; refusing an unreviewed runtime build."
+  echo "::error::OmniRoute source revision differs from the reviewed immutable commit."
   exit 1
 }
 python3 "$ROOT/scripts/patch_omniroute_android.py" --root "$OMNIROUTE_DIR"
