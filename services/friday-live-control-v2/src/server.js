@@ -207,12 +207,15 @@ function oauthChallenge({
 
 function logOwnerRejection(reasonCode, claims, resource) {
   const diagnostic = ownerRejectionDiagnostic(reasonCode, claims);
+  const event = {
+    stage: "authorization",
+    status: reasonCode === "owner_access_denied" ? 403 : 401,
+    ...diagnostic
+  };
   if (resource === `https://${PUBLIC_HOST}/claude/mcp`) {
-    recordClaudeMcpDiagnostic({
-      stage: "authorization",
-      status: reasonCode === "owner_access_denied" ? 403 : 401,
-      ...diagnostic
-    });
+    recordClaudeMcpDiagnostic(event);
+  } else if (resource === `https://${PUBLIC_HOST}/mcp`) {
+    recordChatGptMcpDiagnostic(event);
   }
   console.warn("[ownerOnly] OAuth request rejected " + JSON.stringify(diagnostic));
 }
