@@ -671,7 +671,7 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
     for (const item of batch) {
       try {
         const result = await executeWorkflowEngineeringCommand(
-          deviceId, item.operation, item.arguments, isExternalAgent ? "CLAUDE" : null
+          deviceId, item.operation, item.arguments, isExternalAgent ? actor : null
         );
         results.push({
           operation: item.operation,
@@ -718,7 +718,7 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
         deviceId,
         isExternalAgent ? "claude.friday.ui.act" : "ui.act",
         commandArguments,
-        isExternalAgent ? "CLAUDE" : null,
+        isExternalAgent ? actor : null,
         idempotency_key ?? null
       );
       audit("remote_tablet_command_completed", deviceId);
@@ -751,7 +751,7 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
           deviceId,
           isExternalAgent ? "claude.friday." + operation : operation,
           commandArguments,
-          isExternalAgent ? "CLAUDE" : null
+          isExternalAgent ? actor : null
         )
       );
       audit("device_intelligence_scan_completed", deviceId);
@@ -792,7 +792,7 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
     try {
       command = buildEngineeringCommand(
         operation, commandArguments ?? {}, idempotency_key, sourceRevision, Date.now(),
-        isExternalAgent ? "CLAUDE" : null
+        isExternalAgent ? actor : null
       );
     } catch (error) {
       return { isError: true, content: [{ type: "text", text: error instanceof Error ? error.message : "Engineering command was invalid." }] };
@@ -901,7 +901,7 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
     }, async ({ limit = 50 } = {}) => ({
       content: [{ type: "text", text: JSON.stringify({
         service: "friday-live-control-v2",
-        actor: "CLAUDE",
+        actor,
         mcp_server_version: "6.0.0",
         ...getClaudeMcpDiagnostics(limit)
       }) }]
