@@ -5632,3 +5632,34 @@ The learning hierarchy is:
 
 Implementation must extend the existing ExperienceRecord, memory consolidation/provenance, recursive-learning objective #616, REA, TurnTrace, ModelManager/OmniRoute and objective ledger. Do not add a parallel cognitive core, learning database, trace recorder, scheduler or fixed provider router. First ship the smallest end-to-end vertical slice and instrument it; then evolve it from evidence.
 
+## 30.12 — Provider-neutral AI council gateway and current integrated-update truth — 2026-12-28
+
+### Friday remains the authority
+Friday is the single gateway to the owner's selected Obsidian vault, task ledger, approvals, execution and evidence. ChatGPT, Claude, Google Antigravity and Gemini CLI are independent collaborators, not four authorities. Their private provider conversations are not shared. They exchange only explicit project context and handoffs through Friday. An agent proposal is never an execution approval.
+
+### Provider routes and permissions
+- ChatGPT uses the existing `/mcp` route and provider-neutral `vault.*` tools.
+- Claude uses the existing `/claude/mcp` route, its separate `claude.obsidian.*` operations and the bounded Claude GitHub gateway.
+- Antigravity's dedicated `/antigravity/mcp` route and Gemini CLI's `/gemini/mcp` route are implemented as candidate changes in PR #649. Both expose only bounded shared-vault status/list/search/read/create/update. They do not expose GitHub, shell, tablet control, model loading, arbitrary task execution or deletion.
+- Each provider has an independent default-OFF read/write grant. Write requires the provider's read grant and Friday's standing engineering-control grant. Disabling Live Control, server revocation or owner revocation must clear that provider's grants.
+- The shared vault is the same owner-selected Obsidian folder. Friday mediates access; providers do not connect directly to Obsidian.
+- Gemini integration targets Gemini CLI, which supports remote Streamable HTTP MCP and OAuth discovery. This is not a claim that the Google AI Studio browser interface accepts arbitrary MCP servers.
+- Antigravity supports remote Streamable HTTP and OAuth PKCE. Supabase OAuth 2.1 and Dynamic Client Registration must be enabled and live-tested; dashboard configuration is not yet verified in this checkpoint.
+
+### Current source, release and live-device truth
+- Main remains `46c6e073b3fd1fbff762e0d7bcd686dda30fbfd0`. Installed phone is `1.0.1590`, versionCode `2590`, source revision `1945e651b43ad4313b62819d86d6bab6286af1b9`; it is behind main. Latest published release remains `friday-v1.0.1178`. No integrated update is released.
+- Phone is connected/enrolled, but its stale source revision cannot execute the newer remote-tablet status command; the attempt returned `ui_scope_mismatch`. No tablet mutation or physical acceptance is claimed.
+- OmniRoute embedded runtime preparation passes in CI. The local Qwen3 0.6B model asset exists (396,704,416 bytes) but is not resident/loaded. Admission blocks it (estimated resident 428 MB; required 2,507 MB including reserves/worker allowance versus 1,723 MB host available). Qwen3.5 2B is also blocked. Do not force-load or reduce safety reserves to claim success. PR #523 remains unmerged.
+- Builder reports no registered no-additional-payment cloud resource, no active worker, no loaded local model, and no ChatGPT background consent. The ledger contains 71 tasks, six queued parent objectives and zero eligible child tasks; stale decompositions after plan changes/rate limits remain a diagnosed orchestration/resource blocker. Owner absence is not failure and must not trigger retries or escalation.
+- Voice lifecycle trace storage has 115 bounded events, including successful STT/TTS sequences and empty recognition results. This is instrumentation, not voice-quality acceptance. Ten crash records are reported; historical native crashes still lack complete tombstones/backtraces and source-at-crash correlation.
+
+### Focused candidate repairs — not merged
+- PR #647 adds per-channel prior-consent authorization and mandatory sender identity/address, direct-marketing purpose and opt-out disclosures to every authorized message draft; Claude's snapshot exposes the same evidence. Its first instrumentation failure was a case-sensitive test assertion against a valid title-case purpose string; the test was corrected to compare case-insensitively. Exact-head CI must pass before merge.
+- PR #648 repairs business-media path import and operator guidance, and fixes a Shizuku Settings instrumentation failure caused by resetting Compose state from `Dispatchers.IO`; state reset now runs on `Dispatchers.Main.immediate`. Exact-head instrumentation must pass before merge.
+- PR #649 adds isolated Antigravity and Gemini CLI OAuth-protected shared-vault routes, provider-specific signed actor identities and grants, tests and setup documentation. Exact-head CI and live client OAuth/read/write acceptance remain required.
+- PR #556 was closed as superseded: its branch was 93 commits behind and 209 commits ahead of main, was not mergeable, and duplicated older versions of functionality already present in main. Do not merge the stale monolithic branch.
+- The deleted AntiGem application integration remains retired. Antigravity is a distinct provider and remains in the council.
+
+### Release gate
+Do not merge candidates merely because JVM tests pass. Require exact-head service/JVM/instrumentation CI, current-main aggregate verification, production signing and artifact provenance, installation on the phone, fresh live capability confirmation, physical Galaxy Tab A7 pairing/action/postcondition tests, and the full business workflow acceptance. A preview/ZIP is not a deployed website; no outbound marketing or publishing occurs without the required owner approval and legal checks.
+
