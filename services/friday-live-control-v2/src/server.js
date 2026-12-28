@@ -646,7 +646,7 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
   });
 
   mcp.registerTool("friday_engineering_batch", {
-    description: "Programmatic read-only tool orchestration. Execute 1–8 allowlisted read-only Friday or Claude GitHub operations sequentially inside Friday's server, compact their results and return one response. Mutations are rejected; use the dedicated operation tool for owner-authorized changes. This avoids repeated model round-trips and oversized tool context.",
+    description: "Programmatic read-only tool orchestration. Execute 1–8 allowlisted read-only Friday or Claude GitHub operations sequentially inside Friday's server and return one compact response capped at 16 KiB. If the aggregate exceeds the budget, preserve every operation's status and mark omitted details. Mutations are rejected; use the dedicated operation tool for owner-authorized changes. This avoids repeated model round-trips and oversized tool context.",
     inputSchema: {
       operations: z.array(z.object({
         operation: z.string().min(1).max(128),
