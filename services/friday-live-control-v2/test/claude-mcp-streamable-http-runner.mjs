@@ -89,10 +89,21 @@ async function inspectAgent(endpoint, clientName, idStart, headers) {
   });
   const searchPayload = await readRpcResponse(searchResponse);
   const searchText = searchPayload.result.content.find(item => item.type === "text")?.text;
+  const businessResponse = await fetch(endpoint, {
+    method: "POST",
+    headers: { ...headers, "mcp-protocol-version": protocolVersion },
+    body: JSON.stringify({
+      jsonrpc: "2.0", id: idStart + 4, method: "tools/call",
+      params: { name: "friday_tool_search", arguments: { query: "business", limit: 20 } }
+    })
+  });
+  const businessPayload = await readRpcResponse(businessResponse);
+  const businessText = businessPayload.result.content.find(item => item.type === "text")?.text;
   return {
     initializeResponse, notificationResponse, toolsResponse, toolsPayload,
-    capabilitiesResponse, capabilities, searchResponse,
-    searchResults: JSON.parse(searchText || "[]")
+    capabilitiesResponse, capabilities, searchResponse, businessResponse,
+    searchResults: JSON.parse(searchText || "[]"),
+    businessResults: JSON.parse(businessText || "[]")
   };
 }
 
@@ -221,6 +232,17 @@ try {
   const chatgptSearchPayload = await readRpcResponse(chatgptSearchResponse);
   const chatgptSearchText = chatgptSearchPayload.result.content.find(item => item.type === "text")?.text;
   const chatgptSearchResults = JSON.parse(chatgptSearchText || "[]");
+  const chatgptBusinessResponse = await fetch(chatgptEndpoint, {
+    method: "POST",
+    headers: { ...headers, "mcp-protocol-version": chatgptProtocolVersion },
+    body: JSON.stringify({
+      jsonrpc: "2.0", id: 8, method: "tools/call",
+      params: { name: "friday_tool_search", arguments: { query: "business", limit: 20 } }
+    })
+  });
+  const chatgptBusinessPayload = await readRpcResponse(chatgptBusinessResponse);
+  const chatgptBusinessText = chatgptBusinessPayload.result.content.find(item => item.type === "text")?.text;
+  const chatgptBusinessResults = JSON.parse(chatgptBusinessText || "[]");
 
   const gemini = await inspectAgent(
     `http://127.0.0.1:${server.address().port}/gemini/mcp`,
@@ -254,7 +276,7 @@ try {
       compactCapabilities: !Object.hasOwn(gemini.capabilities, "argument_contracts") &&
         !Array.isArray(gemini.capabilities.operations),
       obsidianSearch: gemini.searchResults.some(item => item.id === "claude.obsidian.read"),
-      businessSearch: gemini.searchResults.some(item => item.id === "claude.business.snapshot")
+      businessSearch: gemini.businessResults.some(item => item.id === "claude.business.snapshot")
     },
     antigravity: {
       initialize: antigravity.initializeResponse.status,
@@ -262,7 +284,7 @@ try {
       compactCapabilities: !Object.hasOwn(antigravity.capabilities, "argument_contracts") &&
         !Array.isArray(antigravity.capabilities.operations),
       obsidianSearch: antigravity.searchResults.some(item => item.id === "claude.obsidian.read"),
-      businessSearch: antigravity.searchResults.some(item => item.id === "claude.business.snapshot")
+      businessSearch: antigravity.businessResults.some(item => item.id === "claude.business.snapshot")
     },
     chatgptInitializeStatus: chatgptInitializeResponse.status,
     chatgptInitializedNotificationStatus: chatgptNotificationResponse.status,
