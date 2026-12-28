@@ -6,6 +6,8 @@ on:
       - ".github/scripts/**"
       - ".github/workflows/agent-repair-loop.yml"
       - ".github/workflows/failure-family-tests.yml"
+      - ".github/scripts/publish-failure-family.cjs"
+      - ".github/scripts/publish-failure-family.test.cjs"
   push:
     branches: [main]
     paths:
@@ -27,4 +29,4 @@ jobs:
           persist-credentials: false
 
       - name: Run deterministic Node regression tests
-        run: node --test .github/scripts/failure-family.test.cjs
+        run: node --test .github/scripts/failure-family.test.cjs .github/scripts/publish-failure-family.test.cjs
