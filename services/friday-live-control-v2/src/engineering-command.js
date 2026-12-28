@@ -1252,12 +1252,12 @@ export function buildTabletControlArguments(action, steps) {
 function isSafeSharedVaultPath(value, allowRoot) {
   if (typeof value !== "string" || value.length > 500) return false;
   if (value === "") return allowRoot;
-  if (value.startsWith("/") || value.endsWith("/") || value.includes("\\\\")) return false;
+  if (value.startsWith("/") || value.endsWith("/") || value.includes("\\")) return false;
   const segments = value.split("/");
   return segments.length <= 16 && segments.every(segment =>
     segment.length > 0 && segment.length <= 120 &&
     segment !== "." && segment !== ".." && !segment.startsWith(".") &&
-    !/[\\:*?"<>|\\u0000-\\u001f]/u.test(segment)
+    !/[\\:*?"<>|\u0000-\u001f]/u.test(segment)
   );
 }
 
