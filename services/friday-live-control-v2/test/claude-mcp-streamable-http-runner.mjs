@@ -88,6 +88,19 @@ try {
     body: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} })
   });
   const toolsPayload = await readRpcResponse(toolsResponse);
+  const commandTool = toolsPayload.result.tools.find(tool => tool.name === "friday_engineering_command");
+  if (!commandTool) throw new Error("Claude MCP command tool missing");
+  const capabilitiesResponse = await fetch(endpoint, {
+    method: "POST",
+    headers: { ...headers, "mcp-protocol-version": protocolVersion },
+    body: JSON.stringify({
+      jsonrpc: "2.0", id: 5, method: "tools/call",
+      params: { name: "friday_engineering_capabilities", arguments: {} }
+    })
+  });
+  const capabilitiesPayload = await readRpcResponse(capabilitiesResponse);
+  const capabilitiesText = capabilitiesPayload.result.content.find(item => item.type === "text")?.text;
+  const capabilities = JSON.parse(capabilitiesText || "{}");
   const chatgptEndpoint = `http://127.0.0.1:${server.address().port}/mcp`;
   const chatgptInitializeResponse = await fetch(chatgptEndpoint, {
     method: "POST",
@@ -117,22 +130,50 @@ try {
     body: JSON.stringify({ jsonrpc: "2.0", id: 4, method: "tools/list", params: {} })
   });
   const chatgptToolsPayload = await readRpcResponse(chatgptToolsResponse);
+  const chatgptCapabilitiesResponse = await fetch(chatgptEndpoint, {
+    method: "POST",
+    headers: { ...headers, "mcp-protocol-version": chatgptProtocolVersion },
+    body: JSON.stringify({
+      jsonrpc: "2.0", id: 6, method: "tools/call",
+      params: { name: "friday_engineering_capabilities", arguments: {} }
+    })
+  });
+  const chatgptCapabilitiesPayload = await readRpcResponse(chatgptCapabilitiesResponse);
+  const chatgptCapabilitiesText = chatgptCapabilitiesPayload.result.content.find(item => item.type === "text")?.text;
+  const chatgptCapabilities = JSON.parse(chatgptCapabilitiesText || "{}");
 
   console.log(JSON.stringify({
     initializeStatus: initializeResponse.status,
     initializedNotificationStatus: notificationResponse.status,
     toolsListStatus: toolsResponse.status,
     toolNames: toolsPayload.result.tools.map(tool => tool.name),
+    commandDescriptionChars: commandTool.description.length,
+    capabilitiesStatus: capabilitiesResponse.status,
+    capabilitiesHasInlineContracts: Object.hasOwn(capabilities, "argument_contracts"),
+    capabilitiesHasExpandedOperations: Array.isArray(capabilities.operations),
+    capabilitiesOperationCount: capabilities.operation_count ?? capabilities.operations?.length ?? 0,
+    diagnosticMethodPreserved: capabilities.diagnostic_method_preserved ?? null,
     chatgptInitializeStatus: chatgptInitializeResponse.status,
     chatgptInitializedNotificationStatus: chatgptNotificationResponse.status,
     chatgptToolsListStatus: chatgptToolsResponse.status,
-    chatgptToolNames: chatgptToolsPayload.result.tools.map(tool => tool.name)
+    chatgptToolNames: chatgptToolsPayload.result.tools.map(tool => tool.name),
+    chatgptCapabilitiesStatus: chatgptCapabilitiesResponse.status,
+    chatgptCapabilitiesHasInlineContracts: Object.hasOwn(chatgptCapabilities, "argument_contracts"),
+    chatgptCapabilitiesHasExpandedOperations: Array.isArray(chatgptCapabilities.operations)
   }));
   if (initializeResponse.status !== 200 || ![200, 202, 204].includes(notificationResponse.status) ||
       toolsResponse.status !== 200 || !Array.isArray(toolsPayload?.result?.tools) ||
+      commandTool.description.length > 900 ||
+      capabilitiesResponse.status !== 200 ||
+      Object.hasOwn(capabilities, "argument_contracts") ||
+      Array.isArray(capabilities.operations) ||
+      !Number.isInteger(capabilities.operation_count) || capabilities.operation_count < 1 ||
       chatgptInitializeResponse.status !== 200 ||
       ![200, 202, 204].includes(chatgptNotificationResponse.status) ||
-      chatgptToolsResponse.status !== 200 || !Array.isArray(chatgptToolsPayload?.result?.tools)) {
+      chatgptToolsResponse.status !== 200 || !Array.isArray(chatgptToolsPayload?.result?.tools) ||
+      chatgptCapabilitiesResponse.status !== 200 ||
+      !Object.hasOwn(chatgptCapabilities, "argument_contracts") ||
+      !Array.isArray(chatgptCapabilities.operations)) {
     process.exitCode = 1;
   }
 } catch (error) {
