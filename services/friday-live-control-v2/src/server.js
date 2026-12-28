@@ -952,9 +952,14 @@ const httpServer = http.createServer(async (request, response) => {
     const url = new URL(request.url || "/", "https://" + (request.headers.host || "localhost"));
     requestPath = url.pathname;
     if (url.pathname !== "/health" && !hostAllowed(request)) {
-      if (url.pathname === "/claude/mcp") recordClaudeMcpDiagnostic({
-        stage: "routing", http_method: request.method, status: 421, code: "host_not_allowed"
-      });
+      const route = MCP_AGENT_ENDPOINTS[url.pathname];
+      if (url.pathname === "/mcp" || route) {
+        recordMcpDiagnostic({
+          actor: route?.actor || "CHATGPT",
+          endpoint: url.pathname,
+          stage: "routing", http_method: request.method, status: 421, code: "host_not_allowed"
+        });
+      }
       return sendJson(response, 421, { error: "host_not_allowed" });
     }
 
@@ -1160,17 +1165,20 @@ const httpServer = http.createServer(async (request, response) => {
   } catch (error) {
     const status = error instanceof SyntaxError ? 400 :
       error?.message === "request_too_large" ? 413 : 500;
-    if (requestPath === "/claude/mcp") {
+    const failedAgentRoute = MCP_AGENT_ENDPOINTS[requestPath];
+    if (requestPath === "/mcp" || failedAgentRoute) {
       const code = status === 400 ? "invalid_json" :
         status === 413 ? "request_too_large" : "internal_error";
       const diagnostic = {
+        actor: failedAgentRoute?.actor || "CHATGPT",
+        endpoint: requestPath,
         http_method: request.method,
         stage: "pre_transport",
         status,
         code
       };
-      recordClaudeMcpDiagnostic(diagnostic);
-      console.warn("[claude-mcp] request failed " + JSON.stringify(diagnostic));
+      recordMcpDiagnostic(diagnostic);
+      console.warn("[mcp] request failed " + JSON.stringify(diagnostic));
     }
     return sendJson(response, status, { error: status === 500 ? "internal_error" : "invalid_request" });
   }
