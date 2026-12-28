@@ -410,7 +410,7 @@ class CognitiveEngine(
         // FORGET-PROPAGATION: an explicit forget/remember directive is routed
         // through the real propagation path BEFORE pronoun/clarification routing,
         // so a forget turn is never misrouted and never reaches the model bridge.
-        val directiveResult = handleMemoryDirective(userText, cognitiveResult, embedMs)
+        val directiveResult = handleMemoryDirective(userText, cognitiveResult, embedMs, traceCorrelationId)
         if (directiveResult != null) {
             val broadForget = Regex("(?i)\\b(forget|erase|delete)\\b.*\\b(all|everything|entire history|all memories)\\b")
                 .containsMatchIn(userText)
@@ -927,7 +927,8 @@ class CognitiveEngine(
     private fun handleMemoryDirective(
         userText: String,
         cognitiveResult: CognitiveResult,
-        embedMs: Long
+        embedMs: Long,
+        traceCorrelationId: String?
     ): CognitiveTurnResult? {
         val forgetter = memoryForgetter ?: return null
 
