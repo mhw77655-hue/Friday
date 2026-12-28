@@ -226,7 +226,7 @@ class ForgetProductionWiringTest {
     @Test
     fun `AC1 AC2 AC3 AC4 AC6 forget propagation through the real conversation path`(): Unit =
         runBlocking {
-            val tracing = JsonlTurnTraceStore(newFile("trace"))
+            val tracing = JsonlTurnTraceStore(newFile("trace"), initiallyEnabled = true)
             val ledger = JsonlProvenanceLedger(newFile("ledger"))
             val tombstone = JsonlTombstoneStore(newFile("tombstones"))
             val contentEn = "Sara's locker code is 4471"
@@ -374,7 +374,7 @@ class ForgetProductionWiringTest {
     @Test
     fun `AC5 disabled propagation forgets nothing so the content stays findable`(): Unit =
         runBlocking {
-            val tracing = JsonlTurnTraceStore(newFile("trace"))
+            val tracing = JsonlTurnTraceStore(newFile("trace"), initiallyEnabled = true)
             val ledger = JsonlProvenanceLedger(newFile("ledger"))
             val tombstone = JsonlTombstoneStore(newFile("tombstones"))
             val contentEn = "Sara's locker code is 4471"

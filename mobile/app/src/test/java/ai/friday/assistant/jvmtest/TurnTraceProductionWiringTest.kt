@@ -56,7 +56,7 @@ class TurnTraceProductionWiringTest {
             "turn-trace-prod-${System.nanoTime()}.jsonl"
         )
         files.add(f)
-        return JsonlTurnTraceStore(f)
+        return JsonlTurnTraceStore(f, initiallyEnabled = true)
     }
 
     private fun recordingPipeline(
