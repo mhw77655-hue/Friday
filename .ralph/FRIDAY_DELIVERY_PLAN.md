@@ -5549,3 +5549,86 @@ Owner availability is not a product-health signal. The owner may be away, asleep
 The owner explicitly confirmed that AntiGem has been deleted and directed Friday to remove its integration. AntiGem is not an active product dependency, provider, device, account, acceptance gate or update requirement. Remove its Friday settings UI, local bridge client, credential storage, diagnostic ingestion, task handoff, Builder evidence attachment, dedicated tests and dedicated workflow. Do not ask the owner to reinstall it or restore its pairing.
 
 This retirement does **not** remove Antigravity as a separately authorized model/agent option from the AI council. Antigravity must be integrated through a supported, independently verified transport and Friday-owned task/evidence gates; it must not depend on AntiGem. Historical references to AntiGem in earlier delivery records remain historical evidence only and must not be interpreted as current scope.
+
+### 30.8 Owner clarification — tablet applications are REA investigation targets (2026-12-28)
+
+This is a scope clarification, not a new standalone subsystem. The owner may install or select applications on the Galaxy Tab for Friday to reverse-engineer and study. Count these applications as authorized REA investigation targets within the existing Shizuku, tablet-observation, REA evidence and distillation paths. Do not create a second App Intelligence product, parallel recorder, duplicate memory store or separate learning engine.
+
+Use the existing capabilities in combination:
+- Shizuku's verified Binder/UserService and effective shell/root identity, with per-operation permission checks, to inventory installed package metadata and obtain only APK artifacts that the owner selected and the current Android privilege actually permits.
+- The existing local installed-application/APK analysis path for bounded structural facts, exact APK SHA-256, signer and version identity. Do not describe header counts as decompilation or source reconstruction.
+- The existing secure tablet observation/action path for owner-directed UI journeys, state transitions, timings and action/postcondition receipts.
+- The upstream pinned REA workflow on an authorized engineering host for deeper static/dynamic investigation where supported; preserve exact target hashes, tool/provider versions, evidence IDs and uncertainty.
+- Existing REA assimilation and the Distillation Engine to turn independently verified findings into reusable task skills and specialist-training examples.
+
+The owner selects the target and scope. Do not inspect private app data, credentials, protected runtime state or network payloads by default; do not bypass application protections or Android security boundaries. Keep evidence local unless the owner explicitly authorizes a sanitized export. App findings remain untrusted evidence until independently checked. Any proposed action that modifies, disables, uninstalls or changes the target app requires its own explicit approval.
+
+Acceptance is demonstrated by selecting an installed app on the Tab A7, obtaining a verified package/APK identity, producing a provenance-linked REA report, observing an authorized workflow through existing tablet receipts, and feeding a reviewed lesson into the existing assimilation/distillation path. This work is counted under REA/tablet/learning objectives, not as a new feature family.
+
+### 30.9 Owner direction — observable teacher traces and task-specific distillation (2026-12-28)
+
+The integrated update must preserve the owner's requirement to record how stronger models perform authorized tasks so Friday can learn smaller, cheaper task-specific specialists and reduce repeated high-token inference. This extends the existing trace, REA, objective/evidence and ModelManager/OmniRoute paths; it does not create a parallel memory, recorder, scheduler or inference router.
+
+The trace contract records observable execution only, when exposed by the provider/runtime:
+- task goal, acceptance criteria, task/evidence IDs and exact source/artifact hashes;
+- provider, model, route, model/runtime version and configuration identity;
+- bounded input/context references and content digests, with minimum necessary text;
+- tool/action calls, arguments after redaction, returned results, action receipts and postconditions;
+- final model output, verifier judgement, task success/failure classification and counterexamples;
+- token usage when the provider exposes it, latency by stage, and measured memory/CPU/thermal/energy/resource costs.
+
+This is not extraction of hidden private chain-of-thought, private system prompts, undisclosed internal reasoning traces or provider secrets. Capture raw conversation/prompt text only with explicit owner consent; default off, local-first, redacted, bounded, revocable and subject to retention/deletion controls. Task-level structured evidence should be preferred over storing whole conversations.
+
+A candidate distillation path must:
+1. select only owner-authorized, privacy-eligible, license-compatible and independently verified teacher trajectories;
+2. deduplicate and label examples, retain provenance/counterexamples, and enforce strict train/validation/held-out separation;
+3. compare black-box behavioural distillation and compatible open-model fine-tuning/adapters where real free compute exists;
+4. measure quality, task success, calibration/abstention, latency, memory, energy and token savings against the donor and a no-model baseline;
+5. integrate a specialist into the existing ModelManager/OmniRoute route only after held-out acceptance, retaining the stronger donor as fallback and preserving rollback.
+
+Do not assume the phone can efficiently train a model, that a provider exposes token usage or reasoning internals, or that a smaller model is automatically better. If no compatible open model/license and actual zero-cost training resources are available, deliver the validated dataset/benchmark and measured feasibility result without claiming a trained specialist. No paid cloud or provider-entitlement pooling is allowed.
+
+### 30.10 Owner clarification — Friday is the gateway for the AI council and shared Obsidian context (2026-12-28)
+
+Friday's Android app is the owner's control point and the authoritative gateway for project context, task state, memory, REA, optimization, Obsidian access and capability execution. ChatGPT, Claude, Gemini, Antigravity and future authorized agents are replaceable collaborators/workers; they do not become independent memory authorities and do not receive unrestricted direct access to the owner's private data.
+
+The required collaboration shape is:
+- Each agent receives a compact, task-scoped context capsule assembled by Friday from the existing objective ledger, relevant Obsidian notes, verified lessons, decisions and evidence. Do not replay whole conversation histories or duplicate large context when a verified summary/reference suffices.
+- Agents request additional context or actions through Friday's typed, allowlisted gateway. Friday applies per-agent identity, scope, consent, redaction, rate/resource budgets and provenance before serving a request.
+- Obsidian remains the owner's existing knowledge workspace. Friday mediates authorized read/write access; agents do not need separate vault credentials or a second shared-memory platform. Friday records the source note/revision and the task/agent that used or proposed a change.
+- Agent outputs, disagreements and evidence return through the existing objective/task inbox and ledger. Friday preserves provenance, dissent and independent verification; one agent's assertion is not automatically trusted or promoted.
+- Friday reuses verified memories, skills and task traces to reduce repeated context and token use. High-cost model calls are reserved for tasks that benefit from them; validated specialists and local methods handle eligible repeatable work.
+- Friday remains the gate for protected actions and integrations, but not an opaque gatekeeper: the owner can inspect, challenge, approve, pause, revoke or take over.
+
+Do not introduce Notion or another hosted knowledge hub as a new source of truth, do not create a second memory/task timeline, and do not give each model direct unbounded access to the Obsidian vault. This owner clarification supersedes any earlier proposal that placed shared context in a separate external workspace. Provider-specific transport is still required and must use supported interfaces; consumer AI sessions cannot be summoned or read without an authorized transport.
+
+Acceptance: demonstrate two distinct authorized agent identities receiving different minimal task capsules from Friday, retrieving the same approved Obsidian source through Friday's gateway, returning independently attributable results into the same objective/task record, and having Friday reconcile disagreement with evidence. Measure prompt/context tokens and repeat-task savings against full-history prompting. Verify revoked agents cannot retrieve vault content or perform actions.
+
+### 30.11 Owner correction — Friday is a continuously self-improving individual, not a fixed gateway (2026-12-28)
+
+The owner's clarification supersedes any interpretation of Friday as a static router, fixed workflow collection or passive permission gateway. Friday is one continuing individual whose capabilities and operating methods should improve through accumulated experience. All model/provider/agent/device/tool work is mediated by Friday's own cognition, memory, task/evidence state and adaptive control; the fixed components are replaceable instruments, not the definition of her intelligence.
+
+The intended evolution loop is continuous and cross-cutting:
+1. **Observe:** capture task-scoped, privacy-eligible evidence about the task, context used, selected methods/tools/models, observable inputs/outputs, action receipts, outcomes, verification, token/latency/resource costs and failures. Record provider-hidden reasoning only if it is genuinely exposed and authorized; never claim access to hidden chain-of-thought.
+2. **Understand:** compare intended vs actual outcome; identify causal factors only when discriminating evidence supports them; distinguish a task failure from unavailable network, owner approval, provider quota, worker/device state or evaluator noise.
+3. **Remember:** consolidate useful episodic experience into the existing memory/lesson/provenance stores; retain uncertainty, applicability conditions, counterexamples, source revisions, age and supersession. Do not accumulate every transcript as permanent memory.
+4. **Improve:** propose the smallest useful changes to retrieval, context compression, prompts, skills, tool sequences, model routing, specialist selection, workflow orchestration, test strategy or resource scheduling. Reuse verified methods and retire stale or harmful ones.
+5. **Challenge:** test the proposed change against the previous policy, a fixed regression set, held-out tasks, adversarial/counterexample cases and matched resource budgets. Measure task success/correctness, calibration, repeat-failure rate, context/token use, latency, memory, energy and recovery.
+6. **Adopt or reject:** promote only reproducible improvements with provenance and a versioned rollback point. Keep the previous behaviour available; quarantine uncertain candidates and automatically revert a verified regression.
+7. **Transfer:** make validated learning available to the relevant future tasks and, where demonstrated to generalize, across model providers and devices. Do not globally apply a narrow task trick to unrelated domains.
+
+This is not merely a memory store or a nightly reflection prompt. Friday should adapt how she works across the entire system, including how she chooses and coordinates ChatGPT, Claude, Gemini, Antigravity, local models, REA, Builder, Obsidian, Android/Tab A7 capabilities and business workflows. Agent identities and provider-specific adapters remain independently authenticated; Friday's own learned task policy chooses the useful resource rather than hard-coding one provider as the brain.
+
+The learning hierarchy is:
+- immediate within-task adaptation: adjust the current plan from verified tool/action feedback;
+- episodic learning: retain what happened and why it mattered;
+- procedural learning: extract reusable, task-scoped skills and more efficient methods;
+- strategic/meta-learning: improve retrieval, context selection, orchestration, model routing and evaluation policy from measured outcomes;
+- model distillation: train or adapt compatible small specialists only from eligible, verified trajectories when open licenses and genuinely free compute exist. Until that is measured, behavioural memory/skill adaptation is the available learning mechanism, not claimed weight updates.
+
+**Preserve capability while evolving:** a new task-family gain must not silently erase existing competencies. Maintain a versioned regression/retention suite, measure interference and cross-task transfer, and retain rollback to the last known-good memory/skill/routing policy. Safety, identity, privacy, permission boundaries and owner approval are immutable constraints for autonomous learning; Friday may propose changes to these boundaries but cannot self-authorize or self-deploy them.
+
+**Acceptance:** use a longitudinal task suite with repeated and novel tasks. Demonstrate that Friday's later attempts improve on held-out repetitions relative to a memory/learning-disabled baseline under matched model, token and compute budgets; that improvements transfer only where applicable; that previously mastered tasks do not regress beyond an explicit threshold; that token/latency/resource cost per successful task falls; and that a rollback restores the prior measured behaviour. Report actual trajectories and confidence intervals where sample size permits. A growing memory, changed prompt, green build or one lucky second attempt is not proof of evolution.
+
+Implementation must extend the existing ExperienceRecord, memory consolidation/provenance, recursive-learning objective #616, REA, TurnTrace, ModelManager/OmniRoute and objective ledger. Do not add a parallel cognitive core, learning database, trace recorder, scheduler or fixed provider router. First ship the smallest end-to-end vertical slice and instrument it; then evolve it from evidence.
+
