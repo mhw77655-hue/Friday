@@ -45,6 +45,7 @@ class TurnTraceStoreTest {
             "turn-trace-test-${System.nanoTime()}.jsonl"
         )
         files.add(f)
+        files.add(File(f.parentFile, f.name + ".completions.jsonl"))
         return JsonlTurnTraceStore(f)
     }
 
