@@ -5632,3 +5632,48 @@ The learning hierarchy is:
 
 Implementation must extend the existing ExperienceRecord, memory consolidation/provenance, recursive-learning objective #616, REA, TurnTrace, ModelManager/OmniRoute and objective ledger. Do not add a parallel cognitive core, learning database, trace recorder, scheduler or fixed provider router. First ship the smallest end-to-end vertical slice and instrument it; then evolve it from evidence.
 
+
+
+## 30.11 Superseding integration and live-device checkpoint — 2026-12-28
+
+This section supersedes earlier candidate/open statuses in sections 30.8–30.10 where later merges changed the state. It is an evidence checkpoint, not a release declaration.
+
+### Confirmed mainline merges
+
+- **#637 OmniRoute 3.8.56** is merged. Its exact-head build and Android instrumentation passed, including the empty-subscription-pool fail-closed contract (HTTP 404 `model_not_found`, `no_executable_targets`). The runtime is integrated in source; the owner's phone has not loaded a neural model.
+- **#642 observable model completion journal** is merged as `9f598c1171407ae5e34120691bd0d0a8682a355f`. It records observable completion outputs/model identity/duration/status, not hidden chain-of-thought. Raw prompt/turn capture remains opt-in through #635.
+- **#644 ChatGPT shared Obsidian gateway** is merged. ChatGPT has distinct read/write grants, default OFF, and the gateway reuses the owner-selected vault folder. Claude grants remain independent. The installed phone has not yet reported the new source revision, so live ChatGPT vault use is not accepted.
+- **#636 tablet application investigation scope** is merged as `46c6e073b3fd1fbff762e0d7bcd686dda30fbfd0`. Owner-selected tablet apps are REA investigation targets within existing Shizuku, tablet observation and distillation paths; this adds no duplicate app-intelligence subsystem.
+
+### Current candidates and verification
+
+- **#645 business operator consent/preview correction and media-path repair** is a main-based candidate. It corrects the mismatch between absolute paths stored by `BusinessLedgerDatabase.addInboxMedia` and the artifact importer, and blocks false promises about cold outreach, hosting and public deployment. Exact-head CI run `52357252332` was still in progress at this checkpoint; do not merge until all jobs pass.
+- **#643 previous plan checkpoint** is stale against the new main head and remains a draft. This section is the authoritative current checkpoint once this synchronization PR is merged.
+- **#640 first-tap diagnostics** has a green exact-head CI run, but it adds test logging only and is not a production repair. No root cause for the historical Settings timeout is established.
+- **#579 app-enforced outbound consent** is still not integrated. It is stacked on an older feature branch; direct patch transplantation failed exact context matching against current main. Rebase/reconcile deliberately before accepting it.
+- **#577 static-site QA** is green on its feature branch but is not yet exact-main verified or integrated.
+- **#556 generic Claude GitHub expansion** is not accepted wholesale. Main already contains a typed, allowlisted 27-operation Claude GitHub surface; the installed phone is behind main. Preserve the allowlist and separate workflow/owner gates.
+
+### Fresh installed-phone evidence
+
+The authenticated phone is connected and enrolled, but remains Friday 1.0.1590 / versionCode 2590 at source `1945e651b43ad4313b62819d86d6bab6286af1b9`, behind main. Its manifest reports no cloud reasoning provider and no offline model loaded.
+
+- Active provider is the deterministic HEURISTIC fallback; no resident/reasoning/voice/vision model handle is loaded.
+- Qwen3 0.6B is present and size-matched, estimated resident 428 MB, but admission requires 2,507 MB; Qwen3.5 2B is estimated 1,447 MB and requires 3,526 MB. Both remain blocked. Do not bypass memory/thermal reserves or retry unchanged loads.
+- ActivityManager available memory was about 1,907 MB; Shizuku/kernel MemAvailable about 1,342 MB; thermal level 2; battery 61% and charging; no OOM kills in the 15-minute sample.
+- Voice host is BOUND and state READY, but platform recognizer checks for English and Arabic report CHECK_ERROR; 13 STT failures are recorded. Egyptian Arabic end-to-end quality remains unverified.
+- Five historical process exits remain classified NATIVE_CRASH (one voice, four OmniRoute); PSS/RSS are zero and no tombstone/backtrace or historical source revision is available. No root cause is asserted.
+- Objective ledger reports seven objectives, nine phases and 71 tasks; multiple tasks are stale or blocked, and Builder has no eligible no-additional-payment cloud resource. No end-to-end Builder/REA repair cycle is proven.
+- The installed phone predates the remote-tablet status/batch handler. Tab A7 pairing, certificate pinning, app grants and physical action acceptance remain unknown. No repeated failed status call or tablet mutation was attempted.
+
+### Remaining release blockers
+
+1. Integrate the safe Builder/REA repair cycle with exact-SHA artifact verification and an independent judge; the current phone Builder reports no eligible no-additional-payment cloud resource.
+2. Complete actor-isolated Antigravity MCP OAuth/CIMD and permission handling; do not reuse ChatGPT credentials. Gemini Apps/AI Studio remain optional and must not add a paid API dependency.
+3. Complete consent-enforced business operations and deterministic static-site QA on current main; public hosting/domain/deployment is not implemented or accepted.
+4. Complete trace curation with explicit consent, independently verified outcome labels, PII/secret filtering, held-out evaluation and promotion/rollback. Observable trace recording alone is not training.
+5. Verify phone update installation, live OmniRoute model admission, voice/ASR/TTS, crash-free lifecycle and rollback.
+6. Verify physical Tab A7 pairing and action receipts/postconditions/latency/wrong-target/recovery.
+7. Produce one integrated production-signed APK with exact source SHA, versionCode, signer, digest and provenance. No new production-signed release or physical acceptance is claimed by this checkpoint.
+
+PR #523 remains unmerged until Q8_0 memory accounting is corrected and independently verified. The integrated update remains **INCOMPLETE**.
