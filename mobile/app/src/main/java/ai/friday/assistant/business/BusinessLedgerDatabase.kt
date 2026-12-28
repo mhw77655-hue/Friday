@@ -139,7 +139,7 @@ class BusinessLedgerDatabase(context: Context) :
         db.beginTransaction()
         try {
             if (oldVersion < 1) {
-                SCHEMA.filterNot { it == SITE_ARTIFACTS_SCHEMA }.forEach { statement -> db.execSQL(statement) }
+                SCHEMA.filterNot { it == SITE_ARTIFACTS_SCHEMA || it == CONTACT_AUTHORIZATION_SCHEMA }.forEach { statement -> db.execSQL(statement) }
             }
             if (oldVersion < 2) db.execSQL(SITE_ARTIFACTS_SCHEMA)
             if (oldVersion < 3) db.execSQL(CONTACT_AUTHORIZATION_SCHEMA)
@@ -557,9 +557,10 @@ class BusinessLedgerDatabase(context: Context) :
         val draft = readableDatabase.rawQuery(
             "SELECT lead_id,channel FROM message_queue WHERE id = ? AND status = 'DRAFT'",
             arrayOf(draftId.toString())
-        ).use { cursor -> if (cursor.moveToFirst()) cursor to (if (cursor.isNull(0)) null else cursor.getLong(0)) else null }
-        val leadId = draft?.second ?: return false
-        val channel = draft.first.getString(1)
+        ).use { cursor ->
+            if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getLong(0) to cursor.getString(1) else null
+        } ?: return false
+        val (leadId, channel) = draft
         if (!canContactLead(leadId, channel)) return false
         return writableDatabase.update(
             "message_queue",
