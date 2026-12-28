@@ -111,6 +111,10 @@ class LatencyPipelineTest {
     @Test
     fun `delivered model reply completes the exact correlated trace`() {
         val completions = mutableListOf<List<Any?>>()
+        val requestCorrelationIds = mutableListOf<String?>()
+        val algorithm = UnifiedProcessAlgorithm(
+            cognitiveProcess = { request -> requestCorrelationIds += request.traceCorrelationId }
+        )
         val p = LatencyPipeline(
             dispatch = { it() },
             scheduleDelayed = { _, _ -> },
@@ -119,14 +123,16 @@ class LatencyPipelineTest {
             traceCompletionObserver = { correlationId, outputText, modelId, durationMs, status ->
                 completions += listOf(correlationId, outputText, modelId, durationMs, status)
             },
-            modelIdProvider = { "qwen-test-model" }
+            modelIdProvider = { "qwen-test-model" },
+            processAlgorithm = algorithm
         )
 
         p.onUserInput("explain this")
         p.onReplyReady("verified-looking answer")
 
         assertEquals(1, completions.size)
-        assertEquals("1", completions.single()[0])
+        assertTrue((completions.single()[0] as String).isNotBlank())
+        assertEquals(listOf(completions.single()[0]), requestCorrelationIds)
         assertEquals("verified-looking answer", completions.single()[1])
         assertEquals("qwen-test-model", completions.single()[2])
         assertTrue((completions.single()[3] as Long) >= 0L)
