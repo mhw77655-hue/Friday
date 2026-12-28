@@ -5653,3 +5653,31 @@ Implementation must extend the existing ExperienceRecord, memory consolidation/p
 - The Friday consent page is now provider-neutral: OAuth identity approval is explicitly distinct from Friday's per-provider vault grants. Both provider endpoints remain rate-limited and use separate actor identities.
 - PR #650 service workflow `52383756783` passed. Its full Android build `52383756792` is still running at this checkpoint. Do not merge until the exact-head build passes.
 
+## 2026-12-28 cloud gateway integration and production verification
+
+### Integrated and deployed
+- PR #650 (`feat(mcp): recover isolated Antigravity and Gemini council gateways`) was merged at `7a5310f9f778613ea91b5df5d9dbc574760a8a67` after exact-head CI passed: Live Control v2 service workflow `52389515808` and full Android build `52389515800`, including all six JVM shards, source audit, embedded runtime preparation, debug APK and disposable phone-twin instrumentation.
+- Railway deployment `b30bcf35-1740-4464-8047-70cb15cb20f2` for the exact merge commit completed SUCCESS. Production `friday-live-control-v2` is ONLINE, 1/1 replicas running, zero recent failures, zero active warnings/criticals, and no pending deploy work.
+- Supabase migration `20261228215518_friday_antigravity_gemini_resource_audiences` was applied to the connected `friday-auth` project. Post-migration function inspection and SQL hook calls verified ChatGPT -> `/mcp`, Claude -> `/claude/mcp`, Gemini -> `/gemini/mcp`, unknown client -> non-routable `/invalid-client`, and an invalid Gemini redirect -> no route.
+- Before applying the migration, all six active DCR clients were inspected: three ChatGPT and three Claude registrations, all matching the exact existing callback allowlist. No existing ChatGPT/Claude registration was changed.
+
+### Live MCP protocol observation and correct interpretation
+- Production logs captured an OpenAI MCP exchange: `server/discover` with protocol `2026-07-28` returned HTTP 400; the same client then sent legacy `initialize` (200), `notifications/initialized` (202), and `tools/call` (200). The edge rows independently show the same sequence. This is a successful legacy fallback, not a failed tool call.
+- The deployed service pins `@modelcontextprotocol/sdk` v1.32.2, whose official v1 maintenance line supports protocol versions through `2025-11-25`; the 2026-07-28 era requires the v2 packages and a deliberate `createMcpHandler` migration. Do not add a superficial `server/discover` shim: the modern protocol changes the per-request envelope and transport semantics. Preserve the proven legacy path; consider v2 dual-era migration as a separate, fully tested compatibility objective.
+- Evidence sources: official discovery specification https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/docs/specification/2026-07-28/server/discover.mdx ; official TypeScript SDK v1 package https://www.npmjs.com/package/@modelcontextprotocol/sdk ; v2 migration guide https://ts.sdk.modelcontextprotocol.io/v2/migration/upgrade-to-v2.
+
+### Still not accepted
+- Gemini and Antigravity routes, actor identities, OAuth audience mapping, rate limits and default-off grants are implemented and deployed. No Gemini or Antigravity DCR client is registered yet; real provider sign-in, per-provider read/write vault round trips, cross-provider isolation and revocation remain untested.
+- ChatGPT MCP has a real production tool-call success. No production Claude MCP request was observed in the current inspection window; source/CI coverage is not equivalent to a real Claude client session.
+- The phone is enrolled but currently disconnected from Live Control (not revoked). Fresh on-device Builder/runtime commands and the supervisor round-trip cannot be performed while it is offline.
+- Builder's last fresh connected snapshot showed zero eligible no-additional-payment inference resources, an inactive worker, HEURISTIC-only active fallback and an empty embedded OmniRoute subscription pool. No paid API, public anonymous provider, OVH endpoint or unapproved credential was introduced. The existing owner-authorized OmniRoute subscription route still needs its restricted inference key and a successful request.
+- Durable supervisor consultation PR #581 remains a candidate only. It is stacked on the closed/unmerged PR #556 feature branch, is not mergeable with current main, and its branch still contains retired AntiGem references. Port its supervisor-only changes onto current main without importing stale business/AntiGem code, then run exact-head CI and a real phone-connected request/response round trip.
+- A complete Builder -> candidate -> exact-SHA sandbox -> REA -> regression-first repair -> independent verification -> reviewable PR cycle remains unproven.
+
+### Next cloud execution gates
+1. Port supervisor consultation cleanly onto current main, retaining one objective ledger/worker and excluding retired integrations.
+2. Restore the phone's authenticated Live Control connection; obtain the owner's existing restricted OmniRoute subscription resource through the app's supported setup and verify a real model request. Do not enable background ChatGPT use or alter provider consent on the owner's behalf.
+3. Resume blocked objective parents only when a genuinely new eligible resource-pool fingerprint is observed.
+4. Demonstrate a live low-risk repair through decomposition, candidate creation, exact-SHA sandbox, REA, regression-first repair, independent verification and reviewable PR.
+5. Complete real Claude, Gemini CLI and Antigravity client sessions, each with separate owner OAuth consent and Friday vault grants; test read, write, revoke and cross-provider denial.
+6. Only after these gates pass, declare the cloud side accepted. CI success, healthy Railway status, applied migration or a provider route alone is not end-to-end acceptance.
