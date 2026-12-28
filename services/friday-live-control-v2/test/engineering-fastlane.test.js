@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import {
   searchEngineeringTools,
   validateEngineeringBatch,
-  compactEngineeringResult
+  compactEngineeringResult,
+  compactEngineeringBatchResults
 } from "../src/engineering-fastlane.js";
 
 const operations = new Set([
@@ -84,4 +85,31 @@ test("result compaction strips screenshots and bounds long arrays and strings", 
   assert.equal(compact.items.length, 12);
   assert.equal(compact.items.at(-1).__omitted_items, 9);
   assert.ok(compact.message.length < 1_700);
+});
+
+test("batch result compaction enforces one aggregate response budget", () => {
+  const oversized = Array.from({ length: 8 }, (_, index) => ({
+    operation: "claude.github.read_file",
+    status: "completed",
+    result: Object.fromEntries(Array.from({ length: 40 }, (_, key) => [
+      `field_${key}`, "x".repeat(1_600)
+    ]))
+  }));
+  const compact = compactEngineeringBatchResults(oversized);
+  const encoded = JSON.stringify(compact);
+  assert.ok(Buffer.byteLength(encoded, "utf8") <= 16 * 1024);
+  assert.equal(compact.results.length, 8);
+  assert.equal(compact.response_truncated, true);
+  assert.ok(compact.results.some(item => item.output_truncated === true));
+  assert.ok(compact.results.every(item => typeof item.operation === "string" && typeof item.status === "string"));
+});
+
+test("batch result compaction preserves small results without truncation", () => {
+  const compact = compactEngineeringBatchResults([
+    { operation: "device.status", status: "completed", result: { connected: true } },
+    { operation: "ui.snapshot", status: "failed", error: "snapshot_unavailable" }
+  ]);
+  assert.equal(compact.response_truncated, false);
+  assert.deepEqual(compact.results[0].result, { connected: true });
+  assert.equal(compact.results[1].error, "snapshot_unavailable");
 });

@@ -40,7 +40,9 @@
 
 
 ## Owner-correction anti-drift rule
-- Before any Friday planning, review, implementation or progress report, read the latest dated owner-correction section in .ralph/VISION.md and .ralph/FRIDAY_DELIVERY_PLAN.md, plus .ralph/OWNER_WORDS.md.
+- Before planning or changing Friday, retrieve the latest dated owner-correction section from .ralph/VISION.md and .ralph/FRIDAY_DELIVERY_PLAN.md, plus only the relevant excerpts from .ralph/OWNER_WORDS.md. Use bounded line ranges and preserve source references.
+- Do not load the entire canonical delivery plan or OWNER_WORDS file for an ordinary task. Read the complete plan only when the owner explicitly requests a plan revision or full-project audit, or when a specific unresolved requirement cannot be established from the relevant sections.
 - Do not make the owner repeat a correction already recorded. Do not redirect the work into recurring debates about the owner's intended meaning of a human-like digital individual; preserve the ambition and make concrete engineering progress while reporting evidence honestly.
+- MCP context is budgeted: discover exact operations on demand, use read-only batches for related checks, keep GitHub reads within 120 lines/12 Ki characters, and cap aggregate read-batch responses at 16 KiB.
 - Do not equate Shizuku with model-memory management only. Include the owner's Canta-class Android app diagnosis and package-management requirement.
 - Prefer integration and exact-head validation of existing work over creating additional stacked branches/PRs. The canonical product line is main.

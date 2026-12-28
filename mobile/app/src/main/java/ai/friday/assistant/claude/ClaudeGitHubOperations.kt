@@ -11,6 +11,25 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
+/** Hard output budget for Claude MCP reads; large files must be requested in smaller chunks. */
+internal object ClaudeMcpPayloadBudget {
+    const val MAX_RESPONSE_CHARS = 12 * 1024
+    const val MAX_GITHUB_RANGE_LINES = 120
+
+    fun requireLineRange(startLine: Int, endLine: Int) {
+        require(startLine in 1..1_000_000 && endLine >= startLine &&
+            endLine - startLine + 1 <= MAX_GITHUB_RANGE_LINES) {
+            "github_file_range_exceeds_120_lines"
+        }
+    }
+
+    fun requireResponse(content: String) {
+        require(content.length <= MAX_RESPONSE_CHARS) {
+            "github_file_response_too_large_use_smaller_line_range"
+        }
+    }
+}
+
 /**
  * Branch-name validation shared by Claude's patch dispatch and its regression tests.
  * Main is a valid PR base: the workflow always applies changes to a separate
@@ -146,16 +165,20 @@ internal object ClaudeGitHubOperations {
                     val hasEnd = args.has("end_line")
                     require(hasStart == hasEnd) { "github_file_range_invalid" }
                     if (hasStart) {
+                        val startLine = args.optInt("start_line", -1)
+                        val endLine = args.optInt("end_line", -1)
+                        ClaudeMcpPayloadBudget.requireLineRange(startLine, endLine)
                         val range = client.readSourceFileRange(
                             path = path,
                             ref = ref,
-                            startLine = args.optInt("start_line", -1),
-                            endLine = args.optInt("end_line", -1)
+                            startLine = startLine,
+                            endLine = endLine
                         )
+                        ClaudeMcpPayloadBudget.requireResponse(range.optString("content"))
                         range.put("path", path).put("ref", ref)
                     } else {
                         val source = client.readSourceFile(path, ref)
-                        require(source.length <= MAX_FILE_RESPONSE_CHARS) { "github_file_response_too_large" }
+                        ClaudeMcpPayloadBudget.requireResponse(source)
                         JSONObject().put("path", path).put("ref", ref).put("content", source)
                     }
                 }
@@ -570,8 +593,7 @@ internal object ClaudeGitHubOperations {
             }
         }
 
-    private const val MAX_FILE_RESPONSE_CHARS = 48 * 1024
-    private const val MAX_TEXT_RESPONSE_CHARS = 48 * 1024
+    private const val MAX_TEXT_RESPONSE_CHARS = 12 * 1024
     private const val MAX_CANDIDATE_FILE_BYTES = 1024 * 1024
     private const val MAX_CANDIDATE_TOTAL_BYTES = 5 * 1024 * 1024
     private const val MAX_EDIT_INSTRUCTION_BYTES = 24 * 1024
