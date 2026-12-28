@@ -157,6 +157,17 @@ try {
   const chatgptCapabilitiesPayload = await readRpcResponse(chatgptCapabilitiesResponse);
   const chatgptCapabilitiesText = chatgptCapabilitiesPayload.result.content.find(item => item.type === "text")?.text;
   const chatgptCapabilities = JSON.parse(chatgptCapabilitiesText || "{}");
+  const chatgptDiagnosticsResponse = await fetch(chatgptEndpoint, {
+    method: "POST",
+    headers: { ...headers, "mcp-protocol-version": chatgptProtocolVersion },
+    body: JSON.stringify({
+      jsonrpc: "2.0", id: 7, method: "tools/call",
+      params: { name: "friday_connection_diagnostics", arguments: { limit: 5 } }
+    })
+  });
+  const chatgptDiagnosticsPayload = await readRpcResponse(chatgptDiagnosticsResponse);
+  const chatgptDiagnosticsText = chatgptDiagnosticsPayload.result.content.find(item => item.type === "text")?.text;
+  const chatgptDiagnostics = JSON.parse(chatgptDiagnosticsText || "{}");
 
   console.log(JSON.stringify({
     initializeStatus: initializeResponse.status,
@@ -180,7 +191,14 @@ try {
     chatgptToolNames: chatgptToolsPayload.result.tools.map(tool => tool.name),
     chatgptCapabilitiesStatus: chatgptCapabilitiesResponse.status,
     chatgptCapabilitiesHasInlineContracts: Object.hasOwn(chatgptCapabilities, "argument_contracts"),
-    chatgptCapabilitiesHasExpandedOperations: Array.isArray(chatgptCapabilities.operations)
+    chatgptCapabilitiesHasExpandedOperations: Array.isArray(chatgptCapabilities.operations),
+    chatgptDiagnosticsStatus: chatgptDiagnosticsResponse.status,
+    chatgptDiagnosticsActor: chatgptDiagnostics.actor,
+    chatgptDiagnosticsMethodPreserved: chatgptDiagnostics.recent_events?.some(event =>
+      event.rpc_method === "notifications/cancelled" &&
+      event.protocol_version === "2025-06-18" &&
+      event.request_id_present === false
+    )
   }));
   if (initializeResponse.status !== 200 || ![200, 202, 204].includes(notificationResponse.status) ||
       toolsResponse.status !== 200 || !Array.isArray(toolsPayload?.result?.tools) ||
@@ -200,7 +218,14 @@ try {
       chatgptToolsResponse.status !== 200 || !Array.isArray(chatgptToolsPayload?.result?.tools) ||
       chatgptCapabilitiesResponse.status !== 200 ||
       !Object.hasOwn(chatgptCapabilities, "argument_contracts") ||
-      !Array.isArray(chatgptCapabilities.operations)) {
+      !Array.isArray(chatgptCapabilities.operations) ||
+      chatgptDiagnosticsResponse.status !== 200 ||
+      chatgptDiagnostics.actor !== "CHATGPT" ||
+      !chatgptDiagnostics.recent_events?.some(event =>
+        event.rpc_method === "notifications/cancelled" &&
+        event.protocol_version === "2025-06-18" &&
+        event.request_id_present === false
+      )) {
     process.exitCode = 1;
   }
 } catch (error) {
