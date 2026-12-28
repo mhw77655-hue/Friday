@@ -2021,7 +2021,7 @@ private fun MemoryRulesAndApplicationLabSection(context: Context) {
             Column(modifier = Modifier.weight(1f)) {
                 Text("Record local turn traces", style = FridayType.Body)
                 Text(
-                    "Off by default. When enabled, Friday records observable turn inputs, retrieved-memory references, prompt sections, available outputs and timings in private local storage. This is not hidden chain-of-thought and is never uploaded automatically.",
+                    "Off by default. When enabled, Friday records observable turn inputs, retrieved-memory references, prompt sections, available outputs and timings in private local storage. This is not hidden chain-of-thought and is never uploaded automatically. Turning it off stops future capture; it does not erase traces already recorded.",
                     style = FridayType.Technical
                 )
             }
