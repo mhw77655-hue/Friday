@@ -663,6 +663,7 @@ test("Claude can operate the local business ledger only through bounded, typed o
 test("Claude can create a local business website draft without inventing a public URL", () => {
   const operation = "claude.business.site.create_draft";
   assert.ok(CLAUDE_MCP_OPERATIONS.has(operation));
+  assert.equal(CLAUDE_MCP_MANIFEST_HASH, "5d24f0097ae34cf8ac68e9d9ae5cf4d6feb55bf0e8694a343accd3235c1abe25");
   assert.deepEqual(CLAUDE_MCP_ARGUMENT_CONTRACTS[operation].required, ["lead_id", "title"]);
   assert.deepEqual(CLAUDE_MCP_ARGUMENT_CONTRACTS[operation].optional, []);
 
