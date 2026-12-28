@@ -5632,3 +5632,99 @@ The learning hierarchy is:
 
 Implementation must extend the existing ExperienceRecord, memory consolidation/provenance, recursive-learning objective #616, REA, TurnTrace, ModelManager/OmniRoute and objective ledger. Do not add a parallel cognitive core, learning database, trace recorder, scheduler or fixed provider router. First ship the smallest end-to-end vertical slice and instrument it; then evolve it from evidence.
 
+
+
+## 30.8 Verified continuation checkpoint — 2026-12-28
+
+This checkpoint records repository changes and CI evidence only. It does not declare the integrated update ready.
+
+### Merged into main
+
+- **PR #634 — REA evidence contract:** merged. Exact-head build, instrumented sandbox contract and pinned REA candidate contract passed (runs `52262506811`, `52262506801`, `52262506837`). The earlier #628 failure was a verifier defect: it looked for `evidence_records` in the compact summary rather than in `candidate-friday-assimilation.json`. The corrected contract validates canonical evidence IDs, exact ID-set equality, packet status, immutable candidate identity and hashes.
+- **PR #635 — raw trace privacy:** merged as `536bf2dc78d6244b6b54b7853317affaa76c325d`. `JsonlTurnTraceStore` now defaults disabled; the production composition root applies the existing owner preference; Settings exposes explicit opt-in and immediate revocation; tests verify no write without consent and no future writes after revocation. Exact-head build passed (run `52331802695`).
+- **PR #641 — MCP diagnostics:** merged as `0a85523ba801bab4127f37ede8690b8f71d71ae4`. ChatGPT and Claude receive separate bounded, secret-safe MCP connection diagnostics. Exact-head build and dedicated Live Control v2 suite passed (runs `52326777689`, `52326777720`).
+
+### Candidate status at the initial checkpoint (later merges are recorded in 30.10 and 30.11)
+
+- **PR #637 — embedded OmniRoute 3.8.56:** merged as `fe33227c064ed1daf7392f7750cd2d7f158c3c68` after exact-head build and workflow-validation success (run `52347040687`). The Android instrumentation suite passed, including the corrected empty subscription-pool assertion: HTTP 404 `model_not_found` with `no_executable_targets`, no paid/unclassified provider fallback. The pinned immutable upstream commit is `1644dcc888f310047d4938f003ea535579475485`; exact `js-tiktoken` and `base64-js` dependencies are retained for real token accounting. The 154 MiB runtime asset is a deliberate ~15 MiB increase over the previous approximate-token build. This is CI/source integration; actual on-device runtime startup and model loading remain unverified.
+- **PR #642 — observable model completion traces:** merged as `9f598c1171407ae5e34120691bd0d0a8682a355f` after exact-head full CI success (run `52342477165`). It carries per-exchange correlation through cognition and appends observable model completion data (output, model identity, generation duration and status) in a separate local journal. It extends explicit forget/redaction to the completion journal. It does not capture hidden chain-of-thought and does not treat generation success as factual correctness.
+- **PR #644 — ChatGPT shared Obsidian gateway:** merged as `1089f2c649b0637c003c4c1fb4f480a6a27c7fe5` after exact-head Android build and Live Control service tests passed (runs `52347887335`, `52347887345`). ChatGPT now has provider-neutral `vault.*` operations through Friday, using the one owner-selected vault folder. Its read/write grants are independent from Claude's and default OFF; writes additionally require standing engineering authorization. Access is restricted to bounded Markdown notes; no delete operation exists. Claude's grants and manifest remain separate. This is source/CI integration, not a live account OAuth or physical phone test.
+
+### Tablet and installed-device truth
+
+- Mainline already contains the production-wired KADB remote-tablet transport, persisted endpoint, per-app owner scope, typed launch/snapshot/screenshot/tap/type/scroll/swipe/back operations, postcondition receipts, compact UI projection, and the Claude/ChatGPT Live Control tablet MCP tool. PR #568 was closed as a stale stacked candidate because its mainline equivalents are newer and its extra transport-independent policy/parser classes were not wired into the production executor. This is source-level integration only; it is not physical acceptance.
+- Fresh Live Control status reported `connected=false`, `enrolled=true`, `revoked=false`. No tablet command was sent. The disconnected session is not a product failure or owner rejection. Physical Tab A7 pairing, owner grant, app-scope checks, action accuracy/latency and unknown-outcome recovery remain unverified.
+- The earlier Keep Friday alive Settings timeout was not reproduced on a fresh candidate run; no root cause is established. Keep it classified as unreproduced/flaky until a captured failing trace identifies the cause.
+
+### Scope and release boundary
+
+- AntiGem application integration is retired per owner direction. Antigravity remains a separately authorized AI-council option; it must not depend on AntiGem.
+- PR #523 remains unmerged until its Q8_0 memory accounting undercount is corrected and independently verified.
+- The integrated update remains **INCOMPLETE**: no integrated production-signed APK, new release, phone installation or physical tablet acceptance is established by this checkpoint. Continue with exact-head CI, OmniRoute provider acceptance, trace-to-verified-dataset work, Builder/REA execution proof, AI council, business delivery and the final integrated release gates.
+
+
+## 30.9 AI council transport feasibility — 2026-12-28
+
+- **Antigravity is a viable Friday council client without a Gemini API integration.** Its official MCP documentation supports remote Streamable HTTP endpoints and custom HTTP headers, including bearer tokens; the Antigravity App can add a custom remote MCP server through Plugins > Installed > MCP Servers > Add MCP Server > Custom. Source: [Antigravity MCP guide](https://antigravity.google/docs/mcp/) and [remote MCP transport guide](https://antigravity.google/docs/build-mcp-servers/). The existing Friday Live Control service is already a remote MCP service, but it currently has ChatGPT and Claude actor surfaces only. A distinct ANTIGRAVITY actor, separate credential, permission profile, shared-vault access and audited handoff are not yet implemented. Do not reuse ChatGPT's token or permissions as a shortcut.
+- **Gemini Apps custom Connected Apps are not a dependable current route.** Google's current help documentation requires a personal Google Account, age 18+, U.S. availability, History enabled, English, and initial setup from Gemini web; after linking, the app is available on mobile. Source: [Gemini Apps custom app requirements](https://support.google.com/gemini/answer/17209137). Do not assume this feature is available to every account or region and do not bypass Google's eligibility restrictions.
+- **Google AI Studio is not the zero-cost direct MCP client path for Friday.** Its documented remote MCP usage is through the Gemini API Interactions API and requires an API key; AI Studio Build mode also provisions a Gemini API key for apps. Sources: [Gemini API Interactions/MCP docs](https://ai.google.dev/gemini-api/docs/deep-research) and [AI Studio Build mode](https://ai.google.dev/gemini-api/docs/aistudio-build-mode). This would add a vendor cloud API dependency and potential usage charges, so it is excluded from Friday's zero-budget runtime. Keep AI Studio as an optional human-directed design/build tool, not a required live council agent.
+- **Antigravity OAuth discovery needs a Friday implementation, not a static shared bearer token.** Current official Antigravity docs say local Antigravity clients support Client ID Metadata Documents (CIMD): Friday must advertise `client_id_metadata_document_supported: true`, PKCE S256, a non-empty issuer, and a protected-resource `resource` exactly matching the MCP URL. Remote Agents do not use CIMD and require DCR or a pre-registered OAuth client with the remote callback. Source: [Antigravity remote MCP OAuth requirements](https://antigravity.google/docs/build-mcp-servers/). Friday's current MCP discovery metadata only exposes the generic ChatGPT resource and Claude-specific resource; its owner-token validation is not yet a separate ANTIGRAVITY actor. Do not register a new client or loosen Supabase auth until the metadata and per-actor authorization tests exist.
+- Antigravity's intended council role is high-creativity exploration and alternative design proposals; it remains a peer, not an authority. Friday owns shared memory, permissions, task IDs, evidence, conflict resolution and execution receipts. Each provider must have a separate actor identity and owner-controlled grants.
+
+
+## 30.10 Parallel integration checkpoint — 2026-12-28
+
+The following independent integration lanes have now landed on main:
+
+- OmniRoute 3.8.56 embedded runtime and fail-closed subscription-only admission (#637, merge `fe33227c064ed1daf7392f7750cd2d7f158c3c68`). Exact PR-head CI passed before merge. This does not prove that a model is installed or loaded on the owner's phone.
+- Provider-neutral ChatGPT shared-vault access (#644, merge `1089f2c649b0637c003c4c1fb4f480a6a27c7fe5`). Exact PR-head Android build and Live Control service tests passed before merge. Both ChatGPT grants default OFF and are independent from Claude. This does not prove an authenticated ChatGPT session or live vault operation on the phone.
+- Observable model completion trace journal (#642, merge `9f598c1171407ae5e34120691bd0d0a8682a355f`). This is behaviour telemetry, not hidden reasoning capture or a trained specialist.
+
+Main push `1089f2c649b0637c003c4c1fb4f480a6a27c7fe5` triggered a new full build and dedicated Live Control run; at checkpoint both full build and agent-repair workflow were still running. Signed release workflow was skipped by its gate. No production APK, install, or device acceptance is claimed.
+
+Remaining independent lanes: (1) Antigravity OAuth/CIMD actor and permission isolation; (2) Builder/REA repair with exact-SHA artifact and independent verification; (3) trace curation and specialist held-out evaluation; (4) tablet physical action acceptance; (5) business client-to-hosting delivery; (6) signed integrated release. These must proceed concurrently where dependencies permit, with the release gate depending on all required acceptance evidence.
+
+
+## 30.11 Superseding integration and live-device checkpoint — 2026-12-28
+
+This section supersedes earlier candidate/open statuses in sections 30.8–30.10 where later merges changed the state. It is an evidence checkpoint, not a release declaration.
+
+### Confirmed mainline merges
+
+- **#637 OmniRoute 3.8.56** is merged. Its exact-head build and Android instrumentation passed, including the empty-subscription-pool fail-closed contract (HTTP 404 `model_not_found`, `no_executable_targets`). The runtime is integrated in source; the owner's phone has not loaded a neural model.
+- **#642 observable model completion journal** is merged as `9f598c1171407ae5e34120691bd0d0a8682a355f`. It records observable completion outputs/model identity/duration/status, not hidden chain-of-thought. Raw prompt/turn capture remains opt-in through #635.
+- **#644 ChatGPT shared Obsidian gateway** is merged. ChatGPT has distinct read/write grants, default OFF, and the gateway reuses the owner-selected vault folder. Claude grants remain independent. The installed phone has not yet reported the new source revision, so live ChatGPT vault use is not accepted.
+- **#636 tablet application investigation scope** is merged as `46c6e073b3fd1fbff762e0d7bcd686dda30fbfd0`. Owner-selected tablet apps are REA investigation targets within existing Shizuku, tablet observation and distillation paths; this adds no duplicate app-intelligence subsystem.
+
+### Current candidates and verification
+
+- **#645 business operator consent/preview correction and media-path repair** is a main-based candidate. It corrects the mismatch between absolute paths stored by `BusinessLedgerDatabase.addInboxMedia` and the artifact importer, and blocks false promises about cold outreach, hosting and public deployment. Exact-head CI run `52357252332` was still in progress at this checkpoint; do not merge until all jobs pass.
+- **#643 previous plan checkpoint** is stale against the new main head and remains a draft. This section is the authoritative current checkpoint once this synchronization PR is merged.
+- **#640 first-tap diagnostics** has a green exact-head CI run, but it adds test logging only and is not a production repair. No root cause for the historical Settings timeout is established.
+- **#579 app-enforced outbound consent** is still not integrated. It is stacked on an older feature branch; direct patch transplantation failed exact context matching against current main. Rebase/reconcile deliberately before accepting it.
+- **#577 static-site QA** is green on its feature branch but is not yet exact-main verified or integrated.
+- **#556 generic Claude GitHub expansion** is not accepted wholesale. Main already contains a typed, allowlisted 27-operation Claude GitHub surface; the installed phone is behind main. Preserve the allowlist and separate workflow/owner gates.
+
+### Fresh installed-phone evidence
+
+The authenticated phone is connected and enrolled, but remains Friday 1.0.1590 / versionCode 2590 at source `1945e651b43ad4313b62819d86d6bab6286af1b9`, behind main. Its manifest reports no cloud reasoning provider and no offline model loaded.
+
+- Active provider is the deterministic HEURISTIC fallback; no resident/reasoning/voice/vision model handle is loaded.
+- Qwen3 0.6B is present and size-matched, estimated resident 428 MB, but admission requires 2,507 MB; Qwen3.5 2B is estimated 1,447 MB and requires 3,526 MB. Both remain blocked. Do not bypass memory/thermal reserves or retry unchanged loads.
+- ActivityManager available memory was about 1,907 MB; Shizuku/kernel MemAvailable about 1,342 MB; thermal level 2; battery 61% and charging; no OOM kills in the 15-minute sample.
+- Voice host is BOUND and state READY, but platform recognizer checks for English and Arabic report CHECK_ERROR; 13 STT failures are recorded. Egyptian Arabic end-to-end quality remains unverified.
+- Five historical process exits remain classified NATIVE_CRASH (one voice, four OmniRoute); PSS/RSS are zero and no tombstone/backtrace or historical source revision is available. No root cause is asserted.
+- Objective ledger reports seven objectives, nine phases and 71 tasks; multiple tasks are stale or blocked, and Builder has no eligible no-additional-payment cloud resource. No end-to-end Builder/REA repair cycle is proven.
+- The installed phone predates the remote-tablet status/batch handler. Tab A7 pairing, certificate pinning, app grants and physical action acceptance remain unknown. No repeated failed status call or tablet mutation was attempted.
+
+### Remaining release blockers
+
+1. Integrate the safe Builder/REA repair cycle with exact-SHA artifact verification and an independent judge; the current phone Builder reports no eligible no-additional-payment cloud resource.
+2. **Antigravity council gateway:** PR #649 implements a dedicated OAuth-protected `/antigravity/mcp` route, a vault-only actor/allowlist, signed `ANTIGRAVITY` command identity, and independent default-OFF read/write grants in Friday Settings. Service tests passed; Android exact-head CI and live Antigravity OAuth/client acceptance remain unverified. Supabase currently has dynamic OAuth clients for ChatGPT and Claude, so Antigravity can use the existing authorization server without a paid API key. Do not reuse ChatGPT or Claude credentials. Gemini Apps/AI Studio remain optional and must not add a paid API dependency.
+3. Complete consent-enforced business operations and deterministic static-site QA on current main; public hosting/domain/deployment is not implemented or accepted.
+4. Complete trace curation with explicit consent, independently verified outcome labels, PII/secret filtering, held-out evaluation and promotion/rollback. Observable trace recording alone is not training.
+5. Verify phone update installation, live OmniRoute model admission, voice/ASR/TTS, crash-free lifecycle and rollback.
+6. Verify physical Tab A7 pairing and action receipts/postconditions/latency/wrong-target/recovery.
+7. Produce one integrated production-signed APK with exact source SHA, versionCode, signer, digest and provenance. No new production-signed release or physical acceptance is claimed by this checkpoint.
+
+PR #523 remains unmerged until Q8_0 memory accounting is corrected and independently verified. The integrated update remains **INCOMPLETE**.
