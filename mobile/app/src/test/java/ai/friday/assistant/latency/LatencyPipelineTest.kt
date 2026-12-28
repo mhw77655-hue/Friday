@@ -112,14 +112,21 @@ class LatencyPipelineTest {
     fun `delivered model reply completes the exact correlated trace`() {
         val completions = mutableListOf<List<Any?>>()
         val requestCorrelationIds = mutableListOf<String?>()
+        var monotonicNs = 1_000_000L
         val algorithm = UnifiedProcessAlgorithm(
-            cognitiveProcess = { request -> requestCorrelationIds += request.traceCorrelationId }
+            cognitiveReply = { request ->
+                requestCorrelationIds += request.traceCorrelationId
+                monotonicNs = 3_000_000L
+                request.sendBlock("model prompt")
+                null
+            }
         )
         val p = LatencyPipeline(
             dispatch = { it() },
             scheduleDelayed = { _, _ -> },
             bridgeSend = {},
             bridgeStatus = { "ok (offline)" },
+            nowNs = { monotonicNs },
             traceCompletionObserver = { correlationId, outputText, modelId, durationMs, status ->
                 completions += listOf(correlationId, outputText, modelId, durationMs, status)
             },
@@ -128,6 +135,7 @@ class LatencyPipelineTest {
         )
 
         p.onUserInput("explain this")
+        monotonicNs = 8_000_000L
         p.onReplyReady("verified-looking answer")
 
         assertEquals(1, completions.size)
@@ -135,7 +143,7 @@ class LatencyPipelineTest {
         assertEquals(listOf(completions.single()[0]), requestCorrelationIds)
         assertEquals("verified-looking answer", completions.single()[1])
         assertEquals("qwen-test-model", completions.single()[2])
-        assertTrue((completions.single()[3] as Long) >= 0L)
+        assertEquals("generation duration begins at actual model dispatch", 5L, completions.single()[3])
         assertEquals(ai.friday.assistant.trace.TurnTrace.GenerationStatus.SUCCEEDED, completions.single()[4])
     }
 
