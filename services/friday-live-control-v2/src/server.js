@@ -83,7 +83,7 @@ export function recordClaudeMcpDiagnostic(input) {
     event.rpc_method = input.rpc_method;
   }
   if (typeof input.protocol_version === "string" &&
-      /^20\\d{2}-\\d{2}-\\d{2}$/.test(input.protocol_version)) {
+      /^20[0-9]{2}-[0-9]{2}-[0-9]{2}$/.test(input.protocol_version)) {
     event.protocol_version = input.protocol_version;
   }
   if (typeof input.request_id_present === "boolean") {
