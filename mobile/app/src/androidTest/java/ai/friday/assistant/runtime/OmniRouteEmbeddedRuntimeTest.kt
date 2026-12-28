@@ -125,8 +125,8 @@ class OmniRouteEmbeddedRuntimeTest {
 
                 // Exercise the real upstream auto/subscription route using the
                 // restricted inference key. The clean emulator has no provider
-                // connections, so the correct outcome is a fail-closed 503,
-                // never a fallback to a metered or unknown provider.
+                // connections, so upstream reports model_not_found (HTTP 404)
+                // with no_executable_targets, never a fallback to a metered or unknown provider.
                 val subscriptionInference = URL(
                     "http://127.0.0.1:20128/v1/chat/completions"
                 ).openConnection() as HttpURLConnection
@@ -152,9 +152,14 @@ class OmniRouteEmbeddedRuntimeTest {
                         "subscriptionInferenceStatus=$status body=${body.take(12_000)}"
                     )
                     assertEquals(
-                        "An empty subscription-only pool must fail closed with HTTP 503; response=$body",
-                        503,
+                        "An empty subscription-only pool must fail closed as model_not_found; response=$body",
+                        404,
                         status
+                    )
+                    assertTrue(
+                        "No provider target may be selected when the subscription pool is empty; response=$body",
+                        body.contains("\"code\":\"model_not_found\"") &&
+                            body.contains("\"terminalReason\":\"no_executable_targets\"")
                     )
                 } finally {
                     subscriptionInference.disconnect()
