@@ -44,6 +44,8 @@ internal fun FridayLiveControlSettingsSection(context: Context) {
     var engineeringEnabled by remember { mutableStateOf(FridayLiveControlRuntime.isEngineeringControlEnabled(appContext)) }
     var remoteTabletEnabled by remember { mutableStateOf(FridayLiveControlRuntime.isRemoteTabletControlEnabled(appContext)) }
     var voiceRemoteTabletEnabled by remember { mutableStateOf(FridayLiveControlRuntime.isVoiceRemoteTabletControlEnabled(appContext)) }
+    var sharedVaultReadEnabled by remember { mutableStateOf(FridayLiveControlRuntime.isSharedVaultReadEnabled(appContext)) }
+    var sharedVaultWriteEnabled by remember { mutableStateOf(FridayLiveControlRuntime.isSharedVaultWriteEnabled(appContext)) }
     var status by remember { mutableStateOf(FridayLiveControlRuntime.status(appContext)) }
     var message by remember { mutableStateOf("") }
     var liveInventory by remember { mutableStateOf(LiveCapabilityInventory.capture(sourceRevision = BuildConfig.SOURCE_REVISION)) }
@@ -58,6 +60,8 @@ internal fun FridayLiveControlSettingsSection(context: Context) {
         engineeringEnabled = FridayLiveControlRuntime.isEngineeringControlEnabled(appContext)
         remoteTabletEnabled = FridayLiveControlRuntime.isRemoteTabletControlEnabled(appContext)
         voiceRemoteTabletEnabled = FridayLiveControlRuntime.isVoiceRemoteTabletControlEnabled(appContext)
+        sharedVaultReadEnabled = FridayLiveControlRuntime.isSharedVaultReadEnabled(appContext)
+        sharedVaultWriteEnabled = FridayLiveControlRuntime.isSharedVaultWriteEnabled(appContext)
         status = FridayLiveControlRuntime.status(appContext)
         if (enabled) FridayLiveControlRuntime.start(appContext)
     }
@@ -213,6 +217,48 @@ internal fun FridayLiveControlSettingsSection(context: Context) {
                 enabled = enrolled && enabled && !busy,
                 onCheckedChange = { next ->
                     FridayLiveControlRuntime.setEngineeringControlEnabled(appContext, next)
+                    refresh()
+                }
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Allow ChatGPT to read the shared Obsidian vault", style = FridayType.Body)
+                Text(
+                    "Separate ChatGPT grant through Friday. Uses the vault folder selected in Claude Companion settings, but does not reuse Claude's consent. Reads only bounded Markdown notes; hidden config files and credentials are excluded.",
+                    style = FridayType.Label
+                )
+            }
+            Switch(
+                checked = sharedVaultReadEnabled,
+                enabled = enrolled && enabled && !busy,
+                onCheckedChange = { next ->
+                    FridayLiveControlRuntime.setSharedVaultReadEnabled(appContext, next)
+                    refresh()
+                }
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Allow ChatGPT to write to the shared Obsidian vault", style = FridayType.Body)
+                Text(
+                    "Separate write consent. Requires vault read access and the standing engineering-control grant. Friday creates or updates Markdown notes only; it cannot delete notes or access arbitrary files.",
+                    style = FridayType.Label
+                )
+            }
+            Switch(
+                checked = sharedVaultWriteEnabled,
+                enabled = enrolled && enabled && engineeringEnabled && sharedVaultReadEnabled && !busy,
+                onCheckedChange = { next ->
+                    FridayLiveControlRuntime.setSharedVaultWriteEnabled(appContext, next)
                     refresh()
                 }
             )
