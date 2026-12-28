@@ -32,6 +32,7 @@ export const CLAUDE_COMPANION_READ_ONLY_OPERATIONS = new Set([
   "claude.skills.bundle.export", "claude.business.snapshot"
 ]);
 const CLAUDE_MCP_BUSINESS_OPERATIONS = new Set([
+  "claude.business.site.create_draft",
   "claude.business.site_file.write", "claude.business.site_file.list",
   "claude.business.site_file.read", "claude.business.site_file.attach_inbox_media",
   "claude.business.site_file.delete", "claude.business.site.preview",
@@ -345,6 +346,10 @@ const CLAUDE_GITHUB_ARGUMENT_CONTRACTS = Object.freeze({
   })
 });
 const CLAUDE_MCP_BUSINESS_ARGUMENT_CONTRACTS = Object.freeze({
+  "claude.business.site.create_draft": Object.freeze({
+    required: Object.freeze(["lead_id", "title"]), optional: Object.freeze([]),
+    limits: Object.freeze({ lead_id: Number.MAX_SAFE_INTEGER, title: 120 })
+  }),
   "claude.business.site_file.write": Object.freeze({
     required: Object.freeze(["site_id", "path", "mime_type", "content"]), optional: Object.freeze([]),
     limits: Object.freeze({ site_id: Number.MAX_SAFE_INTEGER, path: 180, mime_type: 64, content: 16384 })
@@ -405,12 +410,12 @@ export const CLAUDE_COMPANION_MANIFEST_HASH = createHash("sha256")
   .digest("hex");
 
 const claudeMcpManifestPayload = JSON.stringify({
-  manifest_version: 5,
+  manifest_version: 6,
   command_schema: "friday-engineering-command-v2",
   parent_manifest_hash: CLAUDE_COMPANION_MANIFEST_HASH,
   operations: [...CLAUDE_MCP_OPERATIONS].sort(),
   read_only: [...CLAUDE_MCP_READ_ONLY_OPERATIONS].sort(),
-  argument_contract_version: "claude_mcp_arguments_v3"
+  argument_contract_version: "claude_mcp_arguments_v4"
 });
 export const CLAUDE_MCP_MANIFEST_HASH = createHash("sha256")
   .update(claudeMcpManifestPayload)
