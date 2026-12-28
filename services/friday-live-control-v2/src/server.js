@@ -567,6 +567,95 @@ export function createAntigravityMcpServer() {
   return mcp;
 }
 
+
+export function createGeminiMcpServer() {
+  const mcp = new McpServer({ name: "friday-gemini-council", version: "1.0.0" });
+  const security = { securitySchemes: [{ type: "oauth2", scopes: ["openid", "email", "offline_access"] }] };
+
+  mcp.registerTool("friday_live_status", {
+    description: "Read whether Friday's enrolled phone is connected. This tool never operates the phone.",
+    inputSchema: {},
+    _meta: security
+  }, async () => {
+    const deviceId = activeConnectedDeviceId();
+    const result = deviceId ? publicDeviceStatus(deviceId) : { connected: false, enrolled: false, revoked: false };
+    return { content: [{ type: "text", text: JSON.stringify(result) }] };
+  });
+
+  mcp.registerTool("friday_gemini_role", {
+    description: "Read Gemini's collaboration boundary: Gemini is a reasoning and creative peer that proposes alternatives; Friday owns shared memory, task state, permissions, execution, approvals and evidence. No proposal authorizes an action.",
+    inputSchema: {},
+    _meta: security
+  }, async () => ({
+    content: [{ type: "text", text: JSON.stringify({
+      actor: "GEMINI",
+      role: "reasoning_creative_peer",
+      authority: "proposal_only",
+      friday_is_authority: true,
+      shared_memory: "owner_selected_obsidian_vault_through_friday",
+      permissions: "separate_owner_grants_default_off",
+      execution: "not_authorized_by_proposal"
+    }) }]
+  }));
+
+  async function vaultCommand(operation, args) {
+    const deviceId = activeConnectedDeviceId();
+    if (!deviceId) return {
+      isError: true,
+      content: [{ type: "text", text: "Friday is not connected to Live Control. No vault operation was executed." }]
+    };
+    try {
+      const result = await executeWorkflowEngineeringCommand(
+        deviceId, operation, args, "GEMINI", "gemini-" + randomUUID()
+      );
+      return { content: [{ type: "text", text: JSON.stringify(compactEngineeringResult(result)) }] };
+    } catch (error) {
+      return {
+        isError: true,
+        content: [{ type: "text", text: error instanceof Error ? error.message : "Friday vault operation failed." }]
+      };
+    }
+  }
+
+  mcp.registerTool("friday_shared_vault_status", {
+    description: "Read Gemini's separate Friday-mediated Obsidian permission status. Requires the owner to enable Gemini vault read in Friday Settings.",
+    inputSchema: {},
+    _meta: security
+  }, async () => vaultCommand("vault.status", {}));
+
+  mcp.registerTool("friday_shared_vault_list", {
+    description: "List bounded Markdown notes in the one owner-selected Obsidian folder through Friday. Hidden paths are excluded.",
+    inputSchema: { path: z.string().max(500).optional(), limit: z.number().int().min(1).max(50).optional() },
+    _meta: security
+  }, async args => vaultCommand("vault.list", args));
+
+  mcp.registerTool("friday_shared_vault_search", {
+    description: "Search bounded Markdown notes in the owner-selected Obsidian folder through Friday.",
+    inputSchema: { query: z.string().min(1).max(120), path: z.string().max(500).optional(), limit: z.number().int().min(1).max(20).optional() },
+    _meta: security
+  }, async args => vaultCommand("vault.search", args));
+
+  mcp.registerTool("friday_shared_vault_read", {
+    description: "Read one bounded Markdown note through Friday. Requires Gemini's separate owner-enabled read grant.",
+    inputSchema: { path: z.string().min(1).max(500) },
+    _meta: security
+  }, async args => vaultCommand("vault.read", args));
+
+  mcp.registerTool("friday_shared_vault_create", {
+    description: "Create a Markdown proposal/handoff note through Friday. Requires the separate Gemini write grant and Friday's standing engineering-control grant. No delete or arbitrary file access.",
+    inputSchema: { path: z.string().min(1).max(500), content: z.string().min(1).max(16384) },
+    _meta: security
+  }, async args => vaultCommand("vault.create", args));
+
+  mcp.registerTool("friday_shared_vault_update", {
+    description: "Update a Markdown proposal/handoff note through Friday. Requires the separate Gemini write grant and Friday's standing engineering-control grant.",
+    inputSchema: { path: z.string().min(1).max(500), content: z.string().min(1).max(16384) },
+    _meta: security
+  }, async args => vaultCommand("vault.update", args));
+
+  return mcp;
+}
+
 export function createMcpServer({ actor = "CHATGPT" } = {}) {
   const isClaude = actor === "CLAUDE";
   const operationSet = isClaude ? CLAUDE_MCP_OPERATIONS : CHATGPT_ENGINEERING_OPERATIONS;
@@ -1060,6 +1149,17 @@ const httpServer = http.createServer(async (request, response) => {
     }
 
     if (request.method === "GET" &&
+        url.pathname === "/.well-known/oauth-protected-resource/gemini/mcp") {
+      return sendJson(response, 200, {
+        resource: "https://" + PUBLIC_HOST + "/gemini/mcp",
+        authorization_servers: [SUPABASE_URL + "/auth/v1"],
+        scopes_supported: ["openid", "email", "offline_access"],
+        bearer_methods_supported: ["header"],
+        resource_documentation: "https://" + PUBLIC_HOST + "/"
+      });
+    }
+
+    if (request.method === "GET" &&
         url.pathname === "/.well-known/oauth-protected-resource/claude/mcp") {
       recordClaudeMcpDiagnostic({
         stage: "discovery", http_method: request.method, status: 200, code: "protected_resource_metadata"
@@ -1251,6 +1351,30 @@ const httpServer = http.createServer(async (request, response) => {
       return await transport.handleRequest(request, response, body);
     }
 
+    if (request.method === "POST" && url.pathname === "/gemini/mcp") {
+      const owner = await ownerOnly(request, response, {
+        resource: `https://${PUBLIC_HOST}/gemini/mcp`,
+        resourceMetadataPath: "/.well-known/oauth-protected-resource/gemini/mcp"
+      });
+      if (!owner) return;
+      const body = await readJson(request);
+      const rpcMethod = typeof body?.method === "string" &&
+        /^[A-Za-z0-9_./-]{1,64}$/.test(body.method) ? body.method : "other";
+      response.once("finish", () => {
+        console.info("[gemini-mcp] request " + JSON.stringify({
+          stage: "rpc", http_method: request.method, rpc_method: rpcMethod,
+          protocol_version: request.headers["mcp-protocol-version"] || "",
+          request_id_present: body?.id !== undefined, status: response.statusCode
+        }));
+      });
+      audit("gemini_mcp_request");
+      const mcp = createGeminiMcpServer();
+      const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+      await mcp.connect(transport);
+      response.on("close", () => { void transport.close(); void mcp.close(); });
+      return await transport.handleRequest(request, response, body);
+    }
+
     if (request.method === "POST" && url.pathname === "/claude/mcp") {
       if (rateLimited(request, "claude-mcp", 60, 60_000)) return sendJson(response, 429, { error: "rate_limited" });
       const owner = await ownerOnly(request, response, {
@@ -1281,7 +1405,7 @@ const httpServer = http.createServer(async (request, response) => {
       return await transport.handleRequest(request, response, body);
     }
 
-    if (request.method === "GET" && (url.pathname === "/mcp" || url.pathname === "/claude/mcp" || url.pathname === "/antigravity/mcp")) {
+    if (request.method === "GET" && (url.pathname === "/mcp" || url.pathname === "/claude/mcp" || url.pathname === "/antigravity/mcp" || url.pathname === "/gemini/mcp")) {
       return sendJson(response, 405, { error: "method_not_allowed" });
     }
     return sendJson(response, 404, { error: "not_found" });
