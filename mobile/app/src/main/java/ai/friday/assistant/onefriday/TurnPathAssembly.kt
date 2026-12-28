@@ -539,7 +539,8 @@ class TurnPathAssembly private constructor(
                         sessionContext = request.sessionContext,
                         sendBlock = request.sendBlock,
                         interlocutor = request.interlocutor,
-                        allowModelWake = request.allowLocalModelWake
+                        allowModelWake = request.allowLocalModelWake,
+                        traceCorrelationId = request.traceCorrelationId
                     ).responseText
                 },
                 experienceObserver = modelFreeMind::observe,
@@ -619,7 +620,17 @@ class TurnPathAssembly private constructor(
                 modelFreeReply = modelFreeMind::respond,
                 modelAvailable = { ports.hasLanguageModel(modelManager) },
                 experienceObserver = modelFreeMind::observe,
-                outcomeObserver = modelFreeMind::observeOutcome
+                outcomeObserver = modelFreeMind::observeOutcome,
+                modelIdProvider = { modelManager.lastNeuralModelId.value },
+                traceCompletionObserver = { correlationId, outputText, modelId, durationMs, status ->
+                    stores.turnTraceStore()?.complete(
+                        correlationId = correlationId,
+                        outputText = outputText,
+                        modelId = modelId,
+                        durationMs = durationMs,
+                        status = status
+                    )
+                }
             )
 
             return TurnPathAssembly(
