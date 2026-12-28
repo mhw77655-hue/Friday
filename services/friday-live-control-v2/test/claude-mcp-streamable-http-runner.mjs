@@ -8,7 +8,15 @@ process.env.NODE_ENV ??= "test";
 const ownsStateDirectory = !process.env.FRIDAY_STATE_PATH;
 const stateDirectory = ownsStateDirectory ? await mkdtemp(join(tmpdir(), "friday-mcp-runner-")) : null;
 if (stateDirectory) process.env.FRIDAY_STATE_PATH = join(stateDirectory, "state.json");
-const { createMcpServer } = await import("../src/server.js");
+const { createMcpServer, recordClaudeMcpDiagnostic, getClaudeMcpDiagnostics } = await import("../src/server.js");
+recordClaudeMcpDiagnostic({
+  stage: "rpc",
+  rpc_method: "notifications/cancelled",
+  protocol_version: "2025-06-18",
+  request_id_present: false,
+  status: 400
+});
+const diagnosticProbe = getClaudeMcpDiagnostics(1).recent_events[0];
 
 async function readBody(request) {
   const chunks = [];
@@ -152,7 +160,9 @@ try {
     capabilitiesHasInlineContracts: Object.hasOwn(capabilities, "argument_contracts"),
     capabilitiesHasExpandedOperations: Array.isArray(capabilities.operations),
     capabilitiesOperationCount: capabilities.operation_count ?? capabilities.operations?.length ?? 0,
-    diagnosticMethodPreserved: capabilities.diagnostic_method_preserved ?? null,
+    diagnosticMethodPreserved: diagnosticProbe.rpc_method === "notifications/cancelled" &&
+      diagnosticProbe.protocol_version === "2025-06-18" &&
+      diagnosticProbe.request_id_present === false,
     chatgptInitializeStatus: chatgptInitializeResponse.status,
     chatgptInitializedNotificationStatus: chatgptNotificationResponse.status,
     chatgptToolsListStatus: chatgptToolsResponse.status,
@@ -168,6 +178,9 @@ try {
       Object.hasOwn(capabilities, "argument_contracts") ||
       Array.isArray(capabilities.operations) ||
       !Number.isInteger(capabilities.operation_count) || capabilities.operation_count < 1 ||
+      diagnosticProbe.rpc_method !== "notifications/cancelled" ||
+      diagnosticProbe.protocol_version !== "2025-06-18" ||
+      diagnosticProbe.request_id_present !== false ||
       chatgptInitializeResponse.status !== 200 ||
       ![200, 202, 204].includes(chatgptNotificationResponse.status) ||
       chatgptToolsResponse.status !== 200 || !Array.isArray(chatgptToolsPayload?.result?.tools) ||
