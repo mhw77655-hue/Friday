@@ -19,7 +19,8 @@ import { engineeringResultToMcpContent } from "./remote-tablet-mcp-content.js";
 import {
   searchEngineeringTools,
   validateEngineeringBatch,
-  compactEngineeringResult
+  compactEngineeringResult,
+  compactEngineeringBatchResults
 } from "./engineering-fastlane.js";
 import {
   constantTimeEqual,
@@ -691,7 +692,7 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
     audit(failed ? "engineering_batch_partial" : "engineering_batch_completed", deviceId);
     return {
       isError: failed,
-      content: [{ type: "text", text: JSON.stringify({ results }) }]
+      content: [{ type: "text", text: JSON.stringify(compactEngineeringBatchResults(results)) }]
     };
   });
 
