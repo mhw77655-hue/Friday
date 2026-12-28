@@ -113,6 +113,24 @@ class FridayClaudeCompanionCommandPolicyTest {
 
 
     @Test
+    fun chatgptSharedVaultOperationsUseTheProviderNeutralLegacyEnvelope() {
+        val legacyHash = "c3932dd281c52cf1fd39d18dfb5f54fc486adada830c56f3a4d8ecbb310504f5"
+        listOf("vault.status", "vault.list", "vault.search", "vault.read", "vault.create", "vault.update")
+            .forEach { operation ->
+                assertTrue(FridayEngineeringCommandBridge.isActorOperationAllowed("CHATGPT", operation))
+                assertTrue(FridayEngineeringCommandBridge.isManifestHashAllowedForCommand(
+                    legacyHash, operation, JSONObject()
+                ))
+            }
+        assertFalse(FridayEngineeringCommandBridge.isActorOperationAllowed("CHATGPT", "claude.obsidian.read"))
+        assertFalse(FridayEngineeringCommandBridge.isActorOperationAllowed("CLAUDE", "vault.read"))
+        listOf("vault.status", "vault.list", "vault.search", "vault.read")
+            .forEach { assertFalse(FridayEngineeringCommandBridge.requiresStandingEngineeringAuthorization(it)) }
+        listOf("vault.create", "vault.update")
+            .forEach { assertTrue(FridayEngineeringCommandBridge.requiresStandingEngineeringAuthorization(it)) }
+    }
+
+    @Test
     fun v6ManifestAddsLocalBusinessDraftWithoutChangingV5Authority() {
         val operation = "claude.business.site.create_draft"
         val v6 = FridayEngineeringCommandBridge.CLAUDE_COMPANION_MANIFEST_V6_HASH
