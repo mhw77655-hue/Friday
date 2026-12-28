@@ -153,11 +153,16 @@ fi
 # self-contained files that Android can safely extract into Friday's sandbox.
 cp -aL "$UPSTREAM_STANDALONE/." "$STAGING/"
 
-# The upstream standalone trace currently pulls OmniRoute's entire docs/i18n
-# tree into the runtime. It contains 11k+ documentation files (mostly localized
-# changelogs) and contributes roughly 241 MB even after ZIP compression. These
-# files are not imported by server.js or any runtime route; never ship docs in
-# the Android application.
+# createRequire() is intentionally dynamic in upstream's tokenizer module, so
+# Next standalone output tracing may omit this optional pure-JS dependency.
+# Copy the lockfile-pinned packages explicitly to preserve exact token counting.
+mkdir -p "$STAGING/node_modules/js-tiktoken" "$STAGING/node_modules/base64-js"
+cp -a "$OMNIROUTE_DIR/node_modules/js-tiktoken/." "$STAGING/node_modules/js-tiktoken/"
+cp -a "$OMNIROUTE_DIR/node_modules/base64-js/." "$STAGING/node_modules/base64-js/"
+
+# The upstream standalone trace pulls the large docs/i18n tree into the runtime.
+# These documentation files are not imported by server.js or runtime routes;
+# never ship them in the Android application.
 rm -rf "$STAGING/docs"
 
 # Keep the Android ARM64 wreq-js N-API binding. Other host-native addons are
@@ -241,6 +246,7 @@ cat > "$STAGING/friday-runtime-manifest.json" <<EOF
   "node_android_sdk": "$NODE_TAG",
   "node_android_sdk_sha256": "$NODE_SHA256",
   "wreq_android_arm64": "$WREQ_VERSION",
+  "tokenizer": "js-tiktoken@1.0.21",
   "data_dir": "Friday noBackupFilesDir",
   "bind": "127.0.0.1:20128",
   "runtime_mode": "embedded-jni"
