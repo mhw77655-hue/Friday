@@ -1,6 +1,7 @@
 package ai.friday.assistant.business
 
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.After
@@ -102,6 +103,25 @@ class BusinessLedgerDatabaseInstrumentedTest {
         assertTrue(restarted.listSiteContentDrafts().isEmpty())
         assertFalse(File(storedMediaPath).exists())
         restarted.close()
+    }
+
+    @Test
+    fun versionTwoLedgerMigratesForwardToConsentTable() {
+        val file = context.getDatabasePath("friday-business-ledger.db")
+        file.parentFile?.mkdirs()
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { legacy ->
+            legacy.execSQL("CREATE TABLE leads (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, phone TEXT NOT NULL DEFAULT '', email TEXT NOT NULL DEFAULT '', stage TEXT NOT NULL DEFAULT 'LEAD', notes TEXT NOT NULL DEFAULT '', next_follow_up_at INTEGER, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)")
+            legacy.execSQL("INSERT INTO leads(id,name,created_at,updated_at) VALUES (1,'Legacy lead',1,1)")
+            legacy.version = 2
+        }
+        val upgraded = BusinessLedgerDatabase(context)
+        assertNull(upgraded.getContactAuthorization(1))
+        assertTrue(upgraded.recordContactAuthorization(
+            1, setOf("WHATSAPP"), "test://legacy-prior-consent",
+            System.currentTimeMillis() - 60_000, "test://legacy-permit", ownerConfirmed = true
+        ))
+        assertTrue(upgraded.canContactLead(1, "WHATSAPP"))
+        upgraded.close()
     }
 
     @Test
