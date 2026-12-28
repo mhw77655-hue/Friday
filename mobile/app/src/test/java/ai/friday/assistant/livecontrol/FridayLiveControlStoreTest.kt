@@ -89,6 +89,18 @@ class FridayLiveControlStoreTest {
     }
 
     @Test
+    fun sharedVaultWriteRequiresAndLosesTheEngineeringGrant() {
+        val store = FridayLiveControlStore(FakeSharedPreferences(), legacyRelay(), legacyTunnel(true, true))
+        assertTrue(store.setSharedVaultReadEnabled(true))
+        assertTrue(store.setSharedVaultWriteEnabled(true))
+        assertTrue(store.isSharedVaultWriteEnabled())
+
+        assertFalse(store.setEngineeringControlEnabled(false))
+        assertFalse(store.isSharedVaultWriteEnabled())
+        assertFalse("write cannot be re-enabled without the engineering grant", store.setSharedVaultWriteEnabled(true))
+    }
+
+    @Test
     fun sharedVaultGrantsAreRevokedWhenLiveControlIsDisabled() {
         val store = FridayLiveControlStore(FakeSharedPreferences(), legacyRelay(), legacyTunnel(true, true))
         assertTrue(store.setSharedVaultReadEnabled(true))
