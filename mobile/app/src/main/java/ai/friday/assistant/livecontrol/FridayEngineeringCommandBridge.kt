@@ -340,7 +340,7 @@ internal object FridayEngineeringCommandBridge {
         when (actor) {
             "CLAUDE" -> operation.startsWith("claude.")
             "CHATGPT" -> !operation.startsWith("claude.")
-            "ANTIGRAVITY" -> operation in setOf(
+            "ANTIGRAVITY", "GEMINI" -> operation in setOf(
                 "vault.status", "vault.list", "vault.search", "vault.read", "vault.create", "vault.update"
             )
             else -> false
@@ -409,7 +409,7 @@ internal object FridayEngineeringCommandBridge {
         val args = request.optJSONObject("arguments") ?: JSONObject()
         val operation = request.optString("operation")
         val actor = request.optString("actor", "CHATGPT")
-        require(actor == "CHATGPT" || actor == "CLAUDE" || actor == "ANTIGRAVITY") { "command_actor_invalid" }
+        require(actor == "CHATGPT" || actor == "CLAUDE" || actor == "ANTIGRAVITY" || actor == "GEMINI") { "command_actor_invalid" }
         require(isActorOperationAllowed(actor, operation)) {
             "command_actor_operation_mismatch"
         }
