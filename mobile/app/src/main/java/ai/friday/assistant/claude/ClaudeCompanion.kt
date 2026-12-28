@@ -299,6 +299,13 @@ internal object ClaudeVaultPathPolicy {
         }
 }
 
+/** Per-provider authorization for one owner-selected vault location. */
+internal data class ObsidianVaultAccess(
+    val connectionEnabled: Boolean,
+    val readEnabled: Boolean,
+    val writeEnabled: Boolean
+)
+
 /** SAF-backed access stays inside the exact vault tree selected by the owner. */
 internal object ClaudeObsidianVault {
     private const val MAX_NOTE_BYTES = 20 * 1024
@@ -306,10 +313,9 @@ internal object ClaudeObsidianVault {
     private const val MAX_SEARCH_FILES = 200
     private const val MAX_SEARCH_BYTES = 8 * 1024 * 1024
 
-    fun status(context: Context): JSONObject {
+    fun status(context: Context, access: ObsidianVaultAccess): JSONObject {
         val app = context.applicationContext
-        val store = ClaudeCompanionStore(app)
-        val uri = store.vaultTreeUri()
+        val uri = ClaudeCompanionStore(app).vaultTreeUri()
         val persisted = uri?.let { value ->
             app.contentResolver.persistedUriPermissions.filter { it.uri == value }
         }.orEmpty()
@@ -319,15 +325,16 @@ internal object ClaudeObsidianVault {
             .put("vault_name", root?.name ?: JSONObject.NULL)
             .put("read_permission_persisted", persisted.any { it.isReadPermission })
             .put("write_permission_persisted", persisted.any { it.isWritePermission })
-            .put("read_consent", store.isObsidianReadEnabled())
-            .put("write_consent", store.isObsidianWriteEnabled())
+            .put("connection_enabled", access.connectionEnabled)
+            .put("read_consent", access.readEnabled)
+            .put("write_consent", access.writeEnabled)
             .put("scope", "selected_vault_markdown_notes_only")
             .put("obsidian_config_files_exposed", false)
     }
 
-    fun list(context: Context, path: String, limit: Int): JSONObject {
+    fun list(context: Context, path: String, limit: Int, access: ObsidianVaultAccess): JSONObject {
         require(limit in 1..50) { "obsidian_limit_invalid" }
-        val directory = resolveDirectory(requireReadRoot(context), ClaudeVaultPathPolicy.segments(path, true))
+        val directory = resolveDirectory(requireReadRoot(context, access), ClaudeVaultPathPolicy.segments(path, true))
         val base = path.trim().trimEnd('/')
         val visible = directory.listFiles().filter { isVisible(it.name) &&
             (it.isDirectory || it.name.orEmpty().endsWith(".md", true))
@@ -347,10 +354,10 @@ internal object ClaudeObsidianVault {
             })
     }
 
-    fun search(context: Context, query: String, path: String, limit: Int): JSONObject {
+    fun search(context: Context, query: String, path: String, limit: Int, access: ObsidianVaultAccess): JSONObject {
         val needle = query.trim()
         require(needle.length in 1..120 && limit in 1..20) { "obsidian_search_arguments_invalid" }
-        val start = resolveDirectory(requireReadRoot(context), ClaudeVaultPathPolicy.segments(path, true))
+        val start = resolveDirectory(requireReadRoot(context, access), ClaudeVaultPathPolicy.segments(path, true))
         val queue = ArrayDeque<Triple<DocumentFile, String, Int>>()
         queue.add(Triple(start, path.trim().trimEnd('/'), 0))
         val matches = JSONArray()
@@ -387,9 +394,9 @@ internal object ClaudeObsidianVault {
             .put("truncated", queue.isNotEmpty() || filesScanned >= MAX_SEARCH_FILES || bytesScanned >= MAX_SEARCH_BYTES)
     }
 
-    fun read(context: Context, path: String): JSONObject {
+    fun read(context: Context, path: String, access: ObsidianVaultAccess): JSONObject {
         val parts = ClaudeVaultPathPolicy.markdownPath(path)
-        val file = resolveFile(requireReadRoot(context), parts)
+        val file = resolveFile(requireReadRoot(context, access), parts)
         require(file.isFile) { "obsidian_note_not_found" }
         val bytes = readDocument(context, file, MAX_NOTE_BYTES)
         return JSONObject().put("path", parts.joinToString("/"))
@@ -398,18 +405,23 @@ internal object ClaudeObsidianVault {
             .put("size_bytes_read", bytes.size)
     }
 
-    fun create(context: Context, path: String, content: String) = write(context, path, content, true)
-    fun update(context: Context, path: String, content: String) = write(context, path, content, false)
+    fun create(context: Context, path: String, content: String, access: ObsidianVaultAccess) =
+        write(context, path, content, true, access)
+    fun update(context: Context, path: String, content: String, access: ObsidianVaultAccess) =
+        write(context, path, content, false, access)
 
-    private fun write(context: Context, path: String, content: String, createOnly: Boolean): JSONObject {
+    private fun write(
+        context: Context,
+        path: String,
+        content: String,
+        createOnly: Boolean,
+        access: ObsidianVaultAccess
+    ): JSONObject {
         val app = context.applicationContext
-        val store = ClaudeCompanionStore(app)
-        require(store.isEnabled()) { "claude_companion_disabled" }
-        require(store.isObsidianWriteEnabled()) { "obsidian_write_consent_required" }
         val data = content.toByteArray(Charsets.UTF_8)
         require(data.isNotEmpty() && data.size <= MAX_WRITE_BYTES) { "obsidian_content_invalid" }
         val parts = ClaudeVaultPathPolicy.markdownPath(path)
-        val parent = resolveDirectory(requireWriteRoot(app), parts.dropLast(1), create = true)
+        val parent = resolveDirectory(requireWriteRoot(app, access), parts.dropLast(1), create = true)
         val name = parts.last()
         val matches = parent.listFiles().filter { it.name == name }
         require(matches.size <= 1) { "obsidian_duplicate_name" }
@@ -425,12 +437,12 @@ internal object ClaudeObsidianVault {
             .put("operation", if (createOnly) "created" else "updated").put("bytes_written", data.size)
     }
 
-    private fun requireReadRoot(context: Context): DocumentFile {
+    private fun requireReadRoot(context: Context, access: ObsidianVaultAccess): DocumentFile {
         val app = context.applicationContext
-        val store = ClaudeCompanionStore(app)
-        require(store.isEnabled()) { "claude_companion_disabled" }
-        require(store.isObsidianReadEnabled()) { "obsidian_read_consent_required" }
-        val uri = store.vaultTreeUri() ?: throw IllegalStateException("obsidian_vault_not_selected")
+        require(access.connectionEnabled) { "obsidian_actor_connection_disabled" }
+        require(access.readEnabled) { "obsidian_read_consent_required" }
+        val uri = ClaudeCompanionStore(app).vaultTreeUri()
+            ?: throw IllegalStateException("obsidian_vault_not_selected")
         require(app.contentResolver.persistedUriPermissions.any { it.uri == uri && it.isReadPermission }) {
             "obsidian_read_permission_missing"
         }
@@ -439,8 +451,10 @@ internal object ClaudeObsidianVault {
         }
     }
 
-    private fun requireWriteRoot(context: Context): DocumentFile {
+    private fun requireWriteRoot(context: Context, access: ObsidianVaultAccess): DocumentFile {
         val app = context.applicationContext
+        require(access.connectionEnabled) { "obsidian_actor_connection_disabled" }
+        require(access.readEnabled && access.writeEnabled) { "obsidian_write_consent_required" }
         val uri = ClaudeCompanionStore(app).vaultTreeUri()
             ?: throw IllegalStateException("obsidian_vault_not_selected")
         require(app.contentResolver.persistedUriPermissions.any { it.uri == uri && it.isWritePermission }) {
