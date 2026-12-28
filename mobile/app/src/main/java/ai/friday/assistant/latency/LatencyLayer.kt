@@ -366,6 +366,8 @@ class LatencyPipeline(
     private val sessionContext: () -> TurnContext? = { null },
     private val replyDelivery: (String) -> String = FridayReplyDelivery::deliver,
     private val nowMs: () -> Long = { System.currentTimeMillis() },
+    /** Monotonic source for end-to-end and model-generation durations. */
+    private val nowNs: () -> Long = System::nanoTime,
     private val cognitiveEngine: ai.friday.assistant.cognitive.CognitiveEngine? = null,
     /** Local expression path used when no model can answer. */
     private val modelFreeReply: ((String) -> String?)? = null,
@@ -425,7 +427,7 @@ class LatencyPipeline(
     ) {
         if (text.isBlank()) return
         val id = exchangeCounter.incrementAndGet()
-        val startedNs = System.nanoTime()
+        val startedNs = nowNs()
         val traceCorrelationId = "$traceSessionId-$id"
         ai.friday.assistant.diagnostics.FridayTurnDiagnostics.record(
             id, ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.INPUT_ACCEPTED
@@ -583,7 +585,7 @@ class LatencyPipeline(
             // Start the generation clock at the actual model dispatch, not at
             // user-input acceptance; cognition/retrieval are separate stages.
             val tracedBridgeSend: (String) -> Unit = { prompt ->
-                synchronized(pendingLock) { pendingStartedNs[id] = System.nanoTime() }
+                synchronized(pendingLock) { pendingStartedNs[id] = nowNs() }
                 bridgeSend(prompt)
             }
             if (algorithm != null) {
@@ -813,7 +815,7 @@ class LatencyPipeline(
                     input = pendingInputs.remove(id),
                     voiceTurnId = pendingVoiceTurnIds.remove(id),
                     traceCorrelationId = pendingTraceCorrelationIds.remove(id),
-                    startedNs = pendingStartedNs.remove(id) ?: System.nanoTime()
+                    startedNs = pendingStartedNs.remove(id) ?: nowNs()
                 )
             } ?: return@dispatch
             val matchedTurn = matched.id
@@ -915,7 +917,7 @@ class LatencyPipeline(
                         input = pendingInputs.remove(pendingId),
                         voiceTurnId = pendingVoiceTurnIds.remove(pendingId),
                         traceCorrelationId = pendingTraceCorrelationIds.remove(pendingId),
-                        startedNs = pendingStartedNs.remove(pendingId) ?: System.nanoTime()
+                        startedNs = pendingStartedNs.remove(pendingId) ?: nowNs()
                     )
                 }
                 pending.clear()
@@ -1009,7 +1011,7 @@ class LatencyPipeline(
         status: ai.friday.assistant.trace.TurnTrace.GenerationStatus
     ) {
         if (correlationId.isNullOrBlank()) return
-        val durationMs = ((System.nanoTime() - startedNs).coerceAtLeast(0L)) / 1_000_000L
+        val durationMs = ((nowNs() - startedNs).coerceAtLeast(0L)) / 1_000_000L
         runCatching { traceCompletionObserver(correlationId, outputText, modelId, durationMs, status) }
     }
 
