@@ -115,11 +115,16 @@ pack_package "@huggingface/transformers@4.2.0" "@huggingface/transformers"
 pack_package "sqlite-vec@0.1.9" "sqlite-vec"
 pack_package "onnxruntime-node@1.30.0" "onnxruntime-node"
 pack_package "wreq-js@$WREQ_VERSION" "wreq-js"
+# Exact offline token counting is part of Friday's token-saving path. Keep the
+# pure-JS tokenizer and its small decoder dependency even though upstream marks
+# it optional; the Android runtime otherwise silently falls back to estimates.
+pack_package "js-tiktoken@1.0.21" "js-tiktoken"
+pack_package "base64-js@1.5.1" "base64-js"
 
 # Keep optional compression packages out of the mobile build. The normal
 # compression worker remains fail-open; Friday's inference path does not need
 # a local ONNX/LLMLingua runtime.
-rm -rf "$OMNIROUTE_DIR/node_modules/@atjsh/llmlingua-2" "$OMNIROUTE_DIR/node_modules/js-tiktoken"
+rm -rf "$OMNIROUTE_DIR/node_modules/@atjsh/llmlingua-2"
 
 # esbuild's optional platform binary is already in the npm tree. Its installer
 # only verifies and links that binary; it does not compile or execute project code.
@@ -208,6 +213,25 @@ if [[ -n "$HOST_ELF_FILES" ]]; then
   exit 1
 fi
 test -s "$STAGING/server.js"
+
+# Verify both exact tokenizer encodings resolve from the staged Android runtime.
+# The source uses createRequire(import.meta.url), so a missing optional package
+# silently degrades token accounting to a linear estimate; fail the build instead.
+(
+  cd "$STAGING"
+  node <<'NODE'
+const { createRequire } = require("node:module");
+const requireFromRuntime = createRequire(process.cwd() + "/package.json");
+const { getEncoding } = requireFromRuntime("js-tiktoken");
+for (const encoding of ["cl100k_base", "o200k_base"]) {
+  const count = getEncoding(encoding).encode("Friday exact token-count smoke test").length;
+  if (!Number.isInteger(count) || count <= 0) {
+    throw new Error("js-tiktoken returned an invalid count for " + encoding);
+  }
+  process.stdout.write(encoding + "=" + count + "\n");
+}
+NODE
+)
 
 cat > "$STAGING/friday-runtime-manifest.json" <<EOF
 {
