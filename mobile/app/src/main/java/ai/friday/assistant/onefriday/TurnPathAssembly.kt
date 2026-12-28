@@ -621,7 +621,11 @@ class TurnPathAssembly private constructor(
                 modelAvailable = { ports.hasLanguageModel(modelManager) },
                 experienceObserver = modelFreeMind::observe,
                 outcomeObserver = modelFreeMind::observeOutcome,
-                modelIdProvider = { modelManager.lastNeuralModelId.value },
+                modelIdProvider = {
+                    modelManager.lastNeuralModelId.value.takeIf {
+                        modelManager.status.value.startsWith("ok (offline)")
+                    }
+                },
                 traceCompletionObserver = { correlationId, outputText, modelId, durationMs, status ->
                     stores.turnTraceStore()?.complete(
                         correlationId = correlationId,
