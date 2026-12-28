@@ -248,15 +248,19 @@ class OmniRouteCloudProvider(
                         id,
                         "No live-verified subscription quota is currently available (HTTP ${response.code}); the Builder task remains resumable.",
                         rateLimited = true,
-                        fallbackAllowed = true
+                        // Never rotate to an unclassified provider: the next
+                        // provider may incur charges. Keep the Builder task resumable.
+                        fallbackAllowed = false
                     )
                 }
                 if (!response.isSuccessful) {
                     return@use CloudResult.Failure(
                         id,
                         "OmniRoute returned HTTP ${response.code}.",
+                        // A generic provider failover could be billable.
+                        // Friday resumes this task instead of changing cost class.
                         rateLimited = false,
-                        fallbackAllowed = response.code >= 500
+                        fallbackAllowed = false
                     )
                 }
                 val json = JSONObject(response.body?.string().orEmpty())
@@ -285,6 +289,7 @@ class OmniRouteCloudProvider(
                 )
             }
         } catch (_: IOException) {
+            // Outcome is unknown; do not repeat or route elsewhere automatically.
             CloudResult.Failure(id, "OmniRoute is unreachable; request outcome is unknown.", false, false)
         } catch (_: Exception) {
             CloudResult.Failure(id, "OmniRoute response could not be validated.", false, false)

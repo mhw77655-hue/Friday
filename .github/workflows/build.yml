@@ -205,7 +205,7 @@ jobs:
             unzip -p "$INNER_ZIP" friday-runtime-manifest.json > "$MANIFEST"
             if ! jq -e '
               .owner == "Friday" and
-              .omniroute_commit == "a4bb92e665c001956af30134db55e52e430dadb2" and
+              .omniroute_commit == "1644dcc888f310047d4938f003ea535579475485" and
               .node_android_sdk == "v24.22.1-0" and
               .node_android_sdk_sha256 == "d6fd9f610fe5d81fede8f0d400c5a62723247725a19831835f15abf4f0604250" and
               .wreq_android_arm64 == "3.2.0" and

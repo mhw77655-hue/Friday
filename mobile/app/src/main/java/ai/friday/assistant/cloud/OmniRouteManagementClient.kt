@@ -127,8 +127,28 @@ class OmniRouteManagementClient(
             val json = parseJson(created.body) ?: error("OmniRoute returned an invalid API-key response.")
             val secret = json.optString("key").trim()
             val id = json.optString("id").trim()
-            check(secret.length in 20..512 && id.isNotBlank()) {
+            check(secret.length in 20..512 && id.matches(Regex("[A-Za-z0-9_-]{1,128}"))) {
                 "OmniRoute did not return a valid one-time inference key."
+            }
+
+            // Never persist a key unless the server confirms the exact
+            // subscription-only ACL and no-log setting Friday requested.
+            val allowedModels = json.optJSONArray("allowedModels")
+            val policyMatches =
+                json.optString("modelAccessMode") == "restricted" &&
+                allowedModels != null &&
+                allowedModels.length() == 1 &&
+                allowedModels.optString(0) == OmniRouteCloudProvider.SUBSCRIPTION_ONLY_MODEL &&
+                json.optBoolean("noLog")
+            if (!policyMatches) {
+                val revoked = revokeBuilderInferenceKey(id)
+                error(
+                    if (revoked) {
+                        "OmniRoute did not confirm Friday's subscription-only, no-log key policy; the unexpected key was revoked."
+                    } else {
+                        "OmniRoute did not confirm Friday's subscription-only, no-log key policy; revoke the unexpected key from the local management panel before continuing."
+                    }
+                )
             }
             OmniRouteProvisionedKey(id, secret)
         }

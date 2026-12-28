@@ -304,7 +304,7 @@ class OmniRouteRuntimeService : Service() {
         private const val STARTUP_TIMEOUT_MS = 180_000L
         private const val SERVICE_START_GRACE_MS = 10_000L
         private const val RUNTIME_ASSET = "omniroute-runtime.zip"
-        private const val RUNTIME_VERSION = "omniroute-3.8.55-a4bb92e-node-24.22.1-0-mobile-2"
+        private const val RUNTIME_VERSION = "omniroute-3.8.56-1644dcc-node-24.22.1-0-mobile-3"
         private const val ACTION_STOP = "ai.friday.assistant.runtime.action.STOP_OMNIROUTE"
 
         fun start(context: Context): Boolean {

@@ -83,6 +83,88 @@ class OmniRouteEmbeddedRuntimeTest {
                 val provisioned = manager.createBuilderInferenceKey().getOrThrow()
                 assertTrue(provisioned.id.isNotBlank())
                 assertTrue(provisioned.secret.length in 20..512)
+
+                // Record the restricted key's visible model catalogue before
+                // the inference probe. OmniRoute 3.8.56 only advertises an auto
+                // combo when its live candidate pool is non-empty. A clean
+                // emulator has no connected providers, so an empty data array is
+                // valid; unrelated models must never leak through this key.
+                val visibleModels = URL("http://127.0.0.1:20128/v1/models")
+                    .openConnection() as HttpURLConnection
+                visibleModels.connectTimeout = 5_000
+                visibleModels.readTimeout = 5_000
+                visibleModels.setRequestProperty("Authorization", "Bearer ${provisioned.secret}")
+                try {
+                    val status = visibleModels.responseCode
+                    val body = (if (status in 200..299) visibleModels.inputStream else visibleModels.errorStream)
+                        ?.bufferedReader()?.use { it.readText() }.orEmpty()
+                    android.util.Log.i(
+                        "FridayOmniRouteAcceptance",
+                        "restrictedModelsStatus=$status body=${body.take(12_000)}"
+                    )
+                    assertEquals(
+                        "The restricted Builder key must be able to query the model catalogue; response=$body",
+                        200,
+                        status
+                    )
+                    val catalogue = org.json.JSONObject(body).optJSONArray("data")
+                    assertTrue(
+                        "The restricted Builder key must receive an OpenAI-compatible data array; response=$body",
+                        catalogue != null
+                    )
+                    val visibleIds = (0 until (catalogue?.length() ?: 0)).mapNotNull { index ->
+                        catalogue?.optJSONObject(index)?.optString("id")?.takeIf { it.isNotBlank() }
+                    }
+                    assertTrue(
+                        "The clean emulator may have an empty subscription pool, but must never expose unrelated models; visible=$visibleIds",
+                        visibleIds.isEmpty() || visibleIds.all { it == "auto/subscription" }
+                    )
+                } finally {
+                    visibleModels.disconnect()
+                }
+
+                // Exercise the real upstream auto/subscription route using the
+                // restricted inference key. The clean emulator has no provider
+                // connections, so upstream reports model_not_found (HTTP 404)
+                // with no_executable_targets, never a fallback to a metered or unknown provider.
+                val subscriptionInference = URL(
+                    "http://127.0.0.1:20128/v1/chat/completions"
+                ).openConnection() as HttpURLConnection
+                subscriptionInference.connectTimeout = 5_000
+                subscriptionInference.readTimeout = 30_000
+                subscriptionInference.instanceFollowRedirects = false
+                subscriptionInference.requestMethod = "POST"
+                subscriptionInference.doOutput = true
+                subscriptionInference.setRequestProperty("Authorization", "Bearer ${provisioned.secret}")
+                subscriptionInference.setRequestProperty("Content-Type", "application/json")
+                try {
+                    subscriptionInference.outputStream.use { output ->
+                        output.write(
+                            """{"model":"auto/subscription","messages":[{"role":"user","content":"Friday fail-closed acceptance probe"}]}"""
+                                .toByteArray()
+                        )
+                    }
+                    val status = subscriptionInference.responseCode
+                    val body = (if (status in 200..299) subscriptionInference.inputStream else subscriptionInference.errorStream)
+                        ?.bufferedReader()?.use { it.readText() }.orEmpty()
+                    android.util.Log.i(
+                        "FridayOmniRouteAcceptance",
+                        "subscriptionInferenceStatus=$status body=${body.take(12_000)}"
+                    )
+                    assertEquals(
+                        "An empty subscription-only pool must fail closed as model_not_found; response=$body",
+                        404,
+                        status
+                    )
+                    assertTrue(
+                        "No provider target may be selected when the subscription pool is empty; response=$body",
+                        body.contains("\"code\":\"model_not_found\"") &&
+                            body.contains("\"terminalReason\":\"no_executable_targets\"")
+                    )
+                } finally {
+                    subscriptionInference.disconnect()
+                }
+
                 assertTrue(
                     "Friday should be able to revoke the temporary test inference key",
                     manager.revokeBuilderInferenceKey(provisioned.id)

@@ -28,7 +28,7 @@ class OmniRouteManagementClientTest {
             MockResponse()
                 .setResponseCode(201)
                 .setHeader("Content-Type", "application/json")
-                .setBody("""{"id":"key-123","key":"sk-friday-inference-key-1234567890","name":"Friday Android Builder"}""")
+                .setBody("""{"id":"key-123","key":"sk-friday-inference-key-1234567890","name":"Friday Android Builder","modelAccessMode":"restricted","allowedModels":["auto/subscription"],"noLog":true}""")
         )
         server.start()
         try {
@@ -68,6 +68,95 @@ class OmniRouteManagementClientTest {
     }
 
     @Test
+    fun `unexpected permissive key policy is rejected and revoked before secret can be used`() {
+        val server = MockWebServer()
+        server.enqueue(
+            MockResponse()
+                .addHeader("Set-Cookie", "auth_token=owner-session; Path=/; HttpOnly")
+                .setHeader("Content-Type", "application/json")
+                .setBody("""{"success":true}""")
+        )
+        server.enqueue(
+            MockResponse()
+                .setHeader("Content-Type", "application/json")
+                .setBody("""{"token":"csrf-create"}""")
+        )
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(201)
+                .setHeader("Content-Type", "application/json")
+                .setBody("""{"id":"key-unsafe","key":"sk-friday-inference-key-1234567890","modelAccessMode":"all","allowedModels":[],"noLog":false}""")
+        )
+        server.enqueue(
+            MockResponse()
+                .setHeader("Content-Type", "application/json")
+                .setBody("""{"token":"csrf-revoke"}""")
+        )
+        server.enqueue(MockResponse().setResponseCode(204))
+        server.start()
+        try {
+            val client = OmniRouteManagementClient()
+            assertTrue(client.login(server.url("/").toString(), "owner-password") is OmniRouteManagementLoginResult.Authenticated)
+            val result = client.createBuilderInferenceKey()
+            assertFalse("a permissive or logging-enabled key must never be returned", result.isSuccess)
+
+            assertEquals("/api/auth/login", server.takeRequest().path)
+            assertEquals("/api/auth/csrf", server.takeRequest().path)
+            assertEquals("/api/keys", server.takeRequest().path)
+            assertEquals("/api/auth/csrf", server.takeRequest().path)
+            val revoke = server.takeRequest()
+            assertEquals("DELETE", revoke.method)
+            assertEquals("/api/keys/key-unsafe", revoke.path)
+            assertEquals("csrf-revoke", revoke.getHeader("x-omniroute-csrf"))
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun `unverified key policy is never returned when emergency revocation fails`() {
+        val server = MockWebServer()
+        server.enqueue(
+            MockResponse()
+                .addHeader("Set-Cookie", "auth_token=owner-session; Path=/; HttpOnly")
+                .setHeader("Content-Type", "application/json")
+                .setBody("""{"success":true}""")
+        )
+        server.enqueue(MockResponse().setBody("""{"token":"csrf-create"}"""))
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(201)
+                .setBody("""{"id":"key-unsafe-2","key":"sk-friday-inference-key-secret-1234567890","modelAccessMode":"all","allowedModels":[],"noLog":false}""")
+        )
+        server.enqueue(MockResponse().setBody("""{"token":"csrf-revoke"}"""))
+        server.enqueue(MockResponse().setResponseCode(403))
+        server.start()
+        try {
+            val client = OmniRouteManagementClient()
+            assertTrue(client.login(server.url("/").toString(), "owner-password") is OmniRouteManagementLoginResult.Authenticated)
+            val failure = client.createBuilderInferenceKey().exceptionOrNull()
+            assertTrue("unsafe key policy must fail closed", failure != null)
+            assertTrue(
+                "owner must be told that the unexpected key needs manual revocation",
+                failure?.message.orEmpty().contains("revoke the unexpected key")
+            )
+            assertFalse(
+                "the one-time secret must not appear in the failure message",
+                failure?.message.orEmpty().contains("sk-friday-inference-key-secret-1234567890")
+            )
+            assertEquals("/api/auth/login", server.takeRequest().path)
+            assertEquals("/api/auth/csrf", server.takeRequest().path)
+            assertEquals("/api/keys", server.takeRequest().path)
+            assertEquals("/api/auth/csrf", server.takeRequest().path)
+            val revoke = server.takeRequest()
+            assertEquals("DELETE", revoke.method)
+            assertEquals("/api/keys/key-unsafe-2", revoke.path)
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
     fun `mfa is completed before inference key provisioning`() {
         val server = MockWebServer()
         server.enqueue(
@@ -92,7 +181,7 @@ class OmniRouteManagementClientTest {
             MockResponse()
                 .setResponseCode(201)
                 .setHeader("Content-Type", "application/json")
-                .setBody("""{"id":"key-456","key":"sk-friday-inference-key-0987654321"}""")
+                .setBody("""{"id":"key-456","key":"sk-friday-inference-key-0987654321","modelAccessMode":"restricted","allowedModels":["auto/subscription"],"noLog":true}""")
         )
         server.start()
         try {

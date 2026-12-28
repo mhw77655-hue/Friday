@@ -12,8 +12,8 @@ OUT="$ROOT/friday-omniroute-android-runtime.zip"
 NODE_TAG="v24.22.1-0"
 NODE_URL="https://github.com/fogtape/nodejs-mobile/releases/download/$NODE_TAG/nodejs-mobile-android-24.22.1-0.zip"
 NODE_SHA256="d6fd9f610fe5d81fede8f0d400c5a62723247725a19831835f15abf4f0604250"
-OMNIROUTE_REF="release/v3.8.55"
-OMNIROUTE_COMMIT="a4bb92e665c001956af30134db55e52e430dadb2"
+OMNIROUTE_REF="release/v3.8.56"
+OMNIROUTE_COMMIT="1644dcc888f310047d4938f003ea535579475485"
 WREQ_VERSION="3.2.0"
 
 command -v curl >/dev/null
@@ -76,10 +76,15 @@ for ABI in arm64-v8a x86_64; do
 done
 
 echo "[Friday OmniRoute] Checking out pinned OmniRoute $OMNIROUTE_REF"
-git clone --depth 1 --branch "$OMNIROUTE_REF" https://github.com/cheaper-inference/OmniRoute.git "$OMNIROUTE_DIR"
+# A release branch can advance after its release commit is tagged. Fetch the
+# reviewed immutable commit directly instead of cloning the moving branch head.
+git init "$OMNIROUTE_DIR"
+git -C "$OMNIROUTE_DIR" remote add origin https://github.com/cheaper-inference/OmniRoute.git
+git -C "$OMNIROUTE_DIR" fetch --depth 1 origin "$OMNIROUTE_COMMIT"
+git -C "$OMNIROUTE_DIR" checkout --detach FETCH_HEAD
 ACTUAL_OMNIROUTE_COMMIT="$(git -C "$OMNIROUTE_DIR" rev-parse HEAD)"
 test "$ACTUAL_OMNIROUTE_COMMIT" = "$OMNIROUTE_COMMIT" || {
-  echo "::error::OmniRoute source revision changed; refusing an unreviewed runtime build."
+  echo "::error::OmniRoute source revision differs from the reviewed immutable commit."
   exit 1
 }
 python3 "$ROOT/scripts/patch_omniroute_android.py" --root "$OMNIROUTE_DIR"
@@ -110,11 +115,16 @@ pack_package "@huggingface/transformers@4.2.0" "@huggingface/transformers"
 pack_package "sqlite-vec@0.1.9" "sqlite-vec"
 pack_package "onnxruntime-node@1.30.0" "onnxruntime-node"
 pack_package "wreq-js@$WREQ_VERSION" "wreq-js"
+# Exact offline token counting is part of Friday's token-saving path. Keep the
+# pure-JS tokenizer and its small decoder dependency even though upstream marks
+# it optional; the Android runtime otherwise silently falls back to estimates.
+pack_package "js-tiktoken@1.0.21" "js-tiktoken"
+pack_package "base64-js@1.5.1" "base64-js"
 
 # Keep optional compression packages out of the mobile build. The normal
 # compression worker remains fail-open; Friday's inference path does not need
 # a local ONNX/LLMLingua runtime.
-rm -rf "$OMNIROUTE_DIR/node_modules/@atjsh/llmlingua-2" "$OMNIROUTE_DIR/node_modules/js-tiktoken"
+rm -rf "$OMNIROUTE_DIR/node_modules/@atjsh/llmlingua-2"
 
 # esbuild's optional platform binary is already in the npm tree. Its installer
 # only verifies and links that binary; it does not compile or execute project code.
@@ -143,11 +153,16 @@ fi
 # self-contained files that Android can safely extract into Friday's sandbox.
 cp -aL "$UPSTREAM_STANDALONE/." "$STAGING/"
 
-# The upstream standalone trace currently pulls OmniRoute's entire docs/i18n
-# tree into the runtime. It contains 11k+ documentation files (mostly localized
-# changelogs) and contributes roughly 241 MB even after ZIP compression. These
-# files are not imported by server.js or any runtime route; never ship docs in
-# the Android application.
+# createRequire() is intentionally dynamic in upstream's tokenizer module, so
+# Next standalone output tracing may omit this optional pure-JS dependency.
+# Copy the lockfile-pinned packages explicitly to preserve exact token counting.
+mkdir -p "$STAGING/node_modules/js-tiktoken" "$STAGING/node_modules/base64-js"
+cp -a "$OMNIROUTE_DIR/node_modules/js-tiktoken/." "$STAGING/node_modules/js-tiktoken/"
+cp -a "$OMNIROUTE_DIR/node_modules/base64-js/." "$STAGING/node_modules/base64-js/"
+
+# The upstream standalone trace pulls the large docs/i18n tree into the runtime.
+# These documentation files are not imported by server.js or runtime routes;
+# never ship them in the Android application.
 rm -rf "$STAGING/docs"
 
 # Keep the Android ARM64 wreq-js N-API binding. Other host-native addons are
@@ -204,6 +219,25 @@ if [[ -n "$HOST_ELF_FILES" ]]; then
 fi
 test -s "$STAGING/server.js"
 
+# Verify both exact tokenizer encodings resolve from the staged Android runtime.
+# The source uses createRequire(import.meta.url), so a missing optional package
+# silently degrades token accounting to a linear estimate; fail the build instead.
+(
+  cd "$STAGING"
+  node <<'NODE'
+const { createRequire } = require("node:module");
+const requireFromRuntime = createRequire(process.cwd() + "/package.json");
+const { getEncoding } = requireFromRuntime("js-tiktoken");
+for (const encoding of ["cl100k_base", "o200k_base"]) {
+  const count = getEncoding(encoding).encode("Friday exact token-count smoke test").length;
+  if (!Number.isInteger(count) || count <= 0) {
+    throw new Error("js-tiktoken returned an invalid count for " + encoding);
+  }
+  process.stdout.write(encoding + "=" + count + "\n");
+}
+NODE
+)
+
 cat > "$STAGING/friday-runtime-manifest.json" <<EOF
 {
   "owner": "Friday",
@@ -212,6 +246,7 @@ cat > "$STAGING/friday-runtime-manifest.json" <<EOF
   "node_android_sdk": "$NODE_TAG",
   "node_android_sdk_sha256": "$NODE_SHA256",
   "wreq_android_arm64": "$WREQ_VERSION",
+  "tokenizer": "js-tiktoken@1.0.21",
   "data_dir": "Friday noBackupFilesDir",
   "bind": "127.0.0.1:20128",
   "runtime_mode": "embedded-jni"
