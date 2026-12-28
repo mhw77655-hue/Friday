@@ -60,6 +60,8 @@ class BusinessLedgerDatabaseInstrumentedTest {
         assertTrue(database.recordContactAuthorization(
             leadId, setOf("WHATSAPP"), "test://prior-consent/record-1",
             System.currentTimeMillis() - 60_000, "test://permit-or-exemption/record-1",
+            "Friday Demo Studio", "Cairo, Egypt; contact: owner@example.test",
+            "Direct marketing offer for a demo website", "Reply STOP to opt out",
             ownerConfirmed = true
         ))
         assertTrue(database.canContactLead(leadId, "WHATSAPP"))
@@ -134,7 +136,10 @@ class BusinessLedgerDatabaseInstrumentedTest {
         }.isFailure)
         assertTrue(database.recordContactAuthorization(
             leadId, setOf("WHATSAPP"), "test://consent/evidence",
-            System.currentTimeMillis() - 60_000, "test://permit/evidence", ownerConfirmed = true
+            System.currentTimeMillis() - 60_000, "test://permit/evidence",
+            "Friday Demo Studio", "Cairo, Egypt; contact: owner@example.test",
+            "Direct marketing offer for a demo website", "Reply STOP to opt out",
+            ownerConfirmed = true
         ))
         val draftId = database.createMessageDraft(leadId, "WHATSAPP", "+201001234567", "Owner-reviewed")
         assertTrue(database.revokeContactAuthorization(leadId))
