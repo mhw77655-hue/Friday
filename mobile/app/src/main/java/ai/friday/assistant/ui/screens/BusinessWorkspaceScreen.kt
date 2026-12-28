@@ -370,13 +370,18 @@ fun BusinessWorkspaceScreen() {
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Text(site.title, style = BusinessHeading)
-                            Text(site.url, style = FridayType.Technical)
+                            Text(
+                                site.url.ifBlank { "No public URL — local draft only" },
+                                style = FridayType.Technical
+                            )
                             Text("${site.platform} • ${site.status}", style = FridayType.Label)
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                TextButton(onClick = {
-                                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(site.url))) }
-                                        .onFailure { Toast.makeText(context, "Could not open website.", Toast.LENGTH_SHORT).show() }
-                                }) { Text("Open website") }
+                                if (site.url.isNotBlank()) {
+                                    TextButton(onClick = {
+                                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(site.url))) }
+                                            .onFailure { Toast.makeText(context, "Could not open website.", Toast.LENGTH_SHORT).show() }
+                                    }) { Text("Open website") }
+                                }
                                 TextButton(onClick = {
                                     context.startActivity(
                                         Intent(context, BusinessSitePreviewActivity::class.java)
@@ -565,14 +570,24 @@ fun BusinessWorkspaceScreen() {
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    val leadId = siteLeadId ?: return@TextButton
-                    runTask {
-                        withContext(Dispatchers.IO) { database.createSite(leadId, siteTitle, siteUrl, sitePlatform) }
-                        siteLeadId = null
-                        tab = "Sites"
-                    }
-                }, enabled = siteTitle.isNotBlank() && siteUrl.isNotBlank()) { Text("Save website") }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TextButton(onClick = {
+                        val leadId = siteLeadId ?: return@TextButton
+                        runTask {
+                            withContext(Dispatchers.IO) { database.createDraftSite(leadId, siteTitle) }
+                            siteLeadId = null
+                            tab = "Sites"
+                        }
+                    }, enabled = siteTitle.isNotBlank()) { Text("Create local draft") }
+                    TextButton(onClick = {
+                        val leadId = siteLeadId ?: return@TextButton
+                        runTask {
+                            withContext(Dispatchers.IO) { database.createSite(leadId, siteTitle, siteUrl, sitePlatform) }
+                            siteLeadId = null
+                            tab = "Sites"
+                        }
+                    }, enabled = siteTitle.isNotBlank() && siteUrl.isNotBlank()) { Text("Save website") }
+                }
             },
             dismissButton = { TextButton(onClick = { siteLeadId = null }) { Text("Cancel") } }
         )
