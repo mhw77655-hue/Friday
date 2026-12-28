@@ -528,13 +528,25 @@ internal object SharedObsidianVaultOperations {
         operation: String,
         args: JSONObject
     ): JSONObject = withContext(Dispatchers.IO) {
-        require(actor == "CHATGPT") { "obsidian_actor_invalid" }
+        require(actor == "CHATGPT" || actor == "ANTIGRAVITY" || actor == "GEMINI") { "obsidian_actor_invalid" }
         val store = FridayLiveControlStore(context)
-        val access = ObsidianVaultAccess(
-            connectionEnabled = store.isEnabled(),
-            readEnabled = store.isSharedVaultReadEnabled(),
-            writeEnabled = store.isSharedVaultWriteEnabled()
-        )
+        val access = when (actor) {
+            "ANTIGRAVITY" -> ObsidianVaultAccess(
+                connectionEnabled = store.isEnabled(),
+                readEnabled = store.isAntigravityVaultReadEnabled(),
+                writeEnabled = store.isAntigravityVaultWriteEnabled()
+            )
+            "GEMINI" -> ObsidianVaultAccess(
+                connectionEnabled = store.isEnabled(),
+                readEnabled = store.isGeminiVaultReadEnabled(),
+                writeEnabled = store.isGeminiVaultWriteEnabled()
+            )
+            else -> ObsidianVaultAccess(
+                connectionEnabled = store.isEnabled(),
+                readEnabled = store.isSharedVaultReadEnabled(),
+                writeEnabled = store.isSharedVaultWriteEnabled()
+            )
+        }
         fun only(vararg allowed: String) {
             val accepted = allowed.toSet()
             require(args.keys().asSequence().all { it in accepted }) { "obsidian_argument_keys_invalid" }

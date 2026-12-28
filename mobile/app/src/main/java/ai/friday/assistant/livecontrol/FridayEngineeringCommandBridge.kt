@@ -340,6 +340,9 @@ internal object FridayEngineeringCommandBridge {
         when (actor) {
             "CLAUDE" -> operation.startsWith("claude.")
             "CHATGPT" -> !operation.startsWith("claude.")
+            "ANTIGRAVITY", "GEMINI" -> operation in setOf(
+                "vault.status", "vault.list", "vault.search", "vault.read", "vault.create", "vault.update"
+            )
             else -> false
         }
 
@@ -406,7 +409,7 @@ internal object FridayEngineeringCommandBridge {
         val args = request.optJSONObject("arguments") ?: JSONObject()
         val operation = request.optString("operation")
         val actor = request.optString("actor", "CHATGPT")
-        require(actor == "CHATGPT" || actor == "CLAUDE") { "command_actor_invalid" }
+        require(actor == "CHATGPT" || actor == "CLAUDE" || actor == "ANTIGRAVITY" || actor == "GEMINI") { "command_actor_invalid" }
         require(isActorOperationAllowed(actor, operation)) {
             "command_actor_operation_mismatch"
         }
@@ -422,7 +425,7 @@ internal object FridayEngineeringCommandBridge {
         // command fail its integrity check on Android.
         val identityPayload = commandIdentityPayload(
             request.optString("operation"), args, manifestHash, revision, idempotencyKey,
-            actor.takeIf { it == "CLAUDE" }
+            actor.takeIf { it != "CHATGPT" }
         )
         require(sha256Hex(identityPayload.toByteArray(Charsets.UTF_8)) ==
             request.optString("identity_sha256")) { "command_identity_digest_invalid" }
@@ -1863,7 +1866,7 @@ internal object FridayEngineeringCommandBridge {
         idempotencyKey: String,
         actor: String? = null
     ): String {
-        val actorField = if (actor == "CLAUDE") "\"actor\":\"CLAUDE\"," else ""
+        val actorField = actor?.takeIf { it != "CHATGPT" }?.let { "\"actor\":" + JSONObject.quote(it) + "," } ?: ""
         return """{"operation":${JSONObject.quote(operation)},${actorField}"arguments":${canonicalJson(arguments)},"manifest_hash":${JSONObject.quote(manifestHash)},"source_revision":${JSONObject.quote(sourceRevision.lowercase())},"idempotency_key":${JSONObject.quote(idempotencyKey)}}"""
     }
 

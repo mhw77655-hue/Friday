@@ -89,6 +89,72 @@ class FridayLiveControlStoreTest {
     }
 
     @Test
+    fun geminiVaultGrantsAreIndependentDefaultOffAndRevocable() {
+        val store = FridayLiveControlStore(FakeSharedPreferences(), legacyRelay(), legacyTunnel(true, true))
+        assertFalse(store.isGeminiVaultReadEnabled())
+        assertFalse(store.isGeminiVaultWriteEnabled())
+        assertFalse(store.setGeminiVaultWriteEnabled(true))
+        assertTrue(store.setGeminiVaultReadEnabled(true))
+        assertTrue(store.isGeminiVaultReadEnabled())
+        assertTrue(store.setGeminiVaultWriteEnabled(true))
+        assertTrue(store.isGeminiVaultWriteEnabled())
+
+        assertFalse("ChatGPT grants remain independent", store.isSharedVaultReadEnabled())
+        assertFalse("Antigravity grants remain independent", store.isAntigravityVaultReadEnabled())
+
+        assertFalse(store.setGeminiVaultReadEnabled(false))
+        assertFalse(store.isGeminiVaultReadEnabled())
+        assertFalse(store.isGeminiVaultWriteEnabled())
+    }
+
+    @Test
+    fun geminiWriteRequiresEngineeringAndConnectionRevokesItsGrants() {
+        val store = FridayLiveControlStore(FakeSharedPreferences(), legacyRelay(), legacyTunnel(true, true))
+        assertTrue(store.setGeminiVaultReadEnabled(true))
+        assertTrue(store.setGeminiVaultWriteEnabled(true))
+        assertFalse(store.setEngineeringControlEnabled(false))
+        assertFalse(store.isGeminiVaultWriteEnabled())
+        assertTrue(store.setEngineeringControlEnabled(true))
+        assertTrue(store.setGeminiVaultWriteEnabled(true))
+        assertFalse(store.setEnabled(false))
+        assertFalse(store.isGeminiVaultReadEnabled())
+        assertFalse(store.isGeminiVaultWriteEnabled())
+    }
+
+    @Test
+    fun antigravityVaultGrantsAreIndependentDefaultOffAndRevocable() {
+        val store = FridayLiveControlStore(FakeSharedPreferences(), legacyRelay(), legacyTunnel(true, true))
+        assertFalse(store.isAntigravityVaultReadEnabled())
+        assertFalse(store.isAntigravityVaultWriteEnabled())
+        assertFalse(store.setAntigravityVaultWriteEnabled(true))
+        assertTrue(store.setAntigravityVaultReadEnabled(true))
+        assertTrue(store.isAntigravityVaultReadEnabled())
+        assertTrue(store.setAntigravityVaultWriteEnabled(true))
+        assertTrue(store.isAntigravityVaultWriteEnabled())
+
+        assertFalse("ChatGPT grants remain independent", store.isSharedVaultReadEnabled())
+
+        assertFalse(store.setAntigravityVaultReadEnabled(false))
+        assertFalse(store.isAntigravityVaultReadEnabled())
+        assertFalse(store.isAntigravityVaultWriteEnabled())
+    }
+
+    @Test
+    fun antigravityWriteRequiresEngineeringAndConnectionRevokesItsGrants() {
+        val store = FridayLiveControlStore(FakeSharedPreferences(), legacyRelay(), legacyTunnel(true, true))
+        assertTrue(store.setAntigravityVaultReadEnabled(true))
+        assertTrue(store.setAntigravityVaultWriteEnabled(true))
+        assertFalse(store.setEngineeringControlEnabled(false))
+        assertFalse(store.isAntigravityVaultWriteEnabled())
+
+        assertTrue(store.setEngineeringControlEnabled(true))
+        assertTrue(store.setAntigravityVaultWriteEnabled(true))
+        assertFalse(store.setEnabled(false))
+        assertFalse(store.isAntigravityVaultReadEnabled())
+        assertFalse(store.isAntigravityVaultWriteEnabled())
+    }
+
+    @Test
     fun sharedVaultWriteRequiresAndLosesTheEngineeringGrant() {
         val store = FridayLiveControlStore(FakeSharedPreferences(), legacyRelay(), legacyTunnel(true, true))
         assertTrue(store.setSharedVaultReadEnabled(true))
@@ -120,10 +186,18 @@ class FridayLiveControlStoreTest {
         val store = FridayLiveControlStore(FakeSharedPreferences(), legacyRelay(), legacyTunnel(true, true))
         store.setSharedVaultReadEnabled(true)
         store.setSharedVaultWriteEnabled(true)
+        store.setAntigravityVaultReadEnabled(true)
+        store.setAntigravityVaultWriteEnabled(true)
+        store.setGeminiVaultReadEnabled(true)
+        store.setGeminiVaultWriteEnabled(true)
         store.markRevokedByServer()
         assertFalse(store.isEnabled())
         assertFalse(store.isSharedVaultReadEnabled())
         assertFalse(store.isSharedVaultWriteEnabled())
+        assertFalse(store.isAntigravityVaultReadEnabled())
+        assertFalse(store.isAntigravityVaultWriteEnabled())
+        assertFalse(store.isGeminiVaultReadEnabled())
+        assertFalse(store.isGeminiVaultWriteEnabled())
         assertFalse(store.isEnrolled())
         assertEquals(deviceId, store.deviceId())
         assertEquals(FridayLiveControlStatus.REVOKED, store.status())
@@ -151,5 +225,22 @@ class FridayLiveControlStoreTest {
         val store = FridayLiveControlStore(FakeSharedPreferences(), null, null)
         store.setStatus(FridayLiveControlStatus.HANDSHAKE_REJECTED, 403)
         assertEquals("websocket_http_rejected(403): Live Control server rejected the WebSocket handshake", store.statusLine())
+    }
+
+    @Test
+    fun clearEnrollmentErasesEveryProviderVaultGrant() {
+        val prefs = FakeSharedPreferences()
+        val store = FridayLiveControlStore(prefs, legacyRelay(), legacyTunnel(true, true))
+        assertTrue(store.setAntigravityVaultReadEnabled(true))
+        assertTrue(store.setAntigravityVaultWriteEnabled(true))
+        assertTrue(store.setGeminiVaultReadEnabled(true))
+        assertTrue(store.setGeminiVaultWriteEnabled(true))
+
+        store.clearEnrollment()
+
+        assertEquals(false, prefs.values["antigravity_vault_read_enabled"])
+        assertEquals(false, prefs.values["antigravity_vault_write_enabled"])
+        assertEquals(false, prefs.values["gemini_vault_read_enabled"])
+        assertEquals(false, prefs.values["gemini_vault_write_enabled"])
     }
 }

@@ -37,7 +37,7 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun FridayLiveControlSettingsSection(context: Context) {
     val appContext = context.applicationContext
-    var serverUrl by remember { mutableStateOf("") }
+    var serverUrl by remember { mutableStateOf(FridayLiveControlRuntime.serverUrl(appContext)) }
     var pairingCode by remember { mutableStateOf("") }
     var enrolled by remember { mutableStateOf(FridayLiveControlRuntime.isEnrolled(appContext)) }
     var enabled by remember { mutableStateOf(FridayLiveControlRuntime.isEnabled(appContext)) }
@@ -46,6 +46,10 @@ internal fun FridayLiveControlSettingsSection(context: Context) {
     var voiceRemoteTabletEnabled by remember { mutableStateOf(FridayLiveControlRuntime.isVoiceRemoteTabletControlEnabled(appContext)) }
     var sharedVaultReadEnabled by remember { mutableStateOf(FridayLiveControlRuntime.isSharedVaultReadEnabled(appContext)) }
     var sharedVaultWriteEnabled by remember { mutableStateOf(FridayLiveControlRuntime.isSharedVaultWriteEnabled(appContext)) }
+    var antigravityVaultReadEnabled by remember { mutableStateOf(FridayLiveControlRuntime.isAntigravityVaultReadEnabled(appContext)) }
+    var antigravityVaultWriteEnabled by remember { mutableStateOf(FridayLiveControlRuntime.isAntigravityVaultWriteEnabled(appContext)) }
+    var geminiVaultReadEnabled by remember { mutableStateOf(FridayLiveControlRuntime.isGeminiVaultReadEnabled(appContext)) }
+    var geminiVaultWriteEnabled by remember { mutableStateOf(FridayLiveControlRuntime.isGeminiVaultWriteEnabled(appContext)) }
     var status by remember { mutableStateOf(FridayLiveControlRuntime.status(appContext)) }
     var message by remember { mutableStateOf("") }
     var liveInventory by remember { mutableStateOf(LiveCapabilityInventory.capture(sourceRevision = BuildConfig.SOURCE_REVISION)) }
@@ -55,6 +59,7 @@ internal fun FridayLiveControlSettingsSection(context: Context) {
     val lifecycleOwner = LocalLifecycleOwner.current
 
     fun refresh() {
+        serverUrl = FridayLiveControlRuntime.serverUrl(appContext)
         enrolled = FridayLiveControlRuntime.isEnrolled(appContext)
         enabled = FridayLiveControlRuntime.isEnabled(appContext)
         engineeringEnabled = FridayLiveControlRuntime.isEngineeringControlEnabled(appContext)
@@ -62,6 +67,10 @@ internal fun FridayLiveControlSettingsSection(context: Context) {
         voiceRemoteTabletEnabled = FridayLiveControlRuntime.isVoiceRemoteTabletControlEnabled(appContext)
         sharedVaultReadEnabled = FridayLiveControlRuntime.isSharedVaultReadEnabled(appContext)
         sharedVaultWriteEnabled = FridayLiveControlRuntime.isSharedVaultWriteEnabled(appContext)
+        antigravityVaultReadEnabled = FridayLiveControlRuntime.isAntigravityVaultReadEnabled(appContext)
+        antigravityVaultWriteEnabled = FridayLiveControlRuntime.isAntigravityVaultWriteEnabled(appContext)
+        geminiVaultReadEnabled = FridayLiveControlRuntime.isGeminiVaultReadEnabled(appContext)
+        geminiVaultWriteEnabled = FridayLiveControlRuntime.isGeminiVaultWriteEnabled(appContext)
         status = FridayLiveControlRuntime.status(appContext)
         if (enabled) FridayLiveControlRuntime.start(appContext)
     }
@@ -118,7 +127,7 @@ internal fun FridayLiveControlSettingsSection(context: Context) {
         }
         Text("LIVE CONTROL", style = FridayType.Technical, color = FridayColors.CoreIdle)
         Text(
-            "Friday keeps one outbound, device-authenticated connection to the Live Control service so authorized ChatGPT and Claude clients can inspect Friday and invoke the typed operations declared by the installed build. It is OFF until you turn it on, and pairing alone never connects. While it is on, Friday shows a visible foreground notification so the connection survives when you switch apps. Turning it off closes the connection immediately.",
+            "Friday keeps one outbound, device-authenticated connection to the Live Control service so authorized ChatGPT, Claude and Antigravity clients can inspect Friday and invoke the typed operations declared by the installed build. It is OFF until you turn it on, and pairing alone never connects. While it is on, Friday shows a visible foreground notification so the connection survives when you switch apps. Turning it off closes the connection immediately.",
             style = FridayType.Label,
             color = FridayColors.TextPrimary
         )
@@ -263,6 +272,98 @@ internal fun FridayLiveControlSettingsSection(context: Context) {
                 }
             )
         }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Allow Antigravity to read the shared Obsidian vault", style = FridayType.Body)
+                Text(
+                    "Independent Antigravity read grant through Friday. It does not inherit ChatGPT or Claude permissions. Reads bounded Markdown notes from the owner-selected vault folder.",
+                    style = FridayType.Label
+                )
+            }
+            Switch(
+                checked = antigravityVaultReadEnabled,
+                enabled = enrolled && enabled && !busy,
+                onCheckedChange = { next ->
+                    FridayLiveControlRuntime.setAntigravityVaultReadEnabled(appContext, next)
+                    refresh()
+                }
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Allow Antigravity to write proposals to the shared Obsidian vault", style = FridayType.Body)
+                Text(
+                    "Separate write grant. Requires Antigravity read access and the standing engineering-control grant. Friday allows Markdown create/update only; no delete or arbitrary file access.",
+                    style = FridayType.Label
+                )
+            }
+            Switch(
+                checked = antigravityVaultWriteEnabled,
+                enabled = enrolled && enabled && engineeringEnabled && antigravityVaultReadEnabled && !busy,
+                onCheckedChange = { next ->
+                    FridayLiveControlRuntime.setAntigravityVaultWriteEnabled(appContext, next)
+                    refresh()
+                }
+            )
+        }
+        Text(
+            "Antigravity remote MCP endpoint: " + (if (serverUrl.isNotBlank()) serverUrl.trimEnd('/') + "/antigravity/mcp" else "Pair Live Control to reveal the endpoint.") + " Supabase OAuth is separate from ChatGPT and Claude tokens.",
+            style = FridayType.Label
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Allow Gemini CLI to read the shared Obsidian vault", style = FridayType.Body)
+                Text(
+                    "Independent Gemini read grant through Friday. Gemini CLI supports remote Streamable HTTP MCP with OAuth discovery; the Google AI Studio browser UI is not this MCP client.",
+                    style = FridayType.Label
+                )
+            }
+            Switch(
+                checked = geminiVaultReadEnabled,
+                enabled = enrolled && enabled && !busy,
+                onCheckedChange = { next ->
+                    FridayLiveControlRuntime.setGeminiVaultReadEnabled(appContext, next)
+                    refresh()
+                }
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Allow Gemini CLI to write proposals to the shared Obsidian vault", style = FridayType.Body)
+                Text(
+                    "Separate write grant. Requires Gemini read access and the standing engineering-control grant. Friday permits Markdown create/update only; no delete or arbitrary file access.",
+                    style = FridayType.Label
+                )
+            }
+            Switch(
+                checked = geminiVaultWriteEnabled,
+                enabled = enrolled && enabled && engineeringEnabled && geminiVaultReadEnabled && !busy,
+                onCheckedChange = { next ->
+                    FridayLiveControlRuntime.setGeminiVaultWriteEnabled(appContext, next)
+                    refresh()
+                }
+            )
+        }
+        Text(
+            "Gemini CLI remote MCP endpoint: " + (if (serverUrl.isNotBlank()) serverUrl.trimEnd('/') + "/gemini/mcp" else "Pair Live Control to reveal the endpoint.") + " Uses a separate Gemini OAuth grant.",
+            style = FridayType.Label
+        )
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
