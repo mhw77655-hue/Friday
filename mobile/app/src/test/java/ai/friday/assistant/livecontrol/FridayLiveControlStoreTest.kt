@@ -226,4 +226,21 @@ class FridayLiveControlStoreTest {
         store.setStatus(FridayLiveControlStatus.HANDSHAKE_REJECTED, 403)
         assertEquals("websocket_http_rejected(403): Live Control server rejected the WebSocket handshake", store.statusLine())
     }
+
+    @Test
+    fun clearEnrollmentErasesEveryProviderVaultGrant() {
+        val prefs = FakeSharedPreferences()
+        val store = FridayLiveControlStore(prefs, legacyRelay(), legacyTunnel(true, true))
+        assertTrue(store.setAntigravityVaultReadEnabled(true))
+        assertTrue(store.setAntigravityVaultWriteEnabled(true))
+        assertTrue(store.setGeminiVaultReadEnabled(true))
+        assertTrue(store.setGeminiVaultWriteEnabled(true))
+
+        store.clearEnrollment()
+
+        assertEquals(false, prefs.values["antigravity_vault_read_enabled"])
+        assertEquals(false, prefs.values["antigravity_vault_write_enabled"])
+        assertEquals(false, prefs.values["gemini_vault_read_enabled"])
+        assertEquals(false, prefs.values["gemini_vault_write_enabled"])
+    }
 }
