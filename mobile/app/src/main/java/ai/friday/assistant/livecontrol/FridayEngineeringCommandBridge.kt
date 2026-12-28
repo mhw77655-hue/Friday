@@ -335,10 +335,19 @@ internal object FridayEngineeringCommandBridge {
         return expiresAt > 0L && expiresAt <= nowEpochMs
     }
 
+    private val SHARED_AGENT_OBSIDIAN_OPERATIONS = setOf(
+        "claude.obsidian.status",
+        "claude.obsidian.list",
+        "claude.obsidian.search",
+        "claude.obsidian.read",
+        "claude.obsidian.create",
+        "claude.obsidian.update"
+    )
+
     internal fun isActorOperationAllowed(actor: String, operation: String): Boolean =
         when (actor) {
-            "CLAUDE" -> operation.startsWith("claude.")
-            "CHATGPT" -> !operation.startsWith("claude.")
+            "CLAUDE", "GEMINI", "ANTIGRAVITY" -> operation.startsWith("claude.")
+            "CHATGPT" -> !operation.startsWith("claude.") || operation in SHARED_AGENT_OBSIDIAN_OPERATIONS
             else -> false
         }
 
@@ -401,7 +410,7 @@ internal object FridayEngineeringCommandBridge {
         val args = request.optJSONObject("arguments") ?: JSONObject()
         val operation = request.optString("operation")
         val actor = request.optString("actor", "CHATGPT")
-        require(actor == "CHATGPT" || actor == "CLAUDE") { "command_actor_invalid" }
+        require(actor in setOf("CHATGPT", "CLAUDE", "GEMINI", "ANTIGRAVITY")) { "command_actor_invalid" }
         require(isActorOperationAllowed(actor, operation)) {
             "command_actor_operation_mismatch"
         }
@@ -417,13 +426,15 @@ internal object FridayEngineeringCommandBridge {
         // command fail its integrity check on Android.
         val identityPayload = commandIdentityPayload(
             request.optString("operation"), args, manifestHash, revision, idempotencyKey,
-            actor.takeIf { it == "CLAUDE" }
+            actor.takeIf { it != "CHATGPT" }
         )
         require(sha256Hex(identityPayload.toByteArray(Charsets.UTF_8)) ==
             request.optString("identity_sha256")) { "command_identity_digest_invalid" }
-        if (actor == "CLAUDE") {
+        val isExternalAgent = actor != "CHATGPT"
+        val isSharedObsidianOperation = actor == "CHATGPT" && operation in SHARED_AGENT_OBSIDIAN_OPERATIONS
+        if (isExternalAgent || isSharedObsidianOperation) {
             require(ClaudeCompanionStore(context).allows(operation, args)) {
-                "claude_permission_denied"
+                "agent_permission_denied"
             }
             if (operation.startsWith("claude.github.")) {
                 return ClaudeGitHubOperations.execute(context, operation, args)
@@ -1856,7 +1867,10 @@ internal object FridayEngineeringCommandBridge {
         idempotencyKey: String,
         actor: String? = null
     ): String {
-        val actorField = if (actor == "CLAUDE") "\"actor\":\"CLAUDE\"," else ""
+        val actorField = actor
+            ?.takeIf { it in setOf("CLAUDE", "GEMINI", "ANTIGRAVITY") }
+            ?.let { "\"actor\":${JSONObject.quote(it)}," }
+            ?: ""
         return """{"operation":${JSONObject.quote(operation)},${actorField}"arguments":${canonicalJson(arguments)},"manifest_hash":${JSONObject.quote(manifestHash)},"source_revision":${JSONObject.quote(sourceRevision.lowercase())},"idempotency_key":${JSONObject.quote(idempotencyKey)}}"""
     }
 
