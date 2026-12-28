@@ -5565,3 +5565,26 @@ The owner selects the target and scope. Do not inspect private app data, credent
 
 Acceptance is demonstrated by selecting an installed app on the Tab A7, obtaining a verified package/APK identity, producing a provenance-linked REA report, observing an authorized workflow through existing tablet receipts, and feeding a reviewed lesson into the existing assimilation/distillation path. This work is counted under REA/tablet/learning objectives, not as a new feature family.
 
+### 30.9 Owner direction — observable teacher traces and task-specific distillation (2026-12-28)
+
+The integrated update must preserve the owner's requirement to record how stronger models perform authorized tasks so Friday can learn smaller, cheaper task-specific specialists and reduce repeated high-token inference. This extends the existing trace, REA, objective/evidence and ModelManager/OmniRoute paths; it does not create a parallel memory, recorder, scheduler or inference router.
+
+The trace contract records observable execution only, when exposed by the provider/runtime:
+- task goal, acceptance criteria, task/evidence IDs and exact source/artifact hashes;
+- provider, model, route, model/runtime version and configuration identity;
+- bounded input/context references and content digests, with minimum necessary text;
+- tool/action calls, arguments after redaction, returned results, action receipts and postconditions;
+- final model output, verifier judgement, task success/failure classification and counterexamples;
+- token usage when the provider exposes it, latency by stage, and measured memory/CPU/thermal/energy/resource costs.
+
+This is not extraction of hidden private chain-of-thought, private system prompts, undisclosed internal reasoning traces or provider secrets. Capture raw conversation/prompt text only with explicit owner consent; default off, local-first, redacted, bounded, revocable and subject to retention/deletion controls. Task-level structured evidence should be preferred over storing whole conversations.
+
+A candidate distillation path must:
+1. select only owner-authorized, privacy-eligible, license-compatible and independently verified teacher trajectories;
+2. deduplicate and label examples, retain provenance/counterexamples, and enforce strict train/validation/held-out separation;
+3. compare black-box behavioural distillation and compatible open-model fine-tuning/adapters where real free compute exists;
+4. measure quality, task success, calibration/abstention, latency, memory, energy and token savings against the donor and a no-model baseline;
+5. integrate a specialist into the existing ModelManager/OmniRoute route only after held-out acceptance, retaining the stronger donor as fallback and preserving rollback.
+
+Do not assume the phone can efficiently train a model, that a provider exposes token usage or reasoning internals, or that a smaller model is automatically better. If no compatible open model/license and actual zero-cost training resources are available, deliver the validated dataset/benchmark and measured feasibility result without claiming a trained specialist. No paid cloud or provider-entitlement pooling is allowed.
+
