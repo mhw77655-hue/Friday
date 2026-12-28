@@ -311,7 +311,7 @@ internal fun FridayLiveControlSettingsSection(context: Context) {
             )
         }
         Text(
-            "Antigravity remote MCP endpoint: " + if (serverUrl.isNotBlank()) serverUrl.trimEnd('/') + "/antigravity/mcp" else "Pair Live Control to reveal the endpoint." + " Supabase OAuth is separate from ChatGPT and Claude tokens.",
+            "Antigravity remote MCP endpoint: " + (if (serverUrl.isNotBlank()) serverUrl.trimEnd('/') + "/antigravity/mcp" else "Pair Live Control to reveal the endpoint.") + " Supabase OAuth is separate from ChatGPT and Claude tokens.",
             style = FridayType.Label
         )
         Row(
