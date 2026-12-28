@@ -76,9 +76,9 @@ class FridayLiveControlStore internal constructor(
 
     fun setEngineeringControlEnabled(enabled: Boolean): Boolean {
         val allowed = enabled && isEnabled()
-        check(prefs.edit().putBoolean(KEY_ENGINEERING_CONTROL, allowed).commit()) {
-            "Could not persist Friday engineering authorization."
-        }
+        val editor = prefs.edit().putBoolean(KEY_ENGINEERING_CONTROL, allowed)
+        if (!allowed) editor.putBoolean(KEY_SHARED_VAULT_WRITE, false)
+        check(editor.commit()) { "Could not persist Friday engineering authorization." }
         return allowed
     }
 
@@ -103,7 +103,8 @@ class FridayLiveControlStore internal constructor(
         prefs.getBoolean(KEY_SHARED_VAULT_READ, false) && isEnabled()
 
     fun isSharedVaultWriteEnabled(): Boolean =
-        prefs.getBoolean(KEY_SHARED_VAULT_WRITE, false) && isSharedVaultReadEnabled()
+        prefs.getBoolean(KEY_SHARED_VAULT_WRITE, false) &&
+            isSharedVaultReadEnabled() && isEngineeringControlEnabled()
 
     fun setSharedVaultReadEnabled(enabled: Boolean): Boolean {
         val allowed = enabled && isEnabled()
@@ -114,7 +115,7 @@ class FridayLiveControlStore internal constructor(
     }
 
     fun setSharedVaultWriteEnabled(enabled: Boolean): Boolean {
-        val allowed = enabled && isEnabled() && isSharedVaultReadEnabled()
+        val allowed = enabled && isEnabled() && isEngineeringControlEnabled() && isSharedVaultReadEnabled()
         check(prefs.edit().putBoolean(KEY_SHARED_VAULT_WRITE, allowed).commit()) {
             "Could not persist ChatGPT shared-vault write authorization."
         }
