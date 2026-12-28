@@ -319,7 +319,7 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Install and verify pinned REA Android provider
+      - name: Install pinned REA Android analysis provider
         id: rea_provider
         if: always() && steps.build_failure_apk.outcome == 'success' && steps.setup_node_rea.outcome == 'success' && steps.setup_java_rea.outcome == 'success'
         continue-on-error: true
@@ -336,12 +336,29 @@ jobs:
           curl -fL --retry 3 -o jadx-headless-mcp-0.7.1-all.jar \
             https://github.com/1013503897/jadx-headless-mcp/releases/download/v0.7.1/jadx-headless-mcp-0.7.1-all.jar
           echo "6e5eacf500b64292bfb73c49797c1958f6ee44646e43e868039ae7feb573ff75  jadx-headless-mcp-0.7.1-all.jar" | sha256sum -c -
+          test -s "$RUNNER_TEMP/friday-candidate-rea/jadx-headless-mcp-0.7.1-all.jar"
           echo "REA_JADX_MCP_JAR=$RUNNER_TEMP/friday-candidate-rea/jadx-headless-mcp-0.7.1-all.jar" >> "$GITHUB_ENV"
-          npx --yes "rea-agents@${VERSION}" doctor --provider jadx --json
+
+      # GITHUB_ENV is applied only to subsequent steps. Keeping the health check
+      # separate makes that contract explicit and catches missing env propagation.
+      - name: Verify pinned REA provider is available to the next step
+        id: rea_doctor
+        if: always() && steps.rea_provider.outcome == 'success'
+        continue-on-error: true
+        env:
+          REA_PACKAGE_VERSION: ${{ steps.rea_provider.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${REA_JADX_MCP_JAR:-}"
+          test -s "$REA_JADX_MCP_JAR"
+          npx --yes "rea-agents@${REA_PACKAGE_VERSION}" doctor --provider jadx --json \
+            > "$RUNNER_TEMP/friday-candidate-rea/doctor.json"
+          cat "$RUNNER_TEMP/friday-candidate-rea/doctor.json"
 
       - name: Investigate the exact failed candidate APK with REA
         id: rea_candidate
-        if: always() && steps.rea_provider.outcome == 'success'
+        if: always() && steps.rea_doctor.outcome == 'success'
         continue-on-error: true
         env:
           REA_PACKAGE_VERSION: ${{ steps.rea_provider.outputs.version }}
