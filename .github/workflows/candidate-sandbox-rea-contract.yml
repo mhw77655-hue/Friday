@@ -1,0 +1,123 @@
+name: Friday exact-candidate REA consumption contract
+run-name: Friday REA candidate contract ${{ github.run_id }}
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/candidate-sandbox.yml"
+      - ".github/workflows/candidate-sandbox-rea-contract.yml"
+      - "tools/rea/inspect-candidate-apk.mjs"
+      - "tools/rea/evidence-converter.mjs"
+  push:
+    branches: [ main ]
+    paths:
+      - ".github/workflows/candidate-sandbox.yml"
+      - ".github/workflows/candidate-sandbox-rea-contract.yml"
+      - "tools/rea/inspect-candidate-apk.mjs"
+      - "tools/rea/evidence-converter.mjs"
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: friday-rea-candidate-contract-${{ github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  inspect-exact-failed-candidate:
+    name: Run pinned REA against an exact previously failed candidate
+    uses: ./.github/workflows/candidate-sandbox.yml
+    with:
+      task_id: friday-rea-contract-${{ github.run_id }}
+      candidate_sha: 4255fc94e3fcebea0d43d6a9e249aeb936cc5f50
+      test_profile: android-debug
+      ci_failed: true
+    permissions:
+      contents: read
+
+  independently-verify-rea-evidence:
+    name: Verify exact APK, REA provenance and assimilation packet
+    if: always()
+    needs: inspect-exact-failed-candidate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Download exact candidate sandbox summary
+        uses: actions/download-artifact@v4
+        with:
+          name: friday-candidate-sandbox-${{ github.run_id }}
+          path: ${{ runner.temp }}/friday-rea-contract/summary
+
+      - name: Download full REA evidence packet
+        uses: actions/download-artifact@v4
+        with:
+          name: friday-candidate-rea-evidence-${{ github.run_id }}
+          path: ${{ runner.temp }}/friday-rea-contract/rea
+
+      - name: Independently validate exact provenance and packet hashes
+        env:
+          EXPECTED_SHA: 4255fc94e3fcebea0d43d6a9e249aeb936cc5f50
+          SUMMARY_DIR: ${{ runner.temp }}/friday-rea-contract/summary
+          REA_DIR: ${{ runner.temp }}/friday-rea-contract/rea
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, re
+          summary_dir = pathlib.Path(os.environ["SUMMARY_DIR"])
+          rea_dir = pathlib.Path(os.environ["REA_DIR"])
+          expected_sha = os.environ["EXPECTED_SHA"]
+          summary = json.loads((summary_dir / "summary.json").read_text())
+          rea = summary.get("rea_summary")
+          if not isinstance(rea, dict):
+              raise SystemExit("Sandbox summary did not contain structured REA provenance.")
+          checks = {
+              "exact requested candidate SHA": summary.get("expected_commit_sha") == expected_sha,
+              "exact checked-out candidate SHA": summary.get("checked_out_commit_sha") == expected_sha,
+              "debug sandbox profile": summary.get("test_profile") == "android-debug",
+              "sandbox verification completed": summary.get("verification_step") == "success",
+              "pinned REA completed": summary.get("rea_status") == "COMPLETED",
+              "REA candidate SHA": rea.get("candidate_commit_sha") == expected_sha,
+              "REA version pin": rea.get("rea_version") == "6.10.1",
+              "APK digest matches sandbox": rea.get("apk_sha256") == summary.get("apk_sha256"),
+              "report digest matches sandbox": rea.get("report_sha256") == summary.get("rea_report_sha256"),
+              "report digest valid": bool(re.fullmatch(r"[0-9a-f]{64}", rea.get("report_sha256", ""))),
+              "canonical evidence IDs present": len(rea.get("evidence_ids", [])) > 0,
+              "canonical evidence records present": len(rea.get("evidence_records", [])) > 0,
+              "assimilation packet named": rea.get("assimilation_packet") == "candidate-friday-assimilation.json",
+              "assimilation packet digest valid": bool(re.fullmatch(r"[0-9a-f]{64}", rea.get("assimilation_packet_sha256", ""))),
+          }
+          required = [
+              "candidate-rea-evidence.json",
+              "candidate-rea-summary.json",
+              "candidate-friday-assimilation.json",
+          ]
+          for name in required:
+              checks["artifact contains " + name] = (rea_dir / name).is_file()
+          if all((rea_dir / name).is_file() for name in required):
+              raw_summary = json.loads((rea_dir / "candidate-rea-summary.json").read_text())
+              packet = json.loads((rea_dir / "candidate-friday-assimilation.json").read_text())
+              packet_bytes = (rea_dir / "candidate-friday-assimilation.json").read_bytes()
+              checks["retained summary matches embedded summary"] = raw_summary == rea
+              checks["assimilation packet hash matches"] = hashlib.sha256(packet_bytes).hexdigest() == rea.get("assimilation_packet_sha256")
+              checks["assimilation schema"] = packet.get("schema") == "friday.rea-assimilation/v1"
+              checks["assimilation target revision"] = packet.get("target", {}).get("revision") == expected_sha
+              checks["assimilation target digest"] = packet.get("target", {}).get("sha256") == summary.get("apk_sha256")
+              checks["assimilation remains non-executable"] = packet.get("assimilation", {}).get("execution_allowed") is False
+          failed = [name for name, passed in checks.items() if not passed]
+          if failed:
+              raise SystemExit("Exact-candidate REA contract failed: " + ", ".join(failed))
+          print(json.dumps({
+              "candidate_sha": expected_sha,
+              "apk_sha256": summary["apk_sha256"],
+              "rea_version": rea["rea_version"],
+              "evidence_count": len(rea["evidence_ids"]),
+              "finding_count": len(rea.get("findings", [])),
+              "assimilation_schema": "friday.rea-assimilation/v1",
+              "checks": checks,
+          }, indent=2))
+          PY
