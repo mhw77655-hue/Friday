@@ -580,6 +580,12 @@ class LatencyPipeline(
             )
             val engine = cognitiveEngine
             val algorithm = processAlgorithm
+            // Start the generation clock at the actual model dispatch, not at
+            // user-input acceptance; cognition/retrieval are separate stages.
+            val tracedBridgeSend: (String) -> Unit = { prompt ->
+                synchronized(pendingLock) { pendingStartedNs[id] = System.nanoTime() }
+                bridgeSend(prompt)
+            }
             if (algorithm != null) {
                 val processResult = kotlinx.coroutines.runBlocking {
                     algorithm.processTurn(
@@ -588,7 +594,7 @@ class LatencyPipeline(
                             sessionContext = ctx,
                             interlocutor = interlocutor,
                             allowLocalModelWake = true,
-                            sendBlock = bridgeSend,
+                            sendBlock = tracedBridgeSend,
                             traceCorrelationId = traceCorrelationId
                         )
                     )
@@ -645,12 +651,12 @@ class LatencyPipeline(
             } else if (engine != null) {
                 kotlinx.coroutines.runBlocking {
                     engine.process(
-                        text, ctx, sendBlock = bridgeSend, interlocutor = interlocutor,
+                        text, ctx, sendBlock = tracedBridgeSend, interlocutor = interlocutor,
                         traceCorrelationId = traceCorrelationId
                     )
                 }
             } else {
-                bridgeSend(text)
+                tracedBridgeSend(text)
             }
         }
 
