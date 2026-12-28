@@ -1,120 +1,92 @@
-# Friday Consumer Chat Bridge — Design and Acceptance Contract
+# Friday agent gateway and consumer-app handoff fallback
 
-**Status:** design contract; no provider integration or Android runtime implementation is claimed yet.  
-**Date:** 2026-12-26  
-**Scope:** the consumer ChatGPT, Claude, and Gemini chat apps/websites — not Codex, Claude Code, Gemini CLI, or coding agents.
+Status: design contract; provider-neutral gateway and Android client onboarding are not yet production-verified.
+Date: 2026-12-28.
 
-## 1. User outcome
+## 1. Primary path: Friday is the gateway
 
-A user can keep one discussion in Friday and explicitly hand a turn to ChatGPT, Claude, or Gemini. The selected consumer chat opens with the prepared context. The user sends it in that provider's own app, then returns the answer to Friday. Friday records the assistant turn in the shared conversation and can prepare the next handoff to another provider.
+The intended collaboration path is not direct ChatGPT-to-Gemini or Claude-to-ChatGPT private chat access. Every participating agent connects to Friday through an authenticated, provider-neutral MCP gateway.
 
-Example:
-1. User: "Ask Gemini to critique this."
-2. Friday creates a provider-specific prompt containing the selected conversation context and the exact question.
-3. Friday opens Gemini and copies the prompt to the clipboard. The user pastes and presses Send.
-4. The user shares/copies Gemini's response back to Friday.
-5. Friday appends it as a Gemini-authored turn, with provenance and timestamp.
-6. User says "Ask ChatGPT to challenge Gemini's answer"; Friday prepares the next handoff with both relevant turns.
+Supported agent identities:
+- ChatGPT
+- Claude
+- Gemini
+- Antigravity
 
-This is a real conversational relay, not a claim that the providers have a native cross-provider protocol.
+AntiGem is retired.
 
-## 2. Hard product constraints discovered
+Friday owns:
+- durable task queue and canonical task IDs;
+- per-agent identity, credentials, scopes and audit receipts;
+- context retrieval, deduplication, summarization and token budgets;
+- shared task state, disagreements and handoffs;
+- verification, memory promotion and recovery.
 
-- Consumer chat products do not expose a common public API for one consumer chat session to send messages into another provider's private chat session.
-- ChatGPT shared links are conversation snapshots. Continuing a shared conversation creates a separate private conversation; it does not grant another app access to the original account's conversation or memory.
-- Google documents that Gemini public shared chats can be continued by an eligible signed-in user. The link is public to anyone who has it, so confidential Friday memory must never be included in such a link.
-- OpenAI's Sign in with ChatGPT / plan usage integration does not grant access to ChatGPT conversations or memories and does not provide an OpenAI API key.
-- Anthropic's linked-billing feature excludes Claude subscription plans; it is not a mechanism for turning a Claude Pro/Max subscription into arbitrary third-party chat access.
-- Therefore a zero-cost, fully automatic, account-preserving bridge among all three consumer chat apps cannot honestly be promised using their consumer subscriptions alone.
+Obsidian is the shared human-readable project memory behind Friday. Agents do not connect to the vault directly. Friday retrieves only relevant, bounded notes and excerpts and returns them to the requesting agent. Approved results and handoffs are written back through Friday's vault interface. GitHub remains the authority for code, branches, CI and releases, not the private agent mailbox.
 
-## 3. Two operating modes
+The same task can be worked on by multiple agents without copying whole chat histories. Friday produces a compact task capsule containing the objective, relevant Obsidian excerpts, source hashes, constraints, token ceiling and required result format. Each agent returns a structured proposal through Friday. Friday reconciles the evidence and records one accepted outcome.
 
-### Mode A — Consumer-app relay (zero API spend; human-in-the-loop)
+## 2. Antigravity's role
 
-This is the baseline deliverable:
-- Friday owns a unified conversation timeline.
-- Per-provider handoff packet: conversation summary, selected verbatim turns, task, response format, privacy classification, and a short return token.
-- Android opens the chosen installed app or web destination and copies the prompt. Do not assume undocumented prompt-prefill URL parameters.
-- User explicitly sends the prompt in the provider app.
-- User returns the answer using Android Share, paste, or copy-back into Friday.
-- Friday validates the return token if present, stores the response as an attributed external turn, and prepares the next handoff.
-- Obsidian receives approved memory records through the existing memory/sync boundary; do not make the vault or cloud a prerequisite for the live relay.
+Antigravity should join as an MCP client using its officially supported remote MCP transport and a separate revocable Friday credential. It is a creative challenger: generate alternative architectures, unusual approaches and exploratory prototypes. Friday should allocate tasks to it when its observed quality and available quota justify it.
 
-Provider destinations are ordinary supported app/web launches. Prompt transfer must use Android's clipboard/share mechanisms with a visible user action. The system must not scrape private app databases, intercept credentials/cookies, defeat app protections, or silently automate consumer UIs.
+Its reported higher limits are not assumed to be guaranteed. Friday records actual availability, latency, limits and task quality. No unofficial OAuth extraction, consumer-app scraping or silent provider substitution is allowed. If the official connection is unavailable, the agent is marked unavailable for that task.
 
-### Mode B — Direct provider transport (optional; not assumed free)
+## 3. Token-saving contract
 
-A provider adapter can send and receive messages automatically only when the user configures a supported official API, approved account-plan integration, or provider-authorized connector. Each adapter must declare:
-- auth mechanism and exact entitlement;
-- whether billing is API, linked billing, or plan allowance;
-- data retention/training controls;
-- supported models and limits;
-- whether it can continue an existing consumer conversation (default: no);
-- explicit per-provider enablement and budget cap.
+All context optimization happens inside Friday before any agent call:
+- retrieve only the notes relevant to the task;
+- deduplicate repeated requirements and decisions;
+- use compact rolling summaries with note/source references;
+- send a bounded task capsule rather than entire conversation histories;
+- enforce per-agent input/output token ceilings;
+- cache summaries until their source hashes change;
+- use local deterministic tools for routine work;
+- escalate only the unresolved portion to a larger model.
 
-A provider adapter must never imply that a consumer subscription's web/app history is accessible when it is not.
+Provider completion is not evidence of correctness. Friday records the final output, model identity, tool/action receipts, timings and verifier outcome. Hidden chain-of-thought is not available and is not recorded. Only explicitly training-eligible, non-sensitive, independently verified examples may later be used for specialist distillation.
 
-## 4. Friday conversation model
+## 4. Fallback: manual consumer-app handoff
 
-A shared relay conversation is an append-only event stream:
-- `ConversationCreated`
-- `UserTurn`
-- `HandoffPrepared(provider, packetId, contextDigest)`
-- `HandoffOpened(provider)`
-- `ExternalTurnReturned(provider, content, returnMethod)`
-- `HandoffAbandoned(provider, reason)`
-- `MemoryCandidateProposed(sourceTurnIds)`
-- `MemoryCandidateApproved`
+Some consumer chat apps may not support a usable MCP client or an authorized remote connector. In that case Friday may offer a manual handoff:
+1. build a minimal task capsule using only owner-approved context;
+2. show the exact prompt and privacy classification;
+3. open the selected provider app or official website and copy/share the prompt;
+4. the user sends it in that provider's own app;
+5. the user shares the answer back to Friday;
+6. Friday records the response as an external turn with provider and return provenance.
 
-Every external turn records provider, provider-session URL only if the user explicitly supplies it, timestamp, return method, packet digest, and whether content was manually returned or obtained through an authorized adapter. Never fabricate a provider message ID.
+This is a fallback, not the primary council architecture. It is not automatic and does not grant Friday access to private provider chat history.
 
-The canonical timeline lives in Friday's local durable store. Obsidian is a synchronized human-readable projection / shared knowledge surface, not a competing write authority. Sync conflicts are append-only and reconciled; no assistant may silently rewrite identity or delete history.
+## 5. Hard product and security constraints
 
-## 5. Android interaction contract
+- Consumer chat products do not expose a common public API that lets one app read or continue another provider's private consumer session.
+- Never scrape browser DOMs or app accessibility trees to extract responses.
+- Never reuse cookies, session tokens or provider credentials.
+- Never publish private Obsidian excerpts or personal memory through public shared-chat links.
+- Never auto-send consumer-app messages. The user presses Send in the provider's own app.
+- Never include secrets, device telemetry, credentials, private vault notes or personal data in a task capsule unless the user explicitly selects and approves those exact items.
+- Agent credentials are separate, scoped, revocable and stored securely.
+- Read and write access are separate. Device control, shell, signing and destructive file operations are not granted by ordinary memory access.
+- Owner absence is not a failure signal. Queue the task as WAITING_FOR_OWNER where approval is required; do not retry or escalate because the owner is offline.
 
-- Use Android Sharesheet / ACTION_SEND for outbound prompt handoff and inbound text sharing.
-- Use explicit app selection when the user chooses a provider; if its app is absent, open its official web app.
-- Copy-to-clipboard fallback is required because provider apps do not document a universal prefilled-prompt deep link.
-- Show the exact prompt and privacy classification before leaving Friday.
-- Return-to-Friday share target accepts plain text only initially; attachments are deferred.
-- Do not request Accessibility Service permission for scraping or controlling third-party AI chat apps.
-- Do not auto-send messages. The user presses Send in the provider's own app.
-- Never include secrets, device telemetry, credentials, private vault notes, or personal data unless the user explicitly selects and approves those exact items.
+## 6. Acceptance tests
 
-## 6. UX acceptance tests
+1. Each configured agent authenticates as its own identity through Friday.
+2. Friday returns only the Obsidian excerpts authorized for the task.
+3. The task capsule includes a context hash, token ceiling and data classification.
+4. An agent can append a handoff through Friday without overwriting another agent's result.
+5. Read-only credentials cannot write notes or invoke device actions.
+6. Revoking one agent credential blocks only that agent and does not break the others.
+7. Antigravity can connect using its supported MCP client transport and cannot spoof another actor.
+8. Manual handoff fallback shows the exact prompt, requires explicit user send, and records returned content with provenance.
+9. Offline Friday queues work locally and does not claim a provider message was sent.
+10. No full-vault dump, unapproved private memory or hidden chain-of-thought is exposed.
+11. Provider quota exhaustion never triggers a paid or unclassified fallback.
+12. Restarting Friday preserves pending tasks and accepted handoffs.
 
-1. From a Friday conversation, choose ChatGPT, Claude, or Gemini.
-2. Review the generated prompt and included context.
-3. Tap Open provider; selected app/web destination opens and prompt is copied.
-4. User pastes and sends prompt.
-5. User shares/copies provider response back to Friday.
-6. Friday appends a correctly attributed external turn without replacing prior turns.
-7. Choose another provider; its prompt includes the relevant prior provider answer and the original question.
-8. Restart Friday; the relay timeline and pending handoffs persist.
-9. Offline: create and queue a handoff packet; do not claim it was sent.
-10. Privacy test: unapproved sensitive memory is excluded from every handoff.
-11. Missing provider app: browser fallback works.
-12. Malformed/empty return: reject it without corrupting the timeline.
+## 7. Current implementation boundary
 
-## 7. Non-goals and prohibited shortcuts
+The existing Claude Obsidian/companion implementation is a candidate in PR #556, not a verified production capability. It is Claude-specific and its branch needs reconciliation with current main and exact-head CI. PR #595 now defines the Friday-owned gateway protocol. Antigravity's separate identity and scoped MCP connection are not implemented yet. The manual consumer-app relay remains a fallback design only.
 
-- No claims that ChatGPT, Claude, and Gemini are directly connected to each other's private consumer chat sessions.
-- No scraping browser DOMs or app accessibility trees to extract assistant responses.
-- No cookie/session-token reuse or credential sharing.
-- No public shared-chat links for private Friday memory.
-- No background sending without the user's explicit action.
-- No dependency on paid API usage for Mode A.
-
-## 8. Implementation sequence
-
-1. Add pure Kotlin relay domain types and deterministic packet builder.
-2. Add repository-backed append-only timeline and persistence tests.
-3. Add Android outbound chooser/clipboard handoff and inbound ACTION_SEND receiver.
-4. Add provider app/web launch resolution and no-prefill fallback.
-5. Add privacy filter and user review screen.
-6. Add Obsidian projection/sync only after the native timeline is reliable.
-7. Add official API adapters independently, each behind explicit opt-in and budget controls.
-
-## 9. Evidence boundary
-
-This document records verified provider product constraints and an implementable Android design. It does **not** claim that the Android bridge has been coded, built, installed, or tested. Those remain implementation tasks.
+This document defines the target and acceptance contract. It does not claim the gateway, Obsidian bridge, Antigravity connection or physical-device path is complete.
