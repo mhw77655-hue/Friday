@@ -3,6 +3,8 @@ package ai.friday.assistant.cognitive
 import ai.friday.assistant.body.MemoryItem
 import ai.friday.assistant.body.MemoryStorePort
 import ai.friday.assistant.body.MemoryType
+import ai.friday.assistant.trace.JsonlTurnTraceStore
+import java.io.File
 import ai.friday.assistant.cognitive.CognitiveEngine.CognitiveEvent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -60,6 +62,35 @@ class CognitiveEngineTest {
         val received = java.util.Collections.synchronizedList(mutableListOf<CognitiveEvent>())
         val job = scope.launch { engine.observeEvents().collect { received.add(it) } }
         return received to job
+    }
+
+    @Test
+    fun `async-capable cognitive entry writes the exchange correlation into its base trace`() = runBlocking {
+        val file = File(
+            System.getProperty("java.io.tmpdir"),
+            "cognitive-trace-${System.nanoTime()}.jsonl"
+        )
+        val store = JsonlTurnTraceStore(file)
+        try {
+            val tracedEngine = CognitiveEngine(
+                scope = scope,
+                memoryStore = memoryStore,
+                turnTraceStore = store,
+                config = CognitiveEngine.Config()
+            )
+
+            val result = tracedEngine.process(
+                userText = "hello friday",
+                modelCall = { "hello back" },
+                traceCorrelationId = "session-test-exchange-9"
+            )
+
+            assertEquals("hello back", result.responseText)
+            assertEquals("session-test-exchange-9", store.readRecords().single().correlationId)
+        } finally {
+            file.delete()
+            File(file.parentFile, file.name + ".completions.jsonl").delete()
+        }
     }
 
     @Test
