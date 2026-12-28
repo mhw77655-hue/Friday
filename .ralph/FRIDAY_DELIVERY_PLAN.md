@@ -5604,3 +5604,31 @@ Do not introduce Notion or another hosted knowledge hub as a new source of truth
 
 Acceptance: demonstrate two distinct authorized agent identities receiving different minimal task capsules from Friday, retrieving the same approved Obsidian source through Friday's gateway, returning independently attributable results into the same objective/task record, and having Friday reconcile disagreement with evidence. Measure prompt/context tokens and repeat-task savings against full-history prompting. Verify revoked agents cannot retrieve vault content or perform actions.
 
+### 30.11 Owner correction — Friday is a continuously self-improving individual, not a fixed gateway (2026-12-28)
+
+The owner's clarification supersedes any interpretation of Friday as a static router, fixed workflow collection or passive permission gateway. Friday is one continuing individual whose capabilities and operating methods should improve through accumulated experience. All model/provider/agent/device/tool work is mediated by Friday's own cognition, memory, task/evidence state and adaptive control; the fixed components are replaceable instruments, not the definition of her intelligence.
+
+The intended evolution loop is continuous and cross-cutting:
+1. **Observe:** capture task-scoped, privacy-eligible evidence about the task, context used, selected methods/tools/models, observable inputs/outputs, action receipts, outcomes, verification, token/latency/resource costs and failures. Record provider-hidden reasoning only if it is genuinely exposed and authorized; never claim access to hidden chain-of-thought.
+2. **Understand:** compare intended vs actual outcome; identify causal factors only when discriminating evidence supports them; distinguish a task failure from unavailable network, owner approval, provider quota, worker/device state or evaluator noise.
+3. **Remember:** consolidate useful episodic experience into the existing memory/lesson/provenance stores; retain uncertainty, applicability conditions, counterexamples, source revisions, age and supersession. Do not accumulate every transcript as permanent memory.
+4. **Improve:** propose the smallest useful changes to retrieval, context compression, prompts, skills, tool sequences, model routing, specialist selection, workflow orchestration, test strategy or resource scheduling. Reuse verified methods and retire stale or harmful ones.
+5. **Challenge:** test the proposed change against the previous policy, a fixed regression set, held-out tasks, adversarial/counterexample cases and matched resource budgets. Measure task success/correctness, calibration, repeat-failure rate, context/token use, latency, memory, energy and recovery.
+6. **Adopt or reject:** promote only reproducible improvements with provenance and a versioned rollback point. Keep the previous behaviour available; quarantine uncertain candidates and automatically revert a verified regression.
+7. **Transfer:** make validated learning available to the relevant future tasks and, where demonstrated to generalize, across model providers and devices. Do not globally apply a narrow task trick to unrelated domains.
+
+This is not merely a memory store or a nightly reflection prompt. Friday should adapt how she works across the entire system, including how she chooses and coordinates ChatGPT, Claude, Gemini, Antigravity, local models, REA, Builder, Obsidian, Android/Tab A7 capabilities and business workflows. Agent identities and provider-specific adapters remain independently authenticated; Friday's own learned task policy chooses the useful resource rather than hard-coding one provider as the brain.
+
+The learning hierarchy is:
+- immediate within-task adaptation: adjust the current plan from verified tool/action feedback;
+- episodic learning: retain what happened and why it mattered;
+- procedural learning: extract reusable, task-scoped skills and more efficient methods;
+- strategic/meta-learning: improve retrieval, context selection, orchestration, model routing and evaluation policy from measured outcomes;
+- model distillation: train or adapt compatible small specialists only from eligible, verified trajectories when open licenses and genuinely free compute exist. Until that is measured, behavioural memory/skill adaptation is the available learning mechanism, not claimed weight updates.
+
+**Preserve capability while evolving:** a new task-family gain must not silently erase existing competencies. Maintain a versioned regression/retention suite, measure interference and cross-task transfer, and retain rollback to the last known-good memory/skill/routing policy. Safety, identity, privacy, permission boundaries and owner approval are immutable constraints for autonomous learning; Friday may propose changes to these boundaries but cannot self-authorize or self-deploy them.
+
+**Acceptance:** use a longitudinal task suite with repeated and novel tasks. Demonstrate that Friday's later attempts improve on held-out repetitions relative to a memory/learning-disabled baseline under matched model, token and compute budgets; that improvements transfer only where applicable; that previously mastered tasks do not regress beyond an explicit threshold; that token/latency/resource cost per successful task falls; and that a rollback restores the prior measured behaviour. Report actual trajectories and confidence intervals where sample size permits. A growing memory, changed prompt, green build or one lucky second attempt is not proof of evolution.
+
+Implementation must extend the existing ExperienceRecord, memory consolidation/provenance, recursive-learning objective #616, REA, TurnTrace, ModelManager/OmniRoute and objective ledger. Do not add a parallel cognitive core, learning database, trace recorder, scheduler or fixed provider router. First ship the smallest end-to-end vertical slice and instrument it; then evolve it from evidence.
+
