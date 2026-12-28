@@ -105,8 +105,15 @@ class ClaudeBusinessOperationsInstrumentedTest {
 
         val database = ai.friday.assistant.business.BusinessLedgerDatabase(context)
         val leadId = database.createLead("Example workshop")
-        val siteId = database.createSite(leadId, "Example workshop site", "https://example.test")
         database.close()
+        val draftSite = ClaudeCompanionOperations.execute(
+            context,
+            "claude.business.site.create_draft",
+            JSONObject().put("lead_id", leadId).put("title", "Example workshop site")
+        )
+        val siteId = draftSite.getLong("site_id")
+        assertEquals("DRAFT", draftSite.getString("status"))
+        assertTrue(draftSite.isNull("public_url"))
 
         val html = """<!doctype html><html lang="ar" dir="rtl"><head><title>ورشة المثال</title></head><body><h1>ورشة المثال</h1><p>معلومات مؤكدة فقط.</p></body></html>"""
         val written = ClaudeCompanionOperations.execute(
@@ -159,8 +166,12 @@ class ClaudeBusinessOperationsInstrumentedTest {
         grants.setBusinessWriteEnabled(true)
         val database = ai.friday.assistant.business.BusinessLedgerDatabase(context)
         val leadId = database.createLead("Example workshop")
-        val siteId = database.createSite(leadId, "Example workshop site", "https://example.test")
         database.close()
+        val siteId = ClaudeCompanionOperations.execute(
+            context,
+            "claude.business.site.create_draft",
+            JSONObject().put("lead_id", leadId).put("title", "Example workshop site")
+        ).getLong("site_id")
 
         assertTrue(runCatching {
             ClaudeCompanionOperations.execute(
