@@ -1866,7 +1866,7 @@ internal object FridayEngineeringCommandBridge {
         idempotencyKey: String,
         actor: String? = null
     ): String {
-        val actorField = if (actor == "CLAUDE") "\"actor\":\"CLAUDE\"," else ""
+        val actorField = actor?.takeIf { it != "CHATGPT" }?.let { "\"actor\":" + JSONObject.quote(it) + "," } ?: ""
         return """{"operation":${JSONObject.quote(operation)},${actorField}"arguments":${canonicalJson(arguments)},"manifest_hash":${JSONObject.quote(manifestHash)},"source_revision":${JSONObject.quote(sourceRevision.lowercase())},"idempotency_key":${JSONObject.quote(idempotencyKey)}}"""
     }
 
