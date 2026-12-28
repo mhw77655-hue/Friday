@@ -84,6 +84,24 @@ class CandidateSandboxEvidenceValidatorTest {
     }
 
     @Test
+    fun rejectsMalformedReportDigestAndOversizedEvidenceExcerpt() {
+        val malformedReport = validSummary()
+        malformedReport.getJSONObject("rea_summary").put("report_sha256", "not-a-digest")
+        assertFalse(CandidateSandboxEvidenceValidator.hasValidReaProvenance(malformedReport, candidateSha))
+
+        val oversizedExcerpt = validSummary().put("rea_evidence_excerpt", "x".repeat(12_001))
+        assertFalse(CandidateSandboxEvidenceValidator.hasValidReaProvenance(oversizedExcerpt, candidateSha))
+    }
+
+    @Test
+    fun rejectsInvalidExpectedCommitIdentityAndIncompleteStatus() {
+        assertFalse(CandidateSandboxEvidenceValidator.hasValidReaProvenance(validSummary(), "not-a-sha"))
+
+        val incomplete = validSummary().put("rea_status", "FAILED")
+        assertFalse(CandidateSandboxEvidenceValidator.hasValidReaProvenance(incomplete, candidateSha))
+    }
+
+    @Test
     fun rejectsWrongReaVersionOrMissingBoundedExcerpt() {
         val wrongVersion = validSummary()
         wrongVersion.getJSONObject("rea_summary").put("rea_version", "latest")
