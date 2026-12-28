@@ -582,8 +582,13 @@ fun ClaudeCompanionScreen() {
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("OBSIDIAN VAULT", style = FridayType.Technical, color = FridayColors.CoreIdle)
+                Text("SHARED OBSIDIAN VAULT", style = FridayType.Technical, color = FridayColors.CoreIdle)
                 Text("Selected folder: " + vaultName, style = FridayType.Body, color = FridayColors.TextPrimary)
+                Text(
+                    "Friday uses this one selected folder as the shared memory location. Claude's read/write grants below are separate from ChatGPT's read/write grants in Live Control settings; one agent never inherits the other's consent.",
+                    style = FridayType.Label,
+                    color = FridayColors.TextSecondary
+                )
                 Button(onClick = { vaultPicker.launch(null) }, modifier = Modifier.fillMaxWidth()) {
                     Text("Choose Obsidian vault folder")
                 }
