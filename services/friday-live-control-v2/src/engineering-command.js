@@ -1481,7 +1481,7 @@ export function buildEngineeringCommand(
     schema: "friday-engineering-command-v2",
     command_id: commandId,
     operation,
-    ...(actor === "CLAUDE" ? { actor } : {}),
+    ...(actor ? { actor } : {}),
     arguments: args,
     manifest_hash: manifestHash,
     source_revision: sourceRevision.toLowerCase(),
