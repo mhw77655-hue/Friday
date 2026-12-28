@@ -110,6 +110,26 @@ class TurnTraceStoreTest {
     }
 
     @Test
+    fun `completion is joined only to the matching exchange correlation`() {
+        val store = newStore()
+        store.append(sampleRecord().copy(id = "base-a", correlationId = "exchange-a"))
+        store.append(sampleRecord().copy(id = "base-b", correlationId = "exchange-b"))
+
+        store.complete(
+            correlationId = "exchange-b",
+            outputText = "reply for B",
+            modelId = "model-b",
+            durationMs = 77L,
+            status = TurnTrace.GenerationStatus.SUCCEEDED
+        )
+
+        val records = store.readRecords().associateBy { it.id }
+        assertNull("an unrelated exchange must not receive another turn's output", records["base-a"]?.outputText)
+        assertEquals("reply for B", records["base-b"]?.outputText)
+        assertEquals("model-b", records["base-b"]?.modelId)
+    }
+
+    @Test
     fun `forget redacts a correlated async model completion too`() {
         val store = newStore()
         store.append(sampleRecord().copy(correlationId = "exchange-forget"))
