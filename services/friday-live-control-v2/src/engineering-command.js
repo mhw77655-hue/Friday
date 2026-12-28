@@ -41,11 +41,20 @@ const CLAUDE_MCP_BUSINESS_OPERATIONS = new Set([
 export const ENGINEERING_OPERATIONS = new Set([
   ...ENGINEERING_V3_OPERATIONS, ...CLAUDE_COMPANION_OPERATIONS
 ]);
-// ChatGPT receives only the provider-neutral engineering surface. Claude's
-// companion operations remain isolated behind the Claude MCP actor and its
-// separate owner-grant store.
-export const CHATGPT_ENGINEERING_OPERATIONS = new Set(ENGINEERING_V3_OPERATIONS);
-export const CHATGPT_ENGINEERING_READ_ONLY_OPERATIONS = new Set(ENGINEERING_V3_READ_ONLY_OPERATIONS);
+// All authenticated agents share the owner's Obsidian vault through Friday.
+// ChatGPT receives only this shared Obsidian subset plus its existing provider-neutral
+// engineering surface; business, GitHub companion and device-control scopes stay isolated.
+export const CHATGPT_SHARED_AGENT_OPERATIONS = new Set([
+  "claude.obsidian.status", "claude.obsidian.list", "claude.obsidian.search",
+  "claude.obsidian.read", "claude.obsidian.create", "claude.obsidian.update"
+]);
+export const CHATGPT_ENGINEERING_OPERATIONS = new Set([
+  ...ENGINEERING_V3_OPERATIONS, ...CHATGPT_SHARED_AGENT_OPERATIONS
+]);
+export const CHATGPT_ENGINEERING_READ_ONLY_OPERATIONS = new Set([
+  ...ENGINEERING_V3_READ_ONLY_OPERATIONS,
+  "claude.obsidian.status", "claude.obsidian.list", "claude.obsidian.search", "claude.obsidian.read"
+]);
 
 export const ENGINEERING_READ_ONLY_OPERATIONS = new Set([
   ...ENGINEERING_V3_READ_ONLY_OPERATIONS, ...CLAUDE_COMPANION_READ_ONLY_OPERATIONS
@@ -1229,8 +1238,10 @@ export function buildTabletControlArguments(action, steps) {
 export function buildEngineeringCommand(
   operation, argumentsValue, idempotencyKey, sourceRevision, now = Date.now(), actor = null
 ) {
-  if (actor !== null && actor !== "CLAUDE") throw new Error("engineering_command_actor_invalid");
-  const allowedOperations = actor === "CLAUDE" ? CLAUDE_MCP_OPERATIONS : CHATGPT_ENGINEERING_OPERATIONS;
+  const supportedAgentActors = new Set(["CLAUDE", "GEMINI", "ANTIGRAVITY"]);
+  if (actor !== null && !supportedAgentActors.has(actor)) throw new Error("engineering_command_actor_invalid");
+  const isExternalAgent = actor !== null;
+  const allowedOperations = isExternalAgent ? CLAUDE_MCP_OPERATIONS : CHATGPT_ENGINEERING_OPERATIONS;
   if (!allowedOperations.has(operation)) throw new Error("engineering_operation_not_allowlisted");
   if (typeof idempotencyKey !== "string" || !/^[A-Za-z0-9._:-]{8,128}$/.test(idempotencyKey)) {
     throw new Error("engineering_command_idempotency_invalid");
@@ -1368,19 +1379,19 @@ export function buildEngineeringCommand(
       throw new Error("engineering_command_arguments_invalid");
     }
   }
-  const maximumArgumentBytes = actor === "CLAUDE" || CLAUDE_COMPANION_OPERATIONS.has(operation)
+  const maximumArgumentBytes = isExternalAgent || CLAUDE_COMPANION_OPERATIONS.has(operation)
     ? 40 * 1024 : 8 * 1024;
   if (Buffer.byteLength(canonicalEngineeringJson(args), "utf8") > maximumArgumentBytes) {
     throw new Error("engineering_command_arguments_too_large");
   }
-  const manifestHash = actor === "CLAUDE"
+  const manifestHash = isExternalAgent
     ? CLAUDE_MCP_MANIFEST_HASH
     : usesV4Manifest(operation)
       ? CLAUDE_COMPANION_MANIFEST_HASH
       : usesV3Manifest(operation, args)
         ? ENGINEERING_MANIFEST_HASH
         : LEGACY_ENGINEERING_MANIFEST_HASH;
-  const actorField = actor === "CLAUDE" ? ',"actor":"CLAUDE"' : "";
+  const actorField = actor ? ',"actor":' + quoteEngineeringJsonString(actor) : "";
   const identityPayload = '{"operation":' + quoteEngineeringJsonString(operation) +
     actorField +
     ',"arguments":' + canonicalEngineeringJson(args) +
@@ -1388,13 +1399,13 @@ export function buildEngineeringCommand(
     ',"source_revision":' + quoteEngineeringJsonString(sourceRevision.toLowerCase()) +
     ',"idempotency_key":' + quoteEngineeringJsonString(idempotencyKey) + '}';
   const identitySha256 = createHash("sha256").update(identityPayload).digest("hex");
-  const commandIdSeed = actor === "CLAUDE" ? "CLAUDE:" + idempotencyKey : idempotencyKey;
+  const commandIdSeed = actor ? actor + ":" + idempotencyKey : idempotencyKey;
   const commandId = "cmd-" + createHash("sha256").update(commandIdSeed).digest("hex").slice(0, 32);
   return {
     schema: "friday-engineering-command-v2",
     command_id: commandId,
     operation,
-    ...(actor === "CLAUDE" ? { actor } : {}),
+    ...(actor ? { actor } : {}),
     arguments: args,
     manifest_hash: manifestHash,
     source_revision: sourceRevision.toLowerCase(),
