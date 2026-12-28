@@ -233,7 +233,7 @@ const CLAUDE_GITHUB_ARGUMENT_CONTRACTS = Object.freeze({
   }),
   "claude.github.read_file": Object.freeze({
     required: Object.freeze(["path"]), optional: Object.freeze(["repository", "ref", "start_line", "end_line"]),
-    limits: Object.freeze({ path: 500, ref: 120, start_line: Object.freeze([1, 1000000]), end_line: Object.freeze([1, 1000000]) })
+    limits: Object.freeze({ path: 500, ref: 120, start_line: Object.freeze([1, 1000000]), end_line: Object.freeze([1, 1000000]), line_range: 120, max_response_chars: 12288 })
   }),
   "claude.github.inventory": Object.freeze({
     required: Object.freeze(["resource"]),
