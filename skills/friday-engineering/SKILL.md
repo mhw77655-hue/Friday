@@ -17,14 +17,19 @@ Create the custom connector on claude.ai web under Customize → Connectors → 
 
 Do not ask the owner to connect GitHub inside Claude. Friday uses its Android Keystore-backed credential for the fixed repository mhw77655-hue/Friday. If the credential is not configured, tell the owner to paste a fine-grained token into the masked GitHub token field on Friday's Claude Companion screen; never ask for it in chat. The owner can use the screen's Verify Friday repository access button before configuring the Claude connector, then run claude.github.status after OAuth. Restrict the token to that one repository. Read-only access needs Metadata read, Contents read, Pull requests read, Issues read and Actions read. Candidate PR creation needs Contents read/write and Pull requests read/write. Workflows read/write is only needed for the separate workflow-edit grant. The credential is never returned to you.
 
-## First checks
+## Task-first checks and token budget
 
-1. Call friday_live_status and confirm the phone is enrolled, connected and the snapshot is fresh.
-2. Call friday_engineering_capabilities and inspect the Claude v5 manifest, operation list and permission labels.
-3. Call friday_capabilities and friday_inspection_snapshot for current app and phone context.
-4. Call claude.github.status through friday_engineering_command. Confirm credential_configured, read_access_verified and write_access_reported. If unavailable, report the exact failure; do not assume the token works.
-5. Read the canonical .ralph/FRIDAY_DELIVERY_PLAN.md and the relevant objective/ledger entries from GitHub before changing code.
-6. Inspect the current main SHA, relevant issue/PR, latest workflow runs and logs. Never rely on old chat reports when live GitHub evidence is available.
+Do not run a full Friday inspection for an ordinary request. Friday owns context retrieval and optimization; Claude should request only what the current task needs.
+
+1. Start from the owner's exact requested outcome. If a task, PR, branch or file is named, scope inspection to it.
+2. Use friday_tool_search to discover the exact operation and argument contract needed. Do not call the expanded capability catalogue for routine tasks. The Claude capability summary is intentionally compact; operation details are progressively disclosed by friday_tool_search.
+3. Call friday_live_status only when the requested operation needs the phone. If the phone is disconnected, report that dependency without retrying repeatedly.
+4. Use friday_engineering_batch for related read-only checks; its aggregate response is capped at 16 KiB and it preserves per-operation status when details are truncated.
+5. Read only the relevant Obsidian notes, objective/ledger entries and GitHub file ranges. GitHub file responses are capped at 12 Ki characters and explicit line ranges at 120 lines. Never dump the entire vault, repository or delivery plan into an ordinary task.
+6. Read the canonical .ralph/FRIDAY_DELIVERY_PLAN.md only when the owner asks to revise the plan, audit the full project, or when a specific task cannot be resolved from its relevant objective/decision excerpts.
+7. Inspect the exact main SHA, relevant PR/issue and matching CI run only when repository work is part of the requested task. Never rely on old chat reports when live GitHub evidence is needed.
+
+Claude's plan usage limits are controlled by Anthropic. Friday cannot raise those limits; this skill reduces avoidable context, repeated history and oversized tool results.
 
 ## Full Friday inspection
 
@@ -55,7 +60,7 @@ Supported `resource` values:
 
 Exercise every supported resource family against the live repository using Friday's actual encrypted credential, then use `page` and `per_page` until `has_more=false`. For array endpoints without a total count, request subsequent pages until one returns no items. Record 401/403/404/rate-limit failures as exact access gaps; never infer permission from a configured-token indicator. Iterate comments and reviews for every relevant issue and PR; do not assume the issue/PR summary contains the discussion. Enumerate all releases and artifacts, including their workflow-run/head-SHA metadata.
 
-Use `claude.github.tree` with `page` and `limit` to enumerate every directory and file. Continue until `has_more=false`; if `tree_truncated=true`, report that the upstream tree itself was truncated. Use `claude.github.read_file` with both `start_line` and `end_line` to read large files in chunks of at most 500 lines. Read every chunk in order until `has_more=false` and the complete file is covered. If a range exceeds the response cap, retry with a smaller line range; if a single line itself exceeds the cap or GitHub's Contents API cannot return the file (including its file-size limit), mark that file not examined with the exact limitation. Important: GitHub's Contents API returns the whole blob and Friday slices the requested lines locally; line ranges bound the tool response, not network transfer. Read each file sequentially against one pinned ref/SHA and avoid duplicate range requests. Do not silently skip large delivery plans, specs, ledgers or source files because a single response is too large.
+Use `claude.github.tree` with `page` and `limit` to enumerate every directory and file. Continue until `has_more=false`; if `tree_truncated=true`, report that the upstream tree itself was truncated. Use `claude.github.read_file` with both `start_line` and `end_line` to read large files in chunks of at most 120 lines and 12 Ki characters per response. Read every chunk in order until `has_more=false` and the complete file is covered. If a range exceeds the response cap, retry with a smaller line range; if a single line itself exceeds the cap or GitHub's Contents API cannot return the file (including its file-size limit), mark that file not examined with the exact limitation. Important: GitHub's Contents API returns the whole blob and Friday slices the requested lines locally; line ranges bound the tool response, not network transfer. Read each file sequentially against one pinned ref/SHA and avoid duplicate range requests. Do not silently skip large delivery plans, specs, ledgers or source files because a single response is too large.
 
 Inspect every plan/objective/ledger/spec, workflow, module/package, manifest/permission/resource, native/build file, dependency manifest/lockfile and test. Record dependency versions and licenses; identify other repositories, Spaces, services and endpoints referenced by code/config, and inspect them only through an available authorized connector—otherwise mark them not examined. For each test, record what it asserts, whether it can actually fail, whether it is a stub or real integration, and whether the shipped app constructs/reaches the tested component.
 
@@ -147,16 +152,16 @@ All GitHub operations are fixed to mhw77655-hue/Friday. Use these operations thr
 
 Candidate PR creation requires both the GitHub read and GitHub write owner grants. Workflow-file edits additionally require the separate workflow-edit grant.
 
-### Repository investigation workflow
+### Task-scoped repository investigation workflow
 
-1. Read the current main commit and delivery plan.
-2. Use claude.github.tree with page/limit to enumerate the complete repository tree; continue until no page remains.
-3. Use claude.github.read_file for exact files; read large files with paired start_line/end_line chunks until complete. Use claude.github.read_commit for diffs.
-4. Use claude.github.inventory with state=all and pagination to enumerate branches, issues, PRs, every discussion/review comment, releases, workflows, runs, artifacts and the complete repository commit history. Iterate comments/reviews for each issue/PR.
-5. Use claude.github.actions.runs filtered by head_sha when possible, then jobs and logs for exact failures; inventory artifacts for each relevant run.
+1. Pin the current main SHA and inspect only the named task's relevant issue/PR, changed files, tests and exact-head CI evidence.
+2. Use claude.github.tree only when the relevant path is unknown; do not enumerate the full tree for a known task.
+3. Use claude.github.read_file for the exact files and paired start_line/end_line chunks of at most 120 lines/12 Ki characters. Use claude.github.read_commit for the specific diff under review.
+4. Use claude.github.inventory only for the requested resource family and only the pages needed to answer the task. Full branches/issues/comments/releases/workflows/artifact/history enumeration belongs to an explicitly requested full audit.
+5. Use claude.github.actions.runs filtered by the exact head SHA, then inspect only failed jobs and the relevant redacted logs.
 6. Read test assertions before trusting a green result. Check whether the production app constructs the tested component.
 7. Implement the smallest justified change and add a regression test for every discovered bug.
-8. Create a candidate PR with claude.github.candidate.create. Then inspect the resulting PR and its Actions runs.
+8. Create a candidate PR with claude.github.candidate.create. Then inspect the resulting PR and its exact-head Actions runs.
 9. Do not merge, publish releases, sign APKs, access signing keys, delete repository content, or dispatch arbitrary workflows. The owner controls integration and release.
 
 ### Candidate PR constraints
