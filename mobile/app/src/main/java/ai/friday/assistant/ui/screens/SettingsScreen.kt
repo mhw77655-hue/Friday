@@ -94,6 +94,7 @@ import ai.friday.assistant.reverseengineering.InstalledApplicationCatalog
 import ai.friday.assistant.reverseengineering.InstalledApplicationTarget
 import ai.friday.assistant.reverseengineering.InstalledApkAnalyzer
 import ai.friday.assistant.reverseengineering.ApplicationKnowledgeStore
+import ai.friday.assistant.trace.TurnTraceCapturePreference
 
 private const val PREFS_NAME = "friday_settings"
 private const val KEY_RECALL_LIMIT = "recall_limit"
@@ -1988,6 +1989,8 @@ private fun GitHubDeviceReportingSection(
 private fun MemoryRulesAndApplicationLabSection(context: Context) {
     val prefs = remember(context) { context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
     var recallLimit by remember { mutableStateOf(prefs.getString(KEY_RECALL_LIMIT, "") ?: "") }
+    val traceCapturePreference = remember(context) { TurnTraceCapturePreference(context) }
+    var turnTraceCaptureEnabled by remember { mutableStateOf(traceCapturePreference.isEnabled()) }
     var installedApps by remember { mutableStateOf<List<InstalledApplicationTarget>>(emptyList()) }
     var applicationLabStatus by remember { mutableStateOf("No application has been analyzed yet.") }
     var applicationLabReport by remember { mutableStateOf("") }
@@ -2008,6 +2011,30 @@ private fun MemoryRulesAndApplicationLabSection(context: Context) {
                 unfocusedBorderColor = FridayColors.SurfaceHairline
             )
         )
+
+        SectionLabel("MODEL EXPERIENCE CAPTURE")
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Record local turn traces", style = FridayType.Body)
+                Text(
+                    "Off by default. When enabled, Friday records observable turn inputs, retrieved-memory references, prompt sections, available outputs and timings in private local storage. This is not hidden chain-of-thought and is never uploaded automatically.",
+                    style = FridayType.Technical
+                )
+            }
+            Switch(
+                checked = turnTraceCaptureEnabled,
+                onCheckedChange = { enabled ->
+                    traceCapturePreference.setEnabled(enabled)
+                    turnTraceCaptureEnabled = enabled
+                    ai.friday.assistant.FridayEngine.turnTraceStore?.setEnabled(enabled)
+                },
+                modifier = Modifier.testTag("friday_turn_trace_capture_toggle")
+            )
+        }
 
         SectionLabel("APPLICATION INTELLIGENCE LAB")
         Text(

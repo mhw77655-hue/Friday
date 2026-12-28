@@ -45,7 +45,7 @@ class TurnTraceStoreTest {
             "turn-trace-test-${System.nanoTime()}.jsonl"
         )
         files.add(f)
-        return JsonlTurnTraceStore(f)
+        return JsonlTurnTraceStore(f, initiallyEnabled = true)
     }
 
     private fun sampleRecord(outputText: String? = "Noted."): TurnTraceRecord =

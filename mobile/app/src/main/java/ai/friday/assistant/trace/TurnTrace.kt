@@ -235,7 +235,7 @@ interface TurnTraceStore {
  */
 class JsonlTurnTraceStore(
     private val file: File,
-    initiallyEnabled: Boolean = true
+    initiallyEnabled: Boolean = false
 ) : TurnTraceStore {
 
     @Volatile
