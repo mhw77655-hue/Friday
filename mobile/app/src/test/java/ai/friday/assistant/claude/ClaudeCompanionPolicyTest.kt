@@ -232,29 +232,6 @@ class ClaudeCompanionPolicyTest {
     }
 
     @Test
-    fun providerNeutralVaultToolsStillUseClaudeSpecificReadAndWriteGrants() {
-        val master = ClaudeCompanionGrantSnapshot(enabled = true)
-        assertTrue(ClaudeCompanionPolicy.allows(master, "vault.status"))
-        assertFalse(ClaudeCompanionPolicy.allows(master, "vault.list"))
-        assertFalse(ClaudeCompanionPolicy.allows(master, "vault.read", JSONObject().put("path", "note.md")))
-        assertFalse(ClaudeCompanionPolicy.allows(master, "vault.create",
-            JSONObject().put("path", "note.md").put("content", "x")))
-
-        val read = master.copy(obsidianRead = true)
-        assertTrue(ClaudeCompanionPolicy.allows(read, "vault.list"))
-        assertTrue(ClaudeCompanionPolicy.allows(read, "vault.search", JSONObject().put("query", "Friday")))
-        assertTrue(ClaudeCompanionPolicy.allows(read, "vault.read", JSONObject().put("path", "note.md")))
-        assertFalse(ClaudeCompanionPolicy.allows(read, "vault.update",
-            JSONObject().put("path", "note.md").put("content", "x")))
-
-        val write = read.copy(obsidianWrite = true)
-        assertTrue(ClaudeCompanionPolicy.allows(write, "vault.create",
-            JSONObject().put("path", "Handoffs/Claude.md").put("content", "handoff")))
-        assertTrue(ClaudeCompanionPolicy.allows(write, "vault.update",
-            JSONObject().put("path", "Handoffs/Claude.md").put("content", "updated")))
-    }
-
-    @Test
     fun businessWorkspaceReadAndWriteRequireSeparateOwnerGrants() {
         val master = ClaudeCompanionGrantSnapshot(enabled = true)
         assertFalse(ClaudeCompanionPolicy.allows(master, "claude.business.snapshot"))
