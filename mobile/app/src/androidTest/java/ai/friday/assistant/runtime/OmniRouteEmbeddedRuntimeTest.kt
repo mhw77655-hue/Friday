@@ -83,6 +83,37 @@ class OmniRouteEmbeddedRuntimeTest {
                 val provisioned = manager.createBuilderInferenceKey().getOrThrow()
                 assertTrue(provisioned.id.isNotBlank())
                 assertTrue(provisioned.secret.length in 20..512)
+
+                // Exercise the real upstream auto/subscription route using the
+                // restricted inference key. The clean emulator has no provider
+                // connections, so the correct outcome is a fail-closed 503,
+                // never a fallback to a metered or unknown provider.
+                val subscriptionInference = URL(
+                    "http://127.0.0.1:20128/v1/chat/completions"
+                ).openConnection() as HttpURLConnection
+                subscriptionInference.connectTimeout = 5_000
+                subscriptionInference.readTimeout = 30_000
+                subscriptionInference.instanceFollowRedirects = false
+                subscriptionInference.requestMethod = "POST"
+                subscriptionInference.doOutput = true
+                subscriptionInference.setRequestProperty("Authorization", "Bearer ${provisioned.secret}")
+                subscriptionInference.setRequestProperty("Content-Type", "application/json")
+                try {
+                    subscriptionInference.outputStream.use { output ->
+                        output.write(
+                            """{"model":"auto/subscription","messages":[{"role":"user","content":"Friday fail-closed acceptance probe"}]}"""
+                                .toByteArray()
+                        )
+                    }
+                    assertEquals(
+                        "An empty subscription-only pool must fail closed with HTTP 503",
+                        503,
+                        subscriptionInference.responseCode
+                    )
+                } finally {
+                    subscriptionInference.disconnect()
+                }
+
                 assertTrue(
                     "Friday should be able to revoke the temporary test inference key",
                     manager.revokeBuilderInferenceKey(provisioned.id)
