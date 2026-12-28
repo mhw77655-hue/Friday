@@ -171,6 +171,15 @@ object FridayLiveControlRuntime {
     fun setAntigravityVaultWriteEnabled(context: Context, enabled: Boolean): Boolean =
         FridayLiveControlStore(context).setAntigravityVaultWriteEnabled(enabled)
 
+    fun isGeminiVaultReadEnabled(context: Context): Boolean =
+        FridayLiveControlStore(context).isGeminiVaultReadEnabled()
+    fun isGeminiVaultWriteEnabled(context: Context): Boolean =
+        FridayLiveControlStore(context).isGeminiVaultWriteEnabled()
+    fun setGeminiVaultReadEnabled(context: Context, enabled: Boolean): Boolean =
+        FridayLiveControlStore(context).setGeminiVaultReadEnabled(enabled)
+    fun setGeminiVaultWriteEnabled(context: Context, enabled: Boolean): Boolean =
+        FridayLiveControlStore(context).setGeminiVaultWriteEnabled(enabled)
+
     /** First-time pairing only. Reuses an existing device ID and Keystore key if present. */
     suspend fun enroll(context: Context, serverUrlInput: String, pairingCode: String) = withContext(Dispatchers.IO) {
         val store = FridayLiveControlStore(context)
