@@ -65,7 +65,9 @@ test("ChatGPT and Claude companion operation surfaces are isolated while the sha
   assert.deepEqual(SHARED_VAULT_ARGUMENT_CONTRACTS["vault.read"].required, ["path"]);
 });
 
-test("ChatGPT shared Obsidian gateway is bounded and uses the existing legacy command envelope", () => {
+test("ChatGPT shared Obsidian gateway is bounded and does not change existing provider manifest hashes", () => {
+  assert.equal(ENGINEERING_MANIFEST_HASH, "391a33664e45e65ba6112412c8df60a2ccd513ce72c51b03ab0d87b2aee9322d");
+  assert.equal(CLAUDE_MCP_MANIFEST_HASH, "5d24f0097ae34cf8ac68e9d9ae5cf4d6feb55bf0e8694a343accd3235c1abe25");
   const status = buildEngineeringCommand(
     "vault.status", {}, "chatgpt-vault-status-0001", revision, 1_800_000_000_000
   );
