@@ -64,6 +64,40 @@ test("ChatGPT and Claude companion operation surfaces are isolated while the sha
   assert.deepEqual(ENGINEERING_ARGUMENT_CONTRACTS["vault.read"].required, ["path"]);
 });
 
+test("ChatGPT shared Obsidian gateway is bounded and uses the existing legacy command envelope", () => {
+  const status = buildEngineeringCommand(
+    "vault.status", {}, "chatgpt-vault-status-0001", revision, 1_800_000_000_000
+  );
+  const read = buildEngineeringCommand(
+    "vault.read", { path: "Friday Council/Handoffs/README.md" },
+    "chatgpt-vault-read-00001", revision, 1_800_000_000_000
+  );
+  const write = buildEngineeringCommand(
+    "vault.create", { path: "Friday Council/Handoffs/ChatGPT.md", content: "Verified handoff" },
+    "chatgpt-vault-write-001", revision, 1_800_000_000_000
+  );
+  assert.equal(status.manifest_hash, LEGACY_ENGINEERING_MANIFEST_HASH);
+  assert.equal(read.manifest_hash, LEGACY_ENGINEERING_MANIFEST_HASH);
+  assert.equal(write.manifest_hash, LEGACY_ENGINEERING_MANIFEST_HASH);
+  assert.ok(CHATGPT_ENGINEERING_READ_ONLY_OPERATIONS.has("vault.status"));
+  assert.ok(CHATGPT_ENGINEERING_READ_ONLY_OPERATIONS.has("vault.read"));
+  assert.ok(!CHATGPT_ENGINEERING_READ_ONLY_OPERATIONS.has("vault.create"));
+  assert.deepEqual(ENGINEERING_ARGUMENT_CONTRACTS["vault.search"].required, ["query"]);
+  assert.deepEqual(ENGINEERING_ARGUMENT_CONTRACTS["vault.update"].required, ["path", "content"]);
+
+  assert.throws(() => buildEngineeringCommand(
+    "vault.read", { path: "../secrets.txt" }, "chatgpt-vault-traversal-01", revision
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "vault.create", { path: "note.md", content: "x".repeat(16_385) },
+    "chatgpt-vault-oversize-01", revision
+  ), /arguments_invalid/);
+  assert.throws(() => buildEngineeringCommand(
+    "vault.read", { path: "note.md", include_hidden: true },
+    "chatgpt-vault-extra-key-01", revision
+  ), /arguments_invalid/);
+});
+
 test("builds the exact Android-compatible command identity and stable command id", () => {
   const command = buildEngineeringCommand(
     "memory.query",
