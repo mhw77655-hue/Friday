@@ -5720,7 +5720,7 @@ The authenticated phone is connected and enrolled, but remains Friday 1.0.1590 /
 ### Remaining release blockers
 
 1. Integrate the safe Builder/REA repair cycle with exact-SHA artifact verification and an independent judge; the current phone Builder reports no eligible no-additional-payment cloud resource.
-2. Complete actor-isolated Antigravity MCP OAuth/CIMD and permission handling; do not reuse ChatGPT credentials. Gemini Apps/AI Studio remain optional and must not add a paid API dependency.
+2. **Antigravity council gateway:** PR #649 implements a dedicated OAuth-protected `/antigravity/mcp` route, a vault-only actor/allowlist, signed `ANTIGRAVITY` command identity, and independent default-OFF read/write grants in Friday Settings. Service tests passed; Android exact-head CI and live Antigravity OAuth/client acceptance remain unverified. Supabase currently has dynamic OAuth clients for ChatGPT and Claude, so Antigravity can use the existing authorization server without a paid API key. Do not reuse ChatGPT or Claude credentials. Gemini Apps/AI Studio remain optional and must not add a paid API dependency.
 3. Complete consent-enforced business operations and deterministic static-site QA on current main; public hosting/domain/deployment is not implemented or accepted.
 4. Complete trace curation with explicit consent, independently verified outcome labels, PII/secret filtering, held-out evaluation and promotion/rollback. Observable trace recording alone is not training.
 5. Verify phone update installation, live OmniRoute model admission, voice/ASR/TTS, crash-free lifecycle and rollback.
