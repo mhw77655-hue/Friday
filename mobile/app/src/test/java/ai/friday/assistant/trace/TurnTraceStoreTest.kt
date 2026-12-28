@@ -97,13 +97,13 @@ class TurnTraceStoreTest {
             outputText = "model answer",
             modelId = "qwen3.5-test",
             durationMs = 1234L,
-            status = "SUCCEEDED"
+            status = TurnTrace.GenerationStatus.SUCCEEDED
         )
 
         val completed = store.readRecords().single()
         assertEquals("model answer", completed.outputText)
         assertEquals("qwen3.5-test", completed.modelId)
-        assertEquals("SUCCEEDED", completed.generationStatus)
+        assertEquals(TurnTrace.GenerationStatus.SUCCEEDED, completed.generationStatus)
         assertEquals(1234L, completed.stageTimingsMs[TurnTrace.STAGE_GENERATE])
         assertTrue("completion is append-only and separate from the original turn record",
             baseBytes.contentEquals(store.traceFile.readBytes()))
@@ -113,7 +113,7 @@ class TurnTraceStoreTest {
     fun `forget redacts a correlated async model completion too`() {
         val store = newStore()
         store.append(sampleRecord().copy(correlationId = "exchange-forget"))
-        store.complete("exchange-forget", "private phrase from the owner", "model-x", 20L, "SUCCEEDED")
+        store.complete("exchange-forget", "private phrase from the owner", "model-x", 20L, TurnTrace.GenerationStatus.SUCCEEDED)
 
         assertEquals(1, store.redactContaining("private phrase"))
         assertNull(store.readRecords().single().outputText)
