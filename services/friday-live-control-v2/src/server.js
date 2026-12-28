@@ -72,7 +72,7 @@ const recentChatGptMcpDiagnostics = [];
 const MAX_CLAUDE_MCP_DIAGNOSTICS = 100;
 const MAX_CHATGPT_MCP_DIAGNOSTICS = 100;
 
-function recordSafeMcpDiagnostic(buffer, input, capacity) {
+function recordSafeMcpDiagnostic(buffer, input, capacity, { includeAuthMetadata = false } = {}) {
   if (!input || typeof input !== "object") return;
   const event = { at_epoch_ms: Date.now() };
   if (["authorization", "routing", "discovery", "rpc", "pre_transport"].includes(input.stage)) {
@@ -97,6 +97,14 @@ function recordSafeMcpDiagnostic(buffer, input, capacity) {
   }
   for (const key of ["reason_code", "code"]) {
     if (typeof input[key] === "string" && /^[a-z0-9_]{1,64}$/.test(input[key])) event[key] = input[key];
+  }
+  if (includeAuthMetadata) {
+    if (typeof input.aud === "string") event.aud = input.aud.slice(0, 512);
+    else if (Array.isArray(input.aud)) {
+      event.aud = input.aud.slice(0, 8).filter(value => typeof value === "string").map(value => value.slice(0, 512));
+    }
+    if (typeof input.iss === "string") event.iss = input.iss.slice(0, 512);
+    if (typeof input.client_id_present === "boolean") event.client_id_present = input.client_id_present;
   }
   buffer.push(event);
   if (buffer.length > capacity) buffer.shift();
@@ -123,7 +131,7 @@ function readSafeMcpDiagnostics(buffer, capacity, limit = 50) {
 }
 
 export function recordClaudeMcpDiagnostic(input) {
-  recordSafeMcpDiagnostic(recentClaudeMcpDiagnostics, input, MAX_CLAUDE_MCP_DIAGNOSTICS);
+  recordSafeMcpDiagnostic(recentClaudeMcpDiagnostics, input, MAX_CLAUDE_MCP_DIAGNOSTICS, { includeAuthMetadata: true });
 }
 
 export function getClaudeMcpDiagnostics(limit = 50) {
