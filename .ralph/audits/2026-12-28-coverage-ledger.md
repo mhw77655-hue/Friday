@@ -68,3 +68,23 @@
 
 ## Continuation rule
 Update only with exact refs, SHAs, run IDs and observed outcomes. Never promote FOUND to EXAMINED without reading evidence; never promote CI-only to physical acceptance; never mark completion because a PR exists.
+
+
+## 18:40 UTC continuation — 2026-12-28
+
+| Item | Status | Evidence |
+|---|---|---|
+| PR #645 | CLOSED / SUPERSEDED | Closed after identical two-file change was recreated on current main as PR #648. |
+| PR #646 | FOUND / OPEN | Main-based synchronized plan checkpoint, exact-head run 52359184229; JVM shards passed, source audit/runtime prep still in progress at last poll. |
+| PR #647 | FOUND / OPEN | Main-based app-enforced business consent gate, exact-head run 52360102596; all six JVM shards and source audit/runtime preparation still in progress at last poll. |
+| PR #648 | FOUND / OPEN | Main-based business operator consent/preview and absolute media-path fix, exact-head run 52360209318 queued/in progress at last poll. |
+| Main push after #636 | FOUND / PARTIAL | Main SHA `46c6e073b3fd1fbff762e0d7bcd686dda30fbfd0`; run 52358128464 had all six JVM shards, source audit and runtime preparation passed; debug APK and instrumented phone twin queued. |
+| PR #579 | FOUND / SUPERSEDED CANDIDATE | Its old feature-base patch did not apply cleanly to current main. New focused implementation in #647 is the current candidate; do not merge #579 wholesale. |
+
+### Additional implementation evidence
+
+- PR #647 adds SQLite schema v3 contact authorization, prior-consent timestamp, evidence references, owner attestation, per-channel allowlist, revocation, database-level draft denial, recheck before external-app opening, UI controls and Claude snapshot reporting. Instrumentation covers denial, revocation, migration and Claude path. No CI result yet.
+- PR #648 is based on main SHA `46c6e073b3fd1fbff762e0d7bcd686dda30fbfd0`; it carries the business operator policy and media path fix after #636 advanced main.
+- The previous #645 branch is closed to avoid duplicate stale-base changes.
+
+All these PRs remain source candidates until exact-head CI is green and review is complete. No physical phone/tablet acceptance or signed production release has been established.
