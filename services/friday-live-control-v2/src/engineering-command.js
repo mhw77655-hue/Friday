@@ -74,6 +74,7 @@ export const ENGINEERING_OPERATIONS = new Set([
 // companion operations remain isolated behind the Claude MCP actor and its
 // separate owner-grant store.
 export const ANTIGRAVITY_MCP_OPERATIONS = new Set(SHARED_VAULT_OPERATIONS);
+export const GEMINI_MCP_OPERATIONS = new Set(SHARED_VAULT_OPERATIONS);
 
 export const CHATGPT_ENGINEERING_OPERATIONS = new Set([
   ...ENGINEERING_V3_OPERATIONS, ...SHARED_VAULT_OPERATIONS
@@ -1311,9 +1312,10 @@ function validateSharedVaultArguments(operation, args, argumentKeys) {
 export function buildEngineeringCommand(
   operation, argumentsValue, idempotencyKey, sourceRevision, now = Date.now(), actor = null
 ) {
-  if (actor !== null && actor !== "CLAUDE" && actor !== "ANTIGRAVITY") throw new Error("engineering_command_actor_invalid");
+  if (actor !== null && !["CLAUDE", "ANTIGRAVITY", "GEMINI"].includes(actor)) throw new Error("engineering_command_actor_invalid");
   const allowedOperations = actor === "CLAUDE" ? CLAUDE_MCP_OPERATIONS :
-    actor === "ANTIGRAVITY" ? ANTIGRAVITY_MCP_OPERATIONS : CHATGPT_ENGINEERING_OPERATIONS;
+    actor === "ANTIGRAVITY" ? ANTIGRAVITY_MCP_OPERATIONS :
+      actor === "GEMINI" ? GEMINI_MCP_OPERATIONS : CHATGPT_ENGINEERING_OPERATIONS;
   if (!allowedOperations.has(operation)) throw new Error("engineering_operation_not_allowlisted");
   if (typeof idempotencyKey !== "string" || !/^[A-Za-z0-9._:-]{8,128}$/.test(idempotencyKey)) {
     throw new Error("engineering_command_idempotency_invalid");
