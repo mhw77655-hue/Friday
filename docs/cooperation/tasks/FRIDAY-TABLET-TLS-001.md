@@ -15,13 +15,13 @@
 - External transmission allowed? YES, public source and this task packet only. No personal logs, screenshots or device identifiers.
 - Compute / cost ceiling: use already-authorized provider entitlements or free/local mode only; no API spend or new subscriptions.
 - Stop conditions: any need for private data, provider credential, production signing material or device-control access.
-- ChatGPT result path: docs/cooperation/results/FRIDAY-TABLET-TLS-001/chatgpt.md
-- Claude result path: docs/cooperation/results/FRIDAY-TABLET-TLS-001/claude.md
-- Gemini result path: docs/cooperation/results/FRIDAY-TABLET-TLS-001/gemini.md
+- Friday result: task FRIDAY-TABLET-TLS-001 / Obsidian handoff (created by Friday after verification)
+- Claude result: task FRIDAY-TABLET-TLS-001 / Obsidian handoff (created by Friday after verification)
+- Gemini result: task FRIDAY-TABLET-TLS-001 / Obsidian handoff (created by Friday after verification)
 - Integrator: Friday owner / ChatGPT session; no self-approval.
 
 ## Agent instructions
 
 Independently inspect PR #568 and current main tablet transport implementation. Do not merge PR #568. Do not assume its TLS code is safe. Trace the actual production connection path and pairing persistence. Return a source-grounded review with exact paths and line references, a proposed minimal patch, and tests. If unable to inspect a path, state that explicitly.
 
-Use the result format in docs/cooperation/TASK_PACKET_TEMPLATE.md. Do not edit production files for this task; produce review only.
+Use the result format in docs/cooperation/TASK_PACKET_TEMPLATE.md. Submit findings through Friday's task gateway; do not edit production files for this review-only task.
