@@ -69,6 +69,10 @@ class BusinessLedgerDatabaseInstrumentedTest {
         val messageId = database.createMessageDraft(
             leadId, "WHATSAPP", "+201001234567", "Hello, the first website draft is ready."
         )
+        val completeDraftBody = database.listMessageDrafts().first().body
+        assertTrue(completeDraftBody.contains("Friday Demo Studio"))
+        assertTrue(completeDraftBody.contains("Direct marketing purpose:"))
+        assertTrue(completeDraftBody.contains("Reply STOP to opt out"))
         assertTrue(database.markMessageOpened(messageId))
 
         val paymentId = database.createPayment(
@@ -120,7 +124,10 @@ class BusinessLedgerDatabaseInstrumentedTest {
         assertNull(upgraded.getContactAuthorization(1))
         assertTrue(upgraded.recordContactAuthorization(
             1, setOf("WHATSAPP"), "test://legacy-prior-consent",
-            System.currentTimeMillis() - 60_000, "test://legacy-permit", ownerConfirmed = true
+            System.currentTimeMillis() - 60_000, "test://legacy-permit",
+            "Friday Demo Studio", "Cairo, Egypt; contact: owner@example.test",
+            "Direct marketing offer for a demo website", "Reply STOP to opt out",
+            ownerConfirmed = true
         ))
         assertTrue(upgraded.canContactLead(1, "WHATSAPP"))
         upgraded.close()
