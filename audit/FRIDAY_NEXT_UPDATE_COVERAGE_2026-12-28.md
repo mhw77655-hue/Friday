@@ -89,3 +89,60 @@ This is a live coverage ledger, not a completion claim. Status meanings:
 - Inspect trace recording, dataset filtering, distillation training and OmniRoute routing; benchmark a first specialist on held-out tasks.
 - Inspect current phone and tablet only through authorized live telemetry; physical action tests require actual connected devices and explicit grants.
 - Verify signed release workflow, signer lineage, monotonic versionCode, digest, rollback and exact artifact provenance.
+
+
+---
+
+## 2026-12-29 live-system delta
+
+Audit date: 2026-12-29
+Current main SHA at inspection: `bd506f7bc49ae48ede967908a5db7360c727f862`
+This delta does not replace the incomplete full-inventory work above.
+
+### Repository / plans / objectives
+
+| Area | Status | Evidence / reason |
+|---|---|---|
+| Current main | FOUND / EXAMINED | `main` resolved to `bd506f7bc49ae48ede967908a5db7360c727f862` during this inspection. Recheck before merge/promotion. |
+| Canonical delivery plan | FOUND / PARTIAL | Current `.ralph/FRIDAY_DELIVERY_PLAN.md` (approx. 816 KB) heading inventory extracted; current 9-workstream scope and recent 2026-12-28/29 sections read. Full body of all historical sections not line-by-line reviewed. |
+| Vision | FOUND / PARTIAL | `.ralph/VISION.md` read through its current top-level product definition and selected corrections; full 30 KB file not exhaustively read. |
+| Full-inspection objective | FOUND / PARTIAL | `.ralph/CLAUDE_FULL_INSPECTION_OBJECTIVE.md` read. It remains explicitly In progress and requires full GitHub inventory, source/test reachability, coverage ledger, deployed MCP health and post-install inspection. |
+| Product contract | FOUND / PARTIAL | `docs/FRIDAY_VISION_CONTRACT.md` headings and leading requirements read; not every section exhaustively reviewed. |
+| REA architecture | FOUND / PARTIAL | `docs/FRIDAY_REA_SYSTEM_ARCHITECTURE.md` read in part. It explicitly requires the real upstream `morluto/rea` / `rea-agents` tool, catalog-driven target discovery, immutable artifact provenance, independent implementation and verification. |
+| AI council setup | FOUND / PARTIAL | `docs/FRIDAY_AI_COUNCIL_MCP_SETUP.md` read. It distinguishes configured routes from real provider sessions; Antigravity/Gemini DCR and real provider round trips remain pending. |
+| Remote tablet plan | FOUND / PARTIAL | `docs/architecture/REMOTE_TABLET_AGENT_RUNTIME_PLAN.md` read. Physical Tab A7 acceptance remains pending by owner direction. |
+| Objective ledger | FOUND / NOT EXAMINED | Runtime `ObjectiveExecutionLedgerStore` exists in source. No checked-in master objective-ledger file was found in the current main tree inventory; actual on-device ledger contents were not read because phone/tablet acceptance is deferred. |
+| Complete supporting plan/spec inventory | PARTIAL | Tree inventory found multiple objective/audit/architecture files. Not every plan, historical spec, comment or objective file was read; do not claim complete audit. |
+
+### Work completed / in flight on current-main-based branches
+
+| Change | Status | Evidence / qualification |
+|---|---|---|
+| Durable REA research memory + packet assimilation | SOURCE-CHANGED / CI-PARTIAL | PR #675, branch `integration/rea-durable-research-current-main-20261229`, based on current main. Adds app-private file-backed mechanism store, content-addressed identities, Unicode/Arabic recall, and imports validated REA proposals as `CandidateSource.REA` + `HYPOTHESIS` with evidence references and non-executable constraints. Coordinator retries from the saved packet and only marks it ready after assimilation. Six JVM shards passed in run #52554737004; whole-source audit, debug APK and disposable phone-twin instrumentation were still running at last poll. Not merged; not full universal REA target dispatch or independent verification. |
+| Person-scoped predictive learning | SOURCE-CHANGED / CI-PARTIAL | PR #674, branch `fix/person-scoped-prediction-20261229`. Uses stable opaque persisted graph-fact identity for registered people; coarse state only; unknown interlocutors receive no prediction history. Registration and identity lookup are serialized. Exact-head run #52555593840 was in progress at last poll. Not merged. |
+| Original durable research PR | FOUND / PARTIAL | PR #659 remains open on a stale branch; it is superseded as the current integration candidate by #675. Do not merge #659 without reconciliation. |
+| Q8_0 memory-accounting PR | FOUND / BLOCKED | PR #523 remains under the owner's no-merge restriction. |
+| REA target generalization | FOUND / NOT EXAMINED | Existing issue #669 describes target-dispatch generalization. Current REA coordinator still has fixed Android APK-batch and Neomas website paths; arbitrary installed tablet apps, source repositories, browser targets, voice/model runtime targets are not accepted as universally dispatchable. |
+| Automatic REA invocation from global objective worker | FOUND / NOT EXAMINED | Durable store and packet assimilation are now wired through the REA coordinator; no evidence yet that the global objective worker automatically discovers arbitrary capability gaps, chooses target adapters and starts REA. |
+| Independent judging / promotion | FOUND / NOT EXAMINED | Imported REA proposals remain hypotheses. No complete held-out test, independent judge, promotion or production self-repair loop was verified in this delta. |
+
+### Live cloud infrastructure — corrected current state
+
+| Area | Status | Evidence / reason |
+|---|---|---|
+| Railway project | FOUND / EXAMINED | Only project returned: `Friday Live Inspection`, production environment. Service is named `friday-live-control-v2`; configured domain is `friday-inspection-production.up.railway.app`. |
+| Current Railway deployment | FOUND / BLOCKED | Deployment `b30bcf35-1740-4464-8047-70cb15cb20f2`, previously recorded as SUCCESS on 2026-12-28, is now `REMOVED`. The current non-removed latest deployment is `42bd2415-e8bb-4d59-90d1-6b2c25220770`, status FAILED at BUILD_IMAGE (2026-11-28). Latest service status reports no pending work and `numReplicas=null`; no currently successful deployment was returned by the SUCCESS filter. The 50 most recent deployment records contained 37 SKIPPED and 13 REMOVED. Therefore the earlier 2026-12-28 statement that production is ONLINE is stale and must not be used as current acceptance evidence. |
+| Railway source configuration | FOUND / PARTIAL | Current service root directory is `/services/friday-live-control-v2`, and that repository directory/package exists. Current deployment is not proven. The removed 2026-12-28 deployment and failed 2026-11-28 deployment need separate diagnosis before any redeploy. |
+| Railway cost/credits | FOUND / EXAMINED | Workspace is on a trial/no-paid-plan state at inspection: current bill $0.46, projected $0.86, remaining credits $4.49. Friday Live Control service usage was reported as $1.278 current period, predominantly memory allocation. This is credit consumption, not zero resource usage. No deployment/restart was attempted because the project has a zero-budget constraint and the live data/volume impact is not established. |
+| Supabase `friday-auth` | FOUND / EXAMINED | Project status ACTIVE_HEALTHY. Edge Function inventory returned no deployed functions. It is the auth/database project, not a currently verified replacement MCP gateway. |
+| Supabase business project | FOUND / PARTIAL | Project exposes a `task-runner` Edge Function; it is not evidence that the Friday council/MCP gateway is deployed. |
+| Live AI council MCP endpoints | FOUND / BLOCKED | Source/docs and prior historical deployment evidence exist, but the only Railway deployment previously recorded as successful is now REMOVED. No current successful gateway deployment or real Antigravity/Gemini/Claude session was verified. Do not claim the provider endpoints are live. |
+| Railway redeploy | NOT ATTEMPTED | A new deployment could consume remaining trial credits and the current service state/volume safety has not been established. No paid deployment or resource mutation was performed. |
+
+### Current acceptance boundary
+
+- Physical phone and tablet tests remain NOT EXAMINED by explicit owner direction until the integrated update is delivered.
+- PR #674 and #675 are not merged; their latest CI runs were incomplete at the time of this ledger update.
+- No signed APK/release work is claimed here; this delta concerns update requirements and cloud/source integration, not app delivery.
+- The 2026-12-28 Railway ONLINE statement is superseded by the live 2026-12-29 evidence above.
+- Full branch/issue/PR/comment/release/artifact/workflow enumeration, full source-tree/test reachability audit, universal REA target dispatch, global objective-worker integration, independent verification, and live provider/device acceptance remain open.
