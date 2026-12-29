@@ -5,9 +5,6 @@ import ai.friday.assistant.genome.Genome
 import ai.friday.assistant.genome.ResourceBudget
 import ai.friday.assistant.microsystem.CurrentResourceUsage
 import ai.friday.assistant.microsystem.MicroSystemContract
-import ai.friday.assistant.microsystem.CallableMicroSystem
-import ai.friday.assistant.microsystem.OperationResult
-import kotlinx.coroutines.CancellationException
 import ai.friday.assistant.microsystem.MicroSystemHealth
 import ai.friday.assistant.microsystem.MicroSystemStatus
 import ai.friday.assistant.microsystem.SyncMessage
@@ -33,7 +30,7 @@ import kotlinx.coroutines.flow.first
  */
 class VoiceOrganismMicroSystem(
     private val host: VoiceOrganismHost
-) : MicroSystemContract, CallableMicroSystem {
+) : MicroSystemContract {
 
     override val id = "voice_organism"
 
@@ -95,90 +92,6 @@ class VoiceOrganismMicroSystem(
 
     override suspend fun checkHealth(): MicroSystemHealth = refreshHealth()
 
-    /**
-     * The nervous system can invoke voice synthesis as a real capability.
-     * Inputs are deliberately typed and bounded; arbitrary paths/options are
-     * never accepted from a routed request.
-     */
-    override suspend fun call(inputs: Map<String, Any>): OperationResult {
-        val text = inputs["text"] as? String
-            ?: return OperationResult(success = false, error = "voice_synthesis requires a text string")
-        if (text.isBlank()) {
-            return OperationResult(success = false, error = "voice_synthesis text must not be blank")
-        }
-        if (text.length > MAX_SYNTHESIS_CHARS) {
-            return OperationResult(success = false, error = "voice_synthesis text exceeds the $MAX_SYNTHESIS_CHARS character limit")
-        }
-        val language = (inputs["language"] as? String)?.takeIf { it.length in 2..16 } ?: "en"
-        val startedAt = System.currentTimeMillis()
-        val audio = try {
-            host.synthesizeText(text = text, language = language)
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (failure: Throwable) {
-            refreshHealth()
-            reportFailure(
-                FailureReport(
-                    subsystem = "VOICE",
-                    operation = "synthesize",
-                    severity = ai.friday.assistant.failure.FailureSeverity.RECOVERABLE,
-                    category = ai.friday.assistant.failure.FailureCategory.TTS,
-                    message = "Voice synthesis failed (${failure.javaClass.simpleName})",
-                    source = id
-                )
-            )
-            return OperationResult(
-                success = false,
-                latencyMs = System.currentTimeMillis() - startedAt,
-                error = "voice synthesis failed"
-            )
-        }
-
-        val file = audio?.audioFile
-        if (audio == null || file == null || !file.isFile || file.length() <= WAV_HEADER_BYTES) {
-            refreshHealth()
-            reportFailure(
-                FailureReport(
-                    subsystem = "VOICE",
-                    operation = "synthesize",
-                    severity = ai.friday.assistant.failure.FailureSeverity.RECOVERABLE,
-                    category = ai.friday.assistant.failure.FailureCategory.TTS,
-                    message = "Voice provider returned no verified audio artifact",
-                    source = id
-                )
-            )
-            return OperationResult(
-                success = false,
-                latencyMs = System.currentTimeMillis() - startedAt,
-                error = "voice provider did not produce a valid audio file"
-            )
-        }
-
-        refreshHealth()
-        val latency = System.currentTimeMillis() - startedAt
-        _currentResources.value = _currentResources.value.copy(
-            latencyMs = latency,
-            lastActivityMs = System.currentTimeMillis()
-        )
-        _telemetry.value = _telemetry.value + mapOf(
-            "synthesisCalls" to ((_telemetry.value["synthesisCalls"] as? Long ?: 0L) + 1L),
-            "lastSynthesisLatencyMs" to latency,
-            "lastAudioBytes" to file.length()
-        )
-        return OperationResult(
-            success = true,
-            data = mapOf(
-                "audioFile" to file.absolutePath,
-                "durationMs" to audio.durationMs,
-                "sampleRate" to audio.sampleRate,
-                "channels" to audio.channels,
-                "providerId" to audio.providerId
-            ),
-            confidence = 1.0,
-            latencyMs = latency
-        )
-    }
-
     override fun emit(message: SyncMessage) {
         // No sync-fabric consumers yet in this milestone; the emission is
         // acknowledged through telemetry so wiring appears in the report.
@@ -220,6 +133,3 @@ class VoiceOrganismMicroSystem(
         return updated
     }
 }
-
-private const val MAX_SYNTHESIS_CHARS = 8192
-private const val WAV_HEADER_BYTES = 44L
