@@ -185,10 +185,19 @@ class UniversalResearchEngine(
             "the", "and", "for", "with", "from", "that", "this", "into", "when", "where", "what", "how",
             "friday", "system", "capability", "problem", "gap", "research", "candidate", "mechanism",
             "implementation", "task", "tasks", "build", "create", "make", "use", "using", "need", "needs",
-            "want", "wants", "something", "everything", "service", "external"
+            "want", "wants", "something", "everything", "service", "external",
+            "الذي", "التي", "هذا", "هذه", "ذلك", "هناك", "عندما", "كيف", "ماذا", "لكن", "لان",
+            "عليه", "عليها", "بين", "بعد", "قبل", "على", "من", "في", "عن", "مع", "كل", "كانت",
+            "يكون", "تكون", "وهي", "وهو"
         )
-        return Regex("[a-z0-9]+")
-            .findAll(text.lowercase())
+        val normalized = Normalizer.normalize(text, Normalizer.Form.NFKC)
+            .replace(Regex("\\p{Mn}+"), "")
+            .replace(Regex("[أإآٱ]"), "ا")
+            .replace('ى', 'ي')
+            .replace('ة', 'ه')
+            .lowercase()
+        return Regex("[\\p{L}\\p{N}]+")
+            .findAll(normalized)
             .map { it.value }
             .filter { it.length >= 3 && it !in ignored }
             .toSet()
