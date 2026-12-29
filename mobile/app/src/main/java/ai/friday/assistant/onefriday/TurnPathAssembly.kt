@@ -552,6 +552,29 @@ class TurnPathAssembly private constructor(
                     ports.recordWorkloadOutcome("upa:$organ", succeeded, latencyMs, 0L)
                 },
                 transitionObserver = { transition ->
+                    // The live human-side process fabric reports organ failures
+                    // to the same canonical surface observed by Friday's immune
+                    // and recovery systems. Keep the report content-free: UPA's
+                    // evidence contains only sanitized codes and stack coordinates.
+                    if (!transition.success) {
+                        failureSurface.report(
+                            FailureReport(
+                                subsystem = "PROCESS",
+                                operation = "organ:${transition.organId}:${transition.event}",
+                                severity = FailureSeverity.RECOVERABLE,
+                                category = FailureCategory.INTERNAL,
+                                message = "Process organ failed (${transition.evidence["failure_code"] ?: "UNKNOWN"})",
+                                source = "UnifiedProcessAlgorithm",
+                                recoverability = Recoverability.RECOVERABLE,
+                                recoveryAction = RecoveryAction.FALLBACK,
+                                relatedCapability = transition.event,
+                                metadata = mapOf(
+                                    "organId" to transition.organId.take(96),
+                                    "processId" to transition.processId.toString()
+                                )
+                            )
+                        )
+                    }
                     ai.friday.assistant.diagnostics.FridayTurnDiagnostics.record(
                         exchangeId = transition.processId,
                         stage = ai.friday.assistant.diagnostics.TurnDiagnosticJournal.Stage.UPA_TRANSITION,
