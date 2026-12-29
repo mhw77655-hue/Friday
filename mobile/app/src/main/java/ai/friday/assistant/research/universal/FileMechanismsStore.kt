@@ -181,7 +181,7 @@ class FileMechanismsStore(private val file: File) : MechanismsStore {
     }
 
     private fun strings(values: List<String>): JSONArray = JSONArray().apply {
-        values.forEach(::put)
+        values.forEach { put(it) }
     }
 
     private fun readStrings(values: JSONArray): List<String> =
