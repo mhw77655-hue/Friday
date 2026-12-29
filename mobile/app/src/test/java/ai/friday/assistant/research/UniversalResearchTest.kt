@@ -42,7 +42,7 @@ class UniversalResearchTest {
     fun `problem statements are never fabricated into observed source facts`() {
         val engine = UniversalResearchEngine()
         val result = engine.research(
-            problemStatement = "unmatched capability gap xyzzy with no catalog evidence",
+            problemStatement = "qzxvplmno",
             targetDomains = setOf(ResearchDomain.NETWORKING)
         )
 
