@@ -85,3 +85,53 @@ This ledger distinguishes direct live evidence from partial inspection and inten
 - Never mark a component verified on-device from CI-only evidence.
 - Never treat a PR, green build, debug APK or signed candidate as a published/installed release.
 - Re-check live main, PR heads, workflow runs and artifact hashes immediately before integration or delivery.
+
+
+## Automated source inventory evidence — PR #659 exact-head run
+
+**Run:** `52553864339`
+**Audited head:** `2aeaa9621653d779ca64098c501ba5ae81a339ec`
+**Artifacts:** source audit `18159641662`; code trace `18158448263`; Sentinel inventory `18158672475`.
+
+| Measurement | Result | Interpretation |
+|---|---:|---|
+| Tracked code/config files inventoried | 1,353 | Static repository inventory, not every file's runtime behavior. |
+| Tracked code/config lines | 245,723 | Static count. |
+| Production Kotlin files through whole-file vision audit | 664 | Whole-file scan completed successfully. |
+| Python files syntax-compiled | 43 | Syntax only, not behavioral correctness. |
+| Shell scripts syntax-checked | 8 | Syntax only. |
+| Vision audit deviations | 357 | Candidate findings, not automatically defects. |
+| Vision audit observations | 646 | Observations intentionally not classified as deviations. |
+| Vision audit model calls | 0 | Static scanner only. |
+| Source-to-test map rows | 664 | 512 have candidate test references; 152 have no candidate mapping. This heuristic is not proof those files have no tests. |
+| Whole-app trace files / lines | 1,388 / 264,068 | Lexical navigation index. |
+| Whole-app trace symbols / unique call edges | 11,220 / 13,521 | Static lexical graph, not a resolved runtime call graph. |
+| Ambiguous call sites | 13,258 | Must not be treated as proven edges. |
+| Failure stack-frame occurrences | 0 | No failure log was supplied; this is not evidence that runtime failures do not exist. |
+| Manifest permissions / components | 13 / 15 | Static manifest declarations only. |
+| SharedPreferences / DataStore / Room | 40 / 0 / 0 | Static discovery; not proof every store is used or duplicated. |
+| SQLite databases | 3 | Business ledger, memory graph, memory vectors. |
+| App-private file path candidates | 127 | Source-declared candidates; none runtime-verified by this inventory. |
+| WorkManager workers | 11 | Declarations found; schedule/restore behavior still needs runtime verification. |
+| Network hosts | 15 | Static host discovery; each host must be classified by feature, consent and offline dependency. |
+| Dynamic preference names unresolved | 1 | `FridayLiveControlStore.LEGACY_TUNNEL_PREFERENCES`. |
+
+### Vision-audit interpretation
+
+The 357 candidate deviations break down as:
+
+- 239 `named_wire`
+- 70 `flat_threshold`
+- 32 `fixed_classification`
+- 16 `meaning_arbiter`
+
+Do **not** blindly refactor all 357. The audit itself states that a finding is a checklist “Yes”, not a verdict. Finite state machines, approval/risk classifications, resource ceilings, cryptographic sizes and dependency injection can be legitimate implementation or protected-floor mechanisms. Review each candidate against the production call path, the task's need for adaptability, and VISION.md Section 5's protected floor. Prioritize genuine permanent cognitive ownership and fixed semantic routing; retain necessary security, authorization, bounded-resource and continuity controls.
+
+VISION.md Sections 4, 5, 12 and 13 were read after the automated scan. Section 12 records prior deviations to re-check, including fixed `ClaimKind`, `ChangeLayer`, flat ContinuityLaw thresholds, legacy Human Core passes/single-owner modules, separate compositions, stale intent classification and the old JARVIS identity. The current source audit independently flags some but not all of these. Each item still requires production-path verification; disclosure is not an exemption.
+
+### Artifacts and limitations
+
+- `friday-whole-repository-source-audit`: 1.29 MiB ZIP; includes 664-file audit markdown/JSON, source inventory TSV and source-to-test map TSV.
+- `friday-whole-app-code-trace`: 1.19 MiB ZIP; contains a 22 MiB trace-index JSON and a short summary.
+- `friday-sentinel-capability-inventory`: 9.4 KiB ZIP; static manifest/storage/worker/network inventory.
+- These reports do not establish physical-device runtime reachability, model residency, battery/thermal behavior, real voice quality, or installed-version provenance.
