@@ -123,7 +123,7 @@ class VoiceOrganismMicroSystem(
                     operation = "synthesize",
                     severity = ai.friday.assistant.failure.FailureSeverity.RECOVERABLE,
                     category = ai.friday.assistant.failure.FailureCategory.TTS,
-                    message = failure.message?.take(240) ?: failure.javaClass.simpleName,
+                    message = "Voice synthesis failed (${failure.javaClass.simpleName})",
                     source = id
                 )
             )
@@ -200,6 +200,8 @@ class VoiceOrganismMicroSystem(
                 MicroSystemStatus.HEALTHY
             substrate.state == VoiceOrganismHost.State.REBINDING -> MicroSystemStatus.DEGRADED
             substrate.state == VoiceOrganismHost.State.OFFLINE -> MicroSystemStatus.FAILING
+            voice == VoiceOrganismHost.VoiceState.FAILED || voice == VoiceOrganismHost.VoiceState.STOPPED ->
+                MicroSystemStatus.FAILING
             else -> MicroSystemStatus.INITIALIZING
         }
         val updated = _health.value.copy(
