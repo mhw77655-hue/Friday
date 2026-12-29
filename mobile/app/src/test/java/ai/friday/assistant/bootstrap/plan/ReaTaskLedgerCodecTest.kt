@@ -83,6 +83,21 @@ class ReaTaskLedgerCodecTest {
     }
 
     @Test
+    fun `blocked dispatch can reconcile to a terminal workflow result`() {
+        val task = task()
+        ReaTaskLedgerCodec.update(task, nowEpochMs = 200L, status = "BLOCKED")
+        ReaTaskLedgerCodec.update(
+            task,
+            nowEpochMs = 300L,
+            status = "COMPLETED",
+            conclusion = "success"
+        )
+
+        assertEquals("COMPLETED", task.getString("status"))
+        assertEquals("success", task.getJSONObject("workflow").getString("conclusion"))
+    }
+
+    @Test
     fun `multiple active investigations coexist and current selection does not discard older tasks`() {
         val first = task().put("task_id", "rea-task-0001").put("updated_at_epoch_ms", 100L)
         val second = task().put("task_id", "rea-task-0002").put("updated_at_epoch_ms", 200L)
