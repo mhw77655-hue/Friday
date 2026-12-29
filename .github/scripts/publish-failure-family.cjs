@@ -22,14 +22,17 @@ async function publishFailureFamily({ github, owner, repo, serverUrl, run }) {
     response => response.data.jobs
   );
   const failedJobs = jobs
-    .filter(job => ["failure", "timed_out", "action_required"].includes(job.conclusion))
+    .filter(job => job && ["failure", "timed_out", "action_required"].includes(job.conclusion))
     .map(job => ({
       name: job.name,
       conclusion: job.conclusion,
       url: job.html_url,
-      failedSteps: (job.steps || [])
-        .filter(step => ["failure", "timed_out", "action_required"].includes(step.conclusion))
-        .map(step => ({ name: step.name, conclusion: step.conclusion }))
+      failedSteps: (Array.isArray(job.steps) ? job.steps : [])
+        .filter(step => step && ["failure", "timed_out", "action_required"].includes(step.conclusion))
+        .map(step => ({
+          name: typeof step.name === "string" ? step.name : "Unknown step",
+          conclusion: step.conclusion
+        }))
         .sort((a, b) => a.name.localeCompare(b.name))
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
