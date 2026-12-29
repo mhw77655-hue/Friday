@@ -159,7 +159,7 @@ class UniversalResearchEngine(
 
         // Channel 3: Fabricator's fiction-mining output channel (same shape).
         if (fabricatorChannel != null) {
-            candidates += fabricatorChannel.research(gapDescription).take(maxResults)
+            candidates += fabricatorChannel.research(gapDescription).take(maxResults).map(ResearchCandidateIdentity::version)
             channels += CandidateSource.FABRICATOR
         }
 
@@ -204,7 +204,7 @@ class UniversalResearchEngine(
             .toSet()
     }
 
-    private fun toMechanismCandidate(mapped: MappedCandidate): MechanismCandidate = MechanismCandidate(
+    private fun toMechanismCandidate(mapped: MappedCandidate): MechanismCandidate = ResearchCandidateIdentity.version(MechanismCandidate(
         id = "local_${mapped.id}",
         name = mapped.principle,
         description = mapped.implementationSketch,
@@ -218,9 +218,9 @@ class UniversalResearchEngine(
         principle = mapped.principle,
         implementationSketch = mapped.implementationSketch,
         evidence = mapped.evidence
-    )
+    ))
 
-    private fun toMechanismCandidate(gapDescription: String, mechanism: Mechanism): MechanismCandidate = MechanismCandidate(
+    private fun toMechanismCandidate(gapDescription: String, mechanism: Mechanism): MechanismCandidate = ResearchCandidateIdentity.version(MechanismCandidate(
         id = "cloud_${mechanism.id}",
         name = mechanism.name,
         description = mechanism.description,
@@ -243,5 +243,5 @@ class UniversalResearchEngine(
             confidence = 0.5,
             caveats = listOf("cloud-proposed mechanism is a hypothesis until FRIDAY experiments")
         )
-    )
+    ))
 }
