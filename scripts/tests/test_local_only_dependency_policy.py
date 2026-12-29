@@ -13,21 +13,22 @@ APP = ROOT / "mobile" / "app"
 
 
 class LocalOnlyDependencyPolicyTest(unittest.TestCase):
-    def test_no_google_mlkit_dependency_or_import(self):
+    def test_no_proprietary_mlkit_or_cameraX_dependency_or_import(self):
         candidates = [APP / "build.gradle.kts"]
         source = APP / "src" / "main" / "java"
         candidates.extend(source.rglob("*.kt"))
+        forbidden = ("com.google.mlkit", "androidx.camera")
         offenders = []
         for path in candidates:
             if not path.is_file():
                 continue
             text = path.read_text(encoding="utf-8", errors="replace")
-            if "com.google.mlkit" in text:
+            if any(marker in text for marker in forbidden):
                 offenders.append(str(path.relative_to(ROOT)))
         self.assertEqual(
             [],
             offenders,
-            "Proprietary Google ML Kit must not ship in the open-source/on-device app: "
+            "Unused proprietary ML Kit/CameraX dependencies must not ship in the app: "
             + ", ".join(offenders),
         )
 
