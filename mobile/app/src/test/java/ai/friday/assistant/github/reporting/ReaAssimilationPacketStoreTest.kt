@@ -117,7 +117,7 @@ class ReaAssimilationPacketStoreTest {
         packet.put("target", JSONObject()
             .put("kind", "source-repository")
             .put("locator", "https://github.com/example/project")
-            .put("commit_sha", "d".repeat(40))
+            .put("revision", "d".repeat(40))
         )
         val accepted = ReaAssimilationPacketStore.validatePacket(packet.toString())
         assertEquals("source-repository", accepted.getJSONObject("target").getString("kind"))
