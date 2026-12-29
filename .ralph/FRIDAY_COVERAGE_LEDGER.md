@@ -233,3 +233,28 @@ The Sentinel scan found 15 distinct hosts in production source. Every entry belo
 | `business.facebook.com`, `business.google.com`, `wa.me` | `BusinessWorkspaceScreen.kt` | User-opened manual destinations, not backend APIs; verify no automated outreach or sending. |
 
 **Zero-budget acceptance rule:** optional external integrations may exist only behind explicit user configuration/consent. No core reasoning, memory, speech, task execution, failure reporting, update or recovery path may require paid inference or a vendor cloud API. GitHub CI remains the authorized build/delivery control plane. Public model downloads must be pinned and checksum-verified. This inventory does not yet prove compliance; each host needs call-path and offline-fallback verification.
+
+
+## 2026-12-29 late execution checkpoint
+
+**Main at checkpoint:** `25b4d7012d11ad112c88b7d336d82197560caece` (PR #674 merged).
+
+### Integrated
+- PR #659 durable, file-backed REA mechanism store is merged in main at `9533a422901469b6bb3c31983ca33c69f9a1a375`.
+- PR #674 person-scoped predictive learning is merged in main at `25b4d7012d11ad112c88b7d336d82197560caece`. Exact-head run `52559256187` passed all six JVM shards, source audit, debug APK/lint and disposable Android phone-twin instrumentation. Current source confirms `ExpectationStateEngine` is constructed in `TurnPathAssembly` and called from the real `CognitiveEngine` turn path using the registered-person identity key; prediction remains advisory and calibration-gated.
+- Main push build `52609012896` for `25b4d701`: all six JVM shards passed, embedded runtime preparation passed, debug APK/lint passed, aggregate JVM evidence passed. Whole-repository source audit and disposable phone-twin instrumentation were still in progress at last poll. No signed artifact yet.
+
+### Active integration candidates
+- PR #677 single immune coordinator, rebased onto `25b4d701`, head `911d89cde8fa58e58a47d4523b4a3082c6871db6`; exact-head run `52609682989` queued. Pre-rebase runs `52556167982` and `52556117656` passed. This avoids a second ImmuneSystem being constructed by the turn-path composition.
+- PR #678 REA runner upgrade to 7.2.0, head `01d276f2a67bc2153978dc41f0d6d9b04942b9e7`. Runner/workflow contracts passed. Candidate contract run `52609557528` and main build run `52609557494` were still in progress. The previous candidate contract failure was traced to executing an old candidate's pinned 6.10.1 inspection script against the new 7.2.0 package. The workflow now checks out and executes the inspection tool from the caller's exact workflow revision, separately from the older APK source under inspection. This is a diagnosed fix, not yet verified by the pending contract run.
+- PR #681 REA packet assimilation rebased onto current main; head `86cf00dc410c10d5620f5ff0214c28506f5d3e91`; exact-head run `52609792125` queued. It imports proposals as non-executable hypotheses, validates packet identity/trust, retries from saved packet, and preserves unresolved external evidence references as non-observed facts. Do not merge before exact-head tests pass.
+- PR #682 voice failure reporting to central FailureSurface; head `c5fb16ae26ca4c66c691b86e3f92dcc9e87f4aa3`; exact-head run `52610393126` queued. The production host now reports isolated synthesis failures without validated WAV output and ASR request/response failures through the existing onFailure bridge, using bounded, privacy-safe failure records. Do not merge before exact-head CI.
+- PR #679 is closed as superseded by #681. PR #675 was closed during stale-base handling; its rebased work was recreated as #681. Do not merge the old closed branches.
+- PR #523 remains unmerged under the Q8_0 memory-accounting restriction.
+
+### Still not examined / not accepted
+- Physical phone/tablet runtime state and acceptance are deliberately deferred until the integrated update is delivered; no connected-device evidence is claimed.
+- No signed release for the new integrated main revision is yet verified. The earlier signed APK for `bd506f7` is stale and must not be presented as the current update.
+- Universal REA target dispatch remains only partially implemented: Android APK batch and Neomas website have separate hard-coded dispatch paths. Owner-selected installed tablet APK/split extraction and generic target-provider registration remain open.
+- Builder -> exact-SHA sandbox -> REA -> regression-first repair -> independent verification remains unproven end-to-end.
+- The private/live Railway replacement and owner-authorized provider sessions remain open as recorded in the canonical delivery plan.
