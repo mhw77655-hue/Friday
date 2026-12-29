@@ -158,3 +158,14 @@ This delta does not replace the incomplete full-inventory work above.
 | Friday upgrade candidate | SOURCE-CHANGED / CI-PENDING | PR #678 updates active pins to exact 7.2.0, preserves runtime npm integrity lookup, includes per-tool `_meta` in the REA tool-catalog artifact, adds PR-time Neomas integration and extends runner syntax contracts. |
 | Compatibility acceptance | NOT VERIFIED | PR #678's exact-runner REA doctor, MCP initialize, tools/list, candidate APK and browser integration runs were queued at last check. Do not claim 7.2.0 compatibility until those finish. MCP protocol remains at 2025-03-26 pending observed handshake. |
 | Target catalog coverage | PARTIAL | Friday's current adapters remain a fixed Android APK investigation and Neomas website investigation. The new catalog artifact records actual upstream tool metadata, but a generic provider/target registry is not yet implemented. |
+
+
+### Exact-head CI follow-up — 2026-12-29 15:55 UTC
+
+| PR | Exact head | Verified results | Still running / queued |
+|---|---|---|---|
+| #675 durable REA store + packet assimilation | `0129fad36d0222642ac4edaf447b767a116645de` | Run #52554737004: all six JVM shards PASS; whole-repository source inventory/Kotlin vision audit PASS; embedded OmniRoute runtime preparation PASS; debug APK assembly PASS; aggregate JVM evidence PASS. | Disposable Android phone-twin instrumentation still IN_PROGRESS. Not physical-device acceptance. |
+| #674 person-scoped prediction | `6369220e7fd984b7e1c6dde74515d5f14e07aeef` | Run #52555593840: all six JVM shards PASS; embedded OmniRoute runtime preparation PASS; debug APK assembly PASS; aggregate JVM evidence PASS. | Whole-repository source audit and disposable phone-twin instrumentation still IN_PROGRESS. |
+| #678 REA 7.2.0 upgrade | `b05ff44f29a38eda74ac4604e8be0880df0d8279` | No exact-runner result yet. | Main build, action validation, REA runner contract, Neomas live-browser investigation, REA assimilation contract and candidate APK contract QUEUED. |
+
+No PR above was merged at this checkpoint. Passing JVM shards do not substitute for the remaining jobs, independent review or physical acceptance.
