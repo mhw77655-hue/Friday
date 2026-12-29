@@ -23,15 +23,46 @@ import java.nio.file.StandardCopyOption
 class FileMechanismsStore(private val file: File) : MechanismsStore {
 
     @Synchronized
-    override fun write(candidate: MechanismCandidate): Boolean {
+    override fun write(candidate: MechanismCandidate): Boolean = writeAll(listOf(candidate)) == 1
+
+    @Synchronized
+    override fun writeAll(candidates: List<MechanismCandidate>): Int {
+        val batch = linkedMapOf<String, MechanismCandidate>()
+        candidates.forEach { candidate ->
+            validate(candidate)
+            val duplicate = batch.put(candidate.id, candidate)
+            if (duplicate != null && duplicate != candidate) {
+                throw java.io.IOException("Batch contains conflicting research candidates with id ${candidate.id}.")
+            }
+        }
+
+        val entries = readEntries()
+        var changed = false
+        batch.forEach { (id, candidate) ->
+            val existing = entries[id]
+            if (existing != null && existing != candidate) {
+                throw java.io.IOException("Research candidate ids are immutable; refusing to overwrite evidence for $id.")
+            }
+            if (existing == null) {
+                entries[id] = candidate
+                changed = true
+            }
+        }
+        if (entries.size > MAX_CANDIDATES) {
+            throw java.io.IOException("Research mechanism store candidate limit exceeded; no data was written.")
+        }
+        if (changed) persist(entries.values.toList())
+        return batch.size
+    }
+
+    private fun validate(candidate: MechanismCandidate) {
         require(candidate.id.isNotBlank()) { "Mechanism candidate id must not be blank." }
         require(candidate.confidence.isFinite() && candidate.confidence in 0.0..1.0) {
             "Mechanism candidate confidence must be finite and within 0..1."
         }
-        val entries = readEntries()
-        entries[candidate.id] = candidate
-        persist(entries.values.toList())
-        return true
+        require(candidate.evidence.confidence.isFinite() && candidate.evidence.confidence in 0.0..1.0) {
+            "Mechanism evidence confidence must be finite and within 0..1."
+        }
     }
 
     @Synchronized
@@ -49,6 +80,9 @@ class FileMechanismsStore(private val file: File) : MechanismsStore {
 
     private fun readEntries(): LinkedHashMap<String, MechanismCandidate> {
         if (!file.exists()) return linkedMapOf()
+        if (file.length() > MAX_STORE_BYTES) {
+            throw java.io.IOException("Research mechanism store exceeds its size limit; preserving the original file.")
+        }
         val root = try {
             JSONObject(file.readText(Charsets.UTF_8))
         } catch (failure: Exception) {
@@ -59,6 +93,9 @@ class FileMechanismsStore(private val file: File) : MechanismsStore {
         }
         val array = root.optJSONArray("candidates")
             ?: throw java.io.IOException("Research mechanism store has no candidates array; preserving the original file.")
+        if (array.length() > MAX_CANDIDATES) {
+            throw java.io.IOException("Research mechanism store exceeds its candidate limit; preserving the original file.")
+        }
         val entries = linkedMapOf<String, MechanismCandidate>()
         try {
             for (index in 0 until array.length()) {
@@ -82,6 +119,9 @@ class FileMechanismsStore(private val file: File) : MechanismsStore {
         }
         val temporary = File(parent, file.name + ".tmp")
         val bytes = encode(candidates).toString().toByteArray(Charsets.UTF_8)
+        if (bytes.size > MAX_STORE_BYTES) {
+            throw java.io.IOException("Research mechanism store size limit exceeded; no data was written.")
+        }
         try {
             FileOutputStream(temporary).use { output ->
                 output.write(bytes)
@@ -189,5 +229,7 @@ class FileMechanismsStore(private val file: File) : MechanismsStore {
 
     private companion object {
         const val SCHEMA_VERSION = 1
+        const val MAX_CANDIDATES = 10_000
+        const val MAX_STORE_BYTES = 32L * 1024L * 1024L
     }
 }
