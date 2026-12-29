@@ -172,9 +172,17 @@ class VoiceOrganismHost(
         // validated, non-empty WAV artifact restores READY; malformed provider
         // output must remain visible to health routing and fallback.
         _voiceState.value = classifyVoiceSynthesisResult(audio)
-        if (audio == null) {
+        val fallbackUsed = runCatching {
+            resultJson?.let { org.json.JSONObject(it).optBoolean("fallbackUsed", false) } ?: false
+        }.getOrDefault(false)
+        if (audio != null && fallbackUsed) {
             val provider = runCatching {
-                resultJson?.let { org.json.JSONObject(it).optString("provider").takeIf(String::isNotBlank) }
+                resultJson?.let { org.json.JSONObject(it).optString("primaryProvider").takeIf { value -> value.isNotBlank() } }
+            }.getOrNull()
+            report(createVoiceHabitatFallbackReport(provider))
+        } else if (audio == null) {
+            val provider = runCatching {
+                resultJson?.let { org.json.JSONObject(it).optString("provider").takeIf { value -> value.isNotBlank() } }
             }.getOrNull()
             report(createVoiceHabitatSynthesisFailureReport(provider))
         }

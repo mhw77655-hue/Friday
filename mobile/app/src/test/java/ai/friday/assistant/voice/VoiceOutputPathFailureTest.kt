@@ -81,4 +81,16 @@ class VoiceOutputPathFailureTest {
     }
 
 
+    @Test
+    fun successfulSystemFallbackIsRecordedAsDegradedRecovery() {
+        val report = createVoiceHabitatFallbackReport("sherpa-arabic")
+        assertEquals("VOICE_SYNTH", report.subsystem)
+        assertEquals("synthesize_fallback", report.operation)
+        assertEquals(ai.friday.assistant.failure.FailureSeverity.DEGRADED, report.severity)
+        assertEquals(ai.friday.assistant.failure.RecoveryAction.FALLBACK, report.recoveryAction)
+        assertEquals("sherpa-arabic", report.cause)
+        assertTrue(report.message.contains("offline system TTS fallback"))
+    }
+
+
 }

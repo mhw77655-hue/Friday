@@ -38,6 +38,20 @@ internal fun createVoiceHabitatSynthesisFailureReport(providerId: String? = null
         recoveryAction = ai.friday.assistant.failure.RecoveryAction.RETRY
     )
 
+internal fun createVoiceHabitatFallbackReport(providerId: String? = null): ai.friday.assistant.failure.FailureReport =
+    ai.friday.assistant.failure.FailureReport(
+        subsystem = "VOICE_SYNTH",
+        operation = "synthesize_fallback",
+        severity = ai.friday.assistant.failure.FailureSeverity.DEGRADED,
+        category = ai.friday.assistant.failure.FailureCategory.TTS,
+        message = "Preferred voice provider failed; offline system TTS fallback produced audio.",
+        source = "VoiceOrganismHost",
+        cause = providerId?.filter { it.isLetterOrDigit() || it in "-_." }?.take(64),
+        dependency = "voice-habitat",
+        recoverability = ai.friday.assistant.failure.Recoverability.RETRYABLE,
+        recoveryAction = ai.friday.assistant.failure.RecoveryAction.FALLBACK
+    )
+
 internal fun createVoiceHabitatRecognitionFailureReport(providerId: String? = null): ai.friday.assistant.failure.FailureReport =
     ai.friday.assistant.failure.FailureReport(
         subsystem = "VOICE_ASR",
