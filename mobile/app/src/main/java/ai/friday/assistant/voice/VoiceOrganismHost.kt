@@ -147,7 +147,11 @@ class VoiceOrganismHost(
         params: ai.friday.assistant.voice.provider.VoiceSynthesisParams = ai.friday.assistant.voice.provider.VoiceSynthesisParams(),
         outPath: String? = null
     ): VoiceAudio? = withContext(Dispatchers.IO) {
-        val svc = service ?: run { _voiceState.value = VoiceState.DEGRADED; return@withContext null }
+        val svc = service ?: run {
+            _voiceState.value = VoiceState.DEGRADED
+            report(createVoiceHabitatSynthesisFailureReport())
+            return@withContext null
+        }
         val path = outPath ?: File(context.cacheDir, "voice_${System.currentTimeMillis()}.wav").absolutePath
         _voiceState.value = VoiceState.BUSY
         val resultJson = try {
@@ -172,6 +176,20 @@ class VoiceOrganismHost(
         // validated, non-empty WAV artifact restores READY; malformed provider
         // output must remain visible to health routing and fallback.
         _voiceState.value = classifyVoiceSynthesisResult(audio)
+        val fallbackUsed = runCatching {
+            resultJson?.let { org.json.JSONObject(it).optBoolean("fallbackUsed", false) } ?: false
+        }.getOrDefault(false)
+        if (audio != null && fallbackUsed) {
+            val provider = runCatching {
+                resultJson?.let { org.json.JSONObject(it).optString("primaryProvider").takeIf { value -> value.isNotBlank() } }
+            }.getOrNull()
+            report(createVoiceHabitatFallbackReport(provider))
+        } else if (audio == null) {
+            val provider = runCatching {
+                resultJson?.let { org.json.JSONObject(it).optString("provider").takeIf { value -> value.isNotBlank() } }
+            }.getOrNull()
+            report(createVoiceHabitatSynthesisFailureReport(provider))
+        }
         audio
     }
 
@@ -183,11 +201,16 @@ class VoiceOrganismHost(
     )
 
     suspend fun recognizeWavDetailed(localeTag: String, wavPath: String): SpeechRecognitionResult = withContext(Dispatchers.IO) {
-        val svc = service ?: return@withContext SpeechRecognitionResult(null, "sherpa-onnx-moonshine-v2", "Voice service is not bound.")
+        val svc = service ?: run {
+            report(createVoiceHabitatRecognitionFailureReport())
+            return@withContext SpeechRecognitionResult(null, "sherpa-onnx-moonshine-v2", "Voice service is not bound.")
+        }
         val response = runCatching { svc.recognizeWav(localeTag, wavPath) }.getOrElse {
-            return@withContext SpeechRecognitionResult(null, "sherpa-onnx-moonshine-v2", "Voice service request failed: " + (it.message ?: it::class.java.simpleName))
+            report(createVoiceHabitatRecognitionFailureReport())
+            return@withContext SpeechRecognitionResult(null, "sherpa-onnx-moonshine-v2", "Voice service request failed: " + it::class.java.simpleName)
         }
         val json = runCatching { org.json.JSONObject(response) }.getOrElse {
+            report(createVoiceHabitatRecognitionFailureReport())
             return@withContext SpeechRecognitionResult(null, "sherpa-onnx-moonshine-v2", "Voice service returned an invalid recognition response.")
         }
         val provider = json.optString("provider", "sherpa-onnx-moonshine-v2").take(64)
@@ -203,6 +226,7 @@ class VoiceOrganismHost(
         if (!json.optBoolean("success", false)) {
             val error = json.optString("error", "Local speech recognition failed.").take(240)
             Log.w(TAG, "Local ASR failed: " + error)
+            report(createVoiceHabitatRecognitionFailureReport(provider))
             return@withContext SpeechRecognitionResult(null, provider, error, trace)
         }
         val text = json.optString("text").trim().takeIf { it.isNotBlank() }

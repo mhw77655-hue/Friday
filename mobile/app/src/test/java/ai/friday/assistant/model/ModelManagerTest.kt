@@ -1300,4 +1300,54 @@ class ModelManagerTest {
             }
     }
 
+    @Test
+    fun `on tier generation failure publishes backend process and resource evidence without prompt text`() = runBlocking {
+        val backend = object : ModelBackend, ModelBackendRuntimeDiagnostics {
+            private val delegate = FakeModelBackend()
+            override suspend fun loadModel(config: ModelBackendConfig): ModelHandle = delegate.loadModel(config)
+            override suspend fun generate(handle: ModelHandle, prompt: String): String =
+                throw IllegalStateException("private prompt text must not enter failure evidence")
+            override suspend fun unloadModel(handle: ModelHandle) = delegate.unloadModel(handle)
+            override fun isLoaded(handle: ModelHandle): Boolean = delegate.isLoaded(handle)
+            override fun isAvailable(handle: ModelHandle): Boolean = delegate.isAvailable(handle)
+            override suspend fun runtimeSnapshot() = ModelBackendRuntimeSnapshot(
+                backendId = "test.local",
+                processEpoch = "0123456789abcdef",
+                activeModelCount = 1,
+                activeGenerationCount = 1,
+                capabilities = ModelBackendCapabilities.LEGACY,
+                state = ModelBackendRuntimeState.SERVICE_READY,
+                capturedAtEpochMs = 1_000L
+            )
+        }
+        val surface = ai.friday.assistant.failure.FailureSurface()
+        val scope = CoroutineScope(Dispatchers.Default)
+        val manager = ModelManager(
+            context = null,
+            scope = scope,
+            backend = backend,
+            failureSurface = surface,
+            autoSweep = false
+        )
+        manager.request(OrganRole.REASONING, task = "generation-failure-evidence", modelId = "local-model")
+        val result = manager.generateOnTier(
+            ModelTier.ON_DEMAND_REASONING,
+            "private prompt text must not be stored"
+        )
+
+        assertEquals(FinishReason.ERROR, result.finishReason)
+        val report = surface.recentFailures.value.first()
+        assertEquals("MODEL", report.subsystem)
+        assertEquals("generate_on_tier", report.operation)
+        assertEquals("test.local", report.dependency)
+        assertEquals("local-model", report.metadata["model_id"])
+        assertEquals("0123456789abcdef", report.metadata["process_epoch"])
+        assertTrue(report.resourceState.orEmpty().contains("availableMemoryMb="))
+        assertFalse(report.message.contains("private prompt text"))
+        assertFalse(report.metadata.values.any { it.contains("private prompt text") })
+        assertFalse(report.cause.orEmpty().contains("private prompt text"))
+        scope.cancel()
+    }
+
+
 }

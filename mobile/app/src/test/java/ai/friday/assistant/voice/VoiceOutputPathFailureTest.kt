@@ -58,4 +58,39 @@ class VoiceOutputPathFailureTest {
         assertEquals(false, audioTrackPlaybackCompleted(0, 0, utteranceStillCurrent = true))
     }
 
+    @Test
+    fun isolatedSynthesisFailureCreatesSafeCentralFailureEvidence() {
+        val report = createVoiceHabitatSynthesisFailureReport("sherpa-arabic")
+        assertEquals("VOICE_SYNTH", report.subsystem)
+        assertEquals("synthesize", report.operation)
+        assertEquals(ai.friday.assistant.failure.FailureCategory.TTS, report.category)
+        assertEquals(ai.friday.assistant.failure.RecoveryAction.RETRY, report.recoveryAction)
+        assertEquals("sherpa-arabic", report.cause)
+        assertEquals("voice-habitat", report.dependency)
+        assertTrue(report.message.contains("validated audio"))
+    }
+
+    @Test
+    fun isolatedRecognitionFailureDoesNotPersistProviderErrorText() {
+        val report = createVoiceHabitatRecognitionFailureReport("moonshine")
+        assertEquals("VOICE_ASR", report.subsystem)
+        assertEquals("recognize", report.operation)
+        assertEquals(ai.friday.assistant.failure.FailureCategory.MODEL, report.category)
+        assertEquals("moonshine", report.cause)
+        assertTrue(!report.message.contains("private transcript"))
+    }
+
+
+    @Test
+    fun successfulSystemFallbackIsRecordedAsDegradedRecovery() {
+        val report = createVoiceHabitatFallbackReport("sherpa-arabic")
+        assertEquals("VOICE_SYNTH", report.subsystem)
+        assertEquals("synthesize_fallback", report.operation)
+        assertEquals(ai.friday.assistant.failure.FailureSeverity.DEGRADED, report.severity)
+        assertEquals(ai.friday.assistant.failure.RecoveryAction.FALLBACK, report.recoveryAction)
+        assertEquals("sherpa-arabic", report.cause)
+        assertTrue(report.message.contains("offline system TTS fallback"))
+    }
+
+
 }
