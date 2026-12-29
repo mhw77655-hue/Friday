@@ -69,4 +69,34 @@ class VoiceSynthesisHealthPolicyTest {
         }
     }
 
+
+    @Test
+    fun `WAV with invalid sample rate or duration is not reported ready`() {
+        val wav = File.createTempFile("friday-voice-metadata", ".wav")
+        try {
+            val bytes = ByteArray(45)
+            "RIFF".toByteArray().copyInto(bytes, 0)
+            "WAVE".toByteArray().copyInto(bytes, 8)
+            wav.writeBytes(bytes)
+            val invalidRate = VoiceOrganismHost.VoiceAudio(
+                sampleRate = 0,
+                channels = 1,
+                durationMs = 100,
+                audioFile = wav
+            )
+            val invalidDuration = invalidRate.copy(sampleRate = 24_000, durationMs = 0)
+
+            assertEquals(
+                VoiceOrganismHost.VoiceState.FAILED,
+                classifyVoiceSynthesisResult(invalidRate)
+            )
+            assertEquals(
+                VoiceOrganismHost.VoiceState.FAILED,
+                classifyVoiceSynthesisResult(invalidDuration)
+            )
+        } finally {
+            wav.delete()
+        }
+    }
+
 }
