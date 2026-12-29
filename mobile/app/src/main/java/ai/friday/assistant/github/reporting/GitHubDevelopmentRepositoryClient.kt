@@ -38,6 +38,7 @@ class GitHubDevelopmentRepositoryClient(
             "GitHub repository must be an approved owner/name pair."
         }
     }
+    private val repositoryName: String = repositoryFullName.substringAfter('/')
     init {
         require(GitHubCredentialStore.isPlausibleToken(token)) {
             "GitHub development credential is not configured."
