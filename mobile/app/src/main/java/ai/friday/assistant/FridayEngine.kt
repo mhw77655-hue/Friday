@@ -601,15 +601,15 @@ object FridayEngine {
             )
 
             // ── Phase B: Universal Research Engine ───────────────────────────
-            // Demand-driven (no autonomous loop): constructed with the real
-            // CloudModelRouter as its cloud-reasoning channel and a real
-            // mechanisms store. Invoked via requestResearch() only when a
-            // capability gap or hard problem is surfaced. Repository research
-            // remains available as an evidence source, but Android deliberately
-            // has no source-builder consumer; repository construction is external.
+            // Demand-driven (no autonomous loop): the research/evidence ledger
+            // is app-private and survives Friday process death and engine recreation.
+            // External model research is an optional enrichment channel, not the
+            // persistence authority or the only source of knowledge.
             val universalResearchEngine = ai.friday.assistant.research.universal.UniversalResearchEngine(
                 cloudRouter = cloudModelRouter,
-                store = ai.friday.assistant.research.universal.InMemoryMechanismsStore()
+                store = ai.friday.assistant.research.universal.FileMechanismsStore(
+                    java.io.File(appContext.filesDir, "friday-research/mechanisms-v1.json")
+                )
             )
 
             // ── Phase B: Owner-binding chain ─────────────────────────────────
