@@ -362,4 +362,45 @@ class UniversalResearchTest {
         assertEquals(0, store.count())
     }
 
+
+    @Test
+    fun `external REA evidence references are retained as unresolved non-observed facts`() {
+        val store = InMemoryMechanismsStore()
+        val packetId = "rea_packet_" + "f".repeat(32)
+        val externalEvidenceId = "ev_" + "a".repeat(64)
+        val packet = JSONObject()
+            .put("schema", "friday.rea-assimilation/v1")
+            .put("packet_id", packetId)
+            .put("target", JSONObject().put("kind", "website").put("locator", "https://example.org/"))
+            .put("trust", JSONObject()
+                .put("source_content", "untrusted")
+                .put("model_or_tool_output_is_authority", false)
+                .put("executable_instructions", false))
+            .put("assimilation", JSONObject().put("execution_allowed", false))
+            .put("adaptation_plan", JSONObject()
+                .put("owner_review_required", true)
+                .put("execution_allowed", false)
+                .put("proposal_ids", JSONArray().put("cap_external")))
+            .put("evidence_records", JSONArray().put(JSONObject()
+                .put("evidence_id", "ev_" + "b".repeat(64))
+                .put("operation", "inspect_web_page")
+                .put("confidence", "observed")))
+            .put("external_evidence_refs", JSONArray().put(externalEvidenceId))
+            .put("capability_candidates", JSONArray().put(JSONObject()
+                .put("candidate_id", "cap_external")
+                .put("title", "External evidence capability")
+                .put("description", "A proposal supported by an external evidence reference.")
+                .put("evidence_refs", JSONArray().put(externalEvidenceId))
+                .put("execution_allowed", false)))
+
+        val result = UniversalResearchEngine(store = store).assimilateReaPacket(packet.toString())
+        val fact = result.candidates.single().evidence.supportingFacts.single()
+
+        assertEquals(externalEvidenceId, fact.id)
+        assertEquals("rea-external:$packetId#$externalEvidenceId", fact.reference)
+        assertFalse("external evidence has not been fetched or independently verified", fact.observed)
+        assertTrue(result.candidates.single().inputs.contains(fact.reference))
+        assertTrue(result.candidates.single().evidence.caveats.any { it.contains("external", ignoreCase = true) })
+    }
+
 }
