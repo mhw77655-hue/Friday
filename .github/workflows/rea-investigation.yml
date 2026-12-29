@@ -116,10 +116,12 @@ jobs:
           CHECKSUM_SHA="$(awk 'NR == 1 {print $1}' "$CHECKSUM")"
           [[ "$ACTUAL_APK_SHA" == "$EXPECTED_APK_SHA" && "$CHECKSUM_SHA" == "$EXPECTED_APK_SHA" ]]
 
-          echo "FRIDAY_APK=$APK" >> "$GITHUB_ENV"
-          echo "FRIDAY_RELEASE_METADATA=$METADATA" >> "$GITHUB_ENV"
-          echo "FRIDAY_RELEASE_RUN_ID=$SIGNED_RUN_ID" >> "$GITHUB_ENV"
-          echo "FRIDAY_SOURCE_SHA=$RUN_SHA" >> "$GITHUB_ENV"
+          {
+            echo "FRIDAY_APK=$APK"
+            echo "FRIDAY_RELEASE_METADATA=$METADATA"
+            echo "FRIDAY_RELEASE_RUN_ID=$SIGNED_RUN_ID"
+            echo "FRIDAY_SOURCE_SHA=$RUN_SHA"
+          } >> "$GITHUB_ENV"
           echo "available=true" >> "$GITHUB_OUTPUT"
           {
             echo "## Exact signed Friday target selected"
