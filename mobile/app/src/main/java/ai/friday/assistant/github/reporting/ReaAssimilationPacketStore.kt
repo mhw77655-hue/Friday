@@ -129,7 +129,7 @@ class ReaAssimilationPacketStore(context: Context) {
                 else -> throw IllegalArgumentException("REA target locator must use HTTPS or sha256.")
             }
 
-            val artifactSha = target.optString("artifact_sha256")
+            val artifactSha = target.optString("artifact_sha256").ifBlank { target.optString("sha256") }
             if (artifactSha.isNotBlank()) {
                 require(artifactSha.matches(Regex("[0-9a-f]{64}"))) {
                     "REA artifact SHA-256 is malformed."
@@ -140,7 +140,7 @@ class ReaAssimilationPacketStore(context: Context) {
                     "Public reference REA targets must use HTTPS."
                 }
                 "source-repository" -> require(
-                    scheme == "https" && target.optString("commit_sha").matches(Regex("[0-9a-f]{40}"))
+                    scheme == "https" && target.optString("commit_sha").ifBlank { target.optString("revision") }.matches(Regex("[0-9a-f]{40}"))
                 ) { "Source repository REA targets require HTTPS and an exact commit SHA." }
                 else -> require(
                     scheme == "sha256" || artifactSha.matches(Regex("[0-9a-f]{64}"))
@@ -204,7 +204,7 @@ class ReaAssimilationPacketStore(context: Context) {
             val candidates = packet.optJSONArray("capability_candidates")
             val plan = packet.optJSONObject("adaptation_plan")
             val proposalIds = plan?.optJSONArray("proposal_ids")
-            require(candidates != null && candidates.length() > 0 &&
+            require(candidates != null &&
                 plan != null &&
                 plan.optBoolean("owner_review_required", false) &&
                 !plan.optBoolean("execution_allowed", true) &&
