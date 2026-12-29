@@ -31,7 +31,7 @@ class FileMechanismsStore(private val file: File) : MechanismsStore {
         candidates.forEach { candidate ->
             validate(candidate)
             val duplicate = batch.put(candidate.id, candidate)
-            if (duplicate != null && duplicate != candidate) {
+            if (duplicate != null && !sameCandidateContent(duplicate, candidate)) {
                 throw java.io.IOException("Batch contains conflicting research candidates with id ${candidate.id}.")
             }
         }
@@ -40,7 +40,7 @@ class FileMechanismsStore(private val file: File) : MechanismsStore {
         var changed = false
         batch.forEach { (id, candidate) ->
             val existing = entries[id]
-            if (existing != null && existing != candidate) {
+            if (existing != null && !sameCandidateContent(existing, candidate)) {
                 throw java.io.IOException("Research candidate ids are immutable; refusing to overwrite evidence for $id.")
             }
             if (existing == null) {
@@ -54,6 +54,11 @@ class FileMechanismsStore(private val file: File) : MechanismsStore {
         if (changed) persist(entries.values.toList())
         return batch.size
     }
+
+    private fun sameCandidateContent(
+        first: MechanismCandidate,
+        second: MechanismCandidate
+    ): Boolean = first.copy(createdMs = 0L) == second.copy(createdMs = 0L)
 
     private fun validate(candidate: MechanismCandidate) {
         require(candidate.id.isNotBlank()) { "Mechanism candidate id must not be blank." }
