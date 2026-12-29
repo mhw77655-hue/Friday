@@ -387,3 +387,19 @@ The Sentinel scan found 15 distinct hosts in production source. Every entry belo
 - `FridayEngine` calls `ApplicationSelfStudyScheduler.schedule(appContext)` during engine composition. The recurring WorkManager schedule is therefore wired, not merely a dead class. The 30-minute worker survives process recreation/reboot subject to Android's scheduler, battery/storage constraints and Doze.
 - `runApplicationSelfStudySlice()` always performs a model-free structural reflection and persists a bounded local development request. If the resident local Llama_CPP provider is already active and resource headroom allows, it may enrich the reflection. That optional reflection is advisory; it does not synthesize or apply code.
 - `ObjectiveExecutionWorker.enqueue()` also schedules a six-hour periodic reconciler, but its constraints require network and parent decomposition explicitly uses the cloud-only Builder router. The 30-minute self-study lane and six-hour objective reconciler are real recurring work, but neither is the complete 24/7 local autonomous development loop the owner wants.
+
+
+## Brain integration merged — 2026-12-29 23:10 UTC
+
+- PR #685 is merged to main as `6034a862592ba228c1145d805b012055c83ac5e9`. It selectively ports the safe Qwen3 Q8_0 → ASMBIN v2 path from PR #542; PR #523 remains untouched and unmerged.
+- Exact-head PR build `52631422188` completed SUCCESS. All six JVM shards, aggregate JVM evidence, whole-repository source inventory/Kotlin vision audit, Android debug APK/lint, AArch64 worker build, disposable Android phone-twin instrumentation and verified debug-test-APK packaging passed.
+- The build's explicit real-model path downloaded the pinned 639,446,688-byte Qwen3 0.6B Q8_0 GGUF and checked source SHA-256 `9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031`.
+- Q8 layout test covered 197 Q8_0 tensors and 394 sampled rows; each passed exact native-row bytes and dequantization checks. The first default unit-test invocation reports one expected skip because it is run without a model path; the later explicit real-model gate supplies the model and passes. Do not confuse that default skip with the actual model gate.
+- Pinned llama.cpp first-token golden: GGUF reference and worker top-1 both `151667`, relative spread error `0.013591271`, tolerance `0.050`, clear lead true. The converted ASMBIN also matches top-1 `151667`, with the same tolerance pass.
+- Independent Python ASMBIN oracle produced `643,469,504` bytes, SHA-256 `6b81346b82853014e449d5947fab92eec3d526b3176708b4ed4954aab3f7bf41`, matching the catalog pin. `GgufToAsmbinConverterGoldenTest.kotlinConverterMatchesPythonReferenceForPinnedQwen3` passed on the real model.
+- This verifies format, conversion, golden-output and CI memory-accounting contracts; it does NOT verify physical RMX3472 inference, RSS/PSS/PSI, memory reserve, sustained thermal behavior, voice/chat integration or cross-session recall.
+- Main build on merge SHA `6034a862592ba228c1145d805b012055c83ac5e9` is run `52633942014`; all six JVM shards, source audit, debug APK and disposable phone twin were in progress at last poll. Its signed release candidate has not yet been produced.
+
+### REA 7.2.0 exact-head rerun after brain merge
+- PR #678 was merged with current main into its candidate branch; new head `d694a3bd2deb6cb0ccd21ba0f79a8f37164fe144`, base SHA `6034a862592ba228c1145d805b012055c83ac5e9`.
+- New-head workflow validation, REA runner contract and REA assimilation contract passed. Exact-candidate REA, instrumented sandbox, Neomas investigation and full build were still in progress at last poll. No merge yet.
