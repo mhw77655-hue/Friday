@@ -367,6 +367,9 @@ class ModelManager(
                     } catch (failure: Exception) {
                         reportGenerationFailure(pinned.handle, failure)
                         return@withLock GenerateResult("", finishReason = FinishReason.ERROR, model = pinned.handle.modelId)
+                    } catch (failure: LinkageError) {
+                        reportGenerationFailure(pinned.handle, failure)
+                        return@withLock GenerateResult("", finishReason = FinishReason.ERROR, model = pinned.handle.modelId)
                     }
                     if (content.isNotBlank()) {
                         GenerateResult(content = content, finishReason = FinishReason.STOP, model = pinned.handle.modelId)
@@ -989,7 +992,7 @@ class ModelManager(
      * path. The prompt and generated text are deliberately never copied into
      * FailureSurface; only model/backend/process identity and resource state are.
      */
-    private suspend fun reportGenerationFailure(handle: ModelHandle, failure: Exception) {
+    private suspend fun reportGenerationFailure(handle: ModelHandle, failure: Throwable) {
         val surface = failureSurface ?: return
         val runtime = runtimeDiagnosticsSnapshot()
         val resources = runCatching { resourceGovernor.currentSnapshot() }.getOrNull()
