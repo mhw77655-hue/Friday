@@ -1,51 +1,55 @@
-# Friday Live Control Bridge v2
+# Friday Live Control Bridge v2 and Railway-independent execution
 
-Status: implementation in PR #351; server tests have passed on the current implementation branch. Android build and physical-device acceptance are still pending. Production has not been switched.
+Status: the v2 Node/MCP service and Android client exist in source, but the Railway production service is offline because the trial expired. Do not describe the live MCP endpoint as operational. No replacement public MCP endpoint has passed deployment or physical acceptance.
 
-## Actual migration design
+## What remains useful without Railway
 
-V2 replaces the existing Friday inspection MCP server implementation while preserving the live endpoint and the phone's existing enrollment identity. It does not introduce a second pairing ceremony or a second public hostname.
+Friday's phone is the gateway and authoritative task/evidence store. The tablet is an external physical execution device; it does not need the Friday application installed.
 
-The Android app uses a dedicated Live Control client (`ai.friday.assistant.livecontrol`): one outbound WebSocket to `/device`, authenticated with the phone's existing Android Keystore identity. It is gated by its own owner grant (`Enable Live Control`, default OFF, migrated once from the previous owner consent) and, separately, the engineering-control grant. It is hosted by the owner-visible foreground service and resumed on app start, boot and package replacement while authorized.
+The current zero-cost local path is:
 
-If Live Control is disabled, the app is force-stopped, the device has no enrollment, or Android/OEM policy prevents the service from running, the channel cannot silently bypass those restrictions. The phone records a redacted status code (for example `dns_failure`, `tls_failure`, `websocket_http_rejected`, `auth_rejected`, `manifest_rejected`, `connected`) instead of failing silently. The server pings device sockets every 30 seconds and terminates stale ones.
+1. Friday's Android app on the phone pairs with the Galaxy Tab A7 through Android Wireless Debugging using the ADB pairing code.
+2. The phone pins the tablet's ADB TLS certificate and reconnects only to the approved private-LAN host/port.
+3. Friday sends typed, bounded tablet actions through `RemoteAdbBatchExecutor`: observe UI, screenshot, launch an owner-approved app, tap, type, swipe, scroll, back and verify postconditions.
+4. The local objective ledger records the task and action evidence. The tablet connection is optional; Friday's core conversation, local state and queued work must continue when it is unavailable.
+5. The new `remote_tablet_packages` action returns a bounded, sorted list of third-party package identifiers only. It requires both the engineering-control grant and the dedicated tablet grant. It does not read app data, enumerate system packages, export APKs or grant app permissions.
 
-## Topology
+The tablet is not a second Friday installation. Its role is the physical hands and eyes. Wireless Debugging is a one-time owner-approved pairing ceremony; the app cannot bypass Android's pairing code or certificate trust.
 
-- Android Friday app: when the owner enables Live Control, the dedicated client opens the enrolled WSS connection with bounded backoff and a 20 second heartbeat. No inbound phone port, port forwarding, or public device address.
-- Cloud service: the replacement server keeps the existing Railway service identity, hostname, OAuth audience, environment variables and mounted /data volume. It preserves enrolled device keys and pairing records.
-- ChatGPT: connects to the dedicated authenticated Live Control MCP endpoint. No legacy tunnel service or connector is involved.
-- Phone executor: V2 sends typed, versioned command envelopes into Friday's existing private engineering-command inbox. The existing Android executor verifies source revision, manifest hash, expiry, idempotency and operation allowlist, then enforces the standing engineering-control grant for sensitive operations.
+## External-agent handoff when the live server is unavailable
 
-## Implemented in this branch
+The merged GitHub task relay is an asynchronous, public-only, default-off mailbox. It can carry sanitized engineering task envelopes and results when enabled and authorized. It is not equivalent to the old private/live MCP session:
+- it is asynchronous rather than a persistent bidirectional socket;
+- public repository task content must not contain private Obsidian notes, credentials, personal data, private app artifacts or raw device screenshots;
+- it cannot provide live access to the phone's local tools or vault;
+- it is transport only; Friday's local task ledger and approval policy remain authoritative.
 
-1. Replacement Node/MCP service under services/friday-live-control-v2.
-2. Backward-compatible /device handshake and /mcp endpoint; same state file contract.
-3. Snapshot validation for v1-v4, including strict nested allowlists and compatibility for the early v3-labelled extended payload.
-4. Bounded 128 KiB WSS frames and server ping/pong liveness tracking.
-5. MCP tools for live status, capability declaration, typed engineering commands and command status.
-6. Android WSS handlers for command dispatch/status.
-7. Android adapter that reuses the existing FridayEngineeringCommandBridge executor and result ledger, serialized by a mutex to avoid duplicate concurrent processing.
-8. Command IDs, identity hashes, source binding, expiry, idempotency, bounded result validation and audit events. Command arguments are not written to the cloud audit log.
+The app's typed `FridayEngineeringCommandBridge`, local vault operations, objective ledger, REA and Builder remain the intended execution authority. A remote agent may propose work; it cannot bypass Friday's task-scoped identity, consent, redaction, resource, package or verification gates.
 
-## Authorization boundary
+## Why a complete live public MCP replacement is not claimed
 
-Read-only operational commands use the existing owner-enabled connection. Memory reads/writes, model changes, inventory refresh, UI inspection/actions and Builder kick remain subject to the existing on-device engineering-control and package-scope checks. V2 does not expose shell access, arbitrary file paths, arbitrary code execution, generic reflection, unrelated-app control, or approval bypass.
+A phone on ordinary Wi-Fi or mobile data is commonly behind NAT and may be asleep or offline. Software cannot create public inbound reachability, power, credentials or a continuously available host from nothing. A local Android server can serve trusted devices on the private LAN, but a cloud-hosted AI client cannot reach it directly without a reachable relay.
 
-## Deployment plan
+Under the zero-budget/no-vendor-hosting constraint, GitHub is an optional outbound asynchronous relay, not a hidden replacement public server. Do not deploy another free-tier host and call Friday self-contained. A future Friday-owned public gateway would still require an owner-controlled, reachable host or an explicitly accepted relay; the limitations must remain visible.
 
-After Android build validation and server tests pass, switch the existing Railway friday-inspection service root directory from /services/friday-inspection to /services/friday-live-control-v2. Preserve the existing hostname, environment variables, health check, and 500 MB /data volume. The old source directory remains available for rollback.
+## Security boundaries
 
-For this exact owner-requested bridge update, the signed-release workflow includes a one-time auto-publish condition tied to PR #351's exact merge SHA. It still requires the main build, release signing, certificate verification, metadata/SHA verification and source-freshness checks to pass. Friday's existing periodic updater will install the published release through Shizuku when its grant is available; otherwise Android's existing updater stages it and surfaces its normal owner notification. Future releases retain the normal owner-dispatch gate.
-
-The Railway switch has not yet been applied. No production data, device pairing record, or existing connection has been changed.
+- Wireless Debugging pairing requires the owner and a short-lived pairing code.
+- The ADB peer certificate is pinned and checked on reconnect.
+- Hosts are restricted to private-LAN addresses; legacy ADB port 5555 is rejected.
+- Tablet actions are typed and allowlisted. Raw shell, arbitrary paths, arbitrary code execution, permission bypass and unrelated-app control are not exposed.
+- Package inventory is third-party-only, bounded to 500 identifiers/128 KiB, rejects malformed/duplicate package names and is separately authorized.
+- Launching or studying a package requires owner approval through the existing package-scope policy.
+- App data, credentials and private runtime state are not read by package inventory. APK/split extraction, signer identity and immutable hashes are a separate not-yet-accepted REA intake objective; package names alone are not proof of the inspected binary.
 
 ## Acceptance still required
 
-- CI passes for the Node service and Android build.
-- Existing enrolled phone reconnects to the replacement server without re-pairing.
-- A fresh privacy-minimised snapshot is accepted.
-- A read-only typed command completes end-to-end and returns a correlated result.
-- Sensitive operations are rejected unless the existing owner grant is enabled.
-- Reconnect, queue saturation, timeout and command-result recovery are verified.
-- Physical-device acceptance is required before claiming the bridge is fully operational.
+1. Pair the actual Galaxy Tab A7 from Friday's owner-only settings UI and verify certificate-pinned reconnect after process restart.
+2. Verify live tablet status, third-party package inventory, owner-selected app launch, screenshot/UI hierarchy, tap/type/scroll and postcondition receipts.
+3. Verify package scope, revocation, blocked system surfaces, disconnection, timeout and unknown-outcome recovery.
+4. Extend the selected-package path to APK/split extraction with signer/version/hash provenance and dispatch into universal REA without exporting private artifacts to a public repository.
+5. Verify local task/evidence continuity when Railway and external models are unavailable.
+6. Keep the GitHub relay optional and privacy-limited; do not claim it replaces private/live MCP.
+7. Produce an integrated signed release and physically verify it on the phone and tablet.
+
+Until these checks pass, the tablet path is source-implemented, not physically accepted; the Railway-backed live MCP service is unavailable.
