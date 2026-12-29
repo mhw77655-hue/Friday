@@ -142,7 +142,7 @@ class VoiceOrganismMicroSystem(
                     subsystem = "VOICE",
                     operation = "synthesize",
                     severity = ai.friday.assistant.failure.FailureSeverity.RECOVERABLE,
-                    category = ai.friday.assistant.failure.FailureCategory.PROVIDER,
+                    category = ai.friday.assistant.failure.FailureCategory.TTS,
                     message = "Voice provider returned no verified audio artifact",
                     source = id
                 )
