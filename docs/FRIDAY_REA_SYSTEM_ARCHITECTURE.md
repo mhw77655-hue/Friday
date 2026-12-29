@@ -131,6 +131,8 @@ Hosts advertise measured affordances, not assumed capability. Jobs are resumable
 
 ### 2.11 Universal study and capability self-containment
 
+REA is not itself a general-purpose reasoning model, a persistent cloud host, or an autonomous replacement builder. It supplies target-specific analysis tools, structured evidence and limitations. Friday's own reasoning/planning and construction capabilities must interpret that evidence, design a Friday-native implementation, and drive the existing candidate/sandbox/verification pipeline. External models may temporarily teach or assist that work, but they are optional resources; if none is available, Friday can still perform deterministic inventory, known runbooks, static checks and queued research, but must not pretend general code synthesis happened.
+
 The scope is not limited to reverse-engineering apps or binaries. Friday's REA capability must study any owner-authorized subject that can improve an outcome: software, services, protocols, APIs, algorithms, data structures, operating systems, devices, scientific and engineering methods, model/runtime architectures, build systems, deployment infrastructure and relevant research. "Study everything" means an open-ended ability to investigate the authorized capability space; it does not mean claiming exhaustive knowledge of every system or bypassing access controls.
 
 The investigation method is not tied to one REA provider:
