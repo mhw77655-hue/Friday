@@ -191,6 +191,26 @@ class ReaAssimilationPacketStore(context: Context) {
                 refs != null && refs.length() > 0 &&
                 rawResults != null && rawResults.length() > 0
             ) { "REA packet is missing its original evidence records or provenance references." }
+            for (index in 0 until rawResults.length()) {
+                val raw = rawResults.optJSONObject(index) ?: continue
+                val rawHash = raw.optString("raw_result_sha256")
+                if (rawHash.isNotBlank()) {
+                    require(rawHash.matches(Regex("[0-9a-f]{64}"))) {
+                        "REA raw-result reference has an invalid SHA-256 digest."
+                    }
+                    require(raw.optString("tool").isNotBlank()) {
+                        "REA raw-result reference has no tool identity."
+                    }
+                    val entry = raw.optString("artifact_entry")
+                    if (entry.isNotBlank()) {
+                        require(entry.length <= 256 && !entry.startsWith("/") &&
+                            !entry.contains("\\\\") &&
+                            entry.split("/").all { part -> part.isNotBlank() && part != "." && part != ".." } &&
+                            entry.matches(Regex("[A-Za-z0-9._/-]+"))
+                        ) { "REA raw-result artifact entry is not a safe relative path." }
+                    }
+                }
+            }
             val recordIds = linkedSetOf<String>()
             for (index in 0 until records.length()) {
                 val record = records.optJSONObject(index)
