@@ -5773,3 +5773,34 @@ An investigation may legitimately produce evidence without a capability proposal
 The release is not complete until REA evidence flows through the shared objective ledger, Builder, exact-SHA sandbox, independent verifier and durable verified mechanism store; owner-selected tablet application study is accepted; the Railway-dependent live functions have a verified Friday-owned replacement or an explicitly accepted bounded fallback; and the integrated signed app is installed and physically verified.
 
 The research mechanism store is a domain-specific library of evidence-backed mechanisms and procedures. It is not a substitute for the controlling brain workstream's Stage 3 working, episodic and semantic memory, local embedding model and lightweight index. Both must evolve through the shared Friday architecture without being conflated.
+
+## 2026-12-29 live execution checkpoint — supersedes stale status above
+
+This checkpoint records verified repository and CI evidence after the preceding REA and tablet changes. Historical entries above are retained as history; use this section for current status.
+
+### Integrated and verified
+- PR #660 merged: durable concurrent REA investigations in the shared objective ledger.
+- PR #661 merged: failure-family publication no longer crashes when workflow conclusion metadata is absent.
+- PR #663 merged at `e3177c1a1ba51b5d66895a45bace30736eea8010`. Post-merge main REA investigation run `52505752467` succeeded and produced artifact `friday-rea-android-evidence-52505752467` (SHA-256 `b6a6cea713b9ed5bfe171db7848340b59e1300addbe311c5f4b9d48c319b5917`). It inspected the fixed targets Friday 1.0.631 (13,318 classes), Shizuku 13.6.0, Termux 0.118.3 and Termux:Boot 0.8.1. This proves the static REA runner works on that fixed set; it does not prove arbitrary tablet-app ingestion.
+- PR #664 merged at `900794fbf3c7b7b8b7feb430685b86a76c15e491`. It adds bounded, owner-authorized third-party package inventory over the pinned Wireless Debugging connection. Exact-head CI run `52506988346` passed six JVM shards, source audit, debug APK and disposable Android instrumentation. This is source/emulator evidence only; no physical Galaxy Tab A7 pairing/action acceptance has been recorded.
+- Main build run `52511465528` for `900794fbf3c7b7b8b7feb430685b86a76c15e491` passed source audit, all six JVM shards, embedded OmniRoute runtime preparation, debug APK, disposable Android instrumentation and verified debug-artifact packaging.
+- PR #659 research-store code commit `18c5d3c37160aa3d20f84cb4b35c65cc41c65c69` passed exact-head run `52511757640`: source audit, all six JVM shards, debug APK, disposable Android instrumentation and verified debug-test artifact packaging. The original Arabic recall failure was traced to ASCII-only catalog tokenization treating Arabic queries as empty/wildcard; Unicode-aware normalization and fail-closed empty-query handling now have regression tests. The PR is still a draft pending final integration.
+- The earlier signed candidate from run `52509033084` is version `1.0.3235`, versionCode `4235`, application ID `ai.friday.assistant`, APK SHA-256 `8781370a7abf573525687f3779b8a568e26531e7eaac5b4539c0e1f0c7135328`, and the permanent signing certificate SHA-256 `FD84811F911585D8152DC2BFFF700D8FCE36D5A07DF392BE89F91D5646A6D1B8`. It is an Actions artifact, not a published release or proof of installation.
+- A newer signed-release run `52514052923` is building for main `900794fbf3c7b7b8b7feb430685b86a76c15e491`; no new artifact is claimed until that run succeeds and its metadata is inspected.
+
+### Current in-flight work
+- PR #666 changes REA to consume the exact signed Friday APK artifact after the successful `Friday signed release` workflow, verify source SHA, application ID, versionCode, permanent signer fingerprint and APK SHA-256, and then analyze that exact candidate. Latest workflow-lint run `52514722274` passed; full CI run `52514722286` is in progress. It is still a draft and is not merged.
+- The production `friday-live-control-v2` Railway service remains offline with zero active replicas. The connected Live Control inspection session has terminated. The public GitHub task relay is asynchronous, public-only and default-off; it is not a private/live MCP replacement.
+
+### Measured constraints and remaining acceptance
+- The inspected signed APK 1.0.3235 is 234,345,155 bytes; its uncompressed APK entries total 355,377,878 bytes. The embedded OmniRoute runtime ZIP is 160,437,545 bytes, `libnode.so` is 94,827,640 bytes, and ONNX Runtime is 25,831,632 bytes. These are measured packaging costs; no size reduction is claimed.
+- The static REA workflow currently uses pinned open-source `rea-agents@6.10.1` and JADX 0.7.1 from network-fetched packages. The workflow is not yet a fully offline, phone-resident static-analysis implementation.
+- Tablet package-name inventory is merged, but arbitrary APK/split extraction, per-split hashes and signer provenance, private/local dispatch into universal REA, dynamic app study, and physical tablet acceptance remain open.
+- Railway replacement remains incomplete: Friday owns local execution and the objective ledger, while the GitHub relay is only a public asynchronous adapter. A private/live remote MCP endpoint still needs an owner-controlled reachable host or a separately accepted transport design; do not claim that GitHub Issues is equivalent.
+- Builder → REA → repair → independent verification is not yet accepted as one production end-to-end loop.
+- No loaded local model or measured OmniRoute inference fallback is proven.
+- Provider OAuth/session round-trips, provider-neutral AI council with permission isolation, shared Obsidian read/write/revocation, full longitudinal learning, business client delivery, phone installation and physical tablet acceptance remain incomplete.
+- PR #523 remains unmerged under its Q8_0 memory-accounting restriction.
+
+Status: integrated progress is real, but the complete update remains INCOMPLETE. Do not publish or claim physical acceptance from CI-only evidence.
+
