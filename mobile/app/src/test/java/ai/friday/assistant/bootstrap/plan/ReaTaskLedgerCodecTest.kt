@@ -79,6 +79,14 @@ class ReaTaskLedgerCodecTest {
     }
 
     @Test
+    fun `REA investigations do not alter Builder objective summary state`() {
+        val withoutRea = deriveObjectiveExecutionState(org.json.JSONArray())
+        val withRea = org.json.JSONArray().put(task())
+
+        assertEquals(withoutRea, deriveObjectiveExecutionState(withRea))
+    }
+
+    @Test
     fun `codec rejects non REA task updates`() {
         val task = JSONObject().put("task_type", "BOUNDED_DEVELOPMENT_STEP")
         val error = runCatching {
