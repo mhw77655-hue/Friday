@@ -5,12 +5,38 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlinx.coroutines.runBlocking
 
 /**
  * Universal research (§7): evidence discipline, cross-domain catalog,
  * mechanism extraction, mapping to FRIDAY candidates. Plain JVM (JUnit 4).
  */
 class UniversalResearchTest {
+
+    private fun storedCandidate(domain: ResearchDomain = ResearchDomain.OTHER) = MechanismCandidate(
+        id = "learned_quartz_lattice_dispatch",
+        name = "quartz lattice dispatch",
+        description = "Previously investigated dispatch mechanism for a lattice of local workers.",
+        structure = "quartz lattice task scheduler",
+        inputs = listOf("quartz task"),
+        outputs = listOf("lattice dispatch result"),
+        constraints = listOf("local and deterministic"),
+        confidence = 0.72,
+        source = CandidateSource.LOCAL_CATALOG,
+        targetDomain = domain,
+        principle = "reuse a verified local dispatch mechanism",
+        implementationSketch = "route a task through the quartz lattice scheduler",
+        evidence = ResearchEvidence(
+            id = "ev_quartz_lattice_dispatch",
+            status = EvidenceStatus.HYPOTHESIS,
+            supportingFacts = listOf(
+                SourceFact("fact_quartz_lattice_dispatch", domain.name, "stored candidate is unverified", "test fixture", observed = false)
+            ),
+            confidence = 0.72,
+            caveats = listOf("must pass held-out evaluation")
+        ),
+        createdMs = 123L
+    )
 
     @Test
     fun `catalog search finds mechanisms across domains`() {
@@ -48,6 +74,133 @@ class UniversalResearchTest {
 
         assertTrue("an unmatched problem statement is not research evidence", result.candidates.isEmpty())
         assertEquals(0, result.mechanismsSurveyed)
+    }
+
+    @Test
+    fun `research recalls mechanisms persisted by an earlier investigation`() {
+        val store = InMemoryMechanismsStore()
+        val learned = storedCandidate()
+        store.write(learned)
+
+        val result = UniversalResearchEngine(store = store).research("quartz lattice dispatch")
+
+        assertTrue(result.candidates.any { it.id == learned.id })
+    }
+
+    @Test
+    fun `research recalls remembered mechanisms from Arabic requests`() {
+        val store = InMemoryMechanismsStore()
+        val learned = storedCandidate().copy(
+            name = "توجيه شبكة ذكي",
+            description = "آلية توجيه الطلبات عبر شبكة محلية",
+            structure = "شبكة توجيه",
+            inputs = listOf("طلب خدمة"),
+            outputs = listOf("مسار مناسب"),
+            principle = "اختيار المسار الأنسب",
+            implementationSketch = "توجيه الطلب إلى أفضل عقدة متاحة"
+        )
+        store.write(learned)
+
+        val result = UniversalResearchEngine(store = store).research("توجيه شبكة ذكي")
+
+        assertTrue(result.candidates.any { it.id == learned.id })
+    }
+
+    @Test
+    fun `generic project wording does not recall unrelated stored mechanisms`() {
+        val store = InMemoryMechanismsStore()
+        val learned = storedCandidate()
+        store.write(learned)
+
+        val result = UniversalResearchEngine(store = store).research("Friday capability gap")
+
+        assertTrue(result.candidates.none { it.id == learned.id })
+    }
+
+    @Test
+    fun `verified-only research does not promote remembered hypotheses`() {
+        val store = InMemoryMechanismsStore()
+        val learned = storedCandidate()
+        store.write(learned)
+
+        val result = UniversalResearchEngine(store = store).research(
+            problemStatement = "quartz lattice dispatch",
+            requireVerified = true
+        )
+
+        assertTrue(result.candidates.none { it.id == learned.id })
+    }
+
+    @Test
+    fun `repeating persisted research does not duplicate or overwrite prior candidates`() = runBlocking {
+        val store = InMemoryMechanismsStore()
+        val engine = UniversalResearchEngine(store = store)
+        val gap = "route requests to the cheapest healthy provider"
+
+        val first = engine.researchPersist(gap)
+        val countAfterFirst = store.count()
+        val second = engine.researchPersist(gap)
+
+        assertTrue(first.storedCount > 0)
+        assertEquals(countAfterFirst, store.count())
+        assertEquals(first.storedCount, second.storedCount)
+    }
+
+    @Test
+    fun `stronger catalog provenance is not shadowed by a weaker remembered candidate`() {
+        val store = InMemoryMechanismsStore()
+        store.write(
+            MechanismCandidate(
+                id = "weaker_mech_cdn_routing",
+                name = "DNS CDN routing",
+                description = "routes an internet name to the nearest healthy server",
+                structure = "DNS CDN routing cache",
+                inputs = listOf("internet name"),
+                outputs = listOf("nearest healthy server"),
+                constraints = listOf("health-aware"),
+                confidence = 0.72,
+                source = CandidateSource.CLOUD_REASONING,
+                targetDomain = ResearchDomain.NETWORKING,
+                principle = "resolve to a healthy replica",
+                implementationSketch = "cache the selected healthy server",
+                evidence = ResearchEvidence(
+                    id = "mech_cdn_routing",
+                    status = EvidenceStatus.HYPOTHESIS,
+                    supportingFacts = emptyList(),
+                    confidence = 0.72,
+                    caveats = listOf("unverified remembered hypothesis")
+                ),
+                createdMs = 1L
+            )
+        )
+
+        val result = UniversalResearchEngine(store = store).research(
+            problemStatement = "How the internet routes a name to the nearest healthy server",
+            targetDomains = setOf(ResearchDomain.NETWORKING)
+        )
+        val selected = result.candidates.single { it.mechanismId == "mech_cdn_routing" }
+
+        assertEquals(EvidenceStatus.SOURCE_FACT, selected.evidence.status)
+        assertEquals(0.85, selected.evidence.confidence, 0.0)
+    }
+
+    @Test
+    fun `remembered mechanisms respect requested research domains`() {
+        val store = InMemoryMechanismsStore()
+        val learned = storedCandidate(domain = ResearchDomain.DATABASES)
+        store.write(learned)
+
+        val mismatch = UniversalResearchEngine(store = store).research(
+            problemStatement = "quartz lattice dispatch",
+            targetDomains = setOf(ResearchDomain.NETWORKING)
+        )
+        val match = UniversalResearchEngine(store = store).research(
+            problemStatement = "quartz lattice dispatch",
+            targetDomains = setOf(ResearchDomain.DATABASES)
+        )
+
+        assertTrue(mismatch.candidates.none { it.id == learned.id })
+        assertTrue(match.candidates.any { it.id == learned.id })
     }
 
     @Test
