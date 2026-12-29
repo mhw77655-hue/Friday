@@ -284,3 +284,41 @@ The Sentinel scan found 15 distinct hosts in production source. Every entry belo
 - Signed release run `52612640269` completed SUCCESS for the exact same source SHA. Artifact `18183997914`, name `friday-signed-release-1651`, contains the production APK and metadata. Verified extracted APK SHA-256 equals metadata: `084af5b90970accbbfda0408b1419d4ae9ea56bce977b00821e4c340999a47a3`. Metadata: package `ai.friday.assistant`, version `1.0.3241`, versionCode `4241`, source `25b4d7012d11ad112c88b7d336d82197560caece`, certificate fingerprint `FD84811F911585D8152DC2BFFF700D8FCE36D5A07DF392BE89F91D5646A6D1B8`, update mode `same-signature-in-place`. Workflow's apksigner certificate check passed against the pinned `FRIDAY_RELEASE_CERT_SHA256` secret.
 - The signed candidate is **not the final update** and was not published. Release policy skipped publication because only the exact approved Live Control recovery commit auto-publishes; ordinary releases require owner dispatch. More importantly, this candidate predates PRs #677/#678/#681/#682/#683/#684 and contains `libface_detector_v2_jni.so`, `libnode.so` (~94.8 MB) and the embedded OmniRoute runtime. APK size is 234,372,539 bytes (about 223.5 MiB). It is a verified baseline, not an install recommendation.
 - This establishes a measured baseline for the next release: 160 emulator tests, signed APK 234,372,539 bytes, versionCode 4241. The final candidate must be rebuilt and re-signed after the remaining source integrations and local-only/runtime-size cleanup. Do not reuse this APK as the final artifact.
+
+
+## Update integration checkpoint — 2026-12-29 22:08 UTC
+
+### Current mainline
+- Main is `542c2df9caf4463a4fbdb87300fb9a1f2c06c2b4`.
+- Merged PR #681 as `635adbcbd1289d921e688361334afa3a876b162f`: validated REA assimilation into durable research memory. Imported mechanisms remain unverified hypotheses.
+- Merged PR #682 as `81f0eeb32129719e5b58832b5728f25d4fa067ff`: central, privacy-bounded reporting for isolated voice and local model failures.
+- Merged PR #683 as `542c2df9caf4463a4fbdb87300fb9a1f2c06c2b4`: removed unreachable proprietary ML Kit vision prototype, camera permission and dependencies; added local-only dependency policy check.
+- Main build `52622886424` is still in progress. At last inspection all six JVM shards and aggregate JVM evidence passed; whole-repository source audit, debug APK and disposable phone-twin instrumentation were still running. Do not call this exact-head build verified yet.
+
+### REA runner 7.2.0
+- PR #678 is retargeted to main. New head `2f07377138dfd496e2f630cdf8dd0418c8e87701`.
+- The prior candidate contract failure `52615396039` was diagnosed from its artifact: `inspect-candidate-apk.mjs` only read camelCase `structuredContent`, while the 7.2.0 result envelope can use `structured_content`. The run exited with generic `REA returned no usable Android package evidence` and produced no REA summary.
+- Added `rea-tool-result.mjs` to normalize both envelope spellings, preserve typed errors and produce bounded diagnostics; added three regression tests. New exact-head workflows `52623553200`, `52623553215`, `52623553229`, `52623553211`, `52623553224`, and `52623553333` were queued/in progress at last poll. Do not merge before candidate contract, runner contract, build and sandbox verification all complete successfully.
+
+### Private backup policy PR #684
+- PR #684 retargeted to main; head `869f98bdc3b08428cd2b4b8081a2ca53c38d7400`.
+- First exact-head run `52613650159` failed only in the disposable Android instrumentation job: existing `SettingsScreenInteractionInstrumentedTest.keepFridayAliveTogglePersistsTheOwnerSetting` failed at line 292 with `Assert failed: The component is not displayed!`. Backup policy assertions were not the reported failure. The failing test was inspected; a targeted job rerun was started. Rerun was still in progress at last poll. Keep PR unmerged until the rerun passes or the UI test is properly repaired and verified.
+
+### Brain and tablet truth
+- Current main contains the pinned Qwen3 0.6B Q4_K_M catalog entry, private model vault, explicit owner-confirmed unmetered-Wi-Fi download, GGUF/SHA verification, Nano admission and isolated `:inference` AArch64 worker. The model is not bundled in the APK and is not auto-downloaded. Resident bootstrap only loads a verified installed model. Physical real-token conversation, reserve/RSS/PSI, sustained generation and five-turn cross-session recall remain NOT VERIFIED.
+- PR #523 remains unmerged and must stay blocked while Q8_0 memory accounting undercounts.
+- PR #542 is a separate draft candidate, retargeted to main but currently `dirty`/not mergeable (50 commits ahead, 121 behind at compare). Its ASMBIN conversion, verified file-backed accounting proof, K/V geometry and worker telemetry are candidates for careful port/rebase; do not merge wholesale.
+- Current main already contains the Galaxy Tab A7 remote ADB transport, owner-approved pairing, TLS certificate pin policy, typed batch executor, app-scope policy and settings UI. The physical tablet runbook still says pairing, action receipts, reconnect, revocation and performance measurements are NOT VERIFIED. Source presence is not device acceptance.
+- PR #563/#564 are stale stacked branches with hundreds of commits of divergence and duplicate/older tablet changes; do not merge them wholesale.
+
+### Release candidate baseline
+- Signed artifact from run `52617256040` is for old source `ad4adcade7a1c9d413dab4918bdc7a867d17e0ce`, versionName `1.0.3242`, versionCode `4242`, APK SHA-256 `4b2869743bb80948d62438facf94550f9bf0e9b169e3f58b73d10b37b6ed3dfa`, size `234372759` bytes, certificate fingerprint `FD84811F911585D8152DC2BFFF700D8FCE36D5A07DF392BE89F91D5646A6D1B8`.
+- It is NOT the current-main update because PRs #681-#683 were merged after that source revision. It contains a 160,437,545-byte `assets/omniroute-runtime.zip` and 94,827,640-byte `libnode.so`; do not present it as final.
+- Current-main release workflow runs `52622934554` and `52622912853` were skipped by release policy. No signed installable artifact for `542c2df` exists yet. Do not bypass the owner-controlled release dispatch gate.
+
+### Next execution
+1. Finish exact-head CI for main and PRs #678/#684.
+2. Merge #678 only if all required exact-head contracts pass.
+3. Merge #684 only after its rerun confirms the instrumentation failure is resolved; otherwise fix the visibility test separately.
+4. Reassess the brain candidate's safe memory accounting and model runtime without merging #523 or dirty #542.
+5. Produce a new production-signed candidate only through the authorized release workflow; physical phone/tablet acceptance remains a separate owner-supervised gate.
