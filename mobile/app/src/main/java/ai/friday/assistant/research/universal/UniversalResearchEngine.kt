@@ -5,6 +5,7 @@ import ai.friday.assistant.research.Mechanism
 import ai.friday.assistant.research.ResearchDomain
 import ai.friday.assistant.research.universal.CrossDomainMapper.MappedCandidate
 import java.text.Normalizer
+import java.security.MessageDigest
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -375,6 +376,10 @@ class UniversalResearchEngine(
     ))
     private companion object {
         const val MAX_REA_PROPOSALS = 500
+
+        fun sha256(value: String): String = MessageDigest.getInstance("SHA-256")
+            .digest(value.toByteArray(Charsets.UTF_8))
+            .joinToString("") { byte -> "%02x".format(byte) }
     }
 
 }
