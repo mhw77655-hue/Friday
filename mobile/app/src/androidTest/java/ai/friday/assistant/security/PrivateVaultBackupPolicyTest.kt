@@ -24,7 +24,7 @@ class PrivateVaultBackupPolicyTest {
     fun cloudBackupAndDeviceTransferBothExcludeEveryPrivateAppDomain() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val rulesId = context.resources.getIdentifier(
-            "data_extraction_rules", "xml", context.packageName
+            "friday_data_extraction_rules", "xml", context.packageName
         )
         assertNotEquals("Android 12+ dataExtractionRules resource must exist", 0, rulesId)
 
@@ -70,7 +70,7 @@ class PrivateVaultBackupPolicyTest {
     fun legacyFullBackupRulesExcludeEveryPrivateAppDomain() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val rulesId = context.resources.getIdentifier(
-            "backup_rules", "xml", context.packageName
+            "friday_backup_rules", "xml", context.packageName
         )
         assertNotEquals("Legacy fullBackupContent resource must exist", 0, rulesId)
 
