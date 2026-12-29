@@ -181,7 +181,7 @@ class UniversalResearchEngine(
         else -> 0
     }
 
-    private fun researchTokens(text: String): Set<String> {
+    internal fun researchTokens(text: String): Set<String> {
         val ignored = setOf(
             "the", "and", "for", "with", "from", "that", "this", "into", "when", "where", "what", "how",
             "friday", "system", "capability", "problem", "gap", "research", "candidate", "mechanism",
