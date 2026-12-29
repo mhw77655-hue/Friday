@@ -47,6 +47,7 @@ class UnifiedProcessAlgorithm(
 
         companion object {
             const val USER_INPUT = "human.user_input"
+            const val SITUATION_OBSERVED = "human.situation_observed"
             const val COGNITION_REQUIRED = "human.cognition_required"
             const val LOCAL_EXPRESSION_REQUIRED = "human.local_expression_required"
             const val OUTCOME_OBSERVED = "human.outcome_observed"
@@ -133,8 +134,15 @@ class UnifiedProcessAlgorithm(
             override fun accepts(event: ProcessEvent, context: ProcessContext) = event.type == ProcessEvent.USER_INPUT
             override suspend fun execute(event: ProcessEvent, context: ProcessContext): OrganResult {
                 experienceObserver(context.request.text)
+                val situationEvent = ProcessEvent(ProcessEvent.SITUATION_OBSERVED)
+                val nextEvents = buildList {
+                    // Optional organs join the real turn path without replacing
+                    // the existing cognition owner or creating a second router.
+                    if (organs.any { it.accepts(situationEvent, context) }) add(situationEvent)
+                    add(ProcessEvent(ProcessEvent.COGNITION_REQUIRED))
+                }
                 return OrganResult(
-                    next = listOf(ProcessEvent(ProcessEvent.COGNITION_REQUIRED)),
+                    next = nextEvents,
                     evidence = mapOf("experience" to "captured")
                 )
             }
