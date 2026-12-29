@@ -42,7 +42,7 @@ internal object ResearchCandidateIdentity {
         }
         val digest = MessageDigest.getInstance("SHA-256")
             .digest(material.toByteArray(Charsets.UTF_8))
-            .joinToString("") { byte -> "%02x".format(byte) }
+            .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
         val base = candidate.id
             .replace(Regex("[^A-Za-z0-9_-]"), "_")
             .take(96)
