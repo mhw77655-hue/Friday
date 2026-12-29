@@ -123,9 +123,11 @@ class UnifiedProcessAlgorithmTest {
 
     @Test
     fun `cognitive integrator failure falls back to local expression with safe evidence`() = runBlocking {
+        val observedTransitions = mutableListOf<UnifiedProcessAlgorithm.Transition>()
         val algorithm = UnifiedProcessAlgorithm(
             cognitiveReply = { throw IllegalStateException("private exception text must not be recorded") },
-            localExpression = { "Safe local fallback." }
+            localExpression = { "Safe local fallback." },
+            transitionObserver = { observedTransitions += it }
         )
         val result = algorithm.processTurn(
             UnifiedProcessAlgorithm.TurnRequest(
@@ -150,6 +152,9 @@ class UnifiedProcessAlgorithmTest {
         assertFalse(failed.failureStack.any { it.contains("private exception text must not be recorded") })
         assertEquals(UnifiedProcessAlgorithm.ProcessEvent.LOCAL_EXPRESSION_REQUIRED, failed.evidence["fallback"])
         assertTrue(result.transitions.any { it.organId == "expression.local" && it.success })
+        val observedFailure = observedTransitions.first { it.organId == "cognition.integrator" && !it.success }
+        assertEquals("ILLEGAL_STATE", observedFailure.evidence["failure_code"])
+        assertFalse(observedFailure.evidence.values.any { it.contains("private exception text") })
         assertFalse(result.transitions.any { transition ->
             transition.evidence.values.any { it.contains("private exception text must not be recorded") }
         })
