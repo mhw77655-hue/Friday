@@ -5817,3 +5817,18 @@ This checkpoint records verified repository and CI evidence after the preceding 
 
 Status: integrated progress is real, but the complete update remains INCOMPLETE. Do not publish or claim physical acceptance from CI-only evidence.
 
+
+
+## 30.12 REA evidence-packet assimilation into durable research memory — 2026-12-29
+
+The durable, content-addressed research store and generic typed REA packet contract are already integrated on main through PR #659. This increment closes the remaining gap between a validated REA packet and that shared research store.
+
+- FridayEngine validates the complete packet contract at its boundary, then passes the normalized packet to UniversalResearchEngine.
+- REA capability proposals are stored as `CandidateSource.REA` and `EvidenceStatus.HYPOTHESIS`, with packet ID, target kind/locator/revision/digest, evidence references and explicit non-executable/owner-review/independent-verification constraints.
+- Proposal IDs must be unique and must exactly match the adaptation plan; evidence references must resolve to packet evidence records or explicitly declared external references.
+- Packet replay is content-addressed and idempotent. Tool/model output remains untrusted and cannot grant execution authority.
+- The coordinator saves the packet before assimilation and retries from that local copy after an assimilation failure. It marks the packet available only after assimilation succeeds.
+- Evidence-only packets are accepted without fabricating capability candidates; the ledger distinguishes evidence-only completion from unverified-hypothesis assimilation.
+- Regression tests cover idempotent replay, rejection of execution-authority packets and evidence-only packets with zero fabricated candidates.
+
+**Still open:** the coordinator currently assimilates the existing Neomas website workflow. Generic target-provider dispatch for installed tablet apps, arbitrary source repositories, browser targets, voice/runtime traces and model artifacts remains a separate requirement. Independent capability evaluation, isolated implementation and promotion remain mandatory; packet assimilation is not verification or self-repair.
