@@ -233,7 +233,6 @@ class LiquidSymbiosisEngine(private val persistenceFile: File? = null) {
     private val predictor = JepaLatentPredictor()
     private var previousLatent: DoubleArray? = null
     private var previousAction = doubleArrayOf(0.0, 0.0, 0.0)
-    private var predictionError = 0.0
     private var lastPersistAtMs = 0L
 
     init { restore() }
@@ -248,7 +247,7 @@ class LiquidSymbiosisEngine(private val persistenceFile: File? = null) {
         )
         val latent = encode(host!!)
         if (host!!.cpuLoadMeasured) {
-            previousLatent?.let { previous -> predictionError = predictor.observe(previous, previousAction, latent) }
+            previousLatent?.let { previous -> predictor.observe(previous, previousAction, latent) }
             previousLatent = latent
         } else {
             // Do not train the host predictor on an invented CPU value.
@@ -442,7 +441,6 @@ class LiquidSymbiosisEngine(private val persistenceFile: File? = null) {
                 predictor.restoreState(p.stringPropertyNames()
                     .filter { it.startsWith("jepa.") }
                     .associate { it.removePrefix("jepa.") to p.getProperty(it) })
-                predictionError = predictor.predictionErrorEma()
             }
             SymbioticOrgan.entries.forEach { organ ->
                 val prefix = "organ.${organ.name}."
