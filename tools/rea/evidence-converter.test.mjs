@@ -146,6 +146,15 @@ test("raw output is retained and marked untrusted", () => {
   assert.equal(packet.findings[0].executable, false);
 });
 
+test("rejects unsafe raw artifact entry locators", () => {
+  assert.throws(() => convertReaResult({
+    target,
+    rea,
+    result: { structuredContent: {} },
+    artifactEntry: "../secrets.txt",
+  }), /artifact entry/);
+});
+
 test("packet identity is deterministic for identical evidence", () => {
   const input = {
     target,
@@ -187,6 +196,7 @@ test("merges non-Neomas REA results into an evidence-only packet with explicit u
     target: androidTarget,
     rea,
     tool: "inspect_android_package",
+    artifactEntry: "friday.rea.json",
     result: {
       structuredContent: {
         evidence_id: includedId,
@@ -206,6 +216,9 @@ test("merges non-Neomas REA results into an evidence-only packet with explicit u
   assert.equal(merged.adaptation_plan.execution_allowed, false);
   assert.deepEqual(merged.adaptation_plan.proposal_ids, []);
   assert.equal(merged.raw_results.length, 1);
+  assert.equal(merged.raw_results[0].raw_result_sha256, packet.source.raw_result_sha256);
+  assert.equal(merged.raw_results[0].artifact_entry, "friday.rea.json");
+  assert.equal("content" in merged.raw_results[0], false);
 });
 
 test("refuses to merge evidence from different target revisions", () => {
