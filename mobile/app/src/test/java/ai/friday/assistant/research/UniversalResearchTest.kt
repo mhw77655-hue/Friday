@@ -103,7 +103,7 @@ class UniversalResearchTest {
 
         val result = UniversalResearchEngine(store = store).research("توجيه شبكة ذكي")
 
-        assertTrue(result.candidates.any { it.id == learned.id })
+        assertTrue(result.candidates.any { it.id.startsWith(learned.id + "_") })
     }
 
     @Test
