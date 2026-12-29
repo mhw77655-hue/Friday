@@ -2,6 +2,7 @@ package ai.friday.assistant.symbiosis
 
 import java.io.File
 import java.util.Properties
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
@@ -52,7 +53,9 @@ data class LiquidSymbiosisSnapshot(
     val lastPredictionError: Double,
     val baselinePredictionError: Double = 0.0,
     val predictorSamples: Long = 0L,
-    val predictiveAdmissionReserveMb: Long = 0L
+    val predictiveAdmissionReserveMb: Long = 0L,
+    val memoryPredictionError: Double = 0.0,
+    val memoryBaselinePredictionError: Double = 0.0
 )
 
 /**
@@ -78,6 +81,8 @@ class JepaLatentPredictor(
     private var samples = 0L
     private var errorEma = 0.0
     private var baselineErrorEma = 0.0
+    private var errorEmaByDimension = DoubleArray(dimensions)
+    private var baselineErrorEmaByDimension = DoubleArray(dimensions)
 
     init {
         require(dimensions > 0 && actionDimensions > 0)
@@ -112,6 +117,14 @@ class JepaLatentPredictor(
 
         errorEma = if (samples == 0L) error else errorEma * 0.9 + error * 0.1
         baselineErrorEma = if (samples == 0L) baselineError else baselineErrorEma * 0.9 + baselineError * 0.1
+        for (index in 0 until dimensions) {
+            val dimensionError = abs(beforeUpdate[index] - targetDelta[index])
+            val dimensionBaselineError = abs(targetDelta[index])
+            errorEmaByDimension[index] = if (samples == 0L) dimensionError
+                else errorEmaByDimension[index] * 0.9 + dimensionError * 0.1
+            baselineErrorEmaByDimension[index] = if (samples == 0L) dimensionBaselineError
+                else baselineErrorEmaByDimension[index] * 0.9 + dimensionBaselineError * 0.1
+        }
         samples++
         return error
     }
@@ -143,6 +156,10 @@ class JepaLatentPredictor(
 
     @Synchronized fun predictionErrorEma(): Double = errorEma
     @Synchronized fun baselineErrorEma(): Double = baselineErrorEma
+    @Synchronized fun predictionErrorEma(dimension: Int): Double =
+        errorEmaByDimension.getOrElse(dimension) { Double.POSITIVE_INFINITY }
+    @Synchronized fun baselineErrorEma(dimension: Int): Double =
+        baselineErrorEmaByDimension.getOrElse(dimension) { 0.0 }
     @Synchronized fun sampleCount(): Long = samples
     @Synchronized fun replaySize(): Int = replay.size
 
@@ -156,11 +173,29 @@ class JepaLatentPredictor(
         errorEma.isFinite() && errorEma < baselineErrorEma * requiredAdvantage
 
     @Synchronized
+    fun beatsPersistenceForDimension(
+        dimension: Int,
+        minimumSamples: Long = 24L,
+        requiredAdvantage: Double = 0.9,
+        minimumBaselineError: Double = 0.001
+    ): Boolean {
+        if (dimension !in 0 until dimensions || samples < minimumSamples) return false
+        val baseline = baselineErrorEmaByDimension[dimension]
+        val model = errorEmaByDimension[dimension]
+        return baseline.isFinite() && baseline > minimumBaselineError &&
+            model.isFinite() && model < baseline * requiredAdvantage
+    }
+
+    @Synchronized
     fun exportState(): Map<String, String> = buildMap {
         put("modelVersion", "2")
         put("samples", samples.toString())
         put("errorEma", errorEma.toString())
         put("baselineErrorEma", baselineErrorEma.toString())
+        errorEmaByDimension.forEachIndexed { index, value -> put("errorEma.dimension.$index", value.toString()) }
+        baselineErrorEmaByDimension.forEachIndexed { index, value ->
+            put("baselineErrorEma.dimension.$index", value.toString())
+        }
         put("replaySize", replay.size.toString())
         weights.forEachIndexed { row, values -> put("weights.$row", values.joinToString(",")) }
         replay.forEachIndexed { index, transition ->
@@ -176,6 +211,14 @@ class JepaLatentPredictor(
         errorEma = state["errorEma"]?.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
         baselineErrorEma = state["baselineErrorEma"]?.toDoubleOrNull()
             ?.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
+        errorEmaByDimension = DoubleArray(dimensions) { index ->
+            state["errorEma.dimension.$index"]?.toDoubleOrNull()
+                ?.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
+        }
+        baselineErrorEmaByDimension = DoubleArray(dimensions) { index ->
+            state["baselineErrorEma.dimension.$index"]?.toDoubleOrNull()
+                ?.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
+        }
         weights.indices.forEach { row ->
             parseVector(state["weights.$row"], dimensions + actionDimensions + 1)
                 ?.copyInto(weights[row])
@@ -333,7 +376,9 @@ class LiquidSymbiosisEngine(private val persistenceFile: File? = null) {
         lastPredictionError = predictor.predictionErrorEma(),
         baselinePredictionError = predictor.baselineErrorEma(),
         predictorSamples = predictor.sampleCount(),
-        predictiveAdmissionReserveMb = predictiveAdmissionReserveMb()
+        predictiveAdmissionReserveMb = predictiveAdmissionReserveMb(),
+        memoryPredictionError = predictor.predictionErrorEma(0),
+        memoryBaselinePredictionError = predictor.baselineErrorEma(0)
     )
 
     private fun accumulatePreviousAction(delta: DoubleArray) {
@@ -349,7 +394,8 @@ class LiquidSymbiosisEngine(private val persistenceFile: File? = null) {
      */
     private fun predictiveAdmissionReserveMb(): Long {
         val currentHost = host ?: return 0L
-        if (!currentHost.cpuLoadMeasured || !predictor.beatsPersistence(
+        if (!currentHost.cpuLoadMeasured || !predictor.beatsPersistenceForDimension(
+                dimension = 0,
                 minimumSamples = MIN_PREDICTOR_SAMPLES,
                 requiredAdvantage = PREDICTOR_REQUIRED_ADVANTAGE,
                 minimumBaselineError = MIN_PREDICTOR_BASELINE_ERROR
