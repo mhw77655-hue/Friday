@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "tools/rea/**"
+      - "scripts/rea/inspect-neomas.mjs"
       - "mobile/app/src/main/java/ai/friday/assistant/github/reporting/ReaAssimilationPacketStore.kt"
       - "mobile/app/src/test/java/ai/friday/assistant/github/reporting/ReaAssimilationPacketStoreTest.kt"
       - ".github/workflows/rea-assimilation-contract.yml"
@@ -11,13 +12,14 @@ on:
     branches: [main]
     paths:
       - "tools/rea/**"
+      - "scripts/rea/inspect-neomas.mjs"
       - ".github/workflows/rea-assimilation-contract.yml"
 
 permissions:
   contents: read
 
 concurrency:
-  group: friday-rea-assimilation
+  group: friday-rea-assimilation-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -34,5 +36,6 @@ jobs:
         run: |
           node --check tools/rea/evidence-converter.mjs
           node --check tools/rea/inspect-candidate-apk.mjs
+          node --check scripts/rea/inspect-neomas.mjs
       - name: Run REA-to-Friday assimilation contract tests
         run: node --test tools/rea/evidence-converter.test.mjs tools/rea/adapters/neomas-memory-ui.test.mjs
