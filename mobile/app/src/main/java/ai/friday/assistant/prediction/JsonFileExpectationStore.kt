@@ -32,6 +32,7 @@ class JsonFileExpectationStore(private val file: File) : ExpectationStore {
 
     override fun saveTransitions(transitions: List<ExpectationTransition>) = synchronized(lock) {
         val root = readRoot()
+        migrateLegacyPersonKeys(root)
         root.put("schemaVersion", CURRENT_SCHEMA_VERSION)
         val array = JSONArray()
         transitions.forEach { transition ->
@@ -60,6 +61,7 @@ class JsonFileExpectationStore(private val file: File) : ExpectationStore {
 
     override fun saveCalibration(personKey: String, calibration: PredictionCalibration) = synchronized(lock) {
         val root = readRoot()
+        migrateLegacyPersonKeys(root)
         root.put("schemaVersion", CURRENT_SCHEMA_VERSION)
         val values = root.optJSONObject("calibration") ?: JSONObject()
         values.put(key(personKey), JSONObject().apply {
@@ -73,6 +75,7 @@ class JsonFileExpectationStore(private val file: File) : ExpectationStore {
 
     override fun clearCalibration(personKey: String) = synchronized(lock) {
         val root = readRoot()
+        migrateLegacyPersonKeys(root)
         root.put("schemaVersion", CURRENT_SCHEMA_VERSION)
         root.optJSONObject("calibration")?.remove(key(personKey))
         writeRoot(root)
