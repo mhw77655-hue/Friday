@@ -129,6 +129,29 @@ Friday chooses execution placement based on the work:
 
 Hosts advertise measured affordances, not assumed capability. Jobs are resumable and portable where practical. Android lifecycle constraints influence scheduling on Android; they do not constrain Friday's overall runtime or make her identity dependent on one process remaining alive.
 
+### 2.11 Universal study and capability self-containment
+
+The scope is not limited to reverse-engineering apps or binaries. Friday's REA capability must study any owner-authorized subject that can improve an outcome: software, services, protocols, APIs, algorithms, data structures, operating systems, devices, scientific and engineering methods, model/runtime architectures, build systems, deployment infrastructure and relevant research. "Study everything" means an open-ended ability to investigate the authorized capability space; it does not mean claiming exhaustive knowledge of every system or bypassing access controls.
+
+The investigation method is not tied to one REA provider:
+- Use upstream REA when its discovered catalog supports the target and its evidence is suitable.
+- Combine it with source-aware parsers, package analyzers, compilers, debuggers, runtime tracing, controlled experiments, official documentation, public repositories and other open tools as the target requires.
+- If upstream REA, a model provider, a cloud host or another external service is unavailable, identify the missing capability and switch to another verified method. The upstream REA tool itself must never be a single point of failure for Friday's ability to investigate.
+- If no adequate capability exists, create a durable capability-acquisition objective and design a Friday-native implementation or adapter. Do not silently substitute a weaker tool while claiming equivalent coverage.
+
+For an external dependency Friday wants to replace, REA must establish:
+1. The exact capability contract and user-visible outcomes currently supplied by the dependency.
+2. Inputs, outputs, protocols, state transitions, persistence, failure modes, security boundaries, permissions and operational/resource requirements.
+3. What is observed directly, derived from source, documented by a trustworthy source, inferred, hypothesized or unknown.
+4. Whether an existing open-source/on-device component can be adapted safely, or whether a new implementation is justified.
+5. A vendor-neutral replacement contract and compatibility/contract test suite derived from observed behavior—not copied assumptions.
+6. A Friday-owned implementation built in an isolated workspace, with explicit resource and authorization limits.
+7. Regression, security, restart/recovery, interoperability, performance and real-host acceptance before the old dependency is removed.
+
+The replacement must not be a blind clone of proprietary internals. Reproduce the authorized externally observable capability contract, use clean-room implementation where appropriate, respect licenses and terms, and do not circumvent authentication, encryption, paywalls, or access restrictions. Friday may keep an external adapter as an optional resource if measurements show that replacing it is inferior; self-containment is the ability to own and replace the capability, not a requirement to reject useful tools.
+
+A successful investigation becomes durable, provenance-linked knowledge. A successful replacement becomes a versioned Friday-owned capability with tests, rollback and a reusable skill/runbook. Generalize its underlying principles across Friday's whole project only where applicability tests support the transfer. The engineering supervisor must coordinate these capability-acquisition objectives with the existing objective ledger, ObjectiveExecutionWorker, REA evidence admission and candidate sandbox; no parallel Builder, queue, memory authority or promotion path is permitted.
+
 ## 3. Authority, permissions and authorization
 
 Friday is intended to manage the complete owner-delegated project—not to be artificially restricted to read-only repository access. Build a **Friday Authority Plane** that can exercise broad standing authority within scopes explicitly delegated by the owner.
