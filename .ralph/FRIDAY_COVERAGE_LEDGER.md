@@ -173,3 +173,16 @@ VISION.md Sections 4, 5, 12 and 13 were read after the automated scan. Section 1
 - Production-facing evidence that the integrated application path, not merely isolated classes, exercised each step.
 
 Do not instantiate the Android `SelfRepairLoop` blindly: it expects repository/sandbox execution capabilities that are not present inside the mobile process. The actual source-repair execution boundary is GitHub Actions. Keep local cognitive observation and remote repository mutation separate, with the existing owner approval, path allowlist, candidate SHA and rollback protections intact.
+
+
+## Voice failure evidence path
+
+| Component | Status | Evidence / boundary |
+|---|---|---|
+| `VoiceOrganismHost` → central FailureSurface | FOUND / WIRED | `FridayEngine` constructs `VoiceOrganismHost(onFailure = { failureSurface.report(it) })`. Binder death, bind failures, restart failures and ping degradation are centrally reported. |
+| `:voice` provider/model failures → central FailureSurface | GAP IDENTIFIED | `VoiceService.onCreate` wires `VoiceFailureController` to `Log.w` only. `VoiceModelManager.onFailure` is also wired to `Log.w`; the manager declares the callback but does not invoke it on the inspected admission/missing-model paths. `IVoiceService` has no service-to-host failure callback transaction. |
+| TTS outcome reporting | PARTIAL | `VoiceOutputPath` reports a generic `TTS/speak` or `speak_fallback` FailureReport to the central surface when the host synthesis result fails. Provider/model-specific cause details remain inside `:voice` logs. |
+| STT / Moonshine recognition failures | GAP IDENTIFIED | `VoiceService` records a local recognition trace and returns a failed JSON result. `MoonshineSpeechInput` and `FridayMic` do not report that failure directly to the central FailureSurface in the inspected path. |
+| Voice model lifecycle failure callback | GAP IDENTIFIED | `VoiceModelManager` accepts an `onFailure: (FailureReport) -> Unit` dependency but the inspected class does not call it. This is a dead reporting seam, not proof that every model failure is invisible: the TTS output path can still report a generic failure. |
+
+**Required repair:** add a versioned, bounded, one-way Binder failure callback from `:voice` to `VoiceOrganismHost`; serialize only sanitized structured failure fields (never transcripts/audio); invoke the existing model-manager callback on admission and missing-file failures; report recognition failures through the same channel; verify the host callback reaches `FailureSurface` and durable `FailureStore`. Preserve process isolation and never make reporting failure break voice execution.
