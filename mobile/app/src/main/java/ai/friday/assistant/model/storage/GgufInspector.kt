@@ -6,17 +6,70 @@ import java.nio.ByteOrder
 
 /**
  * Conservative resident-memory profile for the pinned AArch64 GGUF loader.
- * Direct-format Q8_0/Q4_K matrices are read into the model arena; formats
- * without a native matrix kernel are converted into Q8_0 allocations. The
- * loader does not demand-map the model matrices.
+ * Raw GGUF matrix payloads are conservatively charged as resident/anonymous.
+ * The Q8_0 block layout is never credited as file-backed. Only a copy made
+ * after OfflineModelLibrary returns the pinned verified ASMBIN capability
+ * token may credit the exact mapped matrix subset.
  */
 data class GgufRuntimeMemoryProfile(
     val directWeightBytes: Long = 0L,
     val convertedWeightBytes: Long = 0L,
     val auxiliaryBytes: Long = 0L,
-    val unknownTensorCount: Int = 0
+    val unknownTensorCount: Int = 0,
+    /** Subset of weight bytes mapped read-only from a verified native artifact. */
+    val fileBackedWeightBytes: Long = 0L,
+    /** Unforgeable-by-call-site proof returned by OfflineModelLibrary after digest verification. */
+    val nativeArtifactProof: VerifiedNativeModelArtifact? = null,
+    /** Native K+V cache bytes allocated per token by the pinned AArch64 engine. */
+    val contextBytesPerToken: Long? = null
 ) {
-    val hasCompleteEstimate: Boolean get() = unknownTensorCount == 0
+    init {
+        Math.addExact(
+            Math.addExact(directWeightBytes, convertedWeightBytes),
+            auxiliaryBytes
+        )
+        require(directWeightBytes >= 0L && convertedWeightBytes >= 0L && auxiliaryBytes >= 0L)
+        require(fileBackedWeightBytes >= 0L &&
+            fileBackedWeightBytes <= directWeightBytes + convertedWeightBytes)
+        require(fileBackedWeightBytes == 0L ||
+            nativeArtifactProof?.mappedWeightBytes == fileBackedWeightBytes) {
+            "File-backed weight credit requires the exact verified native artifact proof."
+        }
+        require(nativeArtifactProof == null || (
+            nativeArtifactProof.file.isFile &&
+                nativeArtifactProof.file.length() == nativeArtifactProof.bytes
+        )) { "The verified native artifact proof no longer points to the expected file." }
+    }
+
+    /**
+     * Only the pinned Q8_0 conversion path may call this after the private artifact
+     * has been hash-verified and the native loader is guaranteed to mmap its rows.
+     * Direct bytes remain in the total so accounting can subtract only the verified
+     * file-backed subset; auxiliary vectors and KV cache remain resident.
+     */
+    internal fun withVerifiedNativeAsmbin(
+        artifact: VerifiedNativeModelArtifact
+    ): GgufRuntimeMemoryProfile {
+        val pinned = OfflineModelCatalog.resident
+        require(nativeArtifactProof == null && fileBackedWeightBytes == 0L)
+        require(artifact.assetId == pinned.id &&
+            artifact.sha256.equals(pinned.nativeArtifactSha256, ignoreCase = true) &&
+            artifact.bytes == pinned.nativeArtifactBytes &&
+            artifact.sourceSha256.equals(pinned.sha256, ignoreCase = true) &&
+            artifact.file.isFile && artifact.file.length() == artifact.bytes) {
+            "The native artifact token does not match Friday's pinned Qwen3 ASMBIN."
+        }
+        require(directWeightBytes > 0L && convertedWeightBytes == 0L &&
+            artifact.mappedWeightBytes == directWeightBytes) {
+            "Only the pinned direct Q8_0 matrix profile is eligible for ASMBIN file-backed accounting."
+        }
+        return copy(
+            fileBackedWeightBytes = artifact.mappedWeightBytes,
+            nativeArtifactProof = artifact
+        )
+    }
+
+    val hasCompleteEstimate: Boolean get() = unknownTensorCount == 0 && contextBytesPerToken != null
 }
 
 /**
@@ -25,6 +78,29 @@ data class GgufRuntimeMemoryProfile(
  * fingerprint needed for adapter preflight. Runtime compatibility is checked
  * separately by the selected backend.
  */
+data class GgufTensorDescriptor(
+    val name: String,
+    val dimensions: List<Long>,
+    val type: Long,
+    val offset: Long,
+    val storageBytes: Long?
+)
+
+data class GgufNativeConversionSource(
+    val version: Int,
+    val architecture: String,
+    val littleEndian: Boolean,
+    val alignment: Long,
+    val dataStart: Long,
+    val fileBytes: Long,
+    val metadataLongs: Map<String, Long>,
+    val metadataFloats: Map<String, Float>,
+    val tokens: List<ByteArray>,
+    val tokenTypes: List<Long>,
+    val merges: List<ByteArray>,
+    val tensors: Map<String, GgufTensorDescriptor>
+)
+
 data class GgufInspection(
     val version: Int,
     val architecture: String,
@@ -38,7 +114,8 @@ data class GgufInspection(
     val q4kEmbeddingUnsupported: Boolean = false,
     val chatTemplateFormat: String = "MISSING",
     val chatTemplateFnv1a64: String? = null,
-    val chatTemplateBytes: Long? = null
+    val chatTemplateBytes: Long? = null,
+    val nativeConversionSource: GgufNativeConversionSource? = null
 )
 
 object GgufInspector {
@@ -46,15 +123,6 @@ object GgufInspector {
     private const val MAX_TENSORS = 2_000_000L
     private const val MAX_STRING_BYTES = 16L * 1024L * 1024L
     private const val MAX_ARRAY_ITEMS = 10_000_000L
-    private const val EMBEDDING_EXTRA_ROWS = 64L
-
-    private data class TensorDescriptor(
-        val name: String,
-        val dimensions: List<Long>,
-        val type: Long,
-        val offset: Long,
-        val storageBytes: Long?
-    )
 
     private data class BlockFormat(val elements: Long, val bytes: Long)
 
@@ -71,7 +139,16 @@ object GgufInspector {
         30L to BlockFormat(1L, 2L)      // BF16
     )
 
-    fun inspect(file: java.io.File): GgufInspection {
+    fun inspect(file: java.io.File): GgufInspection = inspectInternal(file, captureNativeConversionData = false)
+
+    fun inspectForNativeConversion(file: java.io.File): GgufNativeConversionSource {
+        val inspection = inspectInternal(file, captureNativeConversionData = true)
+        return requireNotNull(inspection.nativeConversionSource) {
+            "GGUF native conversion metadata was not captured."
+        }
+    }
+
+    private fun inspectInternal(file: java.io.File, captureNativeConversionData: Boolean): GgufInspection {
         require(file.isFile && file.length() >= 24L) { "GGUF file is missing or truncated." }
         RandomAccessFile(file, "r").use { input ->
             var byteOrder = ByteOrder.LITTLE_ENDIAN
@@ -95,6 +172,32 @@ object GgufInspector {
                 return ByteArray(length.toInt()).also { input.readFully(it) }
             }
             fun readString(): String = readStringBytes().toString(Charsets.UTF_8)
+            fun readF32(): Float {
+                val bytes = ByteArray(4)
+                input.readFully(bytes)
+                return ByteBuffer.wrap(bytes).order(byteOrder).float
+            }
+            fun readF64(): Double {
+                val bytes = ByteArray(8)
+                input.readFully(bytes)
+                return ByteBuffer.wrap(bytes).order(byteOrder).double
+            }
+            fun readStringArray(): List<ByteArray> {
+                val elementType = readU32()
+                val count = readU64()
+                require(elementType == 8L && count <= MAX_ARRAY_ITEMS) {
+                    "GGUF tokenizer string array has an unsupported element type or size."
+                }
+                return List(count.toInt()) { readStringBytes() }
+            }
+            fun readIntegerArray(): List<Long> {
+                val elementType = readU32()
+                val count = readU64()
+                require((elementType == 4L || elementType == 5L) && count <= MAX_ARRAY_ITEMS) {
+                    "GGUF tokenizer integer array has an unsupported element type or size."
+                }
+                return List(count.toInt()) { readU32() }
+            }
             fun skipFully(count: Long) {
                 require(count >= 0 && count <= input.length() - input.filePointer) {
                     "GGUF metadata or tensor descriptor extends beyond the file."
@@ -142,10 +245,78 @@ object GgufInspector {
             var chatTemplateFormat = "MISSING"
             var chatTemplateFnv1a64: String? = null
             var chatTemplateBytes: Long? = null
+            val contextMetadata = mutableMapOf<String, Long>()
+            val nativeLongMetadata = mutableMapOf<String, Long>()
+            val nativeFloatMetadata = mutableMapOf<String, Float>()
+            var tokenizerTokens: List<ByteArray> = emptyList()
+            var tokenizerTokenTypes: List<Long> = emptyList()
+            var tokenizerMerges: List<ByteArray> = emptyList()
+            val nativeLongMetadataKeys = setOf(
+                "qwen3.embedding_length",
+                "qwen3.feed_forward_length",
+                "qwen3.block_count",
+                "qwen3.attention.head_count",
+                "qwen3.attention.head_count_kv",
+                "qwen3.attention.key_length",
+                "qwen3.context_length",
+                "tokenizer.ggml.bos_token_id",
+                "tokenizer.ggml.eos_token_id"
+            )
+            val nativeFloatMetadataKeys = setOf(
+                "qwen3.attention.layer_norm_rms_epsilon",
+                "qwen3.rope.freq_base"
+            )
+            val contextMetadataKeys = setOf(
+                "qwen3.block_count",
+                "qwen3.attention.head_count_kv",
+                "qwen3.attention.key_length",
+                "qwen35.block_count",
+                "qwen35.full_attention_interval",
+                "qwen35.attention.head_count_kv",
+                "qwen35.attention.key_length"
+            )
             repeat(metadataCount.toInt()) {
                 val key = readString()
                 val type = readU32()
                 when (key) {
+                    in nativeLongMetadataKeys -> {
+                        require(type == 4L || type == 5L || type == 10L || type == 11L) {
+                            "GGUF $key metadata must be an integer."
+                        }
+                        val value = if (type == 4L || type == 5L) readU32() else readU64()
+                        nativeLongMetadata[key] = value
+                        if (key in contextMetadataKeys) contextMetadata[key] = value
+                    }
+                    in contextMetadataKeys -> {
+                        require(type == 4L || type == 5L || type == 10L || type == 11L) {
+                            "GGUF $key metadata must be an integer."
+                        }
+                        contextMetadata[key] = if (type == 4L || type == 5L) readU32() else readU64()
+                    }
+                    in nativeFloatMetadataKeys -> {
+                        require(type == 6L || type == 12L) {
+                            "GGUF $key metadata must be a floating-point value."
+                        }
+                        nativeFloatMetadata[key] = if (type == 6L) readF32() else readF64().toFloat()
+                    }
+                    "tokenizer.ggml.tokens" -> {
+                        if (captureNativeConversionData) {
+                            require(type == 9L) { "GGUF tokenizer tokens must be an array." }
+                            tokenizerTokens = readStringArray()
+                        } else skipValue(type)
+                    }
+                    "tokenizer.ggml.token_type" -> {
+                        if (captureNativeConversionData) {
+                            require(type == 9L) { "GGUF tokenizer token types must be an array." }
+                            tokenizerTokenTypes = readIntegerArray()
+                        } else skipValue(type)
+                    }
+                    "tokenizer.ggml.merges" -> {
+                        if (captureNativeConversionData) {
+                            require(type == 9L) { "GGUF tokenizer merges must be an array." }
+                            tokenizerMerges = readStringArray()
+                        } else skipValue(type)
+                    }
                     "general.architecture", "general.name" -> {
                         require(type == 8L) { "GGUF $key metadata must be a string." }
                         val value = readString()
@@ -176,7 +347,7 @@ object GgufInspector {
             require(alignment >= 8 && alignment % 8L == 0L) { "GGUF alignment is invalid." }
 
             val tensorTypes = linkedSetOf<Long>()
-            val tensors = ArrayList<TensorDescriptor>(tensorCount.coerceAtMost(100_000L).toInt())
+            val tensors = ArrayList<GgufTensorDescriptor>(tensorCount.coerceAtMost(100_000L).toInt())
             repeat(tensorCount.toInt()) {
                 val tensorName = readString()
                 require(tensorName.isNotBlank()) { "GGUF contains an empty tensor name." }
@@ -189,7 +360,7 @@ object GgufInspector {
                 val offset = readU64()
                 require(offset % alignment == 0L) { "GGUF tensor offset is not correctly aligned." }
                 tensorTypes += tensorType
-                tensors += TensorDescriptor(
+                tensors += GgufTensorDescriptor(
                     name = tensorName,
                     dimensions = dimensions,
                     type = tensorType,
@@ -216,8 +387,24 @@ object GgufInspector {
                 architecture = architecture!!,
                 tensors = tensors,
                 headerAndTokenizerBytes = dataStart,
-                dataBytes = dataBytes
+                contextBytesPerToken = contextBytesPerToken(architecture!!, contextMetadata)
             )
+            val nativeConversionSource = if (captureNativeConversionData) {
+                GgufNativeConversionSource(
+                    version = version,
+                    architecture = architecture!!,
+                    littleEndian = byteOrder == ByteOrder.LITTLE_ENDIAN,
+                    alignment = alignment,
+                    dataStart = dataStart,
+                    fileBytes = input.length(),
+                    metadataLongs = contextMetadata + nativeLongMetadata,
+                    metadataFloats = nativeFloatMetadata.toMap(),
+                    tokens = tokenizerTokens,
+                    tokenTypes = tokenizerTokenTypes,
+                    merges = tokenizerMerges,
+                    tensors = tensors.associateBy { it.name }
+                )
+            } else null
             return GgufInspection(
                 version = version,
                 architecture = architecture!!,
@@ -232,7 +419,8 @@ object GgufInspector {
                     tensors.any { it.name == "token_embd.weight" && it.type == 12L },
                 chatTemplateFormat = chatTemplateFormat,
                 chatTemplateFnv1a64 = chatTemplateFnv1a64,
-                chatTemplateBytes = chatTemplateBytes
+                chatTemplateBytes = chatTemplateBytes,
+                nativeConversionSource = nativeConversionSource
             )
         }
     }
@@ -258,9 +446,9 @@ object GgufInspector {
 
     private fun buildRuntimeMemoryProfile(
         architecture: String,
-        tensors: List<TensorDescriptor>,
+        tensors: List<GgufTensorDescriptor>,
         headerAndTokenizerBytes: Long,
-        dataBytes: Long
+        contextBytesPerToken: Long?
     ): GgufRuntimeMemoryProfile {
         val byName = tensors.associateBy { it.name }
         val q4kToConvert = linkedSetOf<String>()
@@ -328,40 +516,50 @@ object GgufInspector {
             }
         }
 
-        // The pinned loader reserves up to LD_EMB_EXTRA (64) rows beyond
-        // the vocabulary in the tied embedding matrix. Those rows overlap the
-        // following file bytes but are copied into a separate resident matrix
-        // allocation, so they must be counted a second time.
-        val embedding = byName["token_embd.weight"]
-        if (embedding != null && embedding.storageBytes != null && embedding.dimensions.size == 2) {
-            val fileRowBytes = embedding.storageBytes / embedding.dimensions[1]
-            if (fileRowBytes > 0L) {
-                val rowsAvailableAfterOffset = (dataBytes - embedding.offset).coerceAtLeast(0L) / fileRowBytes
-                val extraRows = (rowsAvailableAfterOffset - embedding.dimensions[1])
-                    .coerceIn(0L, EMBEDDING_EXTRA_ROWS)
-                if (extraRows > 0L) {
-                    val rowWidth = embedding.dimensions.first()
-                    val convertsEmbeddingToQ8 = embedding.type in setOf(0L, 1L, 10L, 11L, 13L, 14L, 30L) ||
-                        (embedding.type == 12L && embedding.name in q4kToConvert)
-                    val extraBytes = if (convertsEmbeddingToQ8) {
-                        require(rowWidth % 32L == 0L) {
-                            "GGUF embedding row width cannot be represented by the AArch64 Q8_0 conversion path."
-                        }
-                        Math.multiplyExact(extraRows, Math.multiplyExact(rowWidth / 32L, 34L))
-                    } else {
-                        Math.multiplyExact(extraRows, fileRowBytes)
-                    }
-                    if (convertsEmbeddingToQ8) convertedBytes = Math.addExact(convertedBytes, extraBytes)
-                    else directBytes = Math.addExact(directBytes, extraBytes)
-                }
-            }
-        }
+        // Raw GGUF tensors are never counted as file-backed. Q8_0's block
+        // serialization differs from gg_q8_rows; other formats likewise need
+        // an explicit verifier-backed native artifact before mmap accounting.
+        val fileBackedBytes = 0L
 
         return GgufRuntimeMemoryProfile(
             directWeightBytes = directBytes,
             convertedWeightBytes = convertedBytes,
             auxiliaryBytes = auxiliaryBytes,
-            unknownTensorCount = unknown
+            unknownTensorCount = unknown,
+            fileBackedWeightBytes = fileBackedBytes,
+            contextBytesPerToken = contextBytesPerToken
+        )
+    }
+
+    /**
+     * The pinned worker allocates separate K and V caches, each as
+     * n_full_layers * context * kv_heads * head_dim * 4 bytes. Count all
+     * Qwen3.5 layers as full attention for a safe upper bound; Qwen3 uses
+     * every layer. Missing dimensions make the estimate incomplete.
+     */
+    private fun contextBytesPerToken(
+        architecture: String,
+        metadata: Map<String, Long>
+    ): Long? {
+        val prefix = when (architecture) {
+            "qwen3" -> "qwen3"
+            "qwen35" -> "qwen35"
+            else -> return null
+        }
+        val layers = metadata["$prefix.block_count"] ?: return null
+        val kvHeads = metadata["$prefix.attention.head_count_kv"] ?: return null
+        val headDim = metadata["$prefix.attention.key_length"] ?: return null
+        if (layers <= 0L || kvHeads <= 0L || headDim <= 0L) return null
+        val fullAttentionLayers = if (architecture == "qwen3") {
+            layers
+        } else {
+            val interval = metadata["qwen35.full_attention_interval"] ?: return null
+            if (interval <= 0L) return null
+            Math.addExact(layers, interval - 1L) / interval
+        }
+        return Math.multiplyExact(
+            Math.multiplyExact(Math.multiplyExact(fullAttentionLayers, kvHeads), headDim),
+            8L
         )
     }
 }

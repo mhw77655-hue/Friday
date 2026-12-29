@@ -221,6 +221,9 @@ class InferenceService : Service() {
                                 else ModelBackendRuntimeState.SERVICE_DEGRADED.name
                             )
                             response.putLong(KEY_RUNTIME_CAPTURED_AT, System.currentTimeMillis())
+                            (activeBackend as? ModelBackendWorkerTelemetry)
+                                ?.workerTelemetrySnapshot()
+                                ?.let { response.putBundle(KEY_RUNTIME_WORKER_TELEMETRY, it.toBundle()) }
                             runtimeUnavailableReason?.let { response.putString(KEY_ERROR, it) }
                         }
                         else -> error("Unknown inference service operation " + request.operation + " (request " + request.requestId + ").")
@@ -382,6 +385,7 @@ class InferenceService : Service() {
         const val KEY_RUNTIME_CAPABILITIES = "runtime_capabilities"
         const val KEY_RUNTIME_STATE = "runtime_state"
         const val KEY_RUNTIME_CAPTURED_AT = "runtime_captured_at"
+        const val KEY_RUNTIME_WORKER_TELEMETRY = "runtime_worker_telemetry"
         const val KEY_OK = "ok"
         const val KEY_ERROR = "error"
         const val KEY_MODEL_ID = "model_id"
