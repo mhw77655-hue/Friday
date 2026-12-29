@@ -136,6 +136,13 @@ class ReaAssimilationPacketStoreTest {
         assertEquals(0, accepted.getJSONObject("adaptation_plan").getJSONArray("proposal_ids").length())
     }
 
+    @Test fun acceptsExternalEvidenceReferencesWithoutPromotingThemToIncludedRecords() {
+        val packet = validPacket()
+        packet.put("external_evidence_refs", JSONArray().put("ev_" + "f".repeat(64)))
+        val accepted = ReaAssimilationPacketStore.validatePacket(packet.toString())
+        assertEquals(1, accepted.getJSONArray("external_evidence_refs").length())
+    }
+
     @Test fun rejectsArtifactTargetsWithoutImmutableIdentity() {
         val packet = validPacket()
         packet.put("target", JSONObject()
