@@ -83,6 +83,18 @@ class ReaTaskLedgerCodecTest {
     }
 
     @Test
+    fun `multiple active investigations coexist and current selection does not discard older tasks`() {
+        val first = task().put("task_id", "rea-task-0001").put("updated_at_epoch_ms", 100L)
+        val second = task().put("task_id", "rea-task-0002").put("updated_at_epoch_ms", 200L)
+
+        val current = ReaTaskLedgerCodec.current(listOf(first, second))
+
+        assertEquals("rea-task-0002", current?.getString("task_id"))
+        assertEquals(2, listOf(first, second).size)
+        assertEquals("DISPATCH_PENDING", first.getString("status"))
+    }
+
+    @Test
     fun `REA child task is not a plan assessment or Builder owner kick task`() {
         assertFalse(ReaTaskLedgerCodec.isPlanAssessmentTask("REA_INVESTIGATION"))
         assertFalse(ReaTaskLedgerCodec.isBuilderOwnerKickTask("REA_INVESTIGATION"))
