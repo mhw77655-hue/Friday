@@ -12,7 +12,9 @@ import ai.friday.assistant.microsystem.SpecMicroSystem
 import ai.friday.assistant.microsystem.SyncMessage
 import ai.friday.assistant.mutant.AlgorithmSpec
 import ai.friday.assistant.mutant.ResourceSandbox
-import ai.friday.assistant.resource.ResourceGovernor
+import ai.friday.assistant.model.AdmissionDecision
+import ai.friday.assistant.model.ModelTier
+import ai.friday.assistant.model.ResourceGovernor
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -283,6 +285,40 @@ class NervousSystemTest {
         val route = gns.route("lookup", mapOf("key" to "hi"))
         assertTrue(route.success)
         assertEquals("hello", (route.result?.data as Map<*, *>)["result"])
+    }
+
+    @Test
+    fun `global nervous system blocks routes while dormant and learns observed transitions`() = runBlocking {
+        val registry = MicroSystemRegistry()
+        promoteSpec(registry, Behavior.Lookup(mapOf("hi" to "hello"), default = "unknown"), AlgorithmSpec.Strategy.DETERMINISTIC, "lookup")
+        promoteSpec(registry, Behavior.Clamp(0.0, 100.0), AlgorithmSpec.Strategy.DETERMINISTIC, "clamp")
+        val router = CapabilityRouter(registry)
+        val predictive = PredictiveRouter(registry)
+        val governor = ResourceGovernor()
+        val nervous = GlobalNervousSystem(
+            router = router,
+            coordinator = OrganismCoordinator(registry, router),
+            predictive = predictive,
+            arbitration = ArbitrationEngine(),
+            registry = registry,
+            governor = governor,
+            failureSurface = FailureSurface()
+        )
+
+        val dormant = nervous.route("lookup", mapOf("key" to "hi"))
+        assertFalse(dormant.success)
+        assertEquals(NervousState.DORMANT, nervous.state.value)
+
+        nervous.activate()
+        assertEquals(NervousState.ACTIVE, nervous.state.value)
+        assertTrue(nervous.route("lookup", mapOf("key" to "hi")).success)
+        assertTrue(nervous.route("clamp", mapOf("value" to 150.0)).success)
+        assertEquals("clamp", predictive.predict("lookup").predictedCapability)
+
+        assertEquals(
+            AdmissionDecision.ALLOW,
+            nervous.admissionView("voice", ModelTier.VOICE, essential = true)
+        )
     }
 
     @Test
