@@ -414,7 +414,13 @@ class CognitiveEngine(
         if (directiveResult != null) {
             val broadForget = Regex("(?i)\\b(forget|erase|delete)\\b.*\\b(all|everything|entire history|all memories)\\b")
                 .containsMatchIn(userText)
-            if (broadForget) expectationEngine?.clearPerson(ai.friday.assistant.identity.WorldModelService.USER_NODE_NAME)
+            if (broadForget) {
+                expectationEngine?.clearPerson(
+                    ai.friday.assistant.prediction.ExpectationStateOrgan.stableExpectationPersonKey(
+                        ai.friday.assistant.identity.WorldModelService.USER_NODE_NAME
+                    )
+                )
+            }
             return directiveResult
         }
 
@@ -449,12 +455,9 @@ class CognitiveEngine(
         // task. A null/disabled tracker is a no-op (AC7).
         threadTracker?.ingestTurn(cognitiveResult.turnIndex, userText)
 
-        // THINKING-WITHOUT-THINKING: learn from coarse interaction state, not raw
-        // content. Owner history is not mixed with an explicitly named person.
-        val predictiveState = if (interlocutor == null) {
-            expectationEngine?.observeTurn(buildSituationState(userText, sessionContext))
-        } else null
-
+        // Predictive situation learning runs as an organ on the shared UPA
+        // event fabric. Keeping it out of this method prevents double-observation
+        // and ensures one person-scoped learner owns the real production turn.
         // Classify intent via LLM seam and route accordingly
         val intentCategory = classifyIntent(userText, cognitiveResult.intentResult)
         val decision = intentToDecision(intentCategory)
@@ -778,43 +781,6 @@ class CognitiveEngine(
         } catch (failure: Exception) {
             "I could not safely execute that request: ${failure.message ?: failure.javaClass.simpleName}. No successful completion is being claimed."
         }
-    }
-
-    private fun buildSituationState(
-        userText: String,
-        context: TurnContext?
-    ): ai.friday.assistant.prediction.SituationState {
-        val trimmed = userText.trim()
-        val firstWord = trimmed.lowercase().split(Regex("\\s+")).firstOrNull().orEmpty()
-        val messageKind = when {
-            trimmed.endsWith("?") || firstWord in setOf("what", "why", "how", "when", "where", "who", "can", "could", "is", "are", "do", "does") -> "question"
-            firstWord in setOf("build", "create", "make", "write", "find", "search", "check", "show", "tell", "explain", "fix", "implement", "compare", "research") -> "request"
-            else -> "statement"
-        }
-        val wordCount = trimmed.split(Regex("\\s+")).count { it.isNotBlank() }
-        val lengthBucket = when {
-            wordCount <= 8 -> "short"
-            wordCount <= 35 -> "medium"
-            else -> "long"
-        }
-        val gapSeconds = context?.secondsSinceLastContact
-        val gapBucket = when {
-            gapSeconds == null -> "unknown"
-            gapSeconds < 300 -> "recent"
-            gapSeconds < 3600 -> "hour"
-            else -> "long"
-        }
-        return ai.friday.assistant.prediction.SituationState(
-            personKey = ai.friday.assistant.identity.WorldModelService.USER_NODE_NAME,
-            fields = mapOf(
-                "channel" to (context?.channel ?: "unknown"),
-                "hourBand" to (context?.localHour?.div(4)?.toString() ?: "unknown"),
-                "wasAway" to (context?.wasAway?.toString() ?: "unknown"),
-                "gapBand" to gapBucket,
-                "messageKind" to messageKind,
-                "lengthBand" to lengthBucket
-            )
-        )
     }
 
     private fun recordTurnTrace(
