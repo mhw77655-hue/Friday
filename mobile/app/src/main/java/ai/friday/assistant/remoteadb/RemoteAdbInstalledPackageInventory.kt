@@ -12,7 +12,7 @@ internal object RemoteAdbInstalledPackageInventory {
     fun parse(output: String): List<String> {
         require(output.length <= MAX_OUTPUT_CHARS) { "remote_adb_package_inventory_output_too_large" }
         val packages = sortedSetOf<String>()
-        output.lineSequence().map(String::trim).filter(String::isNotEmpty).forEach { line ->
+        output.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.forEach { line ->
             require(line.startsWith("package:")) { "remote_adb_package_inventory_output_invalid" }
             val packageName = line.removePrefix("package:")
             val safe = RemoteAdbAppScopePolicy.validate(packageName)
