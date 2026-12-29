@@ -36,6 +36,11 @@ internal class RemoteAdbKadbTransport(
         Unit
     }
 
+    /** Bounded third-party package inventory; never reads app data or system packages. */
+    suspend fun listInstalledPackages(): List<String> = withContext(Dispatchers.IO) {
+        RemoteAdbInstalledPackageInventory.parse(runShell("pm list packages -3"))
+    }
+
     override suspend fun screenshot(): ByteArray = withContext(Dispatchers.IO) {
         val raw = adb.open("exec-out:screencap -p").use { stream ->
             stream.source.readByteArray()
