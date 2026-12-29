@@ -363,7 +363,51 @@ class BodyCoordinator(
             context = context,
             scope = backgroundScope,
             hostProvider = { runCatching { FridayEngine.getVoiceOrganismHost() }.getOrNull() },
-            platformFallback = PlatformSpeechRecognizerPort(context) { r -> failureSurface.report(r) }
+            platformFallback = PlatformSpeechRecognizerPort(context) { r -> failureSurface.report(r) },
+            recognitionRouter = { localeTag, wavPath ->
+                val nervous = runCatching { FridayEngine.getGlobalNervousSystem() }.getOrNull()
+                if (nervous == null) {
+                    ai.friday.assistant.voice.VoiceOrganismHost.SpeechRecognitionResult(
+                        text = null,
+                        provider = "resident-fallback",
+                        error = "Friday nervous system is not initialized"
+                    )
+                } else {
+                    val admission = nervous.admissionView(
+                        organRole = "voice",
+                        tier = ai.friday.assistant.model.ModelTier.VOICE,
+                        essential = true
+                    )
+                    if (admission != ai.friday.assistant.model.AdmissionDecision.ALLOW) {
+                        ai.friday.assistant.voice.VoiceOrganismHost.SpeechRecognitionResult(
+                            text = null,
+                            provider = "resident-fallback",
+                            error = "VOICE-tier admission degraded to resident speech recognition"
+                        )
+                    } else {
+                        val routed = nervous.route(
+                            capability = "speech_recognition",
+                            inputs = mapOf(
+                                "action" to "recognize",
+                                "localeTag" to localeTag,
+                                "wavPath" to wavPath
+                            )
+                        )
+                        val data = routed.result?.data as? Map<*, *>
+                        val transcript = data?.get("text") as? String
+                        val provider = data?.get("provider") as? String ?: "nervous-system"
+                        val trace = (data?.get("trace") as? List<*>)?.filterIsInstance<String>().orEmpty()
+                        ai.friday.assistant.voice.VoiceOrganismHost.SpeechRecognitionResult(
+                            text = transcript,
+                            provider = provider,
+                            error = if (transcript.isNullOrBlank()) {
+                                routed.lastError ?: "Nervous-system speech recognition did not return text"
+                            } else null,
+                            trace = trace
+                        )
+                    }
+                }
+            }
         )
         val recognizerPort = SelectableSpeechRecognizerPort(
             isAdvancedEnabled = { VoiceInputSettings.isAdvancedLocalEnabled(context) },
