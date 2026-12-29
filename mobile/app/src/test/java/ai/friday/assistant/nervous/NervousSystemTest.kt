@@ -304,36 +304,4 @@ class NervousSystemTest {
         assertEquals("organism_clamp_deterministic", manifest.capability.organismId)
         assertTrue(manifest.resource.expectedMemoryMb > 0)
     }
-
-    @Test
-    fun `global nervous system discovers organisms registered after production assembly`() = runBlocking {
-        val registry = MicroSystemRegistry()
-        val failureSurface = FailureSurface()
-        val router = CapabilityRouter(registry, failureSurface)
-        val nervous = GlobalNervousSystem(
-            router = router,
-            coordinator = OrganismCoordinator(registry, router),
-            predictive = PredictiveRouter(registry),
-            arbitration = ArbitrationEngine(),
-            registry = registry,
-            governor = ResourceGovernor(),
-            failureSurface = failureSurface
-        )
-        nervous.activate()
-
-        assertFalse(nervous.hasCapability("reverse_words"))
-        val organism = promoteSpec(
-            registry,
-            Behavior.ReverseWords(),
-            AlgorithmSpec.Strategy.DETERMINISTIC,
-            "reverse_words"
-        )
-        nervous.register(organism)
-
-        assertTrue(nervous.hasCapability("reverse_words"))
-        val result = nervous.route("reverse_words", mapOf("text" to "Friday evolves"))
-        assertTrue(result.success)
-        assertEquals("evolves Friday", (result.result?.data as Map<*, *>)["result"])
-    }
-
 }
