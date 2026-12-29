@@ -4,7 +4,9 @@ import ai.friday.assistant.failure.FailureSurface
 import ai.friday.assistant.microsystem.MicroSystemContract
 import ai.friday.assistant.microsystem.MicroSystemRegistry
 import ai.friday.assistant.microsystem.SyncMessage
-import ai.friday.assistant.resource.ResourceGovernor
+import ai.friday.assistant.model.ModelTier
+import ai.friday.assistant.model.OrganWakeRequest
+import ai.friday.assistant.model.ResourceGovernor
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,9 +40,22 @@ class GlobalNervousSystem(
 
     private val _state = MutableStateFlow(NervousState.DORMANT)
     val state: StateFlow<NervousState> = _state.asStateFlow()
+    @Volatile private var lastRoutedCapability: String? = null
 
-    fun activate() { _state.value = NervousState.ACTIVE }
-    fun suspendSystem() { _state.value = NervousState.DORMANT }
+    /** Activate only when at least one callable organism is ready. */
+    fun activate() {
+        _state.value = if (capabilities.isEmpty()) NervousState.DEGRADED else NervousState.ACTIVE
+    }
+
+    fun refreshHealthState() {
+        if (_state.value == NervousState.DORMANT) return
+        _state.value = if (capabilities.isEmpty()) NervousState.DEGRADED else NervousState.ACTIVE
+    }
+
+    fun suspendSystem() {
+        _state.value = NervousState.DORMANT
+        lastRoutedCapability = null
+    }
 
     /** «What can you do?» — every capability the federation can route to. */
     val capabilities: Set<String> get() = coordinator.readyCapabilities
@@ -63,8 +78,25 @@ class GlobalNervousSystem(
 
     /** Route one capability request through the cheapest valid provider. */
     suspend fun route(capability: String, inputs: Map<String, Any>): RouteResult {
+        if (_state.value != NervousState.ACTIVE) {
+            return RouteResult(
+                success = false,
+                capability = capability,
+                gapDetected = true,
+                lastError = "Nervous system is " + _state.value.name.lowercase()
+            )
+        }
         predictive.prepare(capability)
-        return router.route(capability, inputs)
+        val result = router.route(capability, inputs)
+        if (result.success) {
+            lastRoutedCapability?.takeIf { it != capability }?.let { previous ->
+                predictive.observe(previous, capability)
+            }
+            lastRoutedCapability = capability
+        } else if (result.gapDetected) {
+            _state.value = NervousState.DEGRADED
+        }
+        return result
     }
 
     /** Ask the federation: «does any organism provide X?» */
@@ -73,9 +105,16 @@ class GlobalNervousSystem(
     /** Broadcast a synchronous message across the federation. */
     suspend fun publish(message: SyncMessage): Int = coordinator.broadcast(message)
 
-    /** Best-effort admission snapshot for one genome (non-mutating). */
-    fun admissionView(genome: ai.friday.assistant.genome.Genome) =
-        governor.requestAdmission(genome, "view")
+    /**
+     * Ask the same ResourceGovernor used by ModelManager whether an organ wake
+     * is safe. This avoids a second, stale admission authority in the nervous
+     * system; callers supply the real organ tier and essentiality.
+     */
+    fun admissionView(
+        organRole: String,
+        tier: ModelTier,
+        essential: Boolean = false
+    ) = governor.admit(OrganWakeRequest(organRole = organRole, tier = tier, essential = essential))
 }
 
 /** Federation-level nervous state (§18 dormancy). */
