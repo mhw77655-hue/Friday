@@ -178,6 +178,11 @@ internal class RemoteAdbConnectionManager(context: Context) {
         snapshot.packageName.also { RemoteAdbAppScopePolicy.validate(it) }
     }
 
+    suspend fun listInstalledPackages(): List<String> = connectionMutex.withLock {
+        val current = transport ?: throw IllegalStateException("remote_adb_device_not_connected")
+        withContext(Dispatchers.IO) { current.listInstalledPackages() }
+    }
+
     suspend fun executeBatch(steps: List<RemoteAdbStep>): RemoteAdbBatchResult = connectionMutex.withLock {
         val executor = batchExecutor ?: throw IllegalStateException("remote_adb_device_not_connected")
         coroutineScope {
