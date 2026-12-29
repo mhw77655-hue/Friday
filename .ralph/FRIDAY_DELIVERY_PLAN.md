@@ -5696,3 +5696,80 @@ Implementation must extend the existing ExperienceRecord, memory consolidation/p
 - The first audience migration is recorded by Supabase as version `20261228215518`; the repository source filename is now aligned to that exact version. The consent-fix migration is recorded as `20261228220537`; its source filename is aligned to that exact version too. This prevents duplicate pending migration versions.
 - Existing ChatGPT/Claude OAuth routes were not changed. No Gemini/Antigravity client was registered and no provider grant was enabled.
 - Remaining cloud acceptance is unchanged: real provider OAuth/client sessions and per-provider vault read/write/revocation round trips; phone reconnection; eligible no-additional-payment OmniRoute inference resource; durable supervisor consultation port; and a live Builder -> REA -> repair -> independent verification cycle.
+
+## 2026-12-29 REA universal study, self-replacement and parallel evolution
+
+### Owner clarification
+
+REA is Friday's universal study and evidence-acquisition capability. It is not merely an Android reverse-engineering workflow and it is not itself the reasoning model or Builder. The complete Friday system must be able to study any authorized target, identify capabilities it lacks or currently obtains from external services, and build a Friday-owned replacement where technically feasible.
+
+The responsibility boundaries are:
+
+1. **REA investigates:** select appropriate open-source/local analysis tools, inspect the authorized target, collect raw outputs, normalize evidence, record provenance and limitations, and produce an evidence-only packet.
+2. **Friday reasons:** compare evidence with current capabilities, identify the exact missing capability, distinguish facts from hypotheses, and define a vendor-neutral replacement contract.
+3. **Builder constructs:** create the implementation in an isolated exact-SHA workspace, add regression tests first, build and repair without mutating production.
+4. **Independent verification:** test the candidate against the original contract, security and permission boundaries, resource limits, restart/recovery, held-out cases and regressions.
+5. **Friday assimilates:** retain verified mechanisms, procedures and reusable skills in Friday-owned durable state. Unverified evidence and proposals remain reviewable and cannot execute or silently become trusted memory.
+
+### Universal authorized target scope
+
+REA target types are open-ended and must be selected according to the investigation: Android APKs and split APK sets, installed applications, websites, source repositories, documentation, APIs, local services, firmware, model/runtime packages, network behavior and other technically inspectable artifacts. A new target type requires a suitable provider/adapter and an explicit evidence contract, not a new hard-coded REA subsystem.
+
+Tablet application study must eventually accept owner-selected installed packages through the authorized Shizuku/ADB boundary. Capture package identity, version, signer, permissions, device/API context and immutable APK/split hashes. Do not enumerate or inspect unrelated private applications without authorization, bypass Android permissions, or treat a package name as proof of the inspected binary's identity.
+
+### One task authority; concurrent project evolution
+
+Every REA investigation is a child objective in the existing `ObjectiveExecutionLedgerStore`. Do not create a separate REA queue or use a single SharedPreferences record as an alternate task authority.
+
+- Each investigation has a unique task ID, target identity, checkpoint, retry budget, exact workflow/run IDs, artifact identities and terminal state.
+- Independent investigations may execute concurrently within the shared CPU, memory, battery, storage, network and model-resource budget.
+- Workflow concurrency is keyed by task ID or an explicitly deduplicated target/revision key. An unrelated investigation must never cancel another.
+- The existing UnifiedProcessAlgorithm and ObjectiveExecutionLedgerStore coordinate parallel work across the Android app, cloud/runtime, tablet, OmniRoute, AI council, brain memory, REA, Builder/verification, voice and business workflows. Extend these production mechanisms; do not create a second scheduler, parallel task ledger or separate Friday.
+- Shared evidence promotion and conflicting production mutations pass through one serialized approval and global regression gate. Parallel work is not permission for concurrent writes to the same production state.
+
+### Dependency self-replacement rule
+
+External services are optional adapters, not permanent product authorities. When a dependency fails:
+
+1. Detect the outage and identify the lost capability, not just the vendor name.
+2. Inspect Friday's local/on-device resources and existing open-source implementations.
+3. Create a durable replacement objective with contract, acceptance tests, risks and rollback.
+4. Build an alternative in isolation; never rewrite production in place.
+5. Verify authentication, authorization, persistence, restart/reconnect, resource use, offline behavior and protocol compatibility.
+6. Run shadow/canary tests, preserve rollback and promote only after independent evidence.
+7. Measure reliability, latency, throughput, memory, battery, storage, network use and monetary cost before and after.
+
+Do not replace an expired paid host with another paid/free-tier vendor and call Friday self-contained. Friday should own worker supervision, durable queues/checkpoints, isolated build/test sandboxes, MCP/API semantics, logs/artifacts, recovery and deployment packaging. Owner-controlled Android hardware is a preferred execution substrate where suitable. GitHub Actions are disposable CI/build workers, not persistent servers or LLMs.
+
+Software cannot create physical compute, power, connectivity, public ingress, hardware or credentials from nothing. Carrier NAT, sleeping devices, power loss and unavailable credentials remain real constraints and must be reported honestly. A relay may be optional transport, never the sole authority or only copy of state.
+
+### Evidence packet and trust requirements
+
+A universal REA packet must preserve:
+- Target identity and immutable source/artifact digest.
+- Tool/provider version, exact tool identity, capture time and limitations.
+- Included evidence records and their IDs.
+- External evidence references that remain unresolved.
+- Raw-result hashes and safe artifact-entry locators where raw results are retained separately.
+- Findings with source/target provenance.
+- Proposed capability candidates, if any, with a matching owner-review adaptation plan.
+
+An investigation may legitimately produce evidence without a capability proposal. Do not invent proposals to make a packet look complete. REA output is untrusted input until Friday validates it; no packet may directly execute code, modify production memory, grant permissions or promote a specialist.
+
+### Current implementation checkpoint — 2026-12-29
+
+- PR #655 merged: removed the synthetic SourceFact derived from a problem statement. Its recorded disposable-emulator run had 160 instrumented tests, 0 failures and 1 skipped; the Settings alive-toggle test passed on that earlier candidate.
+- PR #656 merged: documented universal REA scope, separation of evidence from reasoning/building, shared-ledger task authority and per-task concurrency.
+- PR #654 merged: documented dependency sovereignty and the outage-to-self-replacement acceptance loop.
+- PR #658 merged on 2026-12-29: generalized REA evidence packets beyond the original Neomas website target, validated immutable target identities, safe archive-entry references, evidence-reference integrity and evidence-only packets. Its exact-head CI passed six JVM shards, source audit, debug APK assembly, Android instrumentation, the REA assimilation contract and workflow lint.
+- PR #660 merged on 2026-12-29: multiple independent REA investigations now use the shared ObjectiveExecutionLedgerStore with per-task status, cancellation, workflow provenance and recovery. Its exact-head CI passed six JVM shards and Android instrumentation. Physical phone process-death acceptance remains outstanding.
+- PR #661 merged on 2026-12-29: fixed failure-family publication when workflow metadata omits a conclusion and added regression coverage.
+- PR #659 remains a draft at head 76566e69234bb62ab2f69a1a57a7d16453e5f324: app-private durable mechanism storage, immutable content-addressed candidates, batch persistence, prior-experience recall and Arabic/Unicode lexical recall are under exact-head CI. The candidate-identity digest was hardened to length-prefix fields and lists to prevent delimiter/newline collisions; the new regression test is included in the current run.
+- PR #663 remains a draft at head e0be3abff4f52ebc7417ddfce8a54fd04e91f963: fixes the mainline REA investigation failure where the pinned Friday 1.0.631 APK lacks the hard-coded FridayShellService.readSelectedFileLines method. The runner now records absent methods against the exact target APK and continues. Node contract tests, action lint, source audit, six JVM shards and debug APK assembly passed; Android instrumentation is still running. Issue #662 tracks the exact failure. No post-merge main REA rerun has passed yet.
+- The current Android REA workflow still studies a fixed APK set and does not yet ingest arbitrary owner-selected tablet apps. Friday has a bounded phone-local AndroidInstalledPackageInventoryCapability for package names and version/enabled metadata, but that is not tablet inventory. The missing tablet study path is owner-approved package inventory and APK/split identity/hash capture over the enrolled Galaxy Tab A7 Wireless Debugging connection, followed by safe dispatch into universal REA. The existing RemoteAdb path is source-implemented but has not passed physical pairing/action acceptance.
+- Railway production remains unavailable because its trial expired. The public GitHub task relay is an asynchronous, public-only, default-off mailbox; it is not a replacement for private/live MCP sessions. No Friday-owned replacement for the live MCP/device broker has passed restart, reconnect, privacy and physical acceptance. The live phone inspection/control connector session is terminated, so current phone/tablet runtime state is not examined.
+- The main build at 1da1fc179edffca9a8d92a1ef92c51e0a03419dd has passed all six JVM shards, source audit and debug APK assembly; Android instrumentation is still running. No signed release or physical installation is established by that run.
+
+The release is not complete until REA evidence flows through the shared objective ledger, Builder, exact-SHA sandbox, independent verifier and durable verified mechanism store; owner-selected tablet application study is accepted; the Railway-dependent live functions have a verified Friday-owned replacement or an explicitly accepted bounded fallback; and the integrated signed app is installed and physically verified.
+
+The research mechanism store is a domain-specific library of evidence-backed mechanisms and procedures. It is not a substitute for the controlling brain workstream's Stage 3 working, episodic and semantic memory, local embedding model and lightweight index. Both must evolve through the shared Friday architecture without being conflated.

@@ -42,6 +42,23 @@ object CrossDomainMapper {
         )
     }
 
+    /** Map a previously persisted mechanism back into the reusable research candidate space. */
+    fun map(candidate: MechanismCandidate): MappedCandidate {
+        val corpus = (
+            listOf(candidate.name, candidate.description, candidate.structure, candidate.principle,
+                candidate.implementationSketch, candidate.targetDomain.name) +
+                candidate.inputs + candidate.outputs + candidate.constraints
+            ).joinToString(" ").lowercase()
+        return MappedCandidate(
+            id = candidate.id,
+            mechanismId = candidate.evidence.id,
+            targetSubsystem = subsystemFor(corpus),
+            principle = candidate.principle,
+            implementationSketch = candidate.implementationSketch,
+            evidence = candidate.evidence
+        )
+    }
+
     /** Map an extracted mechanism to a candidate using the catalog's principle. */
     fun map(mechanism: MechanismExtractor.ExtractedMechanism): MappedCandidate {
         val subsystem = targetFor(mechanism.properties, mechanism.abstraction)

@@ -1,6 +1,7 @@
 package ai.friday.assistant.research.universal
 
 import ai.friday.assistant.research.ResearchDomain
+import java.text.Normalizer
 
 /**
  * The built-in universal algorithm catalog (§7). Each entry records:
@@ -329,10 +330,11 @@ object UniversalCatalog {
 
     /** Search the catalog by domain and/or problem keywords. */
     fun search(problemStatement: String, domains: Set<ResearchDomain> = emptySet()): List<CatalogEntry> {
-        val tokens = problemStatement.lowercase().split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
+        val tokens = lexicalTokens(problemStatement)
+        if (tokens.isEmpty()) return emptyList()
         return entries.filter { entry ->
             (domains.isEmpty() || entry.domain in domains) &&
-                (tokens.isEmpty() || keywords(entry).any { kw -> tokens.any { it in kw } })
+                keywords(entry).any { keyword -> tokens.any { token -> token in keyword } }
         }
     }
 
@@ -340,10 +342,28 @@ object UniversalCatalog {
 
     fun allEntries(): List<CatalogEntry> = entries
 
-    private fun keywords(entry: CatalogEntry): Set<String> {
-        val text = listOf(
+    private fun keywords(entry: CatalogEntry): Set<String> = lexicalTokens(
+        listOf(
             entry.mechanismName, entry.problemSolved, entry.transferablePrinciple, entry.fridayImplementation
-        ).joinToString(" ").lowercase()
-        return text.split(Regex("[^a-z0-9]+")).filter { it.length > 3 }.toSet()
+        ).joinToString(" ")
+    )
+
+    /**
+     * Unicode-aware lexical normalization. Unsupported scripts produce no
+     * catalog match; they must never turn an empty ASCII token set into a
+     * wildcard that returns unrelated catalog entries.
+     */
+    private fun lexicalTokens(text: String): Set<String> {
+        val normalized = Normalizer.normalize(text, Normalizer.Form.NFKC)
+            .replace(Regex("\\p{Mn}+"), "")
+            .replace(Regex("[أإآٱ]"), "ا")
+            .replace('ى', 'ي')
+            .replace('ة', 'ه')
+            .lowercase()
+        return Regex("[\\p{L}\\p{N}]+")
+            .findAll(normalized)
+            .map { it.value }
+            .filter { it.length > 3 }
+            .toSet()
     }
 }
