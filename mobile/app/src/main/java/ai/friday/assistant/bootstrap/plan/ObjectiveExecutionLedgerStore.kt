@@ -188,6 +188,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
         }
         for (index in 0 until tasks.length()) {
             val task = tasks.getJSONObject(index)
+            if (!ReaTaskLedgerCodec.isPlanAssessmentTask(task.optString("task_type"))) continue
             val taskStatus = task.optString("status")
             val objectiveId = task.optString("objective_id")
             val phaseId = task.optInt("phase_id", -1)
@@ -325,6 +326,9 @@ class ObjectiveExecutionLedgerStore(context: Context) {
             tasks.getJSONObject(index).optString("task_id") == parentTaskId
         } ?: error("Parent task no longer exists.")
         val parent = tasks.getJSONObject(parentIndex)
+        require(parent.optString("task_type") in PARENT_TASK_TYPES) {
+            "Only a parent objective/phase assessment can be decomposed."
+        }
         require(parent.optString("status") == "QUEUED") {
             "Parent task is no longer queued for decomposition."
         }
@@ -865,7 +869,10 @@ class ObjectiveExecutionLedgerStore(context: Context) {
         var attempts = 0
         for (index in 0 until tasks.length()) {
             val task = tasks.optJSONObject(index) ?: continue
-            if (task.optString("task_id") != parentTaskId || task.optString("status") != "QUEUED") continue
+            if (task.optString("task_id") != parentTaskId ||
+                task.optString("task_type") !in PARENT_TASK_TYPES ||
+                task.optString("status") != "QUEUED"
+            ) continue
             attempts = task.optInt("decomposition_attempts", 0).coerceAtLeast(0) + 1
             val exhausted = attempts >= MAX_AUTOMATIC_DECOMPOSITION_ATTEMPTS
             task.put("status", if (exhausted) "BLOCKED" else "QUEUED")
@@ -892,7 +899,9 @@ class ObjectiveExecutionLedgerStore(context: Context) {
         val tasks = ledger.optJSONArray("tasks") ?: return false
         val task = (0 until tasks.length()).map { tasks.getJSONObject(it) }
             .firstOrNull { it.optString("task_id") == parentTaskId } ?: return false
-        if (task.optString("status") != "QUEUED") return false
+        if (task.optString("task_type") !in PARENT_TASK_TYPES ||
+            task.optString("status") != "QUEUED"
+        ) return false
         task.put("status", "BLOCKED")
             .put("last_decomposition_error", reason.take(400))
             .put("automatic_retry_exhausted", true)
@@ -954,6 +963,9 @@ class ObjectiveExecutionLedgerStore(context: Context) {
         var resumed = 0
         for (index in 0 until tasks.length()) {
             val task = tasks.optJSONObject(index) ?: continue
+            if (task.optString("task_type") !in PARENT_TASK_TYPES &&
+                task.optString("task_type") != "BOUNDED_DEVELOPMENT_STEP"
+            ) continue
             if (task.optString("status") != "BLOCKED" ||
                 !task.optBoolean("resume_requires_owner_action", false)
             ) continue
