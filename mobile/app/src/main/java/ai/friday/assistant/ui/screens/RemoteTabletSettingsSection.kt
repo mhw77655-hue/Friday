@@ -62,6 +62,10 @@ internal fun RemoteTabletSettingsSection(context: Context) {
         connected = status.connected
         certificatePinned = status.certificatePinned
         approvedPackages = manager.approvedPackages().sorted()
+        if (!status.connected) {
+            installedPackages = emptyList()
+            inventoryLoaded = false
+        }
         displaySize = if (status.screenWidth != null && status.screenHeight != null) {
             "${status.screenWidth} × ${status.screenHeight}"
         } else {
@@ -240,7 +244,7 @@ internal fun RemoteTabletSettingsSection(context: Context) {
                 ) { Text(packageName) }
             }
             if (installedPackages.size > 20) {
-                Text("${installedPackages.size - 20} additional package names are available through the bounded Live Control inventory.")
+                Text("Showing the first 20 results. Enter a narrower package filter below to find another app.")
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -284,7 +288,7 @@ internal fun RemoteTabletSettingsSection(context: Context) {
         OutlinedTextField(
             value = packageToApprove,
             onValueChange = { packageToApprove = it.trim().take(255) },
-            label = { Text("Or enter an app package name") },
+            label = { Text("Filter or enter an app package name") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
