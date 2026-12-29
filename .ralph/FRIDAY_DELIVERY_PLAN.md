@@ -5709,7 +5709,6 @@ Implementation must extend the existing ExperienceRecord, memory consolidation/p
 - Next organism-development slice: connect the existing person-scoped `ExpectationStateEngine` and `JsonFileExpectationStore` to the production turn/process fabric using the existing `PersonRelationshipModel` and privacy-safe categorical situation features. Measure calibration against a baseline and held-out transitions before using predictions for any reflex or action selection. Do not add a parallel learning database or scheduler.
 - Still not accepted: complete predictive/cerebellar learning in the live process path; shared task continuity across all organs; independently verified skill improvement; full REA → Builder → regression-first repair → independent verification; production-signed integrated release; physical phone/tablet acceptance.
 
-
 ## 2026-12-29 REA universal study, self-replacement and parallel evolution
 
 ### Owner clarification
@@ -5816,4 +5815,3 @@ This checkpoint records verified repository and CI evidence after the preceding 
 - PR #523 remains unmerged under its Q8_0 memory-accounting restriction.
 
 Status: integrated progress is real, but the complete update remains INCOMPLETE. Do not publish or claim physical acceptance from CI-only evidence.
-
