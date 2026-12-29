@@ -4,7 +4,6 @@ import ai.friday.assistant.identity.WorldModelService
 import ai.friday.assistant.process.UnifiedProcessAlgorithm
 import ai.friday.assistant.turn.TurnContext
 import java.security.MessageDigest
-import kotlin.math.max
 
 /**
  * The predictive/cerebellar organ on Friday's existing UnifiedProcessAlgorithm.
@@ -42,7 +41,7 @@ class ExpectationStateOrgan(
             ?.trim()
             ?.takeIf { it.isNotEmpty() }
             ?: defaultPerson
-        if (!isKnownPerson(person)) {
+        if (!runCatching { isKnownPerson(person) }.getOrDefault(false)) {
             return UnifiedProcessAlgorithm.OrganResult(
                 evidence = mapOf("expectation.status" to "skipped_unverified_person")
             )
