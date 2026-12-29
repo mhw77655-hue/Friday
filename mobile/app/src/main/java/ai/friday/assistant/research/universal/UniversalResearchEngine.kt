@@ -5,6 +5,9 @@ import ai.friday.assistant.research.Mechanism
 import ai.friday.assistant.research.ResearchDomain
 import ai.friday.assistant.research.universal.CrossDomainMapper.MappedCandidate
 import java.text.Normalizer
+import java.security.MessageDigest
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * Universal Research Engine (§7) — FRIDAY's highest-level research mechanism:
@@ -171,6 +174,147 @@ class UniversalResearchEngine(
             channels = channels,
             storedCount = storedCount
         )
+    }
+
+    /**
+     * Assimilate a validated REA packet into the durable mechanism library.
+     * Every imported proposal remains a HYPOTHESIS; packet/tool output never
+     * becomes execution authority or VERIFIED evidence.
+     */
+    fun assimilateReaPacket(packetJson: String): PersistedResearchResult {
+        val packet = JSONObject(packetJson)
+        require(packet.optString("schema") == "friday.rea-assimilation/v1") {
+            "Unsupported REA assimilation packet schema."
+        }
+        val trust = packet.optJSONObject("trust")
+            ?: throw IllegalArgumentException("REA packet has no trust boundary.")
+        require(
+            trust.optString("source_content") == "untrusted" &&
+                !trust.optBoolean("model_or_tool_output_is_authority", true) &&
+                !trust.optBoolean("executable_instructions", true)
+        ) { "REA packet cannot be assimilated without its untrusted-evidence boundary." }
+        val assimilation = packet.optJSONObject("assimilation")
+            ?: throw IllegalArgumentException("REA packet has no assimilation state.")
+        val adaptation = packet.optJSONObject("adaptation_plan")
+            ?: throw IllegalArgumentException("REA packet has no adaptation plan.")
+        require(!assimilation.optBoolean("execution_allowed", true) &&
+            !adaptation.optBoolean("execution_allowed", true) &&
+            adaptation.optBoolean("owner_review_required", false)
+        ) { "REA proposals cannot authorize execution or bypass owner review." }
+
+        val target = packet.optJSONObject("target")
+            ?: throw IllegalArgumentException("REA packet has no target identity.")
+        val targetKind = target.optString("kind").take(64)
+        val targetLocator = target.optString("locator").take(2048)
+        val targetRevision = target.optString("revision").ifBlank { target.optString("commit_sha") }.take(128)
+        val targetDigest = target.optString("sha256").ifBlank { target.optString("artifact_sha256") }.take(64)
+        require(targetKind.isNotBlank() && targetLocator.isNotBlank()) {
+            "REA packet target identity is incomplete."
+        }
+        val packetId = packet.optString("packet_id")
+        require(packetId.matches(Regex("rea_packet_[0-9a-f]{32}"))) {
+            "REA packet identity is invalid."
+        }
+
+        val proposals = packet.optJSONArray("capability_candidates") ?: JSONArray()
+        require(proposals.length() <= MAX_REA_PROPOSALS) {
+            "REA packet exceeds the local proposal assimilation limit."
+        }
+        val evidenceRecords = packet.optJSONArray("evidence_records") ?: JSONArray()
+        val evidenceById = (0 until evidenceRecords.length()).associate { index ->
+            val record = evidenceRecords.getJSONObject(index)
+            record.optString("evidence_id") to record
+        }
+        val externalRefs = packet.optJSONArray("external_evidence_refs") ?: JSONArray()
+        val allowedEvidenceRefs = evidenceById.keys + (0 until externalRefs.length()).map { externalRefs.optString(it) }
+        val candidateIds = linkedSetOf<String>()
+        val candidates = (0 until proposals.length()).map { index ->
+            val proposal = proposals.getJSONObject(index)
+            val proposalId = proposal.optString("candidate_id")
+            require(proposalId.isNotBlank() && proposalId.length <= 256 && candidateIds.add(proposalId)) {
+                "REA proposal identity is invalid or duplicated."
+            }
+            require(!proposal.optBoolean("execution_allowed", true)) {
+                "REA proposal unexpectedly carries execution authority."
+            }
+            val refs = proposal.optJSONArray("evidence_refs") ?: JSONArray()
+            val proposalRefs = (0 until refs.length()).map { refs.optString(it) }
+            require(proposalRefs.all { it in allowedEvidenceRefs }) {
+                "REA proposal references evidence that is absent from the packet."
+            }
+            val facts = proposalRefs.mapNotNull { evidenceId ->
+                val record = evidenceById[evidenceId] ?: return@mapNotNull null
+                val operation = record.optString("operation", "REA observation").take(160)
+                val subject = record.optJSONObject("subject")?.optString("name").orEmpty().take(160)
+                val confidence = record.optString("confidence").lowercase()
+                SourceFact(
+                    id = evidenceId,
+                    domain = targetKind,
+                    claim = "REA observed $operation${if (subject.isBlank()) "" else " for $subject"}.",
+                    reference = "rea-packet:$packetId#$evidenceId",
+                    observed = confidence == "observed"
+                )
+            }
+            val title = proposal.optString("title", proposalId).ifBlank { proposalId }.take(160)
+            val description = proposal.optString("description", title).ifBlank { title }.take(4_000)
+            ResearchCandidateIdentity.version(
+                MechanismCandidate(
+                    id = "rea_$proposalId",
+                    name = title,
+                    description = description,
+                    structure = "Untrusted REA capability proposal for $targetKind",
+                    inputs = facts.map { it.reference }.take(100),
+                    outputs = listOf("Owner-reviewed candidate for isolated evaluation"),
+                    constraints = listOf(
+                        "target=$targetLocator",
+                        "target_revision=$targetRevision",
+                        "target_sha256=$targetDigest",
+                        "packet=$packetId",
+                        "execution_allowed=false",
+                        "owner_review_required=true",
+                        "independent_verification_required=true"
+                    ),
+                    confidence = 0.25,
+                    source = CandidateSource.REA,
+                    targetDomain = ResearchDomain.OTHER,
+                    principle = description,
+                    implementationSketch = "Do not execute this proposal. Derive a bounded Friday-native implementation and test it in isolation before independent verification.",
+                    evidence = ResearchEvidence(
+                        id = "rea_" + sha256("$packetId:$proposalId").take(48),
+                        status = EvidenceStatus.HYPOTHESIS,
+                        supportingFacts = facts,
+                        confidence = 0.25,
+                        caveats = listOf(
+                            "Imported from untrusted REA output.",
+                            "Proposal is not proof of capability or permission to execute.",
+                            "Owner policy, isolated testing and independent verification are required."
+                        )
+                    )
+                )
+            )
+        }
+        val proposalIds = adaptation.optJSONArray("proposal_ids")
+            ?: throw IllegalArgumentException("REA adaptation plan has no proposal identity list.")
+        val plannedIds = (0 until proposalIds.length()).map { proposalIds.optString(it) }.toSet()
+        require(plannedIds.size == proposalIds.length() && plannedIds == candidateIds) {
+            "REA adaptation plan proposal IDs do not match the packet candidates."
+        }
+        val storedCount = store?.writeAll(candidates) ?: 0
+        return PersistedResearchResult(
+            problemStatement = "REA packet $packetId for $targetKind",
+            candidates = candidates,
+            channels = setOf(CandidateSource.REA),
+            storedCount = storedCount
+        )
+    }
+
+    private fun sha256(value: String): String =
+        MessageDigest.getInstance("SHA-256")
+            .digest(value.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+
+    private companion object {
+        const val MAX_REA_PROPOSALS = 500
     }
 
     private fun evidenceRank(evidence: ResearchEvidence): Int = when (evidence.status) {

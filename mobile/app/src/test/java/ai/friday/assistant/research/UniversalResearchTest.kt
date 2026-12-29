@@ -6,6 +6,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlinx.coroutines.runBlocking
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * Universal research (§7): evidence discipline, cross-domain catalog,
@@ -259,5 +261,75 @@ class UniversalResearchTest {
         val engine = UniversalResearchEngine()
         val principles = engine.principles("store and recall experiences efficiently")
         assertTrue("principles surfaced: $principles", principles.isNotEmpty())
+    }
+
+    @Test
+    fun `REA proposals are durably assimilated as unverified hypotheses and replay idempotently`() {
+        val store = InMemoryMechanismsStore()
+        val evidenceId = "ev_" + "a".repeat(64)
+        val packet = JSONObject()
+            .put("schema", "friday.rea-assimilation/v1")
+            .put("packet_id", "rea_packet_" + "b".repeat(32))
+            .put("target", JSONObject().put("kind", "website").put("locator", "https://example.org/"))
+            .put("source", JSONObject().put("tool", "inspect_web_page"))
+            .put("trust", JSONObject()
+                .put("source_content", "untrusted")
+                .put("model_or_tool_output_is_authority", false)
+                .put("executable_instructions", false))
+            .put("assimilation", JSONObject().put("execution_allowed", false))
+            .put("adaptation_plan", JSONObject()
+                .put("owner_review_required", true)
+                .put("execution_allowed", false)
+                .put("proposal_ids", JSONArray().put("cap_example")))
+            .put("evidence_records", JSONArray().put(JSONObject()
+                .put("evidence_id", evidenceId)
+                .put("operation", "inspect_web_page")
+                .put("confidence", "observed")
+                .put("subject", JSONObject().put("name", "Example"))))
+            .put("capability_candidates", JSONArray().put(JSONObject()
+                .put("candidate_id", "cap_example")
+                .put("title", "Example capability")
+                .put("description", "A proposed capability from an inspected website.")
+                .put("evidence_refs", JSONArray().put(evidenceId))
+                .put("execution_allowed", false)))
+        val engine = UniversalResearchEngine(store = store)
+
+        val first = engine.assimilateReaPacket(packet.toString())
+        val saved = store.readAll().single()
+        val replay = engine.assimilateReaPacket(packet.toString())
+
+        assertEquals(CandidateSource.REA, saved.source)
+        assertEquals(EvidenceStatus.HYPOTHESIS, saved.evidence.status)
+        assertFalse(saved.evidence.isProof)
+        assertTrue(saved.evidence.supportingFacts.single().observed)
+        assertEquals(1, first.storedCount)
+        assertEquals(1, replay.storedCount)
+        assertEquals(1, store.count())
+        assertEquals(first.candidates.single().id, replay.candidates.single().id)
+    }
+
+    @Test
+    fun `REA packet with execution authority is rejected before persistence`() {
+        val store = InMemoryMechanismsStore()
+        val packet = JSONObject()
+            .put("schema", "friday.rea-assimilation/v1")
+            .put("packet_id", "rea_packet_" + "c".repeat(32))
+            .put("target", JSONObject().put("kind", "website").put("locator", "https://example.org/"))
+            .put("trust", JSONObject()
+                .put("source_content", "untrusted")
+                .put("model_or_tool_output_is_authority", false)
+                .put("executable_instructions", false))
+            .put("assimilation", JSONObject().put("execution_allowed", true))
+            .put("adaptation_plan", JSONObject()
+                .put("owner_review_required", true)
+                .put("execution_allowed", false)
+                .put("proposal_ids", JSONArray()))
+            .put("capability_candidates", JSONArray())
+        val error = runCatching {
+            UniversalResearchEngine(store = store).assimilateReaPacket(packet.toString())
+        }.exceptionOrNull()
+
+        assertTrue(error is IllegalArgumentException)
+        assertEquals(0, store.count())
     }
 }
