@@ -836,7 +836,7 @@ object FridayEngine {
             scope.launch(Dispatchers.IO) {
                 try {
                     voiceMicroSystem.initialize()
-                    nervousSystem.refreshHealthState()
+                    nervousSystem.activate()
                 } catch (failure: Throwable) {
                     if (failure is kotlinx.coroutines.CancellationException) throw failure
                     failureSurface.report(
@@ -849,8 +849,15 @@ object FridayEngine {
                             source = "FridayEngine"
                         )
                     )
-                    nervousSystem.refreshHealthState()
+                    nervousSystem.activate()
                 }
+            }
+            scope.launch(Dispatchers.Default) {
+                kotlinx.coroutines.flow.combine(voiceHost.state, voiceHost.voiceState) { _, _ -> Unit }
+                    .collect {
+                        runCatching { voiceMicroSystem.checkHealth() }
+                        nervousSystem.refreshHealthState()
+                    }
             }
 
             val voiceOutputPath = ai.friday.assistant.voice.VoiceOutputPath(
@@ -1212,6 +1219,11 @@ object FridayEngine {
 
     /** Get the R2 voice organism (MicroSystemContract wrapper), nullable until wired. */
     fun getVoiceMicroSystem(): ai.friday.assistant.voice.VoiceOrganismMicroSystem? = voiceMicroSystem
+
+    /** Live federation facade connecting callable organisms to the production turn host. */
+    fun getGlobalNervousSystem(): ai.friday.assistant.nervous.GlobalNervousSystem = checkNotNull(globalNervousSystem) {
+        "FridayEngine.init() must run first"
+    }
 
     /** Get the central failure surface (nervous-system failure bus). */
     fun getFailureSurface(): ai.friday.assistant.failure.FailureSurface = checkNotNull(failureSurface) {
