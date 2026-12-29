@@ -169,3 +169,14 @@ This delta does not replace the incomplete full-inventory work above.
 | #678 REA 7.2.0 upgrade | `b05ff44f29a38eda74ac4604e8be0880df0d8279` | No exact-runner result yet. | Main build, action validation, REA runner contract, Neomas live-browser investigation, REA assimilation contract and candidate APK contract QUEUED. |
 
 No PR above was merged at this checkpoint. Passing JVM shards do not substitute for the remaining jobs, independent review or physical acceptance.
+
+
+### REA 7.2.0 live catalog evidence — PR #678
+
+- Exact Neomas integration run #52557236649 completed successfully using `rea-agents@7.2.0`.
+- Artifact `friday-rea-neomas` (ID `18159702523`, 6,529,516 bytes) contains the raw evidence, assimilation packet, summary and tool catalog.
+- The captured catalog contains **288 tools across 19 families**. Every tool includes `_meta["io.github.morluto/rea"].family`; family metadata is not a top-level `_meta.family`.
+- Observed families include `adb`, `android`, `artifact`, `browser`, `application`, `native`, `session`, `javascript-runtime`, `electron`, `firmware`, `managed`, `frida`, `flutter`, `apktool`, `pcap`, `uefi`, `jeb`, `direct` and `enhanced`.
+- Concrete target capabilities exposed by the catalog include ADB device/package inventory, APK pull, logcat, bugreport, process/window/display inspection and screen capture; Android package/class/method analysis; browser and WebMCP discovery; native/firmware/ELF/PE/Mach-O inspection; process/crash capture; and model-artifact inspection.
+- The Neomas run completed with 8 evidence references and 0 capability candidates. It inspected only the unauthenticated public landing page; it did not create an account, authenticate, submit forms or establish private application behavior.
+- This proves the 7.2.0 browser/MCP handshake and dynamic catalog retrieval on the hosted runner. It does **not** prove Android ADB connectivity to the owner's tablet, voice/model runtime collection, or universal Friday target dispatch. The current Friday dispatcher remains limited to the existing fixed Android release and Neomas website workflows.
