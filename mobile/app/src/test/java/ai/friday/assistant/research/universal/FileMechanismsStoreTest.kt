@@ -46,6 +46,24 @@ class FileMechanismsStoreTest {
     }
 
     @Test
+    fun `identical candidate replay with a new timestamp is idempotent`() {
+        val directory = Files.createTempDirectory("friday-mechanisms-replay").toFile()
+        try {
+            val file = File(directory, "mechanisms.json")
+            val original = candidate()
+            val store = FileMechanismsStore(file)
+            store.write(original)
+
+            assertTrue(store.write(original.copy(createdMs = original.createdMs + 60_000L)))
+            val reopened = FileMechanismsStore(file)
+            assertEquals(1, reopened.count())
+            assertEquals(original, reopened.readById(original.id))
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `candidate ids are immutable and cannot overwrite prior evidence`() {
         val directory = Files.createTempDirectory("friday-mechanisms-immutable").toFile()
         try {
