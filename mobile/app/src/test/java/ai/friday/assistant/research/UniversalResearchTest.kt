@@ -88,6 +88,25 @@ class UniversalResearchTest {
     }
 
     @Test
+    fun `research recalls remembered mechanisms from Arabic requests`() {
+        val store = InMemoryMechanismsStore()
+        val learned = storedCandidate().copy(
+            name = "توجيه شبكة ذكي",
+            description = "آلية توجيه الطلبات عبر شبكة محلية",
+            structure = "شبكة توجيه",
+            inputs = listOf("طلب خدمة"),
+            outputs = listOf("مسار مناسب"),
+            principle = "اختيار المسار الأنسب",
+            implementationSketch = "توجيه الطلب إلى أفضل عقدة متاحة"
+        )
+        store.write(learned)
+
+        val result = UniversalResearchEngine(store = store).research("توجيه شبكة ذكي")
+
+        assertTrue(result.candidates.any { it.id == learned.id })
+    }
+
+    @Test
     fun `generic project wording does not recall unrelated stored mechanisms`() {
         val store = InMemoryMechanismsStore()
         val learned = storedCandidate()
