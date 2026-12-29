@@ -4,6 +4,7 @@ import ai.friday.assistant.cloud.CloudModelRouter
 import ai.friday.assistant.research.Mechanism
 import ai.friday.assistant.research.ResearchDomain
 import ai.friday.assistant.research.universal.CrossDomainMapper.MappedCandidate
+import java.text.Normalizer
 
 /**
  * Universal Research Engine (§7) — FRIDAY's highest-level research mechanism:
