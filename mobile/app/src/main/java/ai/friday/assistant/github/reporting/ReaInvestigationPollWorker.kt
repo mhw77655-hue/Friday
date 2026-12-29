@@ -39,24 +39,31 @@ class ReaInvestigationPollWorker(
 
         try {
             val coordinator = ReaInvestigationCoordinator(applicationContext)
-            val current = coordinator.current()
+            val before = coordinator.get(investigationId)
                 ?: return@withContext Result.success()
-            if (current.investigationId != investigationId) {
-                return@withContext Result.success()
+            if (before.status in setOf("failed", "cancelled")) {
+                return@withContext Result.failure(
+                    Data.Builder().putString("status", "workflow_" + before.status).build()
+                )
             }
 
-            val snapshot = coordinator.refresh()
+            val snapshot = coordinator.refresh(investigationId)
                 ?: return@withContext Result.success()
-            if (snapshot.investigationId != investigationId) {
-                return@withContext Result.success()
+            if (snapshot.status == "failed" || snapshot.status == "blocked") {
+                return@withContext Result.failure(
+                    Data.Builder()
+                        .putString("status", "workflow_" + snapshot.status)
+                        .putString("investigation_id", investigationId)
+                        .build()
+                )
             }
-            if (snapshot.status != "completed") {
-                return@withContext Result.retry()
-            }
+            if (snapshot.status == "cancelled") return@withContext Result.success()
+            if (snapshot.status != "completed") return@withContext Result.retry()
             if (snapshot.conclusion != "success") {
                 return@withContext Result.failure(
                     Data.Builder()
                         .putString("status", "workflow_" + (snapshot.conclusion ?: "failed"))
+                        .putString("investigation_id", investigationId)
                         .build()
                 )
             }
