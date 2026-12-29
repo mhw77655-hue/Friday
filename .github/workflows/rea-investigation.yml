@@ -1,5 +1,5 @@
 name: Friday REA Android investigation
-run-name: Friday REA investigation ${{ inputs.investigation_id || github.run_id }}
+run-name: Friday REA investigation ${{ inputs.investigation_id || github.event.workflow_run.id || github.run_id }}
 
 on:
   # Analyze the exact signed candidate only after the production-signing workflow
@@ -178,7 +178,7 @@ jobs:
           # Friday APK comes from the exact verified signed candidate selected above.
           cp "$FRIDAY_APK" "$RUNNER_TEMP/rea-targets/app-release.apk"
           cp "$FRIDAY_RELEASE_METADATA" "$RUNNER_TEMP/rea-targets/friday-release-metadata.json"
-          printf '%s  %s\\n' "$(jq -r '.apk_sha256' "$FRIDAY_RELEASE_METADATA")" "app-release.apk" > "$RUNNER_TEMP/rea-targets/friday.apk.sha256"
+          printf '%s  %s\n' "$(jq -r '.apk_sha256' "$FRIDAY_RELEASE_METADATA")" "app-release.apk" > "$RUNNER_TEMP/rea-targets/friday.apk.sha256"
           curl -fL --retry 3 \
             -o "$RUNNER_TEMP/rea-targets/shizuku-v13.6.0.apk" \
             https://github.com/RikkaApps/Shizuku/releases/download/v13.6.0/shizuku-v13.6.0.r1086.2650830c-release.apk
@@ -230,8 +230,10 @@ jobs:
           cp "$RUNNER_TEMP/rea-doctor-jadx.json" "$RUNNER_TEMP/rea-evidence/" 2>/dev/null || true
           cp "$RUNNER_TEMP/rea-target-sha256.txt" "$RUNNER_TEMP/rea-evidence/" 2>/dev/null || true
           cp "$RUNNER_TEMP/rea-package-integrity.txt" "$RUNNER_TEMP/rea-evidence/" 2>/dev/null || true
-          cp "$FRIDAY_RELEASE_METADATA" "$RUNNER_TEMP/rea-evidence/" 2>/dev/null || true
-          printf '%s\\n' "${FRIDAY_RELEASE_RUN_ID:-not-selected}" > "$RUNNER_TEMP/rea-evidence/signed-release-run-id.txt"
+          if [[ -n "${FRIDAY_RELEASE_METADATA:-}" && -f "$FRIDAY_RELEASE_METADATA" ]]; then
+            cp "$FRIDAY_RELEASE_METADATA" "$RUNNER_TEMP/rea-evidence/"
+          fi
+          printf '%s\n' "${FRIDAY_RELEASE_RUN_ID:-not-selected}" > "$RUNNER_TEMP/rea-evidence/signed-release-run-id.txt"
           java -version 2> "$RUNNER_TEMP/rea-evidence/java-version.txt" || true
           node --version > "$RUNNER_TEMP/rea-evidence/node-version.txt" || true
 
