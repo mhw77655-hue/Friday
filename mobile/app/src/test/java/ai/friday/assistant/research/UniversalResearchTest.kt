@@ -128,6 +128,44 @@ class UniversalResearchTest {
     }
 
     @Test
+    fun `stronger catalog provenance is not shadowed by a weaker remembered candidate`() {
+        val store = InMemoryMechanismsStore()
+        store.write(
+            MechanismCandidate(
+                id = "weaker_mech_cdn_routing",
+                name = "DNS CDN routing",
+                description = "routes an internet name to the nearest healthy server",
+                structure = "DNS CDN routing cache",
+                inputs = listOf("internet name"),
+                outputs = listOf("nearest healthy server"),
+                constraints = listOf("health-aware"),
+                confidence = 0.72,
+                source = CandidateSource.CLOUD_REASONING,
+                targetDomain = ResearchDomain.NETWORKING,
+                principle = "resolve to a healthy replica",
+                implementationSketch = "cache the selected healthy server",
+                evidence = ResearchEvidence(
+                    id = "mech_cdn_routing",
+                    status = EvidenceStatus.HYPOTHESIS,
+                    supportingFacts = emptyList(),
+                    confidence = 0.72,
+                    caveats = listOf("unverified remembered hypothesis")
+                ),
+                createdMs = 1L
+            )
+        )
+
+        val result = UniversalResearchEngine(store = store).research(
+            problemStatement = "How the internet routes a name to the nearest healthy server",
+            targetDomains = setOf(ResearchDomain.NETWORKING)
+        )
+        val selected = result.candidates.single { it.mechanismId == "mech_cdn_routing" }
+
+        assertEquals(EvidenceStatus.SOURCE_FACT, selected.evidence.status)
+        assertEquals(0.85, selected.evidence.confidence, 0.0)
+    }
+
+    @Test
     fun `remembered mechanisms respect requested research domains`() {
         val store = InMemoryMechanismsStore()
         val learned = storedCandidate(domain = ResearchDomain.DATABASES)
