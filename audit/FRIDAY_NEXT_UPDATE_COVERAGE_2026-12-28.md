@@ -180,3 +180,21 @@ No PR above was merged at this checkpoint. Passing JVM shards do not substitute 
 - Concrete target capabilities exposed by the catalog include ADB device/package inventory, APK pull, logcat, bugreport, process/window/display inspection and screen capture; Android package/class/method analysis; browser and WebMCP discovery; native/firmware/ELF/PE/Mach-O inspection; process/crash capture; and model-artifact inspection.
 - The Neomas run completed with 8 evidence references and 0 capability candidates. It inspected only the unauthenticated public landing page; it did not create an account, authenticate, submit forms or establish private application behavior.
 - This proves the 7.2.0 browser/MCP handshake and dynamic catalog retrieval on the hosted runner. It does **not** prove Android ADB connectivity to the owner's tablet, voice/model runtime collection, or universal Friday target dispatch. The current Friday dispatcher remains limited to the existing fixed Android release and Neomas website workflows.
+
+
+### Mainline reconciliation after PR #659 merge — 2026-12-29 16:02 UTC
+
+- Main advanced from `bd506f7bc49ae48ede967908a5db7360c727f862` to merge commit `9533a422901469b6bb3c31983ca33c69f9a1a375`. PR #659 merged at 2026-12-29 15:58:32 UTC.
+- The merge includes the durable `FileMechanismsStore`, immutable research-candidate identity, persistence/recovery tests, generic typed REA evidence packets (PR #658), ledger-backed concurrent REA child tasks, bounded installed-app inventory through authorized tablet ADB (PR #664), exact signed-candidate REA inspection (PR #666), and the latest organism/voice failure wiring.
+- Therefore the earlier ledger row saying PR #659 remained open is superseded. The durable store and generic packet foundation are now on main.
+- PR #675 passed its exact-head full CI, but was closed as superseded because it duplicated the now-merged store. Its unique packet-to-research assimilation change was ported onto current main as PR #679.
+- PR #679 (`rea/assimilate-packets-to-research-20261229`, head `e4bc31e1bef9baf475ec298a91e6c3b85b4ac50d`) adds only the missing packet-to-store bridge and tests. Its full build run #52558894194 was queued at last poll.
+- PR #674 person-scoped prediction was rebased onto current main as head `2b800543e2add76586dad028f93c7933b9659946`; new exact-head build run #52559256187 was queued.
+- PR #678 REA 7.2.0 upgrade was rebased onto current main as head `1b47f1c482db9e5389fa015d39d744be2f3431a4`; exact-head build, workflow validation, REA assimilation contract, instrumented sandbox, candidate APK, runner contract and Neomas integration runs #52559347630, #52559347789, #52559347608, #52559347685, #52559347736, #52559347777 and #52559347612 were queued.
+- The prior PR #678 Neomas integration run #52557236649 passed on the same 7.2.0 script content and produced the 288-tool catalog, but it is not a substitute for the new exact-head run after rebase.
+
+### Updated REA target coverage interpretation
+
+- **Integrated foundation:** typed/open-ended packet schema and provenance validation; concurrent durable REA task ledger; exact workflow revision; authorized installed-app inventory; exact signed-candidate inspection.
+- **Still missing:** a generic provider registry that discovers installed REA tool families/readiness and dispatches each target to the correct adapter. The production coordinator still starts the fixed Android release and Neomas website workflows. Installed-app inventory exists but is not yet connected to a generic per-package REA investigation; voice/model runtime traces and arbitrary source-repository/browser targets are not yet end-to-end dispatchable.
+- **Still missing:** automatic global-objective-worker discovery of capability gaps and selection/launch of REA adapters; independent judging, held-out tests, promotion and production self-repair.
