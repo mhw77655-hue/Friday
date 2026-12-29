@@ -203,3 +203,11 @@ Do not instantiate the Android `SelfRepairLoop` blindly: it expects repository/s
 | Audit ledger | Remains on `audit/full-coverage-20261229`; never merge to main. |
 
 The signed APK candidate from run `52545883292` belongs to the previous main head `bd506f7`, not the current `9533a42`. It is not the final artifact for this integrated update. A new signed build and independent artifact hash/version verification are required after the remaining production PRs are integrated.
+
+
+## Exact test evidence and rebased PR checkpoint
+
+- PR #674's pre-rebase run `52555593840` produced a disposable emulator report with `scheduled_test_case_count: 160` and `test_status: PASSED`. All six JVM shards, source audit and debug APK also passed on that pre-rebase head. The emulator was an x86_64 API 36 CI twin; it did not receive microphone/camera runtime permission and is not physical-device acceptance.
+- PR #674 is now rebased on current main `9533a422901469b6bb3c31983ca33c69f9a1a375`; current head `2b800543e2add76586dad028f93c7933b9659946`, exact-head run `52559256187` queued at last poll.
+- PR #675's pre-rebase run `52554737004` passed all checks. It is now rebased onto current main; current head `11d5ea0ddd3a5ad3b418db3b8fa6f0c5211e2d20`, exact-head run `52558741094` queued at last poll.
+- Mainline build run `52558241387` for `9533a42` is in progress: source audit, six JVM shards, debug APK and disposable phone twin are running. Do not treat the signed candidate from `bd506f7` as current.
