@@ -88,6 +88,12 @@ class UniversalResearchTest {
     }
 
     @Test
+    fun `research tokenizer retains normalized Arabic lexical terms`() {
+        val tokens = UniversalResearchEngine().researchTokens("توجيه شبكة ذكي")
+        assertEquals(setOf("توجيه", "شبكه", "ذكي"), tokens)
+    }
+
+    @Test
     fun `research recalls remembered mechanisms from Arabic requests`() {
         val store = InMemoryMechanismsStore()
         val learned = storedCandidate().copy(
@@ -103,7 +109,12 @@ class UniversalResearchTest {
 
         val result = UniversalResearchEngine(store = store).research("توجيه شبكة ذكي")
 
-        assertTrue(result.candidates.any { it.id == learned.id })
+        assertTrue(
+            "query=${UniversalResearchEngine().researchTokens("توجيه شبكة ذكي")} " +
+                "stored=${store.readAll().map { it.id }} " +
+                "results=${result.candidates.map { it.id }}",
+            result.candidates.any { it.id == learned.id }
+        )
     }
 
     @Test
