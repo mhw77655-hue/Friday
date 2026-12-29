@@ -152,7 +152,15 @@ class VoiceOrganismHost(
         _voiceState.value = VoiceState.BUSY
         val resultJson = try {
             svc.synthesize(text, language, voiceId ?: "", encodeOptions(params), path)
-        } catch (e: RemoteException) {
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: RemoteException) {
+            _voiceState.value = VoiceState.FAILED
+            null
+        } catch (_: Exception) {
+            // Binder wrappers can surface security/state/runtime failures as
+            // exceptions other than RemoteException. Never leave the voice
+            // habitat stuck BUSY or let a failed call look like a live provider.
             _voiceState.value = VoiceState.FAILED
             null
         }
