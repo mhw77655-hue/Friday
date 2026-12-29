@@ -135,6 +135,11 @@ class ReaAssimilationPacketStore(context: Context) {
                     "REA artifact SHA-256 is malformed."
                 }
             }
+            if (scheme == "sha256" && artifactSha.isNotBlank()) {
+                require(uri.schemeSpecificPart == artifactSha) {
+                    "REA locator digest and artifact SHA-256 disagree."
+                }
+            }
             when (kind) {
                 "website", "documentation", "research-paper", "standard" -> require(scheme == "https") {
                     "Public reference REA targets must use HTTPS."
