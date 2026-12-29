@@ -129,6 +129,35 @@ Friday chooses execution placement based on the work:
 
 Hosts advertise measured affordances, not assumed capability. Jobs are resumable and portable where practical. Android lifecycle constraints influence scheduling on Android; they do not constrain Friday's overall runtime or make her identity dependent on one process remaining alive.
 
+### 2.11 Universal study and capability self-containment
+
+REA is not itself a general-purpose reasoning model, a persistent cloud host, or an autonomous replacement builder. It supplies target-specific analysis tools, structured evidence and limitations. Friday's own reasoning/planning and construction capabilities must interpret that evidence, design a Friday-native implementation, and drive the existing candidate/sandbox/verification pipeline. External models may temporarily teach or assist that work, but they are optional resources; if none is available, Friday can still perform deterministic inventory, known runbooks, static checks and queued research, but must not pretend general code synthesis happened.
+
+The scope is not limited to reverse-engineering apps or binaries. Friday's REA capability must study any owner-authorized subject that can improve an outcome: software, services, protocols, APIs, algorithms, data structures, operating systems, devices, scientific and engineering methods, model/runtime architectures, build systems, deployment infrastructure and relevant research. "Study everything" means an open-ended ability to investigate the authorized capability space; it does not mean claiming exhaustive knowledge of every system or bypassing access controls.
+
+The investigation method is not tied to one REA provider:
+- Use upstream REA when its discovered catalog supports the target and its evidence is suitable.
+- Combine it with source-aware parsers, package analyzers, compilers, debuggers, runtime tracing, controlled experiments, official documentation, public repositories and other open tools as the target requires.
+- If upstream REA, a model provider, a cloud host or another external service is unavailable, identify the missing capability and switch to another verified method. The upstream REA tool itself must never be a single point of failure for Friday's ability to investigate.
+- If no adequate capability exists, create a durable capability-acquisition objective and design a Friday-native implementation or adapter. Do not silently substitute a weaker tool while claiming equivalent coverage.
+
+Use REA's live tool-family catalog as a resource-selection contract rather than exposing every tool to every reasoning turn. Select only the families needed for the current target (for example the documented Android, web, .NET, firmware, native or files packs), inspect the live `binary_session.tool_availability` before invoking provider-specific operations, and use hot/cold discovery when the client supports catalog refresh. This keeps tool schemas bounded for small local models and prevents a listed tool from being mistaken for an available provider. The exact family IDs and schemas must come from the pinned running REA version, not from a hard-coded historical count.
+
+Zero-cost provider policy: prefer open-source analysis engines such as Ghidra for native binaries and the verified open-source Android analysis toolchain for APKs. Commercial Hopper/IDA or other licensed providers are not required dependencies and must not be installed or used without explicit owner-provided authorization. A provider's presence is not proof it is healthy; run REA's readiness/availability checks and retain the exact version, host, provider and artifact digest in the evidence packet.
+
+For an external dependency Friday wants to replace, REA must establish:
+1. The exact capability contract and user-visible outcomes currently supplied by the dependency.
+2. Inputs, outputs, protocols, state transitions, persistence, failure modes, security boundaries, permissions and operational/resource requirements.
+3. What is observed directly, derived from source, documented by a trustworthy source, inferred, hypothesized or unknown.
+4. Whether an existing open-source/on-device component can be adapted safely, or whether a new implementation is justified.
+5. A vendor-neutral replacement contract and compatibility/contract test suite derived from observed behavior—not copied assumptions.
+6. A Friday-owned implementation built in an isolated workspace, with explicit resource and authorization limits.
+7. Regression, security, restart/recovery, interoperability, performance and real-host acceptance before the old dependency is removed.
+
+The replacement must not be a blind clone of proprietary internals. Reproduce the authorized externally observable capability contract, use clean-room implementation where appropriate, respect licenses and terms, and do not circumvent authentication, encryption, paywalls, or access restrictions. Friday may keep an external adapter as an optional resource if measurements show that replacing it is inferior; self-containment is the ability to own and replace the capability, not a requirement to reject useful tools.
+
+A successful investigation becomes durable, provenance-linked knowledge. A successful replacement becomes a versioned Friday-owned capability with tests, rollback and a reusable skill/runbook. Generalize its underlying principles across Friday's whole project only where applicability tests support the transfer. The engineering supervisor must coordinate these capability-acquisition objectives with the existing objective ledger, ObjectiveExecutionWorker, REA evidence admission and candidate sandbox; no parallel Builder, queue, memory authority or promotion path is permitted.
+
 ## 3. Authority, permissions and authorization
 
 Friday is intended to manage the complete owner-delegated project—not to be artificially restricted to read-only repository access. Build a **Friday Authority Plane** that can exercise broad standing authority within scopes explicitly delegated by the owner.
@@ -262,6 +291,9 @@ Use REA's Android analysis family when the live server advertises it: `inspect_a
 1. Complete the executable REA-0 investigation above against Shizuku, Termux, Android lifecycle and Friday itself.
 2. Inventory the existing builder, source index, objective scheduler, execution ledger, capability registry, sandbox, GitHub integration, cloud hooks, device station and release/update mechanisms. Identify actual production wiring and missing links.
 3. Establish one persistent engineering task/evidence model shared across Android and cloud workers.
+   - Every REA investigation is a child objective in the existing ObjectiveExecutionLedgerStore; do not create a second REA queue or a SharedPreferences task authority.
+   - Independent investigations have unique task IDs, checkpoints, retry budgets and resource admission. Workflow concurrency is keyed per task/target revision; unrelated investigations must never cancel one another.
+   - Parallel research/build lanes may run concurrently within the shared resource budget, while evidence promotion and conflicting production mutations pass through one serialized approval/regression gate.
 4. Implement the cloud engineering workspace and isolated repository operations with resumable tasks.
 5. Connect the phone as a first-class device/host station to submit observations, receive authorized test/update tasks and verify results.
 6. Build universal static intake and repository understanding, then Android APK/DEX/native analysis as the first concrete adapter.
