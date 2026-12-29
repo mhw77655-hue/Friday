@@ -167,6 +167,29 @@ test("a new failure after a prior family was closed creates a fresh case", async
   assert.equal(later.state.created.length, 1);
 });
 
+test("null job and step entries from GitHub metadata are ignored safely", async () => {
+  const { github, state } = fakeGitHub({
+    jobs: [
+      null,
+      {
+        name: "Android emulator",
+        conclusion: "failure",
+        html_url: "https://github.com/example/repo/actions/runs/1234/job/1",
+        steps: [null, undefined, { name: "Compile", conclusion: "failure" }]
+      }
+    ]
+  });
+
+  const result = await publishFailureFamily({
+    github, owner: "example", repo: "repo", serverUrl: "https://github.com", run
+  });
+
+  assert.equal(result.status, "created");
+  assert.equal(state.created.length, 1);
+  assert.match(state.created[0].body, /Android emulator/);
+  assert.match(state.created[0].body, /Compile/);
+});
+
 test("missing job metadata still creates a deterministic diagnostic packet", async () => {
   const { github, state } = fakeGitHub();
   const result = await publishFailureFamily({
