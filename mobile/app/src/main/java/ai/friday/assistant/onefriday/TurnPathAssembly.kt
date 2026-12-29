@@ -129,6 +129,9 @@ class TurnPathAssembly private constructor(
     val individual: FridayIndividual,
     /** Adaptive event/organ coordinator for every production turn. */
     val processAlgorithm: UnifiedProcessAlgorithm,
+    /** Person-scoped predictive-state learner and its production process organ. */
+    val expectationEngine: ExpectationStateEngine,
+    val expectationOrgan: ExpectationStateOrgan,
     /** Friday's turn entry point, wired from the shared cognitive engine and platform ports. */
     val pipeline: LatencyPipeline,
     /** The adapter this Friday was built from. */
@@ -176,6 +179,8 @@ class TurnPathAssembly private constructor(
         "engine" to engine.javaClass.name,
         "individual" to individual.javaClass.name,
         "processAlgorithm" to processAlgorithm.javaClass.name,
+        "processOrgans" to processAlgorithm.registeredOrgans().joinToString(","),
+        "expectationEngine" to expectationEngine.javaClass.name,
         "pipeline" to pipeline.javaClass.name,
     )
 
@@ -600,8 +605,7 @@ class TurnPathAssembly private constructor(
             // same production turn fabric. It sees only categorical situation
             // features and a pseudonymous person key; raw user text never enters
             // the expectation store. Predictions remain evidence-only.
-            processAlgorithm.register(
-                ExpectationStateOrgan(
+            val expectationOrgan = ExpectationStateOrgan(
                     engine = expectationEngine,
                     isKnownPerson = { person ->
                         person == WorldModelService.USER_NODE_NAME ||
@@ -616,7 +620,7 @@ class TurnPathAssembly private constructor(
                     },
                     defaultPerson = WorldModelService.USER_NODE_NAME
                 )
-            )
+            processAlgorithm.register(expectationOrgan)
 
             // ── The entry point ────────────────────────────────────────────────
             // Friday's single cognitive engine produces the reply. This layer
@@ -721,6 +725,8 @@ class TurnPathAssembly private constructor(
                 engine = engine,
                 individual = individual,
                 processAlgorithm = processAlgorithm,
+                expectationEngine = expectationEngine,
+                expectationOrgan = expectationOrgan,
                 pipeline = pipeline,
                 ports = ports
             )
