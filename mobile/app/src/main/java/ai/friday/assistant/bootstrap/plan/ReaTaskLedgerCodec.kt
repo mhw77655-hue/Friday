@@ -14,7 +14,7 @@ internal object ReaTaskLedgerCodec {
         "DISPATCH_PENDING" to setOf("QUEUED", "IN_PROGRESS", "COMPLETED", "BLOCKED", "FAILED", "CANCELLED"),
         "QUEUED" to setOf("IN_PROGRESS", "COMPLETED", "BLOCKED", "FAILED", "CANCELLED"),
         "IN_PROGRESS" to setOf("COMPLETED", "BLOCKED", "FAILED", "CANCELLED"),
-        "BLOCKED" to setOf("QUEUED", "CANCELLED")
+        "BLOCKED" to setOf("QUEUED", "IN_PROGRESS", "COMPLETED", "FAILED", "CANCELLED")
     )
 
     fun create(
