@@ -99,6 +99,67 @@ class ReaAssimilationPacketStore(context: Context) {
         private const val MAX_PACKET_BYTES = 16 * 1024 * 1024
         private const val PACKET_SCHEMA = "friday.rea-assimilation/v1"
 
+        private val ARTIFACT_TARGET_KINDS = setOf(
+            "android-apk",
+            "native-binary",
+            "firmware",
+            "network-capture",
+            "desktop-application",
+            "library-package",
+            "source-archive",
+            "container-image"
+        )
+
+        /**
+         * REA targets are typed and open-ended, but every locator must be safe
+         * and every immutable artifact target must carry a content identity.
+         * This store never fetches the locator; source acquisition is a separate,
+         * target-specific and permission-gated workflow.
+         */
+        private fun validateTarget(target: JSONObject) {
+            val kind = target.optString("kind")
+            require(kind.matches(Regex("[a-z][a-z0-9-]{0,63}"))) {
+                "REA target kind is malformed."
+            }
+            val locator = target.optString("locator")
+            require(locator.isNotBlank() && locator.length <= 2_048) {
+                "REA target locator is missing or too long."
+            }
+            val uri = runCatching { URI(locator) }
+                .getOrElse { throw IOException("REA target locator is malformed.", it) }
+            val scheme = uri.scheme?.lowercase()
+            when (scheme) {
+                "https" -> require(
+                    !uri.isOpaque && !uri.host.isNullOrBlank() &&
+                        uri.userInfo == null && uri.port in setOf(-1, 443) &&
+                        uri.rawFragment == null && uri.rawQuery == null
+                ) { "REA HTTPS target locator must be public, canonical and credential-free." }
+                "sha256" -> require(
+                    uri.isOpaque && uri.schemeSpecificPart.matches(Regex("[0-9a-f]{64}"))
+                ) { "REA content-addressed target locator must contain a lowercase SHA-256 digest." }
+                else -> throw IllegalArgumentException("REA target locator must use HTTPS or sha256.")
+            }
+
+            val artifactSha = target.optString("artifact_sha256")
+            if (artifactSha.isNotBlank()) {
+                require(artifactSha.matches(Regex("[0-9a-f]{64}"))) {
+                    "REA artifact SHA-256 is malformed."
+                }
+            }
+            if (kind == "website") {
+                require(scheme == "https") { "Website REA targets must use HTTPS." }
+            } else if (kind in ARTIFACT_TARGET_KINDS) {
+                require(scheme == "sha256" || artifactSha.matches(Regex("[0-9a-f]{64}"))) {
+                    "Artifact REA targets require an immutable SHA-256 identity."
+                }
+            }
+            if (kind == "source-repository") {
+                require(target.optString("commit_sha").matches(Regex("[0-9a-f]{40}"))) {
+                    "Source repository REA targets require an exact commit SHA."
+                }
+            }
+        }
+
         /** Shared validation used before both network acceptance and local persistence. */
         internal fun validatePacket(json: String): JSONObject {
             require(json.toByteArray(StandardCharsets.UTF_8).size <= MAX_PACKET_BYTES) {
@@ -115,15 +176,7 @@ class ReaAssimilationPacketStore(context: Context) {
 
             val target = packet.optJSONObject("target")
                 ?: throw IOException("REA assimilation packet has no target identity.")
-            require(target.optString("kind") == "website") {
-                "This ingestion path only accepts the reviewed Neomas website target."
-            }
-            val locator = target.optString("locator")
-            val uri = runCatching { URI(locator) }
-                .getOrElse { throw IOException("REA target locator is malformed.", it) }
-            require(uri.scheme == "https" && uri.host in setOf("neomas.app", "www.neomas.app") &&
-                uri.userInfo == null && uri.port == -1
-            ) { "REA target is outside the approved Neomas HTTPS origin." }
+            validateTarget(target)
 
             val trust = packet.optJSONObject("trust")
                 ?: throw IOException("REA assimilation packet is missing its trust boundary.")
@@ -145,6 +198,20 @@ class ReaAssimilationPacketStore(context: Context) {
                 refs != null && refs.length() > 0 &&
                 rawResults != null && rawResults.length() > 0
             ) { "REA packet is missing its original evidence records or provenance references." }
+            val recordIds = linkedSetOf<String>()
+            for (index in 0 until records.length()) {
+                val record = records.optJSONObject(index)
+                    ?: throw IOException("REA evidence record is not an object.")
+                val evidenceId = record.optString("evidence_id").ifBlank { record.optString("id") }
+                require(evidenceId.isNotBlank() && recordIds.add(evidenceId)) {
+                    "REA evidence record IDs must be present and unique."
+                }
+            }
+            for (index in 0 until refs.length()) {
+                require(recordIds.contains(refs.optString(index))) {
+                    "REA evidence reference does not resolve to a record in this packet."
+                }
+            }
 
             val candidates = packet.optJSONArray("capability_candidates")
             val plan = packet.optJSONObject("adaptation_plan")
@@ -155,6 +222,22 @@ class ReaAssimilationPacketStore(context: Context) {
                 !plan.optBoolean("execution_allowed", true) &&
                 proposalIds != null && proposalIds.length() == candidates.length()
             ) { "REA packet is missing a bounded Friday-native adaptation plan." }
+            val candidateIds = linkedSetOf<String>()
+            for (index in 0 until candidates.length()) {
+                val candidate = candidates.optJSONObject(index)
+                    ?: throw IOException("REA capability candidate is not an object.")
+                val candidateId = candidate.optString("candidate_id")
+                require(candidateId.isNotBlank() && candidateIds.add(candidateId)) {
+                    "REA capability candidate IDs must be present and unique."
+                }
+            }
+            val plannedIds = linkedSetOf<String>()
+            for (index in 0 until proposalIds.length()) {
+                plannedIds.add(proposalIds.optString(index))
+            }
+            require(candidateIds == plannedIds) {
+                "REA adaptation plan proposal IDs must exactly match the packet's candidate IDs."
+            }
 
             return packet
         }
