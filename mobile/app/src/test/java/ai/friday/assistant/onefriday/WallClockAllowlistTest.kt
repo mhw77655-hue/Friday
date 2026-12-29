@@ -211,6 +211,7 @@ class WallClockAllowlistTest {
         put("model/InferenceService.kt", 1)
         put("model/storage/ResidentModelBootstrapWorker.kt", 1)
         put("model/ModelManager.kt", 1)
+        put("model/asm/Aarch64AsmModelBackend.kt", 4)
         put("model/asm/NanoAwareAarch64AsmBackend.kt", 5)
         put("model/ShizukuMemoryTelemetry.kt", 2)
         put("model/InAppLlamaModelBackend.kt", 5)
@@ -227,7 +228,6 @@ class WallClockAllowlistTest {
         put("onefriday/AndroidPlatformPorts.kt", 6)
         put("resolution/FuzzyCommandResolver.kt", 1)
         put("threads/ThreadObjects.kt", 1)
-        put("trace/TurnTrace.kt", 1)
     }
 
     /** Why each file is allowed to keep exactly that many reads. */
@@ -318,6 +318,7 @@ class WallClockAllowlistTest {
             "the persisted updatedAtEpochMs value timestamps bootstrap-state transitions for diagnostics and restart recovery"
         )
         put("model/ModelManager.kt", "the injected clock default; the ONE root passes the host clock, so the tier cooldown is host-time")
+        put("model/asm/Aarch64AsmModelBackend.kt", "four monotonic reads: two System.nanoTime start points plus the shared duration endpoint measure worker load/generation latency, and SystemClock.elapsedRealtime timestamps isolated-worker procfs RSS/PSS/page-fault samples; none affect model output, routing or admission")
         put("model/asm/NanoAwareAarch64AsmBackend.kt", "four System.nanoTime start reads plus one shared elapsed-time end read measure worker load, generation and native POINT embedding duration; none timestamps a cognitive decision")
         put("model/ShizukuMemoryTelemetry.kt", "freshness validation for kernel-captured telemetry and its bounded snapshot age; the kernel timestamp and local wall clock must share epoch time")
         put("model/InAppLlamaModelBackend.kt", "monotonic elapsed-time measurements around native model load and generation; these are performance durations, not turn timestamps")
@@ -332,7 +333,6 @@ class WallClockAllowlistTest {
         put("onefriday/AndroidPlatformPorts.kt", "two adapter constructor defaults (AndroidPlatformPorts and AndroidPlatformStores) plus monotonic start/end reads and the injected journal clock read for durable turn-journal acknowledgement timing; Android root supplies the shared clock")
         put("resolution/FuzzyCommandResolver.kt", "nowMs default on the recency-aware match")
         put("threads/ThreadObjects.kt", "the tracker's injected now default; a host that wants host-time decay passes it")
-        put("trace/TurnTrace.kt", "completedAtMs timestamps the observable model-completion event for the local trace; it records event time and does not influence cognition or routing")
     }
 
     // ── machinery ────────────────────────────────────────────────────────────
