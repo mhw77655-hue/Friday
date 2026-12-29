@@ -148,6 +148,10 @@ object FridayEngine {
     @Volatile private var voiceOrganismHost: ai.friday.assistant.voice.VoiceOrganismHost? = null
     @Volatile private var voiceOutputPath: ai.friday.assistant.voice.VoiceOutputPath? = null
     @Volatile private var voiceMicroSystem: ai.friday.assistant.voice.VoiceOrganismMicroSystem? = null
+    /** One production registry shared by all organisms admitted to Friday's nervous system. */
+    @Volatile private var microSystemRegistry: ai.friday.assistant.microsystem.MicroSystemRegistry? = null
+    /** Production federation facade; this is not a parallel turn pipeline. */
+    @Volatile private var globalNervousSystem: ai.friday.assistant.nervous.GlobalNervousSystem? = null
     @Volatile private var languageRouter: LanguageRouter? = null
     @Volatile private var memoryStore: MemoryStore? = null
     @Volatile private var streamingTts: StreamingTts? = null
@@ -821,6 +825,41 @@ object FridayEngine {
             val voiceMicroSystem = ai.friday.assistant.voice.VoiceOrganismMicroSystem(voiceHost)
             FridayEngine.voiceMicroSystem = voiceMicroSystem
 
+            // The production nervous system is assembled in the same composition
+            // that owns the real voice habitat and canonical failure surface.
+            // Registration is live: voice health follows the host's Binder/service
+            // state, so the router cannot select it while it is disconnected.
+            val organismRegistry = ai.friday.assistant.microsystem.MicroSystemRegistry()
+            val organismGovernor = ai.friday.assistant.resource.ResourceGovernor()
+            val capabilityRouter = ai.friday.assistant.nervous.CapabilityRouter(
+                registry = organismRegistry,
+                failureSurface = failureSurface
+            )
+            val organismCoordinator = ai.friday.assistant.nervous.OrganismCoordinator(
+                registry = organismRegistry,
+                router = capabilityRouter
+            )
+            val nervousSystem = ai.friday.assistant.nervous.GlobalNervousSystem(
+                router = capabilityRouter,
+                coordinator = organismCoordinator,
+                predictive = ai.friday.assistant.nervous.PredictiveRouter(organismRegistry),
+                arbitration = ai.friday.assistant.nervous.ArbitrationEngine(),
+                registry = organismRegistry,
+                governor = organismGovernor,
+                failureSurface = failureSurface
+            )
+            organismRegistry.register(voiceMicroSystem)
+            nervousSystem.activate()
+            this.microSystemRegistry = organismRegistry
+            this.globalNervousSystem = nervousSystem
+            scope.launch(Dispatchers.Default) {
+                voiceHost.state.collect {
+                    // Recompute the callable health contract after every bind,
+                    // death, rebind and disable transition.
+                    voiceMicroSystem.checkHealth()
+                }
+            }
+
             // Register the truthful voice_synthesis capability with the global
             // capability registry (nervous-system routing / health surface).
             ai.friday.assistant.capability.CapabilityRegistryHolder.get().register(
@@ -1111,6 +1150,9 @@ object FridayEngine {
         immuneFailureListener?.let { listener -> failureSurface?.removeFailureListener(listener) }
         immuneFailureListener = null
         immuneSystem = null
+        globalNervousSystem?.suspendSystem()
+        globalNervousSystem = null
+        microSystemRegistry = null
         mainThreadLivenessMonitor?.close()
         mainThreadLivenessMonitor = null
         mainThreadWatchdogRequested = false
@@ -1155,6 +1197,29 @@ object FridayEngine {
 
     /** Get the R2 voice organism (MicroSystemContract wrapper), nullable until wired. */
     fun getVoiceMicroSystem(): ai.friday.assistant.voice.VoiceOrganismMicroSystem? = voiceMicroSystem
+
+    /** Production organism federation; null until Android composition has completed this stage. */
+    fun getGlobalNervousSystem(): ai.friday.assistant.nervous.GlobalNervousSystem =
+        checkNotNull(globalNervousSystem) { "FridayEngine.init() must finish organism wiring first" }
+
+    /** The shared registry used by the production nervous system. */
+    fun getMicroSystemRegistry(): ai.friday.assistant.microsystem.MicroSystemRegistry =
+        checkNotNull(microSystemRegistry) { "FridayEngine.init() must finish organism wiring first" }
+
+    /**
+     * Admit an already initialized organism into the live federation only when
+     * its own health check and readiness contract both pass.
+     */
+    suspend fun registerOrganism(system: ai.friday.assistant.microsystem.MicroSystemContract): Boolean {
+        val health = system.checkHealth()
+        if (!system.isReady || health.status !in setOf(
+                ai.friday.assistant.microsystem.MicroSystemStatus.HEALTHY,
+                ai.friday.assistant.microsystem.MicroSystemStatus.DEGRADED
+            )
+        ) return false
+        getGlobalNervousSystem().register(system)
+        return true
+    }
 
     /** Get the central failure surface (nervous-system failure bus). */
     fun getFailureSurface(): ai.friday.assistant.failure.FailureSurface = checkNotNull(failureSurface) {
