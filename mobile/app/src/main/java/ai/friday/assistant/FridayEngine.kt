@@ -1213,6 +1213,15 @@ object FridayEngine {
         return engine.researchPersist(gapDescription, targetDomains, maxResults)
     }
 
+    /** Import validated REA evidence into Friday's durable mechanism library. */
+    fun assimilateReaEvidence(packetJson: String):
+        ai.friday.assistant.research.universal.UniversalResearchEngine.PersistedResearchResult {
+        val engine = checkNotNull(universalResearchEngine) {
+            "FridayEngine.init() must run first"
+        }
+        return engine.assimilateReaPacket(packetJson)
+    }
+
     /**
      * Hosted android device-control call path: gates the action through the
      * real [ai.friday.assistant.android.RiskGate] using the real owner-binding
