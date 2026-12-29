@@ -157,6 +157,9 @@ class VoiceOrganismHost(
         } catch (_: RemoteException) {
             _voiceState.value = VoiceState.FAILED
             null
+        } catch (_: LinkageError) {
+            _voiceState.value = VoiceState.FAILED
+            null
         } catch (_: Exception) {
             // Binder wrappers can surface security/state/runtime failures as
             // exceptions other than RemoteException. Never leave the voice
