@@ -360,6 +360,7 @@ export function convertReaResult({
   tool = "unknown",
   result,
   capturedAt = new Date().toISOString(),
+  artifactEntry = null,
 }) {
   validateTarget(target);
   if (result === undefined) throw new TypeError("result is required.");
@@ -370,7 +371,10 @@ export function convertReaResult({
     sha256: target.sha256?.toLowerCase() ?? null,
   };
   const targetKey = sha256(stableJson(targetIdentity));
-  const source = { tool: String(tool).slice(0, 256) };
+  const source = {
+    tool: String(tool).slice(0, 256),
+    artifact_entry: typeof artifactEntry === "string" ? artifactEntry : null,
+  };
   const rawJson = stableJson(result);
   const findings = [];
   const primaryResult = result?.structuredContent ?? result?.structured_content ?? result;
@@ -503,7 +507,16 @@ export function mergeReaPackets(packets) {
       executable_instructions: false,
       promotion_requires: ["owner_policy", "isolated_test", "independent_verification"],
     },
-    raw_results: packets.map((packet) => packet.raw_result),
+    // Keep the packet bounded: raw tool payloads remain in the immutable
+    // workflow artifact; the durable packet carries their hashes and exact
+    // artifact-entry locators alongside normalized evidence.
+    raw_results: packets.map((packet) => ({
+      target: packet.target,
+      tool: packet.source?.tool ?? "unknown",
+      captured_at: packet.source?.captured_at ?? null,
+      raw_result_sha256: packet.source?.raw_result_sha256 ?? null,
+      artifact_entry: packet.source?.artifact_entry ?? null,
+    })),
   };
   const targetAdapter = adaptNeomasMemoryUi({
     target: first.target,
