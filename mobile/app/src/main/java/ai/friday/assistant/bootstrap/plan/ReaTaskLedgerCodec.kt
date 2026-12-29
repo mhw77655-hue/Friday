@@ -141,4 +141,7 @@ internal object ReaTaskLedgerCodec {
 
     fun isBuilderOwnerKickTask(taskType: String): Boolean =
         taskType in setOf("OBJECTIVE_SCOPE_ASSESSMENT", "PHASE_SCOPE_ASSESSMENT", "BOUNDED_DEVELOPMENT_STEP")
+
+    fun isDecomposableParentTask(taskType: String): Boolean =
+        taskType in setOf("OBJECTIVE_SCOPE_ASSESSMENT", "PHASE_EVIDENCE_ASSESSMENT")
 }
