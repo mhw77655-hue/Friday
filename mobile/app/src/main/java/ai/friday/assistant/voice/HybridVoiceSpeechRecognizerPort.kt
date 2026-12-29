@@ -48,7 +48,8 @@ class HybridVoiceSpeechRecognizerPort(
     private val context: Context,
     private val scope: CoroutineScope,
     private val hostProvider: () -> VoiceOrganismHost?,
-    private val platformFallback: SpeechRecognizerPort
+    private val platformFallback: SpeechRecognizerPort,
+    private val recognitionRouter: (suspend (String, String) -> VoiceOrganismHost.SpeechRecognitionResult)? = null
 ) : SpeechRecognizerPort {
     @Volatile private var activeJob: Job? = null
     @Volatile private var lastFailure: String? = null
@@ -128,7 +129,11 @@ class HybridVoiceSpeechRecognizerPort(
                 onPartial(null)
                 VoiceListenTrace.event("moonshine.request_started", "locale=${locale.toLanguageTag()}; wavBytes=${wav!!.length()}")
                 val local = withContext(Dispatchers.IO) {
-                    host.recognizeWavDetailed(locale.toLanguageTag(), wav!!.absolutePath)
+                    if (recognitionRouter != null) {
+                        recognitionRouter.invoke(locale.toLanguageTag(), wav!!.absolutePath)
+                    } else {
+                        host.recognizeWavDetailed(locale.toLanguageTag(), wav!!.absolutePath)
+                    }
                 }
                 local.trace.forEach { raw ->
                     VoiceListenTrace.event("moonshine.voice_process_stage", raw)
