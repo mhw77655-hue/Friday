@@ -38,6 +38,7 @@ class GitHubDevelopmentRepositoryClient(
             "GitHub repository must be an approved owner/name pair."
         }
     }
+    private val repositoryName: String = repositoryFullName.substringAfter('/')
     init {
         require(GitHubCredentialStore.isPlausibleToken(token)) {
             "GitHub development credential is not configured."
@@ -995,6 +996,33 @@ class GitHubDevelopmentRepositoryClient(
             }
             throw IOException(apiError(it.code, "dispatch the Neomas REA investigation"))
         }
+    }
+
+    /** Read one already-persisted REA run by its exact GitHub Actions run id. */
+    fun getReaWorkflowRun(runId: Long, expectedWorkflowFile: String): ReaInvestigationRun? {
+        require(runId > 0L) { "REA workflow run id is invalid." }
+        require(expectedWorkflowFile in setOf(
+            ".github/workflows/rea-investigation.yml",
+            ".github/workflows/rea-neomas-investigation.yml"
+        )) { "REA workflow path is not allowlisted." }
+        val run = getJson(apiRoot + "/actions/runs/" + runId)
+        val returnedId = run.optLong("id", -1L)
+        val url = run.optString("html_url")
+        val path = run.optString("path")
+        val headSha = run.optString("head_sha")
+        if (returnedId != runId ||
+            !path.startsWith(expectedWorkflowFile) ||
+            !url.startsWith("https://github.com/$repositoryOwner/$repositoryName/actions/runs/") ||
+            !headSha.matches(Regex("[a-fA-F0-9]{40}"))
+        ) return null
+        return ReaInvestigationRun(
+            id = returnedId,
+            title = run.optString("display_title").ifBlank { run.optString("name") },
+            status = run.optString("status", "unknown"),
+            conclusion = run.optString("conclusion").takeIf { it.isNotBlank() && it != "null" },
+            url = url,
+            headSha = headSha
+        )
     }
 
     /** Find only the workflow run whose generated run-name contains this investigation id. */
