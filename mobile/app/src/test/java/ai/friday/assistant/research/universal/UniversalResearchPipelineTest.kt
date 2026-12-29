@@ -76,7 +76,7 @@ class UniversalResearchPipelineTest {
         assertEquals("store holds cloud candidates", 2, store.readWhere { it.source == CandidateSource.CLOUD_REASONING }.size)
 
         // AC2: every required field is populated on the stored candidate.
-        val stored = store.readById("cloud_cloud_pheromone_routing")
+        val stored = store.readWhere { it.id.startsWith("cloud_cloud_pheromone_routing_") }.singleOrNull()
         assertNotNull("cloud candidate persisted by id", stored)
         stored?.let {
             assertTrue(it.structure.isNotBlank())
@@ -126,7 +126,7 @@ class UniversalResearchPipelineTest {
 
         assertTrue("fabricator channel", CandidateSource.FABRICATOR in result.channels)
         assertFalse("no cloud channel wired", CandidateSource.CLOUD_REASONING in result.channels)
-        assertTrue("fiction candidate written", store.readById("fab_candidate_ice_memory") != null)
+        assertTrue("fiction candidate written", store.readWhere { it.name == fabricatorCandidates.single().name && it.source == CandidateSource.FABRICATOR }.isNotEmpty())
         assertTrue("all stored", result.candidates.size == result.storedCount)
     }
 
