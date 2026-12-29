@@ -39,6 +39,18 @@ class UniversalResearchTest {
     }
 
     @Test
+    fun `problem statements are never fabricated into observed source facts`() {
+        val engine = UniversalResearchEngine()
+        val result = engine.research(
+            problemStatement = "qzxvplmno",
+            targetDomains = setOf(ResearchDomain.NETWORKING)
+        )
+
+        assertTrue("an unmatched problem statement is not research evidence", result.candidates.isEmpty())
+        assertEquals(0, result.mechanismsSurveyed)
+    }
+
+    @Test
     fun `requireVerified filters unproven analogies out`() {
         val engine = UniversalResearchEngine()
         val all = engine.research("retention of important facts over time", requireVerified = false)
