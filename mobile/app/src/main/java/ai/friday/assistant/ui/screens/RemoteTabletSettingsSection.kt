@@ -49,6 +49,8 @@ internal fun RemoteTabletSettingsSection(context: Context) {
     var certificatePinned by remember { mutableStateOf(false) }
     var displaySize by remember { mutableStateOf("") }
     var approvedPackages by remember { mutableStateOf(manager.approvedPackages().sorted()) }
+    var installedPackages by remember { mutableStateOf<List<String>>(emptyList()) }
+    var inventoryLoaded by remember { mutableStateOf(false) }
     var currentPackage by remember { mutableStateOf("") }
     var packageToApprove by remember { mutableStateOf("") }
     var scopeOwnerApproved by remember { mutableStateOf(false) }
@@ -202,6 +204,45 @@ internal fun RemoteTabletSettingsSection(context: Context) {
         if (connected && displaySize.isNotBlank()) Text("Connected display: $displaySize")
 
         Text("Approved foreground apps: ${approvedPackages.joinToString().ifBlank { "none" }}")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            Button(
+                onClick = {
+                    scope.launch {
+                        busy = true
+                        try {
+                            installedPackages = manager.listInstalledPackages()
+                            inventoryLoaded = true
+                            statusText = "Found ${installedPackages.size} third-party apps. Select one below; approval remains a separate owner action."
+                        } catch (error: Exception) {
+                            inventoryLoaded = false
+                            statusText = "Tablet app inventory failed: ${error.message?.take(120) ?: error.javaClass.simpleName}"
+                        } finally {
+                            busy = false
+                        }
+                    }
+                },
+                enabled = connected && !busy,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("List installed tablet apps") }
+        }
+        if (inventoryLoaded && installedPackages.isEmpty()) {
+            Text("No third-party apps were returned by the tablet package manager.")
+        }
+        if (installedPackages.isNotEmpty()) {
+            Text("Select a package to review and approve (showing at most 20):")
+            installedPackages.take(20).forEach { packageName ->
+                TextButton(
+                    onClick = {
+                        packageToApprove = packageName
+                        currentPackage = packageName
+                    },
+                    enabled = !busy
+                ) { Text(packageName) }
+            }
+            if (installedPackages.size > 20) {
+                Text("${installedPackages.size - 20} additional package names are available through the bounded Live Control inventory.")
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             Button(
                 onClick = {
