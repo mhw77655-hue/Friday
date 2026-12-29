@@ -21,6 +21,7 @@ import ai.friday.assistant.model.ModelTier
 import ai.friday.assistant.model.OrganRole
 import ai.friday.assistant.model.OrganWakeRequest
 import ai.friday.assistant.model.ResourceSnapshot
+import ai.friday.assistant.turn.TurnContext
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -132,6 +133,40 @@ class TurnPathAssemblyTest {
         assertNotNull("the real anchor engine", assembly.anchorEngine)
         assertNotNull("the real capability registry", assembly.capabilityRegistry)
         assertNotNull("the real cloud router around this Friday", assembly.cloudModelRouter)
+    }
+
+    @Test
+    fun `production turn fabric owns the durable pseudonymous expectation organ`() = runBlocking {
+        val directory = compositionDir("production-expectation-organ")
+        val assembly = TurnPathAssembly.assemble(
+            Fixture().ports({ ResourceSnapshot.alwaysHealthy() }, { 1_000L }, directory)
+        )
+
+        assertTrue(assembly.processAlgorithm.registeredOrgans().contains("prediction.expectation_state"))
+        assertEquals("prediction.expectation_state", assembly.expectationOrgan.id)
+        assertTrue(assembly.componentFingerprint["processOrgans"].orEmpty().contains("prediction.expectation_state"))
+
+        repeat(2) { index ->
+            assembly.processAlgorithm.processTurn(
+                UnifiedProcessAlgorithm.TurnRequest(
+                    text = if (index == 0) "PRIVATE_FIRST_TURN" else "PRIVATE_SECOND_TURN",
+                    sessionContext = TurnContext(channel = TurnContext.Channel.ANDROID_APP, localHour = 13),
+                    interlocutor = null,
+                    allowLocalModelWake = false,
+                    sendBlock = {}
+                )
+            )
+        }
+
+        val storeFile = File(directory, "cognition/expectation_state.json")
+        assertTrue("The production turn path must persist observed state transitions.", storeFile.isFile)
+        val persisted = storeFile.readText(Charsets.UTF_8)
+        assertFalse(persisted.contains("Venon"))
+        assertFalse(persisted.contains("PRIVATE_FIRST_TURN"))
+        assertFalse(persisted.contains("PRIVATE_SECOND_TURN"))
+        assertTrue(persisted.contains("relationship_trust"))
+        assertTrue(persisted.contains("local_model_wake_allowed"))
+        directory.deleteRecursively()
     }
 
     @Test
