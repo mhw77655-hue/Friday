@@ -81,7 +81,8 @@ class UniversalResearchEngine(
                             .joinToString(" ")
                     )
                     val score = queryTokens.intersect(candidateTokens).size
-                    if (score > 0) score to mapper.map(candidate) else null
+                    val requiredMatches = if (queryTokens.size == 1) 1 else 2
+                    if (score >= requiredMatches) score to mapper.map(candidate) else null
                 }
                 .sortedByDescending { it.first }
                 .map { it.second }
@@ -167,7 +168,12 @@ class UniversalResearchEngine(
     }
 
     private fun researchTokens(text: String): Set<String> {
-        val ignored = setOf("the", "and", "for", "with", "from", "that", "this", "into", "when", "where", "what", "how")
+        val ignored = setOf(
+            "the", "and", "for", "with", "from", "that", "this", "into", "when", "where", "what", "how",
+            "friday", "system", "capability", "problem", "gap", "research", "candidate", "mechanism",
+            "implementation", "task", "tasks", "build", "create", "make", "use", "using", "need", "needs",
+            "want", "wants", "something", "everything", "service", "external"
+        )
         return Regex("[a-z0-9]+")
             .findAll(text.lowercase())
             .map { it.value }
