@@ -117,9 +117,15 @@ class ReaInvestigationCoordinator(context: Context) {
      */
     fun refresh(investigationId: String): Snapshot? {
         val before = get(investigationId) ?: return null
-        if (before.status in TERMINAL_DISPLAY_STATUSES &&
-            (before.workflowKind != WORKFLOW_NEOMAS || before.packetAvailable || before.status != "completed")
-        ) return before
+        if (before.status in setOf("failed", "cancelled")) return before
+        if (before.status == "completed") {
+            val evidenceReady = if (before.workflowKind == WORKFLOW_NEOMAS) {
+                before.packetAvailable
+            } else {
+                !before.summary.isNullOrBlank()
+            }
+            if (evidenceReady) return before
+        }
 
         val client = authorizedClient()
         val workflowFile = if (before.workflowKind == WORKFLOW_NEOMAS) {
@@ -268,6 +274,5 @@ class ReaInvestigationCoordinator(context: Context) {
         private const val WORKFLOW_NEOMAS = "neomas"
         private const val ANDROID_WORKFLOW_FILE = ".github/workflows/rea-investigation.yml"
         private const val NEOMAS_WORKFLOW_FILE = ".github/workflows/rea-neomas-investigation.yml"
-        private val TERMINAL_DISPLAY_STATUSES = setOf("completed", "failed", "cancelled")
     }
 }
