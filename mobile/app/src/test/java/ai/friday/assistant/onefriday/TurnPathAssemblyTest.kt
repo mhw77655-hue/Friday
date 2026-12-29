@@ -29,6 +29,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -125,6 +126,7 @@ class TurnPathAssemblyTest {
         assertNotNull("the real continuity gate", assembly.continuityGate)
         assertNotNull("the real continuity law", assembly.continuityLaw)
         assertNotNull("the real capability fabric", assembly.capabilityFabric)
+        assertSame("the capability fabric must use Friday's one nervous-system coordinator", assembly.immuneSystem, assembly.capabilityFabric.immuneSystem)
         assertNotNull("the durable capability evidence ledger", assembly.capabilityEvidenceLedger)
         assertNotNull("the real fuzzy command resolver", assembly.fuzzyCommandResolver)
         assertNotNull("the single model loading authority", assembly.modelManager)
