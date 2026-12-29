@@ -77,6 +77,47 @@ class ReaAssimilationPacketStoreTest {
         assertTrue(runCatching { ReaAssimilationPacketStore.validatePacket(insecure.toString()) }.isFailure)
     }
 
+    @Test fun acceptsHashedAndroidArtifactWithUntrustedEvidenceOnly() {
+        val packet = validPacket()
+        packet.put("target", JSONObject()
+            .put("kind", "android-apk")
+            .put("locator", "sha256:" + "c".repeat(64))
+            .put("artifact_sha256", "c".repeat(64))
+        )
+        val accepted = ReaAssimilationPacketStore.validatePacket(packet.toString())
+        assertEquals("android-apk", accepted.getJSONObject("target").getString("kind"))
+    }
+
+    @Test fun acceptsPinnedSourceRepositoryCommit() {
+        val packet = validPacket()
+        packet.put("target", JSONObject()
+            .put("kind", "source-repository")
+            .put("locator", "https://github.com/example/project")
+            .put("commit_sha", "d".repeat(40))
+        )
+        val accepted = ReaAssimilationPacketStore.validatePacket(packet.toString())
+        assertEquals("source-repository", accepted.getJSONObject("target").getString("kind"))
+    }
+
+    @Test fun rejectsArtifactTargetsWithoutImmutableIdentity() {
+        val packet = validPacket()
+        packet.put("target", JSONObject()
+            .put("kind", "android-apk")
+            .put("locator", "https://example.org/app.apk")
+        )
+        assertTrue(runCatching {
+            ReaAssimilationPacketStore.validatePacket(packet.toString())
+        }.isFailure)
+    }
+
+    @Test fun rejectsMismatchedEvidenceReferences() {
+        val packet = validPacket()
+        packet.put("evidence_refs", JSONArray().put("ev_" + "f".repeat(64)))
+        assertTrue(runCatching {
+            ReaAssimilationPacketStore.validatePacket(packet.toString())
+        }.isFailure)
+    }
+
     @Test fun rejectsPacketsWithoutCanonicalEvidence() {
         val packet = validPacket()
         packet.put("evidence_records", JSONArray())
