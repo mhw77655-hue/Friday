@@ -58,6 +58,7 @@ internal fun isClaimableAutomaticBuilderTask(task: JSONObject, allTasks: JSONArr
         ObjectiveTaskDependencyGate.areSatisfied(task, allTasks)
 
 private const val MAX_AUTOMATIC_RESOURCE_RECOVERY_POOLS = 4
+private val REA_EXECUTION_LEDGER_PROCESS_LOCK = Any()
 private val RESOURCE_FAILURE_MARKERS = listOf(
     "free builder resources are rate-limited",
     "no authorized no-additional-payment builder resource is available",
@@ -1021,6 +1022,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
         ownerApproved: Boolean,
         risk: String = "LOW"
     ): JSONObject {
+        synchronized(REA_EXECUTION_LEDGER_PROCESS_LOCK) {
         val ledger = reconcile()
         val tasks = ledger.optJSONArray("tasks") ?: JSONArray()
         val existing = (0 until tasks.length()).mapNotNull { tasks.optJSONObject(it) }
@@ -1062,6 +1064,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
             .put("updated_at_epoch_ms", System.currentTimeMillis())
         writeAtomically(ledgerFile, ledger.toString(2))
         return JSONObject(task.toString())
+        }
     }
 
     @Synchronized
@@ -1079,6 +1082,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
         lastError: String? = null,
         checkpoint: String? = null
     ): JSONObject {
+        synchronized(REA_EXECUTION_LEDGER_PROCESS_LOCK) {
         val ledger = snapshot() ?: error("Execution ledger is not initialized.")
         val tasks = ledger.optJSONArray("tasks") ?: error("Execution ledger has no task collection.")
         val task = (0 until tasks.length()).mapNotNull { tasks.optJSONObject(it) }
@@ -1103,37 +1107,46 @@ class ObjectiveExecutionLedgerStore(context: Context) {
             .put("updated_at_epoch_ms", System.currentTimeMillis())
         writeAtomically(ledgerFile, ledger.toString(2))
         return JSONObject(updated.toString())
+        }
     }
 
     @Synchronized
     fun reaInvestigation(taskId: String): JSONObject? {
+        synchronized(REA_EXECUTION_LEDGER_PROCESS_LOCK) {
         val tasks = snapshot()?.optJSONArray("tasks") ?: return null
         return (0 until tasks.length()).mapNotNull { tasks.optJSONObject(it) }
             .firstOrNull {
                 it.optString("task_type") == ReaTaskLedgerCodec.TASK_TYPE &&
                     it.optString("task_id") == taskId
             }?.let { JSONObject(it.toString()) }
+        }
     }
 
     @Synchronized
     fun reaInvestigations(): List<JSONObject> {
+        synchronized(REA_EXECUTION_LEDGER_PROCESS_LOCK) {
         val tasks = snapshot()?.optJSONArray("tasks") ?: return emptyList()
         return (0 until tasks.length()).mapNotNull { tasks.optJSONObject(it) }
             .filter { it.optString("task_type") == ReaTaskLedgerCodec.TASK_TYPE }
             .sortedBy { it.optLong("created_at_epoch_ms") }
             .map { JSONObject(it.toString()) }
+        }
     }
 
     @Synchronized
     fun cancelReaInvestigation(taskId: String): Boolean {
+        synchronized(REA_EXECUTION_LEDGER_PROCESS_LOCK) {
         val task = reaInvestigation(taskId) ?: return false
         if (ReaTaskLedgerCodec.isTerminal(task.optString("status"))) return false
         updateReaInvestigation(taskId, status = "CANCELLED", checkpoint = "OWNER_CANCELLED")
         return true
+        }
     }
 
     fun snapshot(): JSONObject? = if (ledgerFile.isFile) {
+        synchronized(REA_EXECUTION_LEDGER_PROCESS_LOCK) {
         runCatching { JSONObject(ledgerFile.readText(Charsets.UTF_8)) }.getOrNull()
+        }
     } else null
 
     private fun writeAtomically(file: File, content: String) {
