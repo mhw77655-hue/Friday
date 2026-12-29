@@ -707,6 +707,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
             .put("updated_at_epoch_ms", System.currentTimeMillis())
         ledger.put("updated_at_epoch_ms", System.currentTimeMillis())
         writeAtomically(ledgerFile, ledger.toString(2))
+        }
     }
 
     private fun appendRepairTask(
@@ -721,7 +722,6 @@ class ObjectiveExecutionLedgerStore(context: Context) {
         }
         tasks.put(repair)
         return true
-        }
     }
 
     @Synchronized
