@@ -146,3 +146,15 @@ This delta does not replace the incomplete full-inventory work above.
 - No signed APK/release work is claimed here; this delta concerns update requirements and cloud/source integration, not app delivery.
 - The 2026-12-28 Railway ONLINE statement is superseded by the live 2026-12-29 evidence above.
 - Full branch/issue/PR/comment/release/artifact/workflow enumeration, full source-tree/test reachability audit, universal REA target dispatch, global objective-worker integration, independent verification, and live provider/device acceptance remain open.
+
+
+### Upstream REA version and catalog reconciliation
+
+| Area | Status | Evidence / qualification |
+|---|---|---|
+| Friday active REA pin | FOUND / EXAMINED | Main was pinned to `rea-agents@6.10.1` in the Android investigation, candidate sandbox, Neomas website runner and candidate-runner version guard. |
+| Current upstream REA | FOUND / EXAMINED | GitHub release `rea-agents-7.2.0` published 2026-12-17. It follows major release 7.0.0 (2026-11-30) and 7.1.0 (2026-12-09). |
+| Relevant upstream additions | FOUND / EXAMINED | 7.0 adds larger offline artifact coverage, retained/partial evidence, structured retry guidance and lower-startup MCP sessions. 7.1 adds read-only Windows UI/process observation, PyTorch checkpoint inspection without unpickling and additional firmware/.NET readers. 7.2 adds Supabase SDK endpoint recognition/PostgREST replay, retained Evidence clustering, broader ELF/firmware/desktop artifact coverage and more robust abort handling. |
+| Friday upgrade candidate | SOURCE-CHANGED / CI-PENDING | PR #678 updates active pins to exact 7.2.0, preserves runtime npm integrity lookup, includes per-tool `_meta` in the REA tool-catalog artifact, adds PR-time Neomas integration and extends runner syntax contracts. |
+| Compatibility acceptance | NOT VERIFIED | PR #678's exact-runner REA doctor, MCP initialize, tools/list, candidate APK and browser integration runs were queued at last check. Do not claim 7.2.0 compatibility until those finish. MCP protocol remains at 2025-03-26 pending observed handshake. |
+| Target catalog coverage | PARTIAL | Friday's current adapters remain a fixed Android APK investigation and Neomas website investigation. The new catalog artifact records actual upstream tool metadata, but a generic provider/target registry is not yet implemented. |
