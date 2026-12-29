@@ -36,39 +36,39 @@ data class LiquidSymbiosisSnapshot(
     val host: LiquidHostState?,
     val organs: Map<SymbioticOrgan, OrganStrategy>,
     val lastAdaptation: String,
-    val lastPredictionError: Double
+    val lastPredictionError: Double,
+    val baselinePredictionError: Double = 0.0,
+    val predictorSamples: Long = 0L,
+    val predictiveAdmissionReserveMb: Long = 0L
 )
 
 /**
- * Lightweight action-conditioned latent world model for phone-state dynamics.
+ * Bounded action-conditioned residual forward model for phone-state dynamics.
  *
- * It keeps a fixed, normalized host-state representation (so the target cannot
- * collapse through a trainable encoder), an EMA-smoothed target representation,
- * a bounded recent-transition replay buffer, and a small linear predictor.
- * This borrows the latent-target, action-conditioning and persistent test-time
- * adaptation ideas from JEPA/seq-JEPA/JEPA-TTT; it is not a vision-scale neural JEPA.
+ * The fixed normalized state is predicted as a delta from the current state.
+ * This makes persistence (zero state change) an explicit baseline. Online
+ * calibration is measured against the actual next state, before training, so
+ * the model cannot report confidence merely because a smoothed teacher target
+ * follows it. The model is JEPA-inspired, not a neural or vision-scale JEPA.
  */
 class JepaLatentPredictor(
     private val dimensions: Int = 6,
     private val actionDimensions: Int = 3,
     private val learningRate: Double = 0.015,
-    private val targetMomentum: Double = 0.98,
     private val replayCapacity: Int = 24,
     private val replayPasses: Int = 2
 ) {
-    private data class Transition(val input: DoubleArray, val target: DoubleArray)
+    private data class Transition(val input: DoubleArray, val targetDelta: DoubleArray)
 
-    private var target = DoubleArray(dimensions)
-    private var targetInitialized = false
     private var weights = Array(dimensions) { DoubleArray(dimensions + actionDimensions + 1) }
     private val replay = ArrayDeque<Transition>()
     private var samples = 0L
     private var errorEma = 0.0
+    private var baselineErrorEma = 0.0
 
     init {
         require(dimensions > 0 && actionDimensions > 0)
         require(learningRate > 0.0 && learningRate <= 0.1)
-        require(targetMomentum >= 0.0 && targetMomentum < 1.0)
         require(replayCapacity > 0 && replayPasses > 0)
     }
 
@@ -82,29 +82,23 @@ class JepaLatentPredictor(
         require(action.size == actionDimensions)
         require(current.all { it.isFinite() } && next.all { it.isFinite() } && action.all { it.isFinite() })
 
-        val input = features(current, action)
-        if (!targetInitialized) {
-            target = next.copyOf()
-            targetInitialized = true
-        } else {
-            for (i in 0 until dimensions) {
-                target[i] = targetMomentum * target[i] + (1.0 - targetMomentum) * next[i]
-            }
-        }
+        val currentState = current.map { it.coerceIn(0.0, 1.0) }.toDoubleArray()
+        val nextState = next.map { it.coerceIn(0.0, 1.0) }.toDoubleArray()
+        val targetDelta = DoubleArray(dimensions) { nextState[it] - currentState[it] }
+        val input = features(currentState, action)
 
-        val teacherTarget = target.copyOf()
+        // Prequential calibration: score the forecast before this transition
+        // is admitted to replay or used for gradient updates.
         val beforeUpdate = forward(input)
-        val error = rootMeanSquare(beforeUpdate, teacherTarget)
-        replay.addLast(Transition(input, teacherTarget))
-        while (replay.size > replayCapacity) replay.removeFirst()
+        val error = rootMeanSquare(beforeUpdate, targetDelta)
+        val baselineError = rootMeanSquare(DoubleArray(dimensions), targetDelta)
 
-        // Bounded online test-time training: only a small recent replay window,
-        // with a fixed number of passes, so work and memory cannot grow unbounded.
-        repeat(replayPasses) {
-            replay.forEach(::trainOne)
-        }
+        replay.addLast(Transition(input, targetDelta))
+        while (replay.size > replayCapacity) replay.removeFirst()
+        repeat(replayPasses) { replay.forEach(::trainOne) }
 
         errorEma = if (samples == 0L) error else errorEma * 0.9 + error * 0.1
+        baselineErrorEma = if (samples == 0L) baselineError else baselineErrorEma * 0.9 + baselineError * 0.1
         samples++
         return error
     }
@@ -117,7 +111,9 @@ class JepaLatentPredictor(
     fun predict(current: DoubleArray, action: DoubleArray): DoubleArray {
         require(current.size == dimensions && action.size == actionDimensions)
         require(current.all { it.isFinite() } && action.all { it.isFinite() })
-        return forward(features(current, action))
+        val state = current.map { it.coerceIn(0.0, 1.0) }.toDoubleArray()
+        val delta = forward(features(state, action))
+        return DoubleArray(dimensions) { (state[it] + delta[it]).coerceIn(0.0, 1.0) }
     }
 
     /** Bounded latent rollout for comparing candidate operating-action sequences. */
@@ -133,29 +129,40 @@ class JepaLatentPredictor(
     }
 
     @Synchronized fun predictionErrorEma(): Double = errorEma
+    @Synchronized fun baselineErrorEma(): Double = baselineErrorEma
     @Synchronized fun sampleCount(): Long = samples
     @Synchronized fun replaySize(): Int = replay.size
 
     @Synchronized
+    fun beatsPersistence(
+        minimumSamples: Long = 24L,
+        requiredAdvantage: Double = 0.9,
+        minimumBaselineError: Double = 0.001
+    ): Boolean = samples >= minimumSamples &&
+        baselineErrorEma.isFinite() && baselineErrorEma > minimumBaselineError &&
+        errorEma.isFinite() && errorEma < baselineErrorEma * requiredAdvantage
+
+    @Synchronized
     fun exportState(): Map<String, String> = buildMap {
+        put("modelVersion", "2")
         put("samples", samples.toString())
         put("errorEma", errorEma.toString())
-        put("targetInitialized", targetInitialized.toString())
-        put("target", target.joinToString(","))
+        put("baselineErrorEma", baselineErrorEma.toString())
         put("replaySize", replay.size.toString())
         weights.forEachIndexed { row, values -> put("weights.$row", values.joinToString(",")) }
         replay.forEachIndexed { index, transition ->
             put("replay.$index.input", transition.input.joinToString(","))
-            put("replay.$index.target", transition.target.joinToString(","))
+            put("replay.$index.targetDelta", transition.targetDelta.joinToString(","))
         }
     }
 
     @Synchronized
     fun restoreState(state: Map<String, String>) {
+        if (state["modelVersion"] != "2") return
         samples = state["samples"]?.toLongOrNull()?.coerceAtLeast(0L) ?: 0L
         errorEma = state["errorEma"]?.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
-        targetInitialized = state["targetInitialized"]?.toBooleanStrictOrNull() ?: false
-        parseVector(state["target"], dimensions)?.copyInto(target)
+        baselineErrorEma = state["baselineErrorEma"]?.toDoubleOrNull()
+            ?.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
         weights.indices.forEach { row ->
             parseVector(state["weights.$row"], dimensions + actionDimensions + 1)
                 ?.copyInto(weights[row])
@@ -164,8 +171,8 @@ class JepaLatentPredictor(
         val count = (state["replaySize"]?.toIntOrNull() ?: 0).coerceIn(0, replayCapacity)
         repeat(count) { index ->
             val input = parseVector(state["replay.$index.input"], dimensions + actionDimensions + 1)
-            val output = parseVector(state["replay.$index.target"], dimensions)
-            if (input != null && output != null) replay.addLast(Transition(input, output))
+            val targetDelta = parseVector(state["replay.$index.targetDelta"], dimensions)
+            if (input != null && targetDelta != null) replay.addLast(Transition(input, targetDelta))
         }
     }
 
@@ -174,13 +181,13 @@ class JepaLatentPredictor(
 
     private fun forward(input: DoubleArray): DoubleArray =
         DoubleArray(dimensions) { row ->
-            weights[row].indices.sumOf { col -> weights[row][col] * input[col] }.coerceIn(-2.0, 2.0)
+            weights[row].indices.sumOf { col -> weights[row][col] * input[col] }.coerceIn(-1.0, 1.0)
         }
 
     private fun trainOne(sample: Transition) {
         val prediction = forward(sample.input)
         for (row in 0 until dimensions) {
-            val error = (prediction[row] - sample.target[row]).coerceIn(-0.25, 0.25)
+            val error = (prediction[row] - sample.targetDelta[row]).coerceIn(-0.25, 0.25)
             for (col in sample.input.indices) {
                 val decay = if (col == sample.input.lastIndex) 0.0 else weights[row][col] * 0.0001
                 weights[row][col] = (weights[row][col] - learningRate *
