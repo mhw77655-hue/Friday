@@ -207,4 +207,99 @@ class LiquidSymbiosisEngineTest {
         )
     }
 
+
+    @Test
+    fun `predictive admission reserve activates only after beating persistence baseline`() {
+        val engine = LiquidSymbiosisEngine()
+        var snapshot = engine.snapshot()
+        repeat(25) { step ->
+            snapshot = engine.observeHost(
+                LiquidHostState(
+                    availableMemoryMb = 4_000L - step * 80L,
+                    cpuLoad = 20.0,
+                    thermalPressure = 0.3,
+                    batteryPercent = 50,
+                    charging = false
+                )
+            )
+        }
+
+        assertEquals(24L, snapshot.predictorSamples)
+        assertTrue(snapshot.lastPredictionError < snapshot.baselinePredictionError * 0.9)
+        assertTrue(snapshot.predictiveAdmissionReserveMb > 0L)
+        assertTrue(
+            engine.additionalAdmissionReserveMb(SymbioticOrgan.REASONING) >=
+                snapshot.predictiveAdmissionReserveMb
+        )
+    }
+
+    @Test
+    fun `predictive admission remains disabled before minimum evidence`() {
+        val engine = LiquidSymbiosisEngine()
+        repeat(10) { step ->
+            engine.observeHost(
+                LiquidHostState(
+                    availableMemoryMb = 4_000L - step * 80L,
+                    cpuLoad = 20.0,
+                    thermalPressure = 0.3,
+                    batteryPercent = 50,
+                    charging = false
+                )
+            )
+        }
+
+        val snapshot = engine.snapshot()
+        assertEquals(9L, snapshot.predictorSamples)
+        assertEquals(0L, snapshot.predictiveAdmissionReserveMb)
+    }
+
+    @Test
+    fun `forward model action vector contains control deltas not reward`() {
+        val before = OrganStrategy(
+            contextBudget = 2048,
+            concurrency = 1,
+            backgroundWeight = 0.25,
+            rewardEma = 0.8
+        )
+        val after = before.copy(
+            contextBudget = 1024,
+            concurrency = 2,
+            backgroundWeight = 0.0,
+            rewardEma = -0.75
+        )
+
+        val action = encodeSymbioticControlAction(before, after)
+        assertEquals(-0.25, action[0], 1e-9)
+        assertEquals(-0.25, action[1], 1e-9)
+        assertEquals(0.25, action[2], 1e-9)
+    }
+
+    @Test
+    fun `legacy predictor state is reset without discarding learned organ strategy`() {
+        val file = File(Files.createTempDirectory("friday-liquid-migration").toFile(), "liquid.properties")
+        val properties = java.util.Properties().apply {
+            setProperty("resourceMeasurementVersion", "2")
+            setProperty("organ.REASONING.context", "1536")
+            setProperty("organ.REASONING.concurrency", "1")
+            setProperty("organ.REASONING.chunk", "256")
+            setProperty("organ.REASONING.background", "0.25")
+            setProperty("organ.REASONING.success", "4")
+            setProperty("organ.REASONING.failure", "2")
+            setProperty("organ.REASONING.latency", "100.0")
+            setProperty("organ.REASONING.memory", "512")
+            setProperty("organ.REASONING.reward", "0.3")
+            // Legacy absolute-state/EMA predictor keys must not be restored.
+            setProperty("jepa.samples", "100")
+            setProperty("jepa.errorEma", "0.001")
+            setProperty("jepa.targetInitialized", "true")
+            setProperty("jepa.target", "0.8,0.2,0.1,0.8,1.0,0.5")
+        }
+        file.outputStream().use { properties.store(it, "legacy predictor fixture") }
+
+        val restored = LiquidSymbiosisEngine(file).snapshot()
+        assertEquals(1536, restored.organs.getValue(SymbioticOrgan.REASONING).contextBudget)
+        assertEquals(4L, restored.organs.getValue(SymbioticOrgan.REASONING).successfulRuns)
+        assertEquals(0L, restored.predictorSamples)
+    }
+
 }
