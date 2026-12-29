@@ -107,8 +107,10 @@ jobs:
             .schema_version == 1 and
             .application_id == "ai.friday.assistant" and
             .commit_sha == $sha and
-            (.version_code | type == "number") and
+            (.version_code | type == "number" and . > 2590) and
             (.version_name | type == "string") and
+            (.certificate_sha256 | ascii_downcase) == "fd84811f911585d8152dc2bfff700d8fce36d5a07df392be89f91d5646a6d1b8" and
+            .update_mode == "same-signature-in-place" and
             (.apk_sha256 | test("^[0-9a-f]{64}$"))
           ' "$METADATA" >/dev/null
           EXPECTED_APK_SHA="$(jq -r '.apk_sha256' "$METADATA")"
