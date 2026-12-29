@@ -249,7 +249,7 @@ class VoiceOrganismHost(
         val o = runCatching { org.json.JSONObject(json) }.getOrNull() ?: return null
         if (!o.optBoolean("success", false)) return null
         val file = File(path)
-        if (!file.exists() || file.length() <= 44) return null
+        if (!hasValidWaveHeader(file)) return null
         return VoiceAudio(
             sampleRate = o.optInt("sampleRate", 0),
             channels = o.optInt("channels", 1),
@@ -428,8 +428,25 @@ class VoiceOrganismHost(
 }
 
 /** A successful transport call is not a successful synthesis without a validated artifact. */
+internal fun hasValidWaveHeader(file: File): Boolean {
+    if (!file.isFile || file.length() <= 44L) return false
+    return runCatching {
+        val header = ByteArray(12)
+        file.inputStream().use { input ->
+            var offset = 0
+            while (offset < header.size) {
+                val count = input.read(header, offset, header.size - offset)
+                if (count <= 0) return@use false
+                offset += count
+            }
+            header.copyOfRange(0, 4).contentEquals(byteArrayOf(0x52, 0x49, 0x46, 0x46)) &&
+                header.copyOfRange(8, 12).contentEquals(byteArrayOf(0x57, 0x41, 0x56, 0x45))
+        }
+    }.getOrDefault(false)
+}
+
 internal fun classifyVoiceSynthesisResult(audio: VoiceOrganismHost.VoiceAudio?): VoiceOrganismHost.VoiceState =
-    if (audio?.audioFile?.isFile == true && audio.audioFile.length() > 44L) {
+    if (audio != null && hasValidWaveHeader(audio.audioFile)) {
         VoiceOrganismHost.VoiceState.READY
     } else {
         VoiceOrganismHost.VoiceState.FAILED
