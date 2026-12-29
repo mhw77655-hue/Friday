@@ -174,4 +174,37 @@ class LiquidSymbiosisEngineTest {
         assertEquals(1L, predictor.sampleCount())
         assertEquals(6, predictor.predict(start, -0.5).size)
     }
+
+    @Test
+    fun `cerebellar forward model must beat persistence baseline on a predictable host trend`() {
+        val predictor = JepaLatentPredictor()
+        val noControlChange = doubleArrayOf(0.0, 0.0, 0.0)
+        val modelErrors = mutableListOf<Double>()
+        val persistenceErrors = mutableListOf<Double>()
+
+        fun state(memoryMb: Long) = doubleArrayOf(
+            memoryMb / 4096.0, 0.2, 0.1, 0.8, 1.0, 0.5
+        )
+        fun rmse(a: DoubleArray, b: DoubleArray): Double =
+            kotlin.math.sqrt(a.indices.sumOf { index ->
+                val delta = a[index] - b[index]
+                delta * delta
+            } / a.size)
+
+        repeat(40) { step ->
+            val current = state(4_000L - step * 60L)
+            val next = state(4_000L - (step + 1) * 60L)
+            modelErrors += rmse(predictor.predict(current, noControlChange), next)
+            persistenceErrors += rmse(current, next)
+            predictor.observe(current, noControlChange, next)
+        }
+
+        val modelError = modelErrors.takeLast(12).average()
+        val persistenceError = persistenceErrors.takeLast(12).average()
+        assertTrue(
+            "predictive model must outperform the zero-change persistence baseline; model=$modelError baseline=$persistenceError",
+            modelError < persistenceError * 0.9
+        )
+    }
+
 }
