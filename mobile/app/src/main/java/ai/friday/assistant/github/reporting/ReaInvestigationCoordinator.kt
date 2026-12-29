@@ -126,7 +126,14 @@ class ReaInvestigationCoordinator(context: Context) {
         ) return before
 
         val client = authorizedClient()
-        val run = if (before.workflowKind == WORKFLOW_NEOMAS) {
+        val workflowFile = if (before.workflowKind == WORKFLOW_NEOMAS) {
+            NEOMAS_WORKFLOW_FILE
+        } else {
+            ANDROID_WORKFLOW_FILE
+        }
+        val run = before.runId?.let { runId ->
+            runCatching { client.getReaWorkflowRun(runId, workflowFile) }.getOrNull()
+        } ?: if (before.workflowKind == WORKFLOW_NEOMAS) {
             client.findNeomasInvestigationRun(investigationId)
         } else {
             client.findReaInvestigationRun(investigationId)
