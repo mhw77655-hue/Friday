@@ -45,6 +45,7 @@ class CapabilityRouter(
             return RouteResult(success = false, capability = capability, gapDetected = true)
         }
         var lastError: String? = null
+        var lastResult: OperationResult? = null
         for (system in candidates) {
             val callable = system as? CallableMicroSystem
             if (callable == null) {
@@ -69,6 +70,7 @@ class CapabilityRouter(
                     result = result
                 )
             }
+            lastResult = result
             lastError = result.error ?: "no error"
             failureSurface?.report(
                 FailureReport(
@@ -85,6 +87,7 @@ class CapabilityRouter(
             success = false,
             capability = capability,
             providerId = candidates.firstOrNull()?.id,
+            result = lastResult,
             lastError = lastError
         )
     }
