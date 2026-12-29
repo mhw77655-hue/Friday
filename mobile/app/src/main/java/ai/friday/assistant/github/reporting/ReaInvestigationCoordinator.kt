@@ -1,17 +1,19 @@
 package ai.friday.assistant.github.reporting
 
+import ai.friday.assistant.bootstrap.plan.ObjectiveExecutionLedgerStore
 import android.content.Context
 import java.util.UUID
 import org.json.JSONObject
 
 /**
  * Owner-triggered bridge from Friday's Builder to repository-owned REA workflows.
- * Workflow runs continue independently if Friday closes; task identity is persisted
- * so Friday can resume polling and privately ingest the resulting evidence packet.
+ *
+ * Investigation state lives in ObjectiveExecutionLedgerStore. Each investigation
+ * is an independent child task; starting one never replaces or cancels another.
  */
 class ReaInvestigationCoordinator(context: Context) {
     private val appContext = context.applicationContext
-    private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val ledgerStore = ObjectiveExecutionLedgerStore(appContext)
     private val packetStore = ReaAssimilationPacketStore(appContext)
 
     data class Snapshot(
@@ -23,72 +25,143 @@ class ReaInvestigationCoordinator(context: Context) {
         val summary: String?,
         val workflowKind: String = WORKFLOW_ANDROID,
         val packetAvailable: Boolean = false,
-        val packetError: String? = null
+        val packetError: String? = null,
+        val headSha: String? = null
     )
 
+    /** Most recent active investigation, falling back to the latest historical task. */
     fun current(): Snapshot? {
-        val id = prefs.getString(KEY_INVESTIGATION_ID, null) ?: return null
-        val workflowKind = prefs.getString(KEY_WORKFLOW_KIND, WORKFLOW_ANDROID) ?: WORKFLOW_ANDROID
-        return Snapshot(
-            investigationId = id,
-            runId = prefs.getLong(KEY_RUN_ID, -1L).takeIf { it > 0L },
-            status = prefs.getString(KEY_STATUS, "dispatched") ?: "dispatched",
-            conclusion = prefs.getString(KEY_CONCLUSION, null),
-            url = prefs.getString(KEY_URL, null),
-            summary = prefs.getString(KEY_SUMMARY, null),
-            workflowKind = workflowKind,
-            packetAvailable = workflowKind == WORKFLOW_NEOMAS && packetStore.exists(id),
-            packetError = prefs.getString(KEY_PACKET_ERROR, null)
-        )
+        val tasks = ledgerStore.reaInvestigations()
+        val active = tasks.filter { it.optString("status") in ACTIVE_STATUSES }
+        return (active.maxByOrNull { it.optLong("updated_at_epoch_ms") }
+            ?: tasks.maxByOrNull { it.optLong("updated_at_epoch_ms") })
+            ?.let(::snapshot)
     }
 
-    /** Dispatch the fixed Android APK REA workflow. */
+    /** All investigations, oldest first, for a multi-task UI or coordinator. */
+    fun list(): List<Snapshot> = ledgerStore.reaInvestigations().map(::snapshot)
+
+    fun get(investigationId: String): Snapshot? =
+        ledgerStore.reaInvestigation(investigationId)?.let(::snapshot)
+
+    /** Dispatch the fixed Android APK REA workflow as a child objective. */
     fun start(): Snapshot {
-        ensureNoActiveInvestigation()
-        val token = GitHubCredentialStore(appContext).read()
-            ?: throw IllegalStateException("Save Friday's GitHub token before starting REA.")
+        val client = authorizedClient()
         val id = newInvestigationId()
-        val dispatchedRunId = GitHubDevelopmentRepositoryClient(token).dispatchReaInvestigation(id)
-        persistDispatch(id, WORKFLOW_ANDROID, dispatchedRunId)
+        ledgerStore.enqueueReaInvestigation(
+            taskId = id,
+            targetKind = "android-apk-batch",
+            targetLocator = "repository:mhw77655-hue/Friday@main",
+            targetSha256 = null,
+            workflowKind = WORKFLOW_ANDROID,
+            workflowFile = ANDROID_WORKFLOW_FILE,
+            ownerApproved = true
+        )
+        try {
+            val runId = client.dispatchReaInvestigation(id)
+            ledgerStore.updateReaInvestigation(
+                taskId = id,
+                status = "QUEUED",
+                runId = runId,
+                checkpoint = "WORKFLOW_DISPATCHED"
+            )
+        } catch (failure: Exception) {
+            ledgerStore.updateReaInvestigation(
+                taskId = id,
+                status = "BLOCKED",
+                lastError = failure.message ?: "GitHub rejected the REA workflow dispatch.",
+                checkpoint = "DISPATCH_FAILED"
+            )
+            throw failure
+        }
         ReaInvestigationPollWorker.check(appContext, id)
-        return current()!!
+        return get(id) ?: error("REA task was dispatched but could not be read from the objective ledger.")
     }
 
-    /** Dispatch the reviewed Neomas reference investigation from inside Friday. */
+    /** Dispatch the reviewed Neomas reference investigation as an independent child objective. */
     fun startNeomas(targetUrl: String = "https://neomas.app/"): Snapshot {
-        ensureNoActiveInvestigation()
-        val token = GitHubCredentialStore(appContext).read()
-            ?: throw IllegalStateException("Save Friday's GitHub token before starting REA.")
+        val client = authorizedClient()
         val id = newInvestigationId()
-        val dispatchedRunId = GitHubDevelopmentRepositoryClient(token)
-            .dispatchNeomasInvestigation(id, targetUrl)
-        persistDispatch(id, WORKFLOW_NEOMAS, dispatchedRunId)
+        ledgerStore.enqueueReaInvestigation(
+            taskId = id,
+            targetKind = "website",
+            targetLocator = targetUrl,
+            targetSha256 = null,
+            workflowKind = WORKFLOW_NEOMAS,
+            workflowFile = NEOMAS_WORKFLOW_FILE,
+            ownerApproved = true
+        )
+        try {
+            val runId = client.dispatchNeomasInvestigation(id, targetUrl)
+            ledgerStore.updateReaInvestigation(
+                taskId = id,
+                status = "QUEUED",
+                runId = runId,
+                checkpoint = "WORKFLOW_DISPATCHED"
+            )
+        } catch (failure: Exception) {
+            ledgerStore.updateReaInvestigation(
+                taskId = id,
+                status = "BLOCKED",
+                lastError = failure.message ?: "GitHub rejected the Neomas REA workflow dispatch.",
+                checkpoint = "DISPATCH_FAILED"
+            )
+            throw failure
+        }
         ReaInvestigationPollWorker.check(appContext, id)
-        return current()!!
+        return get(id) ?: error("REA task was dispatched but could not be read from the objective ledger.")
     }
+
+    /** Compatibility overload: refresh the most recent active investigation. */
+    fun refresh(): Snapshot? = current()?.let { refresh(it.investigationId) }
 
     /**
-     * Resume the exact workflow and ingest the bounded Friday packet after a
-     * successful Neomas run. Failed or incomplete runs never enter the inbox.
+     * Refresh exactly one investigation. Polling one task cannot affect any other
+     * task, and a fast workflow may be observed first in its terminal state.
      */
-    fun refresh(): Snapshot? {
-        val before = current() ?: return null
-        val token = GitHubCredentialStore(appContext).read()
-            ?: throw IllegalStateException("Friday's GitHub token is unavailable.")
-        val client = GitHubDevelopmentRepositoryClient(token)
+    fun refresh(investigationId: String): Snapshot? {
+        val before = get(investigationId) ?: return null
+        if (before.status in TERMINAL_DISPLAY_STATUSES &&
+            (before.workflowKind != WORKFLOW_NEOMAS || before.packetAvailable || before.status != "completed")
+        ) return before
+
+        val client = authorizedClient()
         val run = if (before.workflowKind == WORKFLOW_NEOMAS) {
-            client.findNeomasInvestigationRun(before.investigationId)
+            client.findNeomasInvestigationRun(investigationId)
         } else {
-            client.findReaInvestigationRun(before.investigationId)
-        } ?: return before.copy(status = "queued")
+            client.findReaInvestigationRun(investigationId)
+        } ?: return before
+
+        val nextStatus = when (run.status.lowercase()) {
+            "queued", "waiting", "requested" -> "QUEUED"
+            "in_progress" -> "IN_PROGRESS"
+            "completed" -> when (run.conclusion?.lowercase()) {
+                "success" -> "COMPLETED"
+                "cancelled" -> "CANCELLED"
+                else -> "FAILED"
+            }
+            else -> null
+        }
 
         var summary = before.summary
+        var packetAvailable = before.packetAvailable
+        var packetId: String? = null
         var packetError: String? = before.packetError
+        var lastError: String? = null
+        var checkpoint = when (nextStatus) {
+            "COMPLETED" -> "WORKFLOW_SUCCEEDED"
+            "FAILED" -> "WORKFLOW_FAILED"
+            "CANCELLED" -> "WORKFLOW_CANCELLED"
+            "IN_PROGRESS" -> "WORKFLOW_RUNNING"
+            "QUEUED" -> "WORKFLOW_QUEUED"
+            else -> null
+        }
+
         if (run.status == "completed" && run.conclusion == "success") {
-            if (before.workflowKind == WORKFLOW_NEOMAS && !packetStore.exists(before.investigationId)) {
+            if (before.workflowKind == WORKFLOW_NEOMAS && !packetStore.exists(investigationId)) {
                 try {
                     val packetJson = client.downloadNeomasAssimilationPacket(run.id)
-                    val stored = packetStore.save(before.investigationId, packetJson)
+                    val stored = packetStore.save(investigationId, packetJson)
                     summary = JSONObject()
                         .put("packet_id", stored.packetId)
                         .put("target_locator", stored.targetLocator)
@@ -96,85 +169,103 @@ class ReaInvestigationCoordinator(context: Context) {
                         .put("evidence_count", stored.evidenceCount)
                         .put("candidate_count", stored.candidateCount)
                         .toString()
-                    packetError = null
+                    packetAvailable = true
+                    packetId = stored.packetId
+                    packetError = ""
+                    checkpoint = "PACKET_VALIDATED_AND_STORED"
                 } catch (failure: Exception) {
                     packetError = failure.message ?: "Friday could not ingest the REA evidence packet."
+                    lastError = packetError
+                    checkpoint = "PACKET_INGESTION_FAILED"
                 }
             } else if (before.workflowKind == WORKFLOW_ANDROID && summary == null) {
-                summary = runCatching { client.downloadReaInvestigationSummary(run.id) }.getOrNull()
+                summary = runCatching { client.downloadReaInvestigationSummary(run.id) }
+                    .onFailure { lastError = it.message ?: "Could not download Android REA summary." }
+                    .getOrNull()
             }
         }
 
-        val editor = prefs.edit()
-            .putLong(KEY_RUN_ID, run.id)
-            .putString(KEY_STATUS, run.status)
-            .putString(KEY_CONCLUSION, run.conclusion)
-            .putString(KEY_URL, run.url)
-        if (summary != null) editor.putString(KEY_SUMMARY, summary)
-        if (packetError != null) editor.putString(KEY_PACKET_ERROR, packetError)
-        else editor.remove(KEY_PACKET_ERROR)
-        check(editor.commit()) { "Could not save REA workflow status." }
-        return current()
+        ledgerStore.updateReaInvestigation(
+            taskId = investigationId,
+            status = nextStatus,
+            runId = run.id,
+            runUrl = run.url,
+            headSha = run.headSha,
+            conclusion = run.conclusion,
+            summary = summary,
+            packetAvailable = packetAvailable,
+            packetId = packetId,
+            packetError = packetError,
+            lastError = lastError,
+            checkpoint = checkpoint
+        )
+        return get(investigationId)
     }
 
-    /** Return the validated, private packet for Friday's adaptation planner. */
-    fun readAssimilationPacket(): String? {
-        val snapshot = current() ?: return null
-        if (snapshot.workflowKind != WORKFLOW_NEOMAS || !snapshot.packetAvailable) return null
-        return packetStore.read(snapshot.investigationId)
+    /** Return the validated private packet for a specific investigation. */
+    fun readAssimilationPacket(investigationId: String): String? {
+        val task = get(investigationId) ?: return null
+        if (task.workflowKind != WORKFLOW_NEOMAS || !task.packetAvailable) return null
+        return packetStore.read(investigationId)
     }
 
+    /** Compatibility overload: read the latest validated packet. */
+    fun readAssimilationPacket(): String? =
+        list().lastOrNull { it.packetAvailable }?.let { readAssimilationPacket(it.investigationId) }
+
+    /** Cancel only the named investigation; retain its history in the shared ledger. */
+    fun clear(investigationId: String) {
+        ledgerStore.cancelReaInvestigation(investigationId)
+        ReaInvestigationPollWorker.cancel(appContext, investigationId)
+    }
+
+    /** Compatibility overload: cancel the most recent active investigation only. */
     fun clear() {
-        current()?.investigationId?.let { ReaInvestigationPollWorker.cancel(appContext, it) }
-        check(
-            prefs.edit()
-                .remove(KEY_INVESTIGATION_ID)
-                .remove(KEY_RUN_ID)
-                .remove(KEY_STATUS)
-                .remove(KEY_CONCLUSION)
-                .remove(KEY_URL)
-                .remove(KEY_SUMMARY)
-                .remove(KEY_WORKFLOW_KIND)
-                .remove(KEY_PACKET_ERROR)
-                .commit()
-        ) { "Could not clear the REA investigation state." }
+        current()?.let { clear(it.investigationId) }
     }
 
-    private fun ensureNoActiveInvestigation() {
-        val active = current()
-        check(active == null || active.status !in setOf("dispatched", "queued", "in_progress")) {
-            "A Friday REA investigation is already queued or running; refresh its status first."
+    private fun authorizedClient(): GitHubDevelopmentRepositoryClient {
+        val token = GitHubCredentialStore(appContext).read()
+            ?: throw IllegalStateException("Save Friday's GitHub token before starting or refreshing REA.")
+        return GitHubDevelopmentRepositoryClient(token)
+    }
+
+    private fun snapshot(task: JSONObject): Snapshot {
+        val workflow = task.optJSONObject("workflow") ?: JSONObject()
+        val packet = task.optJSONObject("evidence_packet") ?: JSONObject()
+        val status = when (task.optString("status")) {
+            "DISPATCH_PENDING" -> "dispatched"
+            "QUEUED" -> "queued"
+            "IN_PROGRESS" -> "in_progress"
+            "COMPLETED" -> "completed"
+            "FAILED" -> "failed"
+            "BLOCKED" -> "blocked"
+            "CANCELLED" -> "cancelled"
+            else -> task.optString("status").lowercase()
         }
-    }
-
-    private fun persistDispatch(id: String, workflowKind: String, runId: Long?) {
-        check(
-            prefs.edit()
-                .putString(KEY_INVESTIGATION_ID, id)
-                .putLong(KEY_RUN_ID, runId ?: -1L)
-                .putString(KEY_STATUS, "dispatched")
-                .putString(KEY_WORKFLOW_KIND, workflowKind)
-                .remove(KEY_CONCLUSION)
-                .remove(KEY_URL)
-                .remove(KEY_SUMMARY)
-                .remove(KEY_PACKET_ERROR)
-                .commit()
-        ) { "REA was dispatched but its task id could not be saved; check GitHub Actions before retrying." }
+        val id = task.optString("task_id")
+        return Snapshot(
+            investigationId = id,
+            runId = workflow.optLong("run_id", -1L).takeIf { it > 0L },
+            status = status,
+            conclusion = workflow.optString("conclusion").takeIf { it.isNotBlank() && it != "null" },
+            url = workflow.optString("run_url").takeIf { it.isNotBlank() && it != "null" },
+            summary = task.optString("summary").takeIf { it.isNotBlank() && it != "null" },
+            workflowKind = workflow.optString("kind", WORKFLOW_ANDROID),
+            packetAvailable = packet.optBoolean("available", false) || packetStore.exists(id),
+            packetError = packet.optString("error").takeIf { it.isNotBlank() && it != "null" },
+            headSha = workflow.optString("head_sha").takeIf { it.isNotBlank() && it != "null" }
+        )
     }
 
     private fun newInvestigationId() = UUID.randomUUID().toString().replace("-", "")
 
     companion object {
-        private const val PREFS_NAME = "friday_rea_investigation"
-        private const val KEY_INVESTIGATION_ID = "investigation_id"
-        private const val KEY_RUN_ID = "run_id"
-        private const val KEY_STATUS = "status"
-        private const val KEY_CONCLUSION = "conclusion"
-        private const val KEY_URL = "url"
-        private const val KEY_SUMMARY = "summary_json"
-        private const val KEY_WORKFLOW_KIND = "workflow_kind"
-        private const val KEY_PACKET_ERROR = "packet_error"
         private const val WORKFLOW_ANDROID = "android"
         private const val WORKFLOW_NEOMAS = "neomas"
+        private const val ANDROID_WORKFLOW_FILE = ".github/workflows/rea-investigation.yml"
+        private const val NEOMAS_WORKFLOW_FILE = ".github/workflows/rea-neomas-investigation.yml"
+        private val ACTIVE_STATUSES = setOf("DISPATCH_PENDING", "QUEUED", "IN_PROGRESS", "BLOCKED")
+        private val TERMINAL_DISPLAY_STATUSES = setOf("completed", "failed", "cancelled")
     }
 }
