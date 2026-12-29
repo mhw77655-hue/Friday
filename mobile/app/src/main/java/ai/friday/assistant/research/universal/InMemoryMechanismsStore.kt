@@ -16,17 +16,22 @@ class InMemoryMechanismsStore : MechanismsStore {
         val batch = linkedMapOf<String, MechanismCandidate>()
         candidates.forEach { candidate ->
             val previous = batch.put(candidate.id, candidate)
-            require(previous == null || previous == candidate) {
+            require(previous == null || sameCandidateContent(previous, candidate)) {
                 "A batch cannot contain conflicting candidates with the same id."
             }
             val existing = entries[candidate.id]
-            require(existing == null || existing == candidate) {
+            require(existing == null || sameCandidateContent(existing, candidate)) {
                 "Research candidate IDs are immutable; conflicting content cannot overwrite existing evidence."
             }
         }
         entries.putAll(batch)
         return batch.size
     }
+
+    private fun sameCandidateContent(
+        first: MechanismCandidate,
+        second: MechanismCandidate
+    ): Boolean = first.copy(createdMs = 0L) == second.copy(createdMs = 0L)
 
     @Synchronized
     override fun readAll(): List<MechanismCandidate> = entries.values.toList()
