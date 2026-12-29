@@ -18,6 +18,22 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+internal fun classifyVoiceMicroSystemStatus(
+    substrate: VoiceOrganismHost.State,
+    voice: VoiceOrganismHost.VoiceState
+): MicroSystemStatus = when {
+    substrate == VoiceOrganismHost.State.DISABLED || voice == VoiceOrganismHost.VoiceState.STOPPED ->
+        MicroSystemStatus.DISABLED
+    substrate == VoiceOrganismHost.State.REBINDING || voice == VoiceOrganismHost.VoiceState.RESTARTING ->
+        MicroSystemStatus.DEGRADED
+    substrate == VoiceOrganismHost.State.OFFLINE || voice == VoiceOrganismHost.VoiceState.FAILED ->
+        MicroSystemStatus.FAILING
+    substrate == VoiceOrganismHost.State.BOUND &&
+        voice in setOf(VoiceOrganismHost.VoiceState.READY, VoiceOrganismHost.VoiceState.BUSY) ->
+        MicroSystemStatus.HEALTHY
+    else -> MicroSystemStatus.INITIALIZING
+}
+
 /**
  * R2 — the voice organism as the nervous system sees it.
  *
@@ -171,14 +187,7 @@ class VoiceOrganismMicroSystem(
     private fun refreshHealth(): MicroSystemHealth {
         val substrate = host.state.value
         val voice = host.voiceState.value
-        val status = when {
-            substrate.state == VoiceOrganismHost.State.DISABLED -> MicroSystemStatus.DISABLED
-            substrate.state == VoiceOrganismHost.State.BOUND && voice == VoiceOrganismHost.VoiceState.READY ->
-                MicroSystemStatus.HEALTHY
-            substrate.state == VoiceOrganismHost.State.REBINDING -> MicroSystemStatus.DEGRADED
-            substrate.state == VoiceOrganismHost.State.OFFLINE -> MicroSystemStatus.FAILING
-            else -> MicroSystemStatus.INITIALIZING
-        }
+        val status = classifyVoiceMicroSystemStatus(substrate.state, voice)
         val updated = _health.value.copy(
             status = status,
             uptimeMs = if (substrate.voicePid != null) System.currentTimeMillis() else 0,
