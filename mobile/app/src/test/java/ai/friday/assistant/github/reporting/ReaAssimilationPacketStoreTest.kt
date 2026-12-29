@@ -68,13 +68,37 @@ class ReaAssimilationPacketStoreTest {
         }.isFailure)
     }
 
-    @Test fun rejectsNonNeomasOriginsAndNonHttpsTargets() {
-        val otherHost = validPacket()
-        otherHost.put("target", JSONObject().put("kind", "website").put("locator", "https://example.com/"))
+    @Test fun acceptsCredentialFreeHttpsWebsiteOriginsBeyondTheFirstIntegration() {
+        val packet = validPacket()
+        packet.put("target", JSONObject().put("kind", "website").put("locator", "https://example.com/"))
+        assertEquals(
+            "example.com",
+            java.net.URI(ReaAssimilationPacketStore.validatePacket(packet.toString())
+                .getJSONObject("target").getString("locator")).host
+        )
+    }
+
+    @Test fun rejectsInsecureCredentialedOrNonstandardHttpsTargets() {
         val insecure = validPacket()
         insecure.put("target", JSONObject().put("kind", "website").put("locator", "http://neomas.app/"))
-        assertTrue(runCatching { ReaAssimilationPacketStore.validatePacket(otherHost.toString()) }.isFailure)
+        val credentialed = validPacket()
+        credentialed.put("target", JSONObject().put("kind", "website").put("locator", "https://user:pass@example.com/"))
+        val nonstandardPort = validPacket()
+        nonstandardPort.put("target", JSONObject().put("kind", "website").put("locator", "https://example.com:8443/"))
         assertTrue(runCatching { ReaAssimilationPacketStore.validatePacket(insecure.toString()) }.isFailure)
+        assertTrue(runCatching { ReaAssimilationPacketStore.validatePacket(credentialed.toString()) }.isFailure)
+        assertTrue(runCatching { ReaAssimilationPacketStore.validatePacket(nonstandardPort.toString()) }.isFailure)
+    }
+
+    @Test fun acceptsResearchPaperWithCapturedContentDigest() {
+        val packet = validPacket()
+        packet.put("target", JSONObject()
+            .put("kind", "research-paper")
+            .put("locator", "https://example.org/paper")
+            .put("artifact_sha256", "e".repeat(64))
+        )
+        assertEquals("research-paper", ReaAssimilationPacketStore.validatePacket(packet.toString())
+            .getJSONObject("target").getString("kind"))
     }
 
     @Test fun acceptsHashedAndroidArtifactWithUntrustedEvidenceOnly() {
