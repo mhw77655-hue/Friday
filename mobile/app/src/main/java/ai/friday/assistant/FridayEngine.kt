@@ -16,6 +16,7 @@ import ai.friday.assistant.model.ModelManager
 import ai.friday.assistant.runtime.RuntimeBinder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collect
 import org.json.JSONObject
 
 data class CapabilityManifest(
