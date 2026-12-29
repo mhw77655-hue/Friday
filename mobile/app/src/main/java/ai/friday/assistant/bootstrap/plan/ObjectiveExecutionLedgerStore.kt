@@ -1022,7 +1022,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
         ownerApproved: Boolean,
         risk: String = "LOW"
     ): JSONObject {
-        val ledger = snapshot() ?: reconcile()
+        val ledger = reconcile()
         val tasks = ledger.optJSONArray("tasks") ?: JSONArray()
         val existing = (0 until tasks.length()).mapNotNull { tasks.optJSONObject(it) }
             .firstOrNull { it.optString("task_id") == taskId }
@@ -1033,7 +1033,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
                 existing.optString("task_type") == ReaTaskLedgerCodec.TASK_TYPE &&
                     target.optString("kind") == targetKind &&
                     target.optString("locator") == targetLocator &&
-                    target.optString("sha256").takeIf { it.isNotBlank() } == targetSha256?.lowercase() &&
+                    target.opt("sha256").takeUnless { it == JSONObject.NULL }?.toString() == targetSha256?.lowercase() &&
                     workflow.optString("kind") == workflowKind &&
                     workflow.optString("file") == workflowFile
             ) { "REA task id already belongs to a different target." }
