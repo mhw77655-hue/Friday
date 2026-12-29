@@ -90,7 +90,8 @@ class ReaTaskLedgerCodecTest {
         val current = ReaTaskLedgerCodec.current(listOf(first, second))
 
         assertEquals("rea-task-0002", current?.getString("task_id"))
-        assertEquals(2, listOf(first, second).size)
+        assertEquals("rea-task-0001", first.getString("task_id"))
+        assertEquals("rea-task-0002", second.getString("task_id"))
         assertEquals("DISPATCH_PENDING", first.getString("status"))
     }
 
