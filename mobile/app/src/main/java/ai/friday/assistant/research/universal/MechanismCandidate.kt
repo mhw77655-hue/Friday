@@ -32,5 +32,7 @@ enum class CandidateSource {
     /** Consumed from Fabricator's fiction-mining output channel. */
     FABRICATOR,
     /** Produced by the local catalog/extraction engine. */
-    LOCAL_CATALOG
+    LOCAL_CATALOG,
+    /** Imported from an untrusted REA investigation packet; always a hypothesis. */
+    REA
 }
