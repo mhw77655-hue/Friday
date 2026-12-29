@@ -12,6 +12,31 @@ import org.junit.Test
  */
 class UniversalResearchTest {
 
+    private fun storedCandidate(domain: ResearchDomain = ResearchDomain.OTHER) = MechanismCandidate(
+        id = "learned_quartz_lattice_dispatch",
+        name = "quartz lattice dispatch",
+        description = "Previously investigated dispatch mechanism for a lattice of local workers.",
+        structure = "quartz lattice task scheduler",
+        inputs = listOf("quartz task"),
+        outputs = listOf("lattice dispatch result"),
+        constraints = listOf("local and deterministic"),
+        confidence = 0.72,
+        source = CandidateSource.LOCAL_CATALOG,
+        targetDomain = domain,
+        principle = "reuse a verified local dispatch mechanism",
+        implementationSketch = "route a task through the quartz lattice scheduler",
+        evidence = ResearchEvidence(
+            id = "ev_quartz_lattice_dispatch",
+            status = EvidenceStatus.HYPOTHESIS,
+            supportingFacts = listOf(
+                SourceFact("fact_quartz_lattice_dispatch", domain.name, "stored candidate is unverified", "test fixture", observed = false)
+            ),
+            confidence = 0.72,
+            caveats = listOf("must pass held-out evaluation")
+        ),
+        createdMs = 123L
+    )
+
     @Test
     fun `catalog search finds mechanisms across domains`() {
         val engine = UniversalResearchEngine()
@@ -36,6 +61,62 @@ class UniversalResearchTest {
         assertTrue(result.candidates.none { it.evidence.isProof })
         // But some are at least SOURCE_FACT-derived (high confidence, still not proof).
         assertTrue(result.candidates.any { it.evidence.confidence > 0.5 })
+    }
+
+    @Test
+    fun `problem statements are never fabricated into observed source facts`() {
+        val engine = UniversalResearchEngine()
+        val result = engine.research(
+            problemStatement = "qzxvplmno",
+            targetDomains = setOf(ResearchDomain.NETWORKING)
+        )
+
+        assertTrue("an unmatched problem statement is not research evidence", result.candidates.isEmpty())
+        assertEquals(0, result.mechanismsSurveyed)
+    }
+
+    @Test
+    fun `research recalls mechanisms persisted by an earlier investigation`() {
+        val store = InMemoryMechanismsStore()
+        val learned = storedCandidate()
+        store.write(learned)
+
+        val result = UniversalResearchEngine(store = store).research("quartz lattice dispatch")
+
+        assertTrue(result.candidates.any { it.id == learned.id })
+    }
+
+    @Test
+    fun `verified-only research does not promote remembered hypotheses`() {
+        val store = InMemoryMechanismsStore()
+        val learned = storedCandidate()
+        store.write(learned)
+
+        val result = UniversalResearchEngine(store = store).research(
+            problemStatement = "quartz lattice dispatch",
+            requireVerified = true
+        )
+
+        assertTrue(result.candidates.none { it.id == learned.id })
+    }
+
+    @Test
+    fun `remembered mechanisms respect requested research domains`() {
+        val store = InMemoryMechanismsStore()
+        val learned = storedCandidate(domain = ResearchDomain.DATABASES)
+        store.write(learned)
+
+        val mismatch = UniversalResearchEngine(store = store).research(
+            problemStatement = "quartz lattice dispatch",
+            targetDomains = setOf(ResearchDomain.NETWORKING)
+        )
+        val match = UniversalResearchEngine(store = store).research(
+            problemStatement = "quartz lattice dispatch",
+            targetDomains = setOf(ResearchDomain.DATABASES)
+        )
+
+        assertTrue(mismatch.candidates.none { it.id == learned.id })
+        assertTrue(match.candidates.any { it.id == learned.id })
     }
 
     @Test
