@@ -79,7 +79,8 @@ class VoiceOutputPath(
     private val scope: CoroutineScope,
     private val fallback: StreamingTts? = null,
     private val profileStore: VoiceProfileStore,
-    private val onFailure: (ai.friday.assistant.failure.FailureReport) -> Unit = {}
+    private val onFailure: (ai.friday.assistant.failure.FailureReport) -> Unit = {},
+    private val routedSynthesis: (suspend (String, String, String?, VoiceSynthesisParams) -> VoiceOrganismHost.VoiceAudio?)? = null
 ) {
 
     private val _isSpeaking = MutableStateFlow(false)
@@ -314,12 +315,16 @@ class VoiceOutputPath(
         )
         val audio = try {
             withContext(Dispatchers.IO) {
-                host.synthesizeText(
-                    text = segment,
-                    language = language,
-                    voiceId = voiceId,
-                    params = params
-                )
+                if (routedSynthesis != null) {
+                    routedSynthesis.invoke(segment, language, voiceId, params)
+                } else {
+                    host.synthesizeText(
+                        text = segment,
+                        language = language,
+                        voiceId = voiceId,
+                        params = params
+                    )
+                }
             }
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
