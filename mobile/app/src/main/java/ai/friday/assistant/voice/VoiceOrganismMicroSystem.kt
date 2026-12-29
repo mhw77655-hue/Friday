@@ -113,8 +113,6 @@ class VoiceOrganismMicroSystem(
                 MicroSystemStatus.HEALTHY
             substrate.state == VoiceOrganismHost.State.REBINDING -> MicroSystemStatus.DEGRADED
             substrate.state == VoiceOrganismHost.State.OFFLINE -> MicroSystemStatus.FAILING
-            voice == VoiceOrganismHost.VoiceState.FAILED || voice == VoiceOrganismHost.VoiceState.STOPPED ->
-                MicroSystemStatus.FAILING
             else -> MicroSystemStatus.INITIALIZING
         }
         val updated = _health.value.copy(
