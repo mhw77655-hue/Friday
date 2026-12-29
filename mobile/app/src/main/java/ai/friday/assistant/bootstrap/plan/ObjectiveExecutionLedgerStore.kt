@@ -1011,7 +1011,6 @@ class ObjectiveExecutionLedgerStore(context: Context) {
     }
 
     @Synchronized
-    @Synchronized
     fun enqueueReaInvestigation(
         taskId: String,
         targetKind: String,
