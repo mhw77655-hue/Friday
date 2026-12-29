@@ -84,7 +84,7 @@ class UniversalResearchTest {
 
         val result = UniversalResearchEngine(store = store).research("quartz lattice dispatch")
 
-        assertTrue(result.candidates.any { it.id.startsWith(learned.id + "_") })
+        assertTrue(result.candidates.any { it.id.startsWith("local_${learned.id}_") })
     }
 
     @Test
@@ -103,7 +103,7 @@ class UniversalResearchTest {
 
         val result = UniversalResearchEngine(store = store).research("توجيه شبكة ذكي")
 
-        assertTrue(result.candidates.any { it.id.startsWith(learned.id + "_") })
+        assertTrue(result.candidates.any { it.id.startsWith("local_${learned.id}_") })
     }
 
     @Test
@@ -114,7 +114,7 @@ class UniversalResearchTest {
 
         val result = UniversalResearchEngine(store = store).research("Friday capability gap")
 
-        assertTrue(result.candidates.none { it.id == learned.id })
+        assertTrue(result.candidates.none { it.id.startsWith("local_${learned.id}_") })
     }
 
     @Test
@@ -128,7 +128,7 @@ class UniversalResearchTest {
             requireVerified = true
         )
 
-        assertTrue(result.candidates.none { it.id == learned.id })
+        assertTrue(result.candidates.none { it.id.startsWith("local_${learned.id}_") })
     }
 
     @Test
@@ -199,8 +199,8 @@ class UniversalResearchTest {
             targetDomains = setOf(ResearchDomain.DATABASES)
         )
 
-        assertTrue(mismatch.candidates.none { it.id == learned.id })
-        assertTrue(match.candidates.any { it.id == learned.id })
+        assertTrue(mismatch.candidates.none { it.id.startsWith("local_${learned.id}_") })
+        assertTrue(match.candidates.any { it.id.startsWith("local_${learned.id}_") })
     }
 
     @Test
