@@ -211,3 +211,25 @@ The signed APK candidate from run `52545883292` belongs to the previous main hea
 - PR #674 is now rebased on current main `9533a422901469b6bb3c31983ca33c69f9a1a375`; current head `2b800543e2add76586dad028f93c7933b9659946`, exact-head run `52559256187` queued at last poll.
 - PR #675's pre-rebase run `52554737004` passed all checks. It is now rebased onto current main; current head `11d5ea0ddd3a5ad3b418db3b8fa6f0c5211e2d20`, exact-head run `52558741094` queued at last poll.
 - Mainline build run `52558241387` for `9533a42` is in progress: source audit, six JVM shards, debug APK and disposable phone twin are running. Do not treat the signed candidate from `bd506f7` as current.
+
+
+## Source-declared network dependency inventory
+
+The Sentinel scan found 15 distinct hosts in production source. Every entry below is **source-declared only**; runtime invocation, feature default and offline behavior were not proven by this inventory.
+
+| Host | Source file | Initial classification to verify |
+|---|---|---|
+| `api.anthropic.com` | `AnthropicMessagesProvider.kt` | Optional Claude API; verify disabled unless explicitly configured/approved. |
+| `api.github.com` | `ClaudeCompanion.kt`, GitHub clients | Required for GitHub CI/relay features; core assistant must remain functional offline. |
+| `api.openai.com`, `auth.openai.com` | `ChatGPTPlanAuth.kt` | Optional ChatGPT-account integration; not an allowed core inference dependency under zero-budget rules. |
+| `api.typesafe.ai` | `JevDecisionClient.kt` | Unclassified remote decision service; verify whether it is in the production turn path and provide local fallback or disable. |
+| `oai.endpoints.kepler.ai.cloud.ovh.net` | `FridayTable.kt` | Unclassified hosted inference endpoint; verify opt-in and local/offline fallback. |
+| `friday-inspection-production.up.railway.app` | `ClaudeCompanionScreen.kt` | Remote inspection service; verify optionality and no private source/device data leakage. |
+| `your-friday-service.up.railway.app` | `FridayLiveControlSettingsSection.kt` | Remote live-control service; verify optionality, owner consent and no core dependency. |
+| `huggingface.co` | `PinnedModelDownloader.kt` | Public model artifact download source; downloads must be pinned, hash-verified and resumable. |
+| `raw.githubusercontent.com` | `ObjectivePlanSyncWorker.kt` | Public GitHub content sync; verify immutable commit pin and safe fallback. |
+| `github.com` | `ClaudeCompanion.kt` | Repository/document navigation; classify with GitHub API use. |
+| `neomas.app` | `GitHubDevelopmentRepositoryClient.kt` | External website research target; source/evidence must remain untrusted and non-executable. |
+| `business.facebook.com`, `business.google.com`, `wa.me` | `BusinessWorkspaceScreen.kt` | User-opened manual destinations, not backend APIs; verify no automated outreach or sending. |
+
+**Zero-budget acceptance rule:** optional external integrations may exist only behind explicit user configuration/consent. No core reasoning, memory, speech, task execution, failure reporting, update or recovery path may require paid inference or a vendor cloud API. GitHub CI remains the authorized build/delivery control plane. Public model downloads must be pinned and checksum-verified. This inventory does not yet prove compliance; each host needs call-path and offline-fallback verification.
