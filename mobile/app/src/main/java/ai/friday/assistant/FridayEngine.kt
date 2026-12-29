@@ -1214,6 +1214,21 @@ object FridayEngine {
     }
 
     /**
+     * Assimilate a validated REA packet into Friday's durable research store.
+     * Packet content remains untrusted; proposals are stored only as hypotheses.
+     */
+    fun assimilateReaEvidence(
+        packetJson: String
+    ): ai.friday.assistant.research.universal.UniversalResearchEngine.PersistedResearchResult {
+        val engine = checkNotNull(universalResearchEngine) {
+            "FridayEngine.init() must run first"
+        }
+        val validated = ai.friday.assistant.github.reporting.ReaAssimilationPacketStore
+            .validatePacket(packetJson)
+        return engine.assimilateReaPacket(validated.toString())
+    }
+
+    /**
      * Hosted android device-control call path: gates the action through the
      * real [ai.friday.assistant.android.RiskGate] using the real owner-binding
      * biometric signal, then resolves it through the real
