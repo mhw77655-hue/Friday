@@ -258,3 +258,13 @@ The Sentinel scan found 15 distinct hosts in production source. Every entry belo
 - Universal REA target dispatch remains only partially implemented: Android APK batch and Neomas website have separate hard-coded dispatch paths. Owner-selected installed tablet APK/split extraction and generic target-provider registration remain open.
 - Builder -> exact-SHA sandbox -> REA -> regression-first repair -> independent verification remains unproven end-to-end.
 - The private/live Railway replacement and owner-authorized provider sessions remain open as recorded in the canonical delivery plan.
+
+
+## Late security and voice integration additions
+
+- PR #682 voice bridge head `7fc404c896d8ec2bcf3d60245390bf6fa39e7993` (run `52611276310` in progress): central FailureSurface receives synthesis failure, unbound habitat, ASR failure and successful offline-system-TTS fallback as degraded recovery. Provider identifiers are sanitized; raw transcript and provider error text are not copied. This is still not the full #668 acceptance: model-runtime evidence, provider-initialization event journaling, process-epoch deduplication and durable REA-to-Builder repair remain open.
+- PR #683 head `302b0fbb6d3e1c661d72ac9b4a0ccf326eea0f9d` (runs `52612077019` and `52612076759` queued): removes unreachable proprietary ML Kit face-detection code, CameraX dependencies, CAMERA permission, and enforces a source/dependency regression guard.
+- PR #684 head `a603bdecc3dff8034ccc7438ec7e77c8fff3003c` (run `52612334335` queued): disables Android implicit backup and excludes all private app storage domains from cloud backup and device transfer; instrumentation verifies installed flags and rule contents.
+- Old PR #527 and #524 are closed as superseded by #683 and #684 respectively. Their exact old-head success runs are historical evidence only, not substitutes for the new-head CI.
+- #668 remains open because #682 is a partial transport fix, not complete voice/model failure-to-REA-to-repair acceptance.
+- #669 remains open because REA still has two fixed dispatch paths (Android APK batch and Neomas website), not the requested open-ended provider registry or voice/model/installed-app/browser adapters.
