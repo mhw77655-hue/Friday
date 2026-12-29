@@ -93,7 +93,11 @@ class UniversalResearchEngine(
         // Only catalog entries or previously persisted evidence-bearing candidates
         // may enter this result. New observations must arrive through REA, a
         // documented source, or a measured experiment.
-        val combined = (rememberedCandidates + catalogCandidates)
+        val combined = (catalogCandidates + rememberedCandidates)
+            .sortedWith(
+                compareByDescending<MappedCandidate> { evidenceRank(it.evidence) }
+                    .thenByDescending { it.evidence.confidence }
+            )
             .distinctBy { it.mechanismId }
         val filtered = if (requireVerified) {
             combined.filter { it.evidence.isProof }
@@ -166,6 +170,14 @@ class UniversalResearchEngine(
             channels = channels,
             storedCount = storedCount
         )
+    }
+
+    private fun evidenceRank(evidence: ResearchEvidence): Int = when (evidence.status) {
+        EvidenceStatus.VERIFIED -> 4
+        EvidenceStatus.SOURCE_FACT -> 3
+        EvidenceStatus.ABSTRACTION -> 2
+        EvidenceStatus.HYPOTHESIS -> 1
+        else -> 0
     }
 
     private fun researchTokens(text: String): Set<String> {
