@@ -31,6 +31,12 @@ class LocalOnlyDependencyPolicyTest(unittest.TestCase):
             + ", ".join(offenders),
         )
 
+    def test_no_camera_permission_or_cameraX_dependencies_without_a_camera_feature(self):
+        manifest = (APP / "src" / "main" / "AndroidManifest.xml").read_text(encoding="utf-8")
+        gradle = (APP / "build.gradle.kts").read_text(encoding="utf-8")
+        self.assertNotIn("android.permission.CAMERA", manifest)
+        self.assertNotIn("androidx.camera:", gradle)
+
     def test_vision_prototype_is_not_a_production_entry_point(self):
         nav = APP / "src" / "main" / "java" / "ai" / "friday" / "assistant" / "ui" / "navigation" / "FridayNavHost.kt"
         text = nav.read_text(encoding="utf-8")
