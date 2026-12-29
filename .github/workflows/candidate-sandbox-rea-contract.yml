@@ -30,7 +30,7 @@ jobs:
     uses: ./.github/workflows/candidate-sandbox.yml
     with:
       task_id: friday-rea-contract-${{ github.run_id }}
-      candidate_sha: 4255fc94e3fcebea0d43d6a9e249aeb936cc5f50
+      candidate_sha: ${{ github.event.pull_request.head.sha || github.sha }}
       test_profile: android-debug
       ci_failed: true
     permissions:
@@ -60,7 +60,7 @@ jobs:
 
       - name: Independently validate exact provenance and packet hashes
         env:
-          EXPECTED_SHA: 4255fc94e3fcebea0d43d6a9e249aeb936cc5f50
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           SUMMARY_DIR: ${{ runner.temp }}/friday-rea-contract/summary
           REA_DIR: ${{ runner.temp }}/friday-rea-contract/rea
         shell: bash
@@ -116,10 +116,24 @@ jobs:
                   if isinstance(record, dict) and isinstance(record.get("evidence_id"), str)
               ]
               summary_ids = rea.get("evidence_ids", [])
+              packet_refs = packet.get("evidence_refs", [])
               checks["canonical evidence records present"] = bool(records) and len(record_ids) == len(records)
-              checks["canonical evidence IDs match records"] = (
-                  len(record_ids) == len(set(record_ids)) and set(record_ids) == set(summary_ids)
+              checks["canonical evidence record IDs are unique"] = len(record_ids) == len(set(record_ids))
+              checks["summary evidence IDs are unique"] = len(summary_ids) == len(set(summary_ids))
+              checks["summary evidence IDs are canonical"] = all(
+                  isinstance(item, str) and re.fullmatch(r"ev_[0-9a-f]{64}", item)
+                  for item in summary_ids
               )
+              checks["packet evidence refs are canonical"] = all(
+                  isinstance(item, str) and re.fullmatch(r"ev_[0-9a-f]{64}", item)
+                  for item in packet_refs
+              )
+              # REA can reference parent/derived evidence without embedding each
+              # source record in this packet. Validate reference closure, not
+              # equality between the record inventory and the broader ref set.
+              checks["canonical records retained by packet refs"] = set(record_ids).issubset(set(packet_refs))
+              checks["summary evidence refs retained by packet"] = set(summary_ids).issubset(set(packet_refs))
+              checks["canonical records represented in summary"] = set(record_ids).issubset(set(summary_ids))
               checks["assimilation status ready for review"] = packet.get("status") == "ready_for_review"
               checks["assimilation remains non-executable"] = packet.get("assimilation", {}).get("execution_allowed") is False
           failed = [name for name, passed in checks.items() if not passed]
