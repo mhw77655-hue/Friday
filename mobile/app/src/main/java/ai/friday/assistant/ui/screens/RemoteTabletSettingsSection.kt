@@ -88,6 +88,8 @@ internal fun RemoteTabletSettingsSection(context: Context) {
         port in 1024..65535 && port != 5555
     val canPair = canConnect && pairPort != null && pairPort in 1024..65535 &&
         pairPort != 5555 && pairPort != port && pairingCode.matches(Regex("^\\d{6}$"))
+    val matchingInstalledPackages = installedPackages.filter { it.contains(packageToApprove, ignoreCase = true) }
+    val visibleInstalledPackages = matchingInstalledPackages.take(20)
 
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Control your Galaxy Tab A7 from Friday through Android Wireless Debugging. Pairing and certificate enrollment happen only here, after your physical approval.")
@@ -233,8 +235,11 @@ internal fun RemoteTabletSettingsSection(context: Context) {
             Text("No third-party apps were returned by the tablet package manager.")
         }
         if (installedPackages.isNotEmpty()) {
-            Text("Select a package to review and approve (showing at most 20):")
-            installedPackages.take(20).forEach { packageName ->
+            Text("Select a package to review and approve (showing at most 20 matching results):")
+            if (matchingInstalledPackages.isEmpty()) {
+                Text("No package names match the current filter.")
+            }
+            visibleInstalledPackages.forEach { packageName ->
                 TextButton(
                     onClick = {
                         packageToApprove = packageName
@@ -243,8 +248,8 @@ internal fun RemoteTabletSettingsSection(context: Context) {
                     enabled = !busy
                 ) { Text(packageName) }
             }
-            if (installedPackages.size > 20) {
-                Text("Showing the first 20 results. Enter a narrower package filter below to find another app.")
+            if (matchingInstalledPackages.size > 20) {
+                Text("Showing 20 of ${matchingInstalledPackages.size} matches. Narrow the package filter below.")
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
