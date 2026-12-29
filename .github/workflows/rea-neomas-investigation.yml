@@ -24,8 +24,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: friday-rea-neomas
-  cancel-in-progress: true
+  group: friday-rea-neomas-${{ github.event.inputs.investigation_id || github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: false
 
 jobs:
   inspect-neomas:
