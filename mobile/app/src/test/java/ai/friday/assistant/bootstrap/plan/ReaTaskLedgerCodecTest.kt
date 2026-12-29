@@ -49,13 +49,25 @@ class ReaTaskLedgerCodecTest {
             nowEpochMs = 200L,
             status = "COMPLETED",
             runId = 42L,
+            headSha = "d".repeat(40),
             conclusion = "success",
             checkpoint = "VERIFIED"
         )
 
         assertEquals("COMPLETED", task.getString("status"))
         assertEquals(42L, task.getJSONObject("workflow").getLong("run_id"))
+        assertEquals("d".repeat(40), task.getJSONObject("workflow").getString("head_sha"))
         assertEquals("VERIFIED", task.getJSONObject("checkpoint").getString("stage"))
+    }
+
+    @Test
+    fun `invalid workflow head SHA is rejected`() {
+        val task = task()
+        val error = runCatching {
+            ReaTaskLedgerCodec.update(task, nowEpochMs = 200L, headSha = "not-a-commit")
+        }.exceptionOrNull()
+
+        assertTrue(error is IllegalArgumentException)
     }
 
     @Test
