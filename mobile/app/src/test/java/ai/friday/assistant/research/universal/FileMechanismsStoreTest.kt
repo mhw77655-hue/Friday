@@ -82,6 +82,26 @@ class FileMechanismsStoreTest {
     }
 
     @Test
+    fun `invalid persisted confidence fails closed and is not rewritten`() {
+        val directory = Files.createTempDirectory("friday-mechanisms-invalid").toFile()
+        try {
+            val file = File(directory, "mechanisms.json")
+            FileMechanismsStore(file).write(candidate())
+            val root = org.json.JSONObject(file.readText())
+            root.getJSONArray("candidates").getJSONObject(0).put("confidence", 2.0)
+            val invalid = root.toString()
+            file.writeText(invalid)
+
+            assertThrows(java.io.IOException::class.java) {
+                FileMechanismsStore(file).readAll()
+            }
+            assertEquals(invalid, file.readText())
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `corrupt store fails closed and is not overwritten by a new write`() {
         val directory = Files.createTempDirectory("friday-mechanisms-corrupt").toFile()
         try {
