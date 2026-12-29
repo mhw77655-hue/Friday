@@ -82,7 +82,7 @@ jobs:
               "sandbox verification completed": summary.get("verification_step") == "success",
               "pinned REA completed": summary.get("rea_status") == "COMPLETED",
               "REA candidate SHA": rea.get("candidate_commit_sha") == expected_sha,
-              "REA version pin": rea.get("rea_version") == "6.10.1",
+              "REA version pin": rea.get("rea_version") == "7.2.0",
               "APK digest matches sandbox": rea.get("apk_sha256") == summary.get("apk_sha256"),
               "report digest matches sandbox": rea.get("report_sha256") == summary.get("rea_report_sha256"),
               "report digest valid": bool(re.fullmatch(r"[0-9a-f]{64}", rea.get("report_sha256", ""))),

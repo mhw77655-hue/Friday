@@ -27,7 +27,7 @@ function assertTargetUrl(value) {
 
 class ReaMcp {
   constructor() {
-    if (VERSION !== "6.10.1") throw new Error("REA_PACKAGE_VERSION must match the reviewed 6.10.1 pin.");
+    if (VERSION !== "7.2.0") throw new Error("REA_PACKAGE_VERSION must match the reviewed 7.2.0 pin.");
     this.child = spawn("npx", ["--yes", "rea-agents@" + VERSION, "mcp"], {
       stdio: ["pipe", "pipe", "pipe"], env: process.env, windowsHide: true,
     });
@@ -330,8 +330,8 @@ async function main() {
       protocol_version: serverInfo.protocolVersion,
       browser: browserVersion,
       target: { target_id: targetId, url: page.url, title: page.title },
-      tools: tools.map(({ name, description, inputSchema, outputSchema }) => ({
-        name, description, inputSchema, outputSchema,
+      tools: tools.map(({ name, description, inputSchema, outputSchema, _meta }) => ({
+        name, description, inputSchema, outputSchema, _meta: _meta ?? null,
       })),
     }, null, 2) + "\n");
 

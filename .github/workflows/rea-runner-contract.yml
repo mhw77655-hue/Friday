@@ -4,11 +4,15 @@ on:
   pull_request:
     paths:
       - "tools/rea/**"
+      - "scripts/rea/**"
+      - ".github/workflows/rea-neomas-investigation.yml"
       - ".github/workflows/rea-runner-contract.yml"
   push:
     branches: [main]
     paths:
       - "tools/rea/**"
+      - "scripts/rea/**"
+      - ".github/workflows/rea-neomas-investigation.yml"
       - ".github/workflows/rea-runner-contract.yml"
 
 permissions:
@@ -28,7 +32,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "24.22.1"
-      - name: Check runner syntax
-        run: node --check tools/rea/inspect-android-apks.mjs
+      - name: Check REA runner syntax
+        run: |
+          node --check tools/rea/inspect-android-apks.mjs
+          node --check tools/rea/inspect-candidate-apk.mjs
+          node --check scripts/rea/inspect-neomas.mjs
       - name: Test class method inventory compatibility
         run: node --test tools/rea/rea-class-methods.test.mjs

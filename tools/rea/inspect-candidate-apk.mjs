@@ -190,7 +190,7 @@ async function callInspection(server, toolName, args, identity) {
 }
 
 async function main() {
-  if (!version || !/^6\.10\.1$/.test(version)) throw new Error("REA_PACKAGE_VERSION must be the reviewed 6.10.1 pin.");
+  if (!version || !/^7\.2\.0$/.test(version)) throw new Error("REA_PACKAGE_VERSION must be the reviewed 7.2.0 pin.");
   if (!/^[0-9a-f]{40}$/.test(candidateSha)) throw new Error("CANDIDATE_SHA must be a full lowercase Git SHA.");
   if (!apkPath || !apkPath.toLowerCase().endsWith(".apk")) throw new Error("CANDIDATE_APK must identify an APK.");
   const file = await stat(apkPath);
