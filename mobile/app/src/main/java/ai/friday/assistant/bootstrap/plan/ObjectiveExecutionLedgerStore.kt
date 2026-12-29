@@ -85,6 +85,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
 
     @Synchronized
     fun reconcile(): JSONObject {
+        synchronized(REA_EXECUTION_LEDGER_PROCESS_LOCK) {
         require(planFile.isFile) { "Canonical local objectives plan is not imported yet." }
         val markdown = planFile.readText(Charsets.UTF_8)
         val objectives = ObjectivePlanParser.parse(markdown)
@@ -167,10 +168,12 @@ class ObjectiveExecutionLedgerStore(context: Context) {
             .put("execution_state", "PLAN_RECONCILED_TASKS_REQUIRE_REAL_EVIDENCE")
         writeAtomically(ledgerFile, ledger.toString(2))
         return ledger
+        }
     }
 
     @Synchronized
     fun ensurePhaseAssessmentPackets(): JSONObject {
+        synchronized(REA_EXECUTION_LEDGER_PROCESS_LOCK) {
         val ledger = if (ledgerFile.isFile) {
             JSONObject(ledgerFile.readText(Charsets.UTF_8))
         } else reconcile()
@@ -298,10 +301,12 @@ class ObjectiveExecutionLedgerStore(context: Context) {
             .put("execution_state", deriveObjectiveExecutionState(tasks))
         writeAtomically(ledgerFile, ledger.toString(2))
         return ledger
+        }
     }
 
     @Synchronized
     fun nextQueuedParentTask(): JSONObject? {
+        synchronized(REA_EXECUTION_LEDGER_PROCESS_LOCK) {
         val tasks = snapshot()?.optJSONArray("tasks") ?: return null
         val queued = (0 until tasks.length()).mapNotNull { index ->
             tasks.optJSONObject(index)?.takeIf {
@@ -310,6 +315,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
             }
         }
         return prioritizeBuilderObjectiveTask(queued)?.let { JSONObject(it.toString()) }
+        }
     }
 
     @Synchronized
@@ -321,6 +327,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
         modelId: String,
         items: JSONArray
     ) {
+        synchronized(REA_EXECUTION_LEDGER_PROCESS_LOCK) {
         val ledger = snapshot() ?: error("Execution ledger is not initialized.")
         val tasks = ledger.getJSONArray("tasks")
         val parentIndex = (0 until tasks.length()).firstOrNull { index ->
@@ -385,11 +392,13 @@ class ObjectiveExecutionLedgerStore(context: Context) {
             .put("updated_at_epoch_ms", System.currentTimeMillis())
             .put("execution_state", deriveObjectiveExecutionState(tasks))
         writeAtomically(ledgerFile, ledger.toString(2))
+        }
     }
 
 
     @Synchronized
     fun ownerApprovalTasks(): List<JSONObject> {
+        synchronized(REA_EXECUTION_LEDGER_PROCESS_LOCK) {
         val tasks = snapshot()?.optJSONArray("tasks") ?: return emptyList()
         return (0 until tasks.length()).mapNotNull { tasks.optJSONObject(it) }
             .filter { task ->
@@ -401,6 +410,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
                     !isBuilderOwnerApprovalValid(task)
             }
             .map { JSONObject(it.toString()) }
+        }
     }
 
     @Synchronized
@@ -410,6 +420,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
         approvalInboxId: String,
         generation: Int
     ): Boolean {
+        synchronized(REA_EXECUTION_LEDGER_PROCESS_LOCK) {
         require(taskId.isNotBlank() && digest.matches(Regex("[a-f0-9]{64}")) && approvalInboxId.isNotBlank() && generation >= 0)
         val ledger = snapshot() ?: return false
         val tasks = ledger.optJSONArray("tasks") ?: return false
@@ -433,6 +444,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
         ledger.put("updated_at_epoch_ms", System.currentTimeMillis())
         writeAtomically(ledgerFile, ledger.toString(2))
         return true
+        }
     }
 
     @Synchronized
@@ -442,6 +454,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
         approvalInboxId: String,
         approved: Boolean
     ): Boolean {
+        synchronized(REA_EXECUTION_LEDGER_PROCESS_LOCK) {
         val ledger = snapshot() ?: return false
         val tasks = ledger.optJSONArray("tasks") ?: return false
         val task = (0 until tasks.length()).mapNotNull { tasks.optJSONObject(it) }
@@ -473,10 +486,12 @@ class ObjectiveExecutionLedgerStore(context: Context) {
         ledger.put("updated_at_epoch_ms", now)
         writeAtomically(ledgerFile, ledger.toString(2))
         return true
+        }
     }
 
     @Synchronized
     fun nextQueuedChildTask(preferredObjectiveId: String? = null): JSONObject? {
+        synchronized(REA_EXECUTION_LEDGER_PROCESS_LOCK) {
         val tasks = snapshot()?.optJSONArray("tasks") ?: return null
         val eligible = (0 until tasks.length()).mapNotNull { index ->
             tasks.optJSONObject(index)?.takeIf { task ->
@@ -486,6 +501,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
         val selected = if (preferredObjectiveId == null) eligible.firstOrNull()
         else eligible.firstOrNull { it.optString("objective_id") == preferredObjectiveId }
         return selected?.let { JSONObject(it.toString()) }
+        }
     }
 
     internal fun prioritizeBuilderObjectiveTask(tasks: List<JSONObject>): JSONObject? =
@@ -493,6 +509,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
 
     @Synchronized
     fun recordCandidatePublished(taskId: String, candidate: JSONObject) {
+        synchronized(REA_EXECUTION_LEDGER_PROCESS_LOCK) {
         val ledger = snapshot() ?: error("Execution ledger is not initialized.")
         val tasks = ledger.optJSONArray("tasks") ?: error("Task ledger is missing.")
         val task = (0 until tasks.length()).map { tasks.getJSONObject(it) }
@@ -510,10 +527,12 @@ class ObjectiveExecutionLedgerStore(context: Context) {
         ledger.put("updated_at_epoch_ms", System.currentTimeMillis())
             .put("execution_state", "CANDIDATE_PUBLISHED_AWAITING_CI_SANDBOX_AND_SECOND_PASS_REVIEW")
         writeAtomically(ledgerFile, ledger.toString(2))
+        }
     }
 
     @Synchronized
     fun nextCandidateForVerification(): JSONObject? {
+        synchronized(REA_EXECUTION_LEDGER_PROCESS_LOCK) {
         val tasks = snapshot()?.optJSONArray("tasks") ?: return null
         for (index in 0 until tasks.length()) {
             val task = tasks.optJSONObject(index) ?: continue
@@ -522,10 +541,12 @@ class ObjectiveExecutionLedgerStore(context: Context) {
             }
         }
         return null
+        }
     }
 
     @Synchronized
     fun nextCandidateForSandbox(): JSONObject? {
+        synchronized(REA_EXECUTION_LEDGER_PROCESS_LOCK) {
         val tasks = snapshot()?.optJSONArray("tasks") ?: return null
         for (index in 0 until tasks.length()) {
             val task = tasks.optJSONObject(index) ?: continue
@@ -536,10 +557,12 @@ class ObjectiveExecutionLedgerStore(context: Context) {
             if (awaitingSandbox) return JSONObject(task.toString())
         }
         return null
+        }
     }
 
     @Synchronized
     fun recordCandidateSandboxDispatched(taskId: String, runId: Long?) {
+        synchronized(REA_EXECUTION_LEDGER_PROCESS_LOCK) {
         val ledger = snapshot() ?: error("Execution ledger is not initialized.")
         val tasks = ledger.optJSONArray("tasks") ?: error("Task ledger is missing.")
         val task = (0 until tasks.length()).map { tasks.getJSONObject(it) }
@@ -562,10 +585,12 @@ class ObjectiveExecutionLedgerStore(context: Context) {
             .put("updated_at_epoch_ms", System.currentTimeMillis())
         ledger.put("updated_at_epoch_ms", System.currentTimeMillis())
         writeAtomically(ledgerFile, ledger.toString(2))
+        }
     }
 
     @Synchronized
     fun recordCandidateSandboxResult(taskId: String, evidence: JSONObject) {
+        synchronized(REA_EXECUTION_LEDGER_PROCESS_LOCK) {
         val ledger = snapshot() ?: error("Execution ledger is not initialized.")
         val tasks = ledger.optJSONArray("tasks") ?: error("Task ledger is missing.")
         val task = (0 until tasks.length()).map { tasks.getJSONObject(it) }
@@ -598,10 +623,12 @@ class ObjectiveExecutionLedgerStore(context: Context) {
         ledger.put("updated_at_epoch_ms", System.currentTimeMillis())
             .put("execution_state", if (repairQueued) "FAILED_CANDIDATE_REPAIR_QUEUED" else nextStatus)
         writeAtomically(ledgerFile, ledger.toString(2))
+        }
     }
 
     @Synchronized
     fun nextCandidateForReview(): JSONObject? {
+        synchronized(REA_EXECUTION_LEDGER_PROCESS_LOCK) {
         val tasks = snapshot()?.optJSONArray("tasks") ?: return null
         for (index in 0 until tasks.length()) {
             val task = tasks.optJSONObject(index) ?: continue
@@ -610,10 +637,12 @@ class ObjectiveExecutionLedgerStore(context: Context) {
             }
         }
         return null
+        }
     }
 
     @Synchronized
     fun recordCandidateReview(taskId: String, review: JSONObject) {
+        synchronized(REA_EXECUTION_LEDGER_PROCESS_LOCK) {
         val ledger = snapshot() ?: error("Execution ledger is not initialized.")
         val tasks = ledger.optJSONArray("tasks") ?: error("Task ledger is missing.")
         val task = (0 until tasks.length()).map { tasks.getJSONObject(it) }
@@ -648,10 +677,12 @@ class ObjectiveExecutionLedgerStore(context: Context) {
         ledger.put("updated_at_epoch_ms", System.currentTimeMillis())
             .put("execution_state", if (repairQueued) "REVIEW_REPAIR_QUEUED" else nextStatus)
         writeAtomically(ledgerFile, ledger.toString(2))
+        }
     }
 
     @Synchronized
     fun recordCandidateCiResult(taskId: String, checks: JSONObject) {
+        synchronized(REA_EXECUTION_LEDGER_PROCESS_LOCK) {
         val ledger = snapshot() ?: error("Execution ledger is not initialized.")
         val tasks = ledger.optJSONArray("tasks") ?: error("Task ledger is missing.")
         val task = (0 until tasks.length()).map { tasks.getJSONObject(it) }
@@ -690,10 +721,12 @@ class ObjectiveExecutionLedgerStore(context: Context) {
         }
         tasks.put(repair)
         return true
+        }
     }
 
     @Synchronized
     fun recoverInterruptedTasks(processInstanceId: String, nowEpochMs: Long = System.currentTimeMillis()): Int {
+        synchronized(REA_EXECUTION_LEDGER_PROCESS_LOCK) {
         require(processInstanceId.isNotBlank())
         val ledger = snapshot() ?: return 0
         val tasks = ledger.optJSONArray("tasks") ?: return 0
@@ -726,10 +759,12 @@ class ObjectiveExecutionLedgerStore(context: Context) {
             writeAtomically(ledgerFile, ledger.toString(2))
         }
         return recovered
+        }
     }
 
     @Synchronized
     fun markChildTaskExecuting(taskId: String, processInstanceId: String): Boolean {
+        synchronized(REA_EXECUTION_LEDGER_PROCESS_LOCK) {
         val ledger = snapshot() ?: return false
         val tasks = ledger.optJSONArray("tasks") ?: return false
         val task = (0 until tasks.length()).map { tasks.getJSONObject(it) }
@@ -749,6 +784,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
         ledger.put("updated_at_epoch_ms", System.currentTimeMillis())
         writeAtomically(ledgerFile, ledger.toString(2))
         return true
+        }
     }
 
     /**
@@ -758,6 +794,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
      */
     @Synchronized
     fun recordChildTaskFailure(taskId: String, reason: String): Int {
+        synchronized(REA_EXECUTION_LEDGER_PROCESS_LOCK) {
         val ledger = snapshot() ?: return 0
         val tasks = ledger.optJSONArray("tasks") ?: return 0
         val task = (0 until tasks.length()).map { tasks.getJSONObject(it) }
@@ -781,11 +818,13 @@ class ObjectiveExecutionLedgerStore(context: Context) {
         ledger.put("updated_at_epoch_ms", System.currentTimeMillis())
         writeAtomically(ledgerFile, ledger.toString(2))
         return attempts
+        }
     }
 
     /** Return a running remote-agent task to QUEUED without charging a failure attempt. */
     @Synchronized
     fun recordChildTaskDeferred(taskId: String, reason: String, stage: String = "REMOTE_AGENT_RUNNING"): Boolean {
+        synchronized(REA_EXECUTION_LEDGER_PROCESS_LOCK) {
         val ledger = snapshot() ?: return false
         val tasks = ledger.optJSONArray("tasks") ?: return false
         val task = (0 until tasks.length()).map { tasks.getJSONObject(it) }
@@ -807,6 +846,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
         ledger.put("updated_at_epoch_ms", System.currentTimeMillis())
         writeAtomically(ledgerFile, ledger.toString(2))
         return !pollBudgetExhausted
+        }
     }
 
     /**
@@ -816,6 +856,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
      */
     @Synchronized
     fun recordChildTaskRemoteFailure(taskId: String, reason: String): Int {
+        synchronized(REA_EXECUTION_LEDGER_PROCESS_LOCK) {
         val ledger = snapshot() ?: return 0
         val tasks = ledger.optJSONArray("tasks") ?: return 0
         val task = (0 until tasks.length()).map { tasks.getJSONObject(it) }
@@ -840,11 +881,13 @@ class ObjectiveExecutionLedgerStore(context: Context) {
         ledger.put("updated_at_epoch_ms", System.currentTimeMillis())
         writeAtomically(ledgerFile, ledger.toString(2))
         return attempts
+        }
     }
 
     /** Suspend a terminal remote-agent failure without scheduling another identical run. */
     @Synchronized
     fun recordChildTaskBlocked(taskId: String, reason: String, stage: String = "REMOTE_AGENT_FAILED"): Boolean {
+        synchronized(REA_EXECUTION_LEDGER_PROCESS_LOCK) {
         val ledger = snapshot() ?: return false
         val tasks = ledger.optJSONArray("tasks") ?: return false
         val task = (0 until tasks.length()).map { tasks.getJSONObject(it) }
@@ -861,10 +904,12 @@ class ObjectiveExecutionLedgerStore(context: Context) {
         ledger.put("updated_at_epoch_ms", System.currentTimeMillis())
         writeAtomically(ledgerFile, ledger.toString(2))
         return true
+        }
     }
 
     @Synchronized
     fun recordDecompositionFailure(parentTaskId: String, reason: String): Int {
+        synchronized(REA_EXECUTION_LEDGER_PROCESS_LOCK) {
         val ledger = snapshot() ?: return 0
         val tasks = ledger.optJSONArray("tasks") ?: return 0
         var attempts = 0
@@ -892,10 +937,12 @@ class ObjectiveExecutionLedgerStore(context: Context) {
         ledger.put("updated_at_epoch_ms", System.currentTimeMillis())
         writeAtomically(ledgerFile, ledger.toString(2))
         return attempts
+        }
     }
 
     @Synchronized
     fun recordDecompositionBlocked(parentTaskId: String, reason: String, stage: String): Boolean {
+        synchronized(REA_EXECUTION_LEDGER_PROCESS_LOCK) {
         val ledger = snapshot() ?: return false
         val tasks = ledger.optJSONArray("tasks") ?: return false
         val task = (0 until tasks.length()).map { tasks.getJSONObject(it) }
@@ -914,6 +961,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
         ledger.put("updated_at_epoch_ms", System.currentTimeMillis())
         writeAtomically(ledgerFile, ledger.toString(2))
         return true
+        }
     }
 
     /** A new owner-issued Builder kick grants one fresh bounded retry budget. */
@@ -925,6 +973,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
      */
     @Synchronized
     fun resumeBlockedParentsForResourceChange(resourceIds: List<String>): Int {
+        synchronized(REA_EXECUTION_LEDGER_PROCESS_LOCK) {
         val normalized = resourceIds.map(String::trim).filter(String::isNotEmpty).distinct().sorted()
         if (normalized.isEmpty()) return 0
         val fingerprint = sha256(normalized.joinToString("\n"))
@@ -955,10 +1004,12 @@ class ObjectiveExecutionLedgerStore(context: Context) {
             writeAtomically(ledgerFile, ledger.toString(2))
         }
         return resumed
+        }
     }
 
     @Synchronized
     fun resumeBlockedTasksForOwnerKick(): Int {
+        synchronized(REA_EXECUTION_LEDGER_PROCESS_LOCK) {
         val ledger = snapshot() ?: return 0
         val tasks = ledger.optJSONArray("tasks") ?: return 0
         var resumed = 0
@@ -1009,6 +1060,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
             writeAtomically(ledgerFile, ledger.toString(2))
         }
         return resumed
+        }
     }
 
     @Synchronized
