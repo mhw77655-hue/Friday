@@ -84,7 +84,7 @@ class UniversalResearchTest {
 
         val result = UniversalResearchEngine(store = store).research("quartz lattice dispatch")
 
-        assertTrue(result.candidates.any { it.id == learned.id })
+        assertTrue(result.candidates.any { it.id.startsWith(learned.id + "_") })
     }
 
     @Test
