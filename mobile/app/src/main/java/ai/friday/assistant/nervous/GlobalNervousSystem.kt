@@ -78,7 +78,7 @@ class GlobalNervousSystem(
 
     /** Route one capability request through the cheapest valid provider. */
     suspend fun route(capability: String, inputs: Map<String, Any>): RouteResult {
-        if (_state.value != NervousState.ACTIVE) {
+        if (_state.value == NervousState.DORMANT || capabilities.isEmpty()) {
             return RouteResult(
                 success = false,
                 capability = capability,
