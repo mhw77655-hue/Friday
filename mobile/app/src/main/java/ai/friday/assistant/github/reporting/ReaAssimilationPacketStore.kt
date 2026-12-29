@@ -200,6 +200,14 @@ class ReaAssimilationPacketStore(context: Context) {
                     "REA evidence reference does not resolve to a record in this packet."
                 }
             }
+            val externalRefs = packet.optJSONArray("external_evidence_refs") ?: JSONArray()
+            val externalIds = linkedSetOf<String>()
+            for (index in 0 until externalRefs.length()) {
+                val externalId = externalRefs.optString(index)
+                require(externalId.matches(Regex("ev_[0-9a-f]{64}")) &&
+                    !recordIds.contains(externalId) && externalIds.add(externalId)
+                ) { "REA external evidence references must be unique, valid and not masquerade as included records." }
+            }
 
             val candidates = packet.optJSONArray("capability_candidates")
             val plan = packet.optJSONObject("adaptation_plan")
