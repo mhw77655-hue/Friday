@@ -223,6 +223,7 @@ class WallClockAllowlistTest {
 
         // ── the admission governor the root constructs ────────────────────────
         put("resource/ResourceGovernor.kt", 1)
+        put("trace/TurnTrace.kt", 1)
 
         // ── the Android composition root ─────────────────────────────────────
         put("onefriday/AndroidPlatformPorts.kt", 6)
@@ -329,6 +330,7 @@ class WallClockAllowlistTest {
         put("model/adapters/RemoteFridayAdapter.kt", "request latency pair and the telemetry latency field")
 
         put("resource/ResourceGovernor.kt", "the admission record's last-activity stamp — written and never read for a decision")
+        put("trace/TurnTrace.kt", "completedAtMs stamps the persisted trace record for diagnostics; it does not drive a turn decision or elapsed-time calculation")
 
         put("onefriday/AndroidPlatformPorts.kt", "two adapter constructor defaults (AndroidPlatformPorts and AndroidPlatformStores) plus monotonic start/end reads and the injected journal clock read for durable turn-journal acknowledgement timing; Android root supplies the shared clock")
         put("resolution/FuzzyCommandResolver.kt", "nowMs default on the recency-aware match")
