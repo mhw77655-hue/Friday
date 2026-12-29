@@ -37,13 +37,33 @@ class PersonRelationshipModel(
     private val nowMs: () -> Long = System::currentTimeMillis
 ) {
 
+    @Synchronized
     fun registerPerson(person: String, source: String = "social-relational") {
-        worldModel.registerEntity(person, EntityType.PERSON, source)
+        // Re-registering an existing person must not rotate the type-fact ID:
+        // that opaque graph identity scopes their predictive history.
+        if (!isRegisteredPerson(person)) {
+            worldModel.registerEntity(person, EntityType.PERSON, source)
+        }
     }
 
     /** True when [person] is tagged as a PERSON entity in the world model. */
     fun isRegisteredPerson(person: String): Boolean =
         worldModel.getEntity(person)?.type == EntityType.PERSON
+
+    /**
+     * Stable opaque identity for person-scoped learning. The graph's persisted
+     * type-fact ID is unique to the person and avoids storing their display name
+     * in the predictive-state ledger. Unknown entities receive no prediction key.
+     */
+    @Synchronized
+    fun predictionIdentityKey(person: String): String? {
+        if (!isRegisteredPerson(person)) return null
+        val typeFact = worldModel.getFactsAbout(person).firstOrNull {
+            it.predicate == WorldModelService.TYPE_PREDICATE &&
+                it.`object` == EntityType.PERSON.name
+        } ?: return null
+        return typeFact.id.takeIf { it.isNotBlank() }?.let { "person:$it" }
+    }
 
     /**
      * Persist one statement about [person] at its own confidence tier.
