@@ -206,6 +206,8 @@ class UniversalResearchEngine(
             ?: throw IllegalArgumentException("REA packet has no target identity.")
         val targetKind = target.optString("kind").take(64)
         val targetLocator = target.optString("locator").take(2048)
+        val targetRevision = target.optString("revision").ifBlank { target.optString("commit_sha") }.take(128)
+        val targetDigest = target.optString("sha256").ifBlank { target.optString("artifact_sha256") }.take(64)
         require(targetKind.isNotBlank() && targetLocator.isNotBlank()) {
             "REA packet target identity is incomplete."
         }
@@ -223,18 +225,24 @@ class UniversalResearchEngine(
             val record = evidenceRecords.getJSONObject(index)
             record.optString("evidence_id") to record
         }
+        val externalRefs = packet.optJSONArray("external_evidence_refs") ?: JSONArray()
+        val allowedEvidenceRefs = evidenceById.keys + (0 until externalRefs.length()).map { externalRefs.optString(it) }
+        val candidateIds = linkedSetOf<String>()
         val candidates = (0 until proposals.length()).map { index ->
             val proposal = proposals.getJSONObject(index)
             val proposalId = proposal.optString("candidate_id")
-            require(proposalId.isNotBlank() && proposalId.length <= 256) {
-                "REA proposal identity is invalid."
+            require(proposalId.isNotBlank() && proposalId.length <= 256 && candidateIds.add(proposalId)) {
+                "REA proposal identity is invalid or duplicated."
             }
             require(!proposal.optBoolean("execution_allowed", true)) {
                 "REA proposal unexpectedly carries execution authority."
             }
             val refs = proposal.optJSONArray("evidence_refs") ?: JSONArray()
-            val facts = (0 until refs.length()).mapNotNull { refIndex ->
-                val evidenceId = refs.optString(refIndex)
+            val proposalRefs = (0 until refs.length()).map { refs.optString(it) }
+            require(proposalRefs.all { it in allowedEvidenceRefs }) {
+                "REA proposal references evidence that is absent from the packet."
+            }
+            val facts = proposalRefs.mapNotNull { evidenceId ->
                 val record = evidenceById[evidenceId] ?: return@mapNotNull null
                 val operation = record.optString("operation", "REA observation").take(160)
                 val subject = record.optJSONObject("subject")?.optString("name").orEmpty().take(160)
@@ -259,6 +267,8 @@ class UniversalResearchEngine(
                     outputs = listOf("Owner-reviewed candidate for isolated evaluation"),
                     constraints = listOf(
                         "target=$targetLocator",
+                        "target_revision=$targetRevision",
+                        "target_sha256=$targetDigest",
                         "packet=$packetId",
                         "execution_allowed=false",
                         "owner_review_required=true",
@@ -282,6 +292,12 @@ class UniversalResearchEngine(
                     )
                 )
             )
+        }
+        val proposalIds = adaptation.optJSONArray("proposal_ids")
+            ?: throw IllegalArgumentException("REA adaptation plan has no proposal identity list.")
+        val plannedIds = (0 until proposalIds.length()).map { proposalIds.optString(it) }.toSet()
+        require(plannedIds.size == proposalIds.length() && plannedIds == candidateIds) {
+            "REA adaptation plan proposal IDs do not match the packet candidates."
         }
         val storedCount = store?.writeAll(candidates) ?: 0
         return PersistedResearchResult(
