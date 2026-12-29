@@ -9,6 +9,7 @@ internal object RemoteTabletOperations {
     suspend fun execute(context: Context, operation: String, args: JSONObject): JSONObject =
         when (operation) {
             "remote_tablet.status" -> status(context, args)
+            "remote_tablet.packages" -> packages(context, args)
             "remote_tablet.batch" -> batch(context, args)
             else -> throw IllegalArgumentException("remote_adb_operation_not_allowlisted")
         }
@@ -21,6 +22,16 @@ internal object RemoteTabletOperations {
             .put("device_id", value.deviceId)
             .put("screen_width", value.screenWidth ?: JSONObject.NULL)
             .put("screen_height", value.screenHeight ?: JSONObject.NULL)
+    }
+
+    private suspend fun packages(context: Context, args: JSONObject): JSONObject {
+        require(args.length() == 0) { "remote_adb_packages_arguments_invalid" }
+        val packages = RemoteAdbRuntime.get(context).listInstalledPackages()
+        return JSONObject()
+            .put("device_id", "galaxy-tab-a7")
+            .put("scope", "third_party_only")
+            .put("package_count", packages.size)
+            .put("packages", JSONArray().apply { packages.forEach(::put) })
     }
 
     private suspend fun batch(context: Context, args: JSONObject): JSONObject {
