@@ -28,7 +28,10 @@ class VoiceSynthesisHealthPolicyTest {
     fun `non-empty WAV synthesis artifact is reported ready`() {
         val wav = File.createTempFile("friday-voice-valid", ".wav")
         try {
-            wav.writeBytes(ByteArray(45))
+            val bytes = ByteArray(45)
+            "RIFF".toByteArray().copyInto(bytes, 0)
+            "WAVE".toByteArray().copyInto(bytes, 8)
+            wav.writeBytes(bytes)
             val result = VoiceOrganismHost.VoiceAudio(
                 sampleRate = 24_000,
                 channels = 1,
@@ -44,4 +47,26 @@ class VoiceSynthesisHealthPolicyTest {
             wav.delete()
         }
     }
+
+    @Test
+    fun `non-empty file without RIFF WAVE signature is not reported ready`() {
+        val invalid = File.createTempFile("friday-voice-invalid", ".wav")
+        try {
+            invalid.writeBytes(ByteArray(45))
+            val result = VoiceOrganismHost.VoiceAudio(
+                sampleRate = 24_000,
+                channels = 1,
+                durationMs = 100,
+                audioFile = invalid
+            )
+
+            assertEquals(
+                VoiceOrganismHost.VoiceState.FAILED,
+                classifyVoiceSynthesisResult(result)
+            )
+        } finally {
+            invalid.delete()
+        }
+    }
+
 }
