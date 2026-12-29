@@ -57,16 +57,47 @@ class UniversalResearchEngine(
     ): ResearchResult {
         val catalogCandidates = catalog.search(problemStatement, targetDomains)
             .map(mapper::map)
+        val queryTokens = researchTokens(problemStatement)
+        val rememberedCandidates = if (queryTokens.isEmpty()) {
+            emptyList()
+        } else {
+            store?.readAll().orEmpty()
+                .asSequence()
+                .filter { candidate ->
+                    targetDomains.isEmpty() ||
+                        candidate.targetDomain == ResearchDomain.OTHER ||
+                        candidate.targetDomain in targetDomains
+                }
+                .mapNotNull { candidate ->
+                    val candidateTokens = researchTokens(
+                        listOf(
+                            candidate.name,
+                            candidate.description,
+                            candidate.structure,
+                            candidate.principle,
+                            candidate.implementationSketch,
+                            candidate.targetDomain.name
+                        ).plus(candidate.inputs).plus(candidate.outputs).plus(candidate.constraints)
+                            .joinToString(" ")
+                    )
+                    val score = queryTokens.intersect(candidateTokens).size
+                    if (score > 0) score to mapper.map(candidate) else null
+                }
+                .sortedByDescending { it.first }
+                .map { it.second }
+                .toList()
+        }
 
         // A problem statement describes the gap; it is not a source observation.
-        // Only catalog entries with their own provenance may enter this result.
-        // New observations must arrive through an evidence-bearing research channel
-        // (REA, a documented source, or a measured experiment), never be synthesized
-        // from the request text itself.
+        // Only catalog entries or previously persisted evidence-bearing candidates
+        // may enter this result. New observations must arrive through REA, a
+        // documented source, or a measured experiment.
+        val combined = (rememberedCandidates + catalogCandidates)
+            .distinctBy { it.mechanismId }
         val filtered = if (requireVerified) {
-            catalogCandidates.filter { it.evidence.isProof }
+            combined.filter { it.evidence.isProof }
         } else {
-            catalogCandidates
+            combined
         }
         val limited = filtered.take(maxResults)
 
@@ -133,6 +164,15 @@ class UniversalResearchEngine(
             channels = channels,
             storedCount = storedCount
         )
+    }
+
+    private fun researchTokens(text: String): Set<String> {
+        val ignored = setOf("the", "and", "for", "with", "from", "that", "this", "into", "when", "where", "what", "how")
+        return Regex("[a-z0-9]+")
+            .findAll(text.lowercase())
+            .map { it.value }
+            .filter { it.length >= 3 && it !in ignored }
+            .toSet()
     }
 
     private fun toMechanismCandidate(mapped: MappedCandidate): MechanismCandidate = MechanismCandidate(
