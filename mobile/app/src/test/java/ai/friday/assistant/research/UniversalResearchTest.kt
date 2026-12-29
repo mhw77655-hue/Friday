@@ -88,6 +88,17 @@ class UniversalResearchTest {
     }
 
     @Test
+    fun `generic project wording does not recall unrelated stored mechanisms`() {
+        val store = InMemoryMechanismsStore()
+        val learned = storedCandidate()
+        store.write(learned)
+
+        val result = UniversalResearchEngine(store = store).research("Friday capability gap")
+
+        assertTrue(result.candidates.none { it.id == learned.id })
+    }
+
+    @Test
     fun `verified-only research does not promote remembered hypotheses`() {
         val store = InMemoryMechanismsStore()
         val learned = storedCandidate()
