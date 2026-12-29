@@ -401,7 +401,9 @@ class BodyCoordinator(
                             text = transcript,
                             provider = provider,
                             error = if (transcript.isNullOrBlank()) {
-                                routed.lastError ?: "Nervous-system speech recognition did not return text"
+                                routed.lastError
+                                ?: (data?.get("error") as? String)?.takeIf { it.isNotBlank() }
+                                ?: "Nervous-system speech recognition did not return text"
                             } else null,
                             trace = trace
                         )
