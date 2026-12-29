@@ -1219,7 +1219,9 @@ object FridayEngine {
         val engine = checkNotNull(universalResearchEngine) {
             "FridayEngine.init() must run first"
         }
-        return engine.assimilateReaPacket(packetJson)
+        val validated = ai.friday.assistant.github.reporting.ReaAssimilationPacketStore
+            .validatePacket(packetJson)
+        return engine.assimilateReaPacket(validated.toString())
     }
 
     /**
