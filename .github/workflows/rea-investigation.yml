@@ -18,8 +18,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: friday-rea-android-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: friday-rea-android-${{ github.event.inputs.investigation_id || github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: false
 
 jobs:
   rea-android-static-investigation:
