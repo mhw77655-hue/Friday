@@ -129,17 +129,20 @@ class VoiceOrganismMicroSystem(
                     return OperationResult(success = false, error = "Recognition WAV is missing or exceeds the 16 MiB limit")
                 }
                 val recognition = host.recognizeWavDetailed(locale, wav.absolutePath)
+                val latency = android.os.SystemClock.elapsedRealtime() - startedAt
                 val transcript = recognition.text
-                    ?: return OperationResult(success = false, error = recognition.error ?: "Local recognition failed")
+                val evidence = mapOf(
+                    "text" to (transcript ?: ""),
+                    "provider" to recognition.provider,
+                    "error" to (recognition.error ?: ""),
+                    "trace" to recognition.trace
+                )
                 OperationResult(
-                    success = true,
-                    data = mapOf(
-                        "text" to transcript,
-                        "provider" to recognition.provider,
-                        "trace" to recognition.trace
-                    ),
-                    confidence = 1.0,
-                    latencyMs = android.os.SystemClock.elapsedRealtime() - startedAt
+                    success = !transcript.isNullOrBlank(),
+                    data = evidence,
+                    confidence = if (transcript.isNullOrBlank()) 0.0 else 1.0,
+                    latencyMs = latency,
+                    error = recognition.error
                 )
             }
             else -> OperationResult(success = false, error = "Unsupported voice action: " + action.take(48))
