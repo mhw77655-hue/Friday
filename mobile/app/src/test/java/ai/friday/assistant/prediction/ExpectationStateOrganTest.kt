@@ -84,8 +84,8 @@ class ExpectationStateOrganTest {
         assertFalse(persisted.contains("must-not-be-stored"))
         assertTrue(persisted.contains("relationship_trust"))
         assertTrue(persisted.contains("relationship_stage"))
+        assertTrue(persisted.contains("evening"))
         assertTrue(persisted.contains("night"))
-        assertTrue(persisted.contains("morning"))
 
         organ.clearPerson("Venon")
         val afterForget = JsonFileExpectationStore(file).loadTransitions()
