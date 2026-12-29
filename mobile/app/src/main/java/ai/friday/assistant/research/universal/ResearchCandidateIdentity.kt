@@ -15,29 +15,44 @@ internal object ResearchCandidateIdentity {
     fun version(candidate: MechanismCandidate): MechanismCandidate {
         val evidence = candidate.evidence
         val material = buildString {
-            append(candidate.id).append('\n')
-            append(candidate.name).append('\n')
-            append(candidate.description).append('\n')
-            append(candidate.structure).append('\n')
-            append(candidate.inputs.sorted().joinToString("|")).append('\n')
-            append(candidate.outputs.sorted().joinToString("|")).append('\n')
-            append(candidate.constraints.sorted().joinToString("|")).append('\n')
-            append(candidate.confidence).append('\n')
-            append(candidate.source.name).append('\n')
-            append(candidate.targetDomain.name).append('\n')
-            append(candidate.principle).append('\n')
-            append(candidate.implementationSketch).append('\n')
-            append(evidence.id).append('\n')
-            append(evidence.status.name).append('\n')
-            append(evidence.confidence).append('\n')
-            append(evidence.verifiedBy).append('\n')
-            append(evidence.caveats.sorted().joinToString("|")).append('\n')
-            evidence.supportingFacts.sortedBy { it.id }.forEach { fact ->
-                append(fact.id).append('|')
-                append(fact.domain).append('|')
-                append(fact.claim).append('|')
-                append(fact.reference).append('|')
-                append(fact.observed).append('\n')
+            fun field(value: String) {
+                append(value.length).append(':').append(value)
+            }
+            fun fields(values: List<String>) {
+                append(values.size).append(':')
+                values.sorted().forEach(::field)
+            }
+            field(candidate.id)
+            field(candidate.name)
+            field(candidate.description)
+            field(candidate.structure)
+            fields(candidate.inputs)
+            fields(candidate.outputs)
+            fields(candidate.constraints)
+            field(candidate.confidence.toString())
+            field(candidate.source.name)
+            field(candidate.targetDomain.name)
+            field(candidate.principle)
+            field(candidate.implementationSketch)
+            field(evidence.id)
+            field(evidence.status.name)
+            field(evidence.confidence.toString())
+            field(evidence.verifiedBy)
+            fields(evidence.caveats)
+            val facts = evidence.supportingFacts.sortedWith(
+                compareBy<SourceFact> { it.id }
+                    .thenBy { it.domain }
+                    .thenBy { it.claim }
+                    .thenBy { it.reference }
+                    .thenBy { it.observed }
+            )
+            append(facts.size).append(':')
+            facts.forEach { fact ->
+                field(fact.id)
+                field(fact.domain)
+                field(fact.claim)
+                field(fact.reference)
+                field(fact.observed.toString())
             }
         }
         val digest = MessageDigest.getInstance("SHA-256")
