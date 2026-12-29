@@ -133,7 +133,11 @@ class VoiceOrganismMicroSystem(
                     ?: return OperationResult(success = false, error = recognition.error ?: "Local recognition failed")
                 OperationResult(
                     success = true,
-                    data = mapOf("text" to transcript, "provider" to recognition.provider),
+                    data = mapOf(
+                        "text" to transcript,
+                        "provider" to recognition.provider,
+                        "trace" to recognition.trace
+                    ),
                     confidence = 1.0,
                     latencyMs = android.os.SystemClock.elapsedRealtime() - startedAt
                 )
