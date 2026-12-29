@@ -268,3 +268,10 @@ The Sentinel scan found 15 distinct hosts in production source. Every entry belo
 - Old PR #527 and #524 are closed as superseded by #683 and #684 respectively. Their exact old-head success runs are historical evidence only, not substitutes for the new-head CI.
 - #668 remains open because #682 is a partial transport fix, not complete voice/model failure-to-REA-to-repair acceptance.
 - #669 remains open because REA still has two fixed dispatch paths (Android APK batch and Neomas website), not the requested open-ended provider registry or voice/model/installed-app/browser adapters.
+
+
+## PR #684 first-run failure and correction
+
+- PR #684 first exact-head run `52612334335` failed. The failure was not in the backup rule contents: it was an Android manifest parse error caused by adding duplicate `fullBackupContent` and `dataExtractionRules` attributes. Current main already had `@xml/friday_backup_rules` and `@xml/friday_data_extraction_rules`; the old PR #524 patch had been written against an earlier manifest and its resource names were stale.
+- Exact evidence: Android manifest merger reported `ManifestMerger2$MergeFailureException`; the independent Sentinel inventory reported `ElementTree.ParseError: duplicate attribute: line 46, column 8`. All six JVM shards consequently failed at manifest processing; this was a build setup failure, not a test assertion failure.
+- Corrected PR #684 head: `869f98bdc3b08428cd2b4b8081a2ca53c38d7400`. It reuses the existing Friday-named rule resources, adds only `android:allowBackup="false"`, and changes the existing cloud/device-transfer/legacy rule files to exclude all five private storage domains. The duplicate added XML resources were removed. New exact-head run `52613650159` is queued; merge remains blocked pending it.
