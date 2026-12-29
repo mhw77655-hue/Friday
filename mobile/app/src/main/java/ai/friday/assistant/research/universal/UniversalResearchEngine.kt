@@ -20,7 +20,6 @@ import ai.friday.assistant.research.universal.CrossDomainMapper.MappedCandidate
  */
 class UniversalResearchEngine(
     private val catalog: UniversalCatalog = UniversalCatalog,
-    private val extractor: MechanismExtractor = MechanismExtractor,
     private val mapper: CrossDomainMapper = CrossDomainMapper,
     private val cloudRouter: CloudModelRouter? = null,
     private val fabricatorChannel: FabricatorChannel? = null,
@@ -59,28 +58,16 @@ class UniversalResearchEngine(
         val catalogCandidates = catalog.search(problemStatement, targetDomains)
             .map(mapper::map)
 
-        // Supplement the catalog with a direct extraction if the problem names
-        // a domain-specific behavior — shows the full SOURCE FACT → ABSTRACTION
-        // path rather than only catalog lookups.
-        val extracted = if (targetDomains.isNotEmpty()) {
-            val domain = targetDomains.first()
-            extractor.extract(
-                SourceFact(
-                    id = "fact_${domain.name.lowercase()}_direct",
-                    domain = domain.name,
-                    claim = "observed behavior relevant to: $problemStatement",
-                    reference = "problem statement"
-                ),
-                domain
-            )
-        } else null
-
-        val mapped = buildList {
-            addAll(catalogCandidates)
-            extracted?.let { add(mapper.map(it)) }
+        // A problem statement describes the gap; it is not a source observation.
+        // Only catalog entries with their own provenance may enter this result.
+        // New observations must arrive through an evidence-bearing research channel
+        // (REA, a documented source, or a measured experiment), never be synthesized
+        // from the request text itself.
+        val filtered = if (requireVerified) {
+            catalogCandidates.filter { it.evidence.isProof }
+        } else {
+            catalogCandidates
         }
-
-        val filtered = if (requireVerified) mapped.filter { it.evidence.isProof } else mapped
         val limited = filtered.take(maxResults)
 
         return ResearchResult(
@@ -138,7 +125,7 @@ class UniversalResearchEngine(
             channels += CandidateSource.FABRICATOR
         }
 
-        val storedCount = store?.let { s -> candidates.count { s.write(it) } } ?: 0
+        val storedCount = store?.writeAll(candidates) ?: 0
 
         return PersistedResearchResult(
             problemStatement = gapDescription,
