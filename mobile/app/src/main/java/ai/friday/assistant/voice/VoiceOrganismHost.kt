@@ -261,10 +261,16 @@ class VoiceOrganismHost(
         if (!o.optBoolean("success", false)) return null
         val file = File(path)
         if (!hasValidWaveHeader(file)) return null
+        val sampleRate = o.optInt("sampleRate", 0)
+        val channels = o.optInt("channels", 1)
+        val durationMs = o.optLong("durationMs", 0)
+        if (sampleRate !in MIN_TTS_SAMPLE_RATE..MAX_TTS_SAMPLE_RATE ||
+            channels !in 1..MAX_TTS_CHANNELS || durationMs <= 0L
+        ) return null
         return VoiceAudio(
-            sampleRate = o.optInt("sampleRate", 0),
-            channels = o.optInt("channels", 1),
-            durationMs = o.optLong("durationMs", 0),
+            sampleRate = sampleRate,
+            channels = channels,
+            durationMs = durationMs,
             audioFile = file,
             providerId = o.optString("providerId", "unknown").take(64)
         )
@@ -457,8 +463,17 @@ internal fun hasValidWaveHeader(file: File): Boolean {
 }
 
 internal fun classifyVoiceSynthesisResult(audio: VoiceOrganismHost.VoiceAudio?): VoiceOrganismHost.VoiceState =
-    if (audio != null && hasValidWaveHeader(audio.audioFile)) {
+    if (audio != null &&
+        audio.sampleRate in MIN_TTS_SAMPLE_RATE..MAX_TTS_SAMPLE_RATE &&
+        audio.channels in 1..MAX_TTS_CHANNELS &&
+        audio.durationMs > 0L &&
+        hasValidWaveHeader(audio.audioFile)
+    ) {
         VoiceOrganismHost.VoiceState.READY
     } else {
         VoiceOrganismHost.VoiceState.FAILED
     }
+
+private const val MIN_TTS_SAMPLE_RATE = 8_000
+private const val MAX_TTS_SAMPLE_RATE = 192_000
+private const val MAX_TTS_CHANNELS = 2
