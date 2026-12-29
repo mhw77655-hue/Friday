@@ -35,6 +35,9 @@ jobs:
       - name: Validate Friday's REA MCP client syntax
         run: node --check tools/rea/inspect-android-apks.mjs
 
+      - name: Test REA class-method inventory compatibility
+        run: node --test tools/rea/rea-class-methods.test.mjs
+
       - name: Set up Node.js required by REA
         uses: actions/setup-node@v4
         with:

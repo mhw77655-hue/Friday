@@ -10,6 +10,7 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { basename, resolve } from "node:path";
 import { spawn } from "node:child_process";
+import { extractAndroidClassMethodNames } from "./rea-class-methods.mjs";
 
 const PACKAGE_VERSION = process.env.REA_PACKAGE_VERSION;
 const PACKAGE_INTEGRITY = process.env.REA_PACKAGE_INTEGRITY ?? "not-recorded";
@@ -180,6 +181,8 @@ async function main() {
   await mkdir(outputDir, { recursive: true });
   const server = new ReaMcpProcess();
   const records = [];
+  const classMethodInventory = new Map();
+  const methodInspections = [];
   try {
     const serverInfo = await server.initialize();
     const tools = await server.listTools();
@@ -350,6 +353,8 @@ async function main() {
         if (result?.isError) {
           throw new Error(`REA class inspection failed for ${target.name}/${className}: ${JSON.stringify(result.content ?? result).slice(0, 2500)}`);
         }
+        const availableMethods = extractAndroidClassMethodNames(result);
+        classMethodInventory.set(`${target.name}:${className}`, availableMethods);
         const record = {
           schema_version: 1,
           target: target.name,
@@ -418,6 +423,28 @@ async function main() {
     for (const method of methodInspectTargets) {
       const target = targets.find((item) => item.name === method.target);
       if (!target) throw new Error(`Missing APK target for method inspection: ${method.target}`);
+      const availableMethods = classMethodInventory.get(`${method.target}:${method.className}`);
+      if (!availableMethods) {
+        throw new Error(`REA method inspection has no class inventory for ${method.target}/${method.className}.`);
+      }
+      if (!availableMethods.has(method.methodName)) {
+        const missingRecord = {
+          schema_version: 1,
+          target: method.target,
+          target_sha256: records.find((item) => item.name === target.name)?.sha256,
+          class_name: method.className,
+          method_name: method.methodName,
+          tool: "inspect_android_method",
+          status: "not_present_in_target_apk",
+          available_methods: [...availableMethods].sort(),
+          rea: { package: "rea-agents", version: PACKAGE_VERSION, integrity: PACKAGE_INTEGRITY },
+        };
+        const safeName = `${method.className}#${method.methodName}`.replace(/[^a-z0-9_.-]/gi, "_");
+        await writeFile(resolve(outputDir, `${method.target}.method-${safeName}.json`), JSON.stringify(missingRecord, null, 2));
+        methodInspections.push({ target: method.target, class_name: method.className, method_name: method.methodName, status: missingRecord.status });
+        process.stdout.write(`REA method absent from ${method.target}: ${method.className}#${method.methodName}\n`);
+        continue;
+      }
       const result = await server.callTool("inspect_android_method", {
         path: target.path,
         class_name: method.className,
@@ -442,6 +469,7 @@ async function main() {
       };
       const safeName = `${method.className}#${method.methodName}`.replace(/[^a-z0-9_.-]/gi, "_");
       await writeFile(resolve(outputDir, `${method.target}.method-${safeName}.json`), JSON.stringify(record, null, 2));
+      methodInspections.push({ target: method.target, class_name: method.className, method_name: method.methodName, status: "inspected" });
     }
 
     const referenceTargets = [
@@ -483,6 +511,8 @@ async function main() {
       server: serverInfo,
       tool: "inspect_android_package",
       targets: records,
+      method_inspections: methodInspections,
+      missing_methods: methodInspections.filter((item) => item.status === "not_present_in_target_apk"),
       limitations: [
         "Static APK analysis does not establish runtime behavior.",
         "This workflow has no attached Android handset or ADB device; no process, Shizuku server, Termux background, or force-stop experiment was performed.",
