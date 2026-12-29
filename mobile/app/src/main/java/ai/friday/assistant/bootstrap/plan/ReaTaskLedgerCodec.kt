@@ -127,6 +127,15 @@ internal object ReaTaskLedgerCodec {
 
     fun isTerminal(status: String): Boolean = status.uppercase() in terminal
 
+    fun current(tasks: List<JSONObject>): JSONObject? {
+        val active = tasks.filter { it.optString("status") in setOf(
+            "DISPATCH_PENDING", "QUEUED", "IN_PROGRESS", "BLOCKED"
+        ) }
+        return (active.maxByOrNull { it.optLong("updated_at_epoch_ms") }
+            ?: tasks.maxByOrNull { it.optLong("updated_at_epoch_ms") })
+            ?.let { JSONObject(it.toString()) }
+    }
+
     fun isPlanAssessmentTask(taskType: String): Boolean =
         taskType in setOf("OBJECTIVE_SCOPE_ASSESSMENT", "PHASE_SCOPE_ASSESSMENT", "BOUNDED_DEVELOPMENT_STEP")
 
