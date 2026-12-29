@@ -146,6 +146,15 @@ test("raw output is retained and marked untrusted", () => {
   assert.equal(packet.findings[0].executable, false);
 });
 
+test("rejects unsafe raw artifact entry locators", () => {
+  assert.throws(() => convertReaResult({
+    target,
+    rea,
+    result: { structuredContent: {} },
+    artifactEntry: "../secrets.txt",
+  }), /artifact entry/);
+});
+
 test("packet identity is deterministic for identical evidence", () => {
   const input = {
     target,
@@ -171,6 +180,45 @@ test("merges multiple tool results for the same exact target and deduplicates ev
   assert.equal(merged.findings.length, 2);
   assert.equal(merged.limitations.length, 1);
   assert.equal(merged.source.sources.length, 2);
+});
+
+test("merges non-Neomas REA results into an evidence-only packet with explicit unresolved refs", () => {
+  const includedId = "ev_" + "a".repeat(64);
+  const externalId = "ev_" + "f".repeat(64);
+  const digest = "c".repeat(64);
+  const androidTarget = {
+    kind: "android-apk",
+    locator: "sha256:" + digest,
+    sha256: digest,
+    display_name: "Tablet APK",
+  };
+  const packet = convertReaResult({
+    target: androidTarget,
+    rea,
+    tool: "inspect_android_package",
+    artifactEntry: "friday.rea.json",
+    result: {
+      structuredContent: {
+        evidence_id: includedId,
+        operation: "inspect_android_package",
+        confidence: "observed",
+        normalized_result: { package_name: "example.app" },
+        evidence_links: [{ evidence_id: externalId }],
+      },
+    },
+  });
+  const merged = mergeReaPackets([packet]);
+  assert.equal(merged.target.kind, "android-apk");
+  assert.deepEqual(merged.evidence_refs, [includedId]);
+  assert.deepEqual(merged.external_evidence_refs, [externalId]);
+  assert.equal(merged.capability_candidates.length, 0);
+  assert.equal(merged.adaptation_plan.owner_review_required, true);
+  assert.equal(merged.adaptation_plan.execution_allowed, false);
+  assert.deepEqual(merged.adaptation_plan.proposal_ids, []);
+  assert.equal(merged.raw_results.length, 1);
+  assert.equal(merged.raw_results[0].raw_result_sha256, packet.source.raw_result_sha256);
+  assert.equal(merged.raw_results[0].artifact_entry, "friday.rea.json");
+  assert.equal("content" in merged.raw_results[0], false);
 });
 
 test("refuses to merge evidence from different target revisions", () => {

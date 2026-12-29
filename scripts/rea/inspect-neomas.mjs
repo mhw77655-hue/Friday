@@ -372,6 +372,7 @@ async function main() {
       tool: entry.tool,
       result: entry.result,
       capturedAt,
+      artifactEntry: "neomas-rea-raw-evidence.json",
     }));
     const assimilation = mergeReaPackets(packets);
     const rawRecord = {

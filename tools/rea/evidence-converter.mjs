@@ -118,7 +118,7 @@ function explicitEvidenceRefs(value) {
   if (!value || typeof value !== "object") return [];
   const refs = value.evidence_ids ?? value.evidenceIds ?? value.evidence_refs ?? value.evidenceRefs;
   if (!Array.isArray(refs)) return [];
-  return refs.filter((item) => typeof item === "string" && item.length <= 256);
+  return refs.filter((item) => typeof item === "string" && /^ev_[0-9a-f]{64}$/.test(item));
 }
 
 function normalizeKind(value, fallback) {
@@ -360,9 +360,20 @@ export function convertReaResult({
   tool = "unknown",
   result,
   capturedAt = new Date().toISOString(),
+  artifactEntry = null,
 }) {
   validateTarget(target);
   if (result === undefined) throw new TypeError("result is required.");
+  if (artifactEntry !== null && (
+    typeof artifactEntry !== "string" ||
+    artifactEntry.length > 256 ||
+    artifactEntry.startsWith("/") ||
+    artifactEntry.includes("\\") ||
+    artifactEntry.split("/").some((part) => !part || part === "." || part === "..") ||
+    !/^[A-Za-z0-9._/-]+$/.test(artifactEntry)
+  )) {
+    throw new TypeError("artifact entry must be a safe relative path inside the evidence archive.");
+  }
   const targetIdentity = {
     kind: target.kind.trim(),
     locator: target.locator.trim(),
@@ -370,7 +381,10 @@ export function convertReaResult({
     sha256: target.sha256?.toLowerCase() ?? null,
   };
   const targetKey = sha256(stableJson(targetIdentity));
-  const source = { tool: String(tool).slice(0, 256) };
+  const source = {
+    tool: String(tool).slice(0, 256),
+    artifact_entry: typeof artifactEntry === "string" ? artifactEntry : null,
+  };
   const rawJson = stableJson(result);
   const findings = [];
   const primaryResult = result?.structuredContent ?? result?.structured_content ?? result;
@@ -414,6 +428,7 @@ export function convertReaResult({
       server: rea.server ?? null,
       protocol_version: rea.protocol_version ?? rea.protocolVersion ?? null,
       tool: source.tool,
+      artifact_entry: source.artifact_entry,
       captured_at: capturedAt,
       raw_result_sha256: rawSha256,
     },
@@ -462,7 +477,10 @@ export function mergeReaPackets(packets) {
     .map((finding) => [finding.id, finding])).values()];
   const evidenceRecords = [...new Map(packets.flatMap((packet) => packet.evidence_records ?? [])
     .map((record) => [record.evidence_id, record])).values()];
-  const evidenceRefs = [...new Set(packets.flatMap((packet) => packet.evidence_refs ?? []))].sort();
+  const allEvidenceRefs = [...new Set(packets.flatMap((packet) => packet.evidence_refs ?? []))].sort();
+  const includedEvidenceIds = new Set(evidenceRecords.map((record) => record.evidence_id));
+  const evidenceRefs = [...includedEvidenceIds].sort();
+  const externalEvidenceRefs = allEvidenceRefs.filter((id) => !includedEvidenceIds.has(id));
   const capabilityCandidates = [...new Map(packets.flatMap((packet) => packet.capability_candidates ?? [])
     .map((candidate) => [candidate.candidate_id, candidate])).values()];
   const sources = packets.map((packet) => packet.source);
@@ -476,11 +494,18 @@ export function mergeReaPackets(packets) {
     findings,
     evidence_records: evidenceRecords,
     evidence_refs: evidenceRefs,
+    external_evidence_refs: externalEvidenceRefs,
     limitations: [
       ...findings.filter((finding) => finding.kind === "limitation"),
       ...evidenceRecords.flatMap((record) => record.limitations.map((statement) => ({ evidence_id: record.evidence_id, statement }))),
     ],
     capability_candidates: capabilityCandidates,
+    adaptation_plan: {
+      strategy: capabilityCandidates.length ? "candidate_review" : "evidence_only",
+      owner_review_required: true,
+      execution_allowed: false,
+      proposal_ids: capabilityCandidates.map((candidate) => candidate.candidate_id),
+    },
     assimilation: {
       state: "pending_review",
       accepted_finding_ids: [],
@@ -493,13 +518,22 @@ export function mergeReaPackets(packets) {
       executable_instructions: false,
       promotion_requires: ["owner_policy", "isolated_test", "independent_verification"],
     },
-    raw_results: packets.map((packet) => packet.raw_result),
+    // Keep the packet bounded: raw tool payloads remain in the immutable
+    // workflow artifact; the durable packet carries their hashes and exact
+    // artifact-entry locators alongside normalized evidence.
+    raw_results: packets.map((packet) => ({
+      target: packet.target,
+      tool: packet.source?.tool ?? "unknown",
+      captured_at: packet.source?.captured_at ?? null,
+      raw_result_sha256: packet.source?.raw_result_sha256 ?? null,
+      artifact_entry: packet.source?.artifact_entry ?? null,
+    })),
   };
   const targetAdapter = adaptNeomasMemoryUi({
     target: first.target,
     evidenceRecords,
     findings,
-    evidenceRefs,
+    evidenceRefs: allEvidenceRefs,
   });
   if (targetAdapter) {
     packetCore.findings.push(...targetAdapter.findings);
@@ -508,7 +542,12 @@ export function mergeReaPackets(packets) {
       kind: "adapter_limitation",
       statement,
     })));
-    packetCore.adaptation_plan = targetAdapter.adaptation_plan;
+    packetCore.adaptation_plan = {
+      ...targetAdapter.adaptation_plan,
+      owner_review_required: true,
+      execution_allowed: false,
+      proposal_ids: packetCore.capability_candidates.map((candidate) => candidate.candidate_id),
+    };
   }
   return {
     packet_id: "rea_packet_" + sha256(stableJson(packetCore)).slice(0, 32),
