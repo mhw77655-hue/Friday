@@ -118,7 +118,7 @@ function explicitEvidenceRefs(value) {
   if (!value || typeof value !== "object") return [];
   const refs = value.evidence_ids ?? value.evidenceIds ?? value.evidence_refs ?? value.evidenceRefs;
   if (!Array.isArray(refs)) return [];
-  return refs.filter((item) => typeof item === "string" && item.length <= 256);
+  return refs.filter((item) => typeof item === "string" && /^ev_[0-9a-f]{64}$/.test(item));
 }
 
 function normalizeKind(value, fallback) {
