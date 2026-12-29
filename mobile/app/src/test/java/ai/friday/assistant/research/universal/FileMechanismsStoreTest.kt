@@ -30,6 +30,40 @@ class FileMechanismsStoreTest {
     }
 
     @Test
+    fun `batch writes are persisted once and identical replays are idempotent`() {
+        val directory = Files.createTempDirectory("friday-mechanisms-batch").toFile()
+        try {
+            val file = File(directory, "mechanisms.json")
+            val candidates = listOf(candidate("candidate-batch-a"), candidate("candidate-batch-b"))
+            val store = FileMechanismsStore(file)
+
+            assertEquals(2, store.writeAll(candidates))
+            assertEquals(2, store.writeAll(candidates))
+            assertEquals(2, FileMechanismsStore(file).count())
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `candidate ids are immutable and cannot overwrite prior evidence`() {
+        val directory = Files.createTempDirectory("friday-mechanisms-immutable").toFile()
+        try {
+            val file = File(directory, "mechanisms.json")
+            val original = candidate()
+            val store = FileMechanismsStore(file)
+            store.write(original)
+
+            assertThrows(java.io.IOException::class.java) {
+                store.write(original.copy(name = "silently changed evidence"))
+            }
+            assertEquals(original, FileMechanismsStore(file).readById(original.id))
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `corrupt store fails closed and is not overwritten by a new write`() {
         val directory = Files.createTempDirectory("friday-mechanisms-corrupt").toFile()
         try {
@@ -45,9 +79,9 @@ class FileMechanismsStoreTest {
         }
     }
 
-    private fun candidate() = MechanismCandidate(
-        id = "candidate-durable-1",
-        name = "content-addressed evidence",
+    private fun candidate(id: String = "candidate-durable-1") = MechanismCandidate(
+        id = id,
+        name = id,
         description = "Persist provenance without changing its evidence class.",
         structure = "hash-linked durable record",
         inputs = listOf("research gap"),
@@ -59,10 +93,10 @@ class FileMechanismsStoreTest {
         principle = "retain provenance with the mechanism",
         implementationSketch = "store an immutable evidence-linked candidate",
         evidence = ResearchEvidence(
-            id = "evidence-durable-1",
+            id = "evidence-$id",
             status = EvidenceStatus.HYPOTHESIS,
             supportingFacts = listOf(
-                SourceFact("fact-durable-1", "databases", "candidate is not yet verified", "test fixture", observed = false)
+                SourceFact("fact-$id", "databases", "candidate is not yet verified", "test fixture", observed = false)
             ),
             confidence = 0.72,
             verifiedBy = "",
