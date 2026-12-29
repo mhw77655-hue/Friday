@@ -333,3 +333,43 @@ The Sentinel scan found 15 distinct hosts in production source. Every entry belo
 - PR #685 current head `c5c83ead8b420b8ba62d81f51a00a2b319a0d4e8`, base main, draft. It ports the safe Qwen3 Q8_0 → verified ASMBIN v2 path from #542 without merging #523 or dragging in unrelated stale files. It adds 33 brain-specific files, the live worker telemetry/model-status bridge, independent converter and llama.cpp golden tests, exact source/output hashes, proof-gated file-backed accounting, and a CI gate that runs the real pinned model comparison. Canonical and embedded brain briefs now describe this route and explicitly prohibit #523's undercounting path. Exact-head build is queued/in progress; not verified.
 - PR #542 remains a stale draft and is not merged. Its safe brain changes are being ported selectively in #685. PR #523 remains blocked.
 - Current main still contains the optional embedded OmniRoute runtime and Node library; the signed baseline remains oversized. PR #528/#561 remove broad cloud and ChatGPT/Claude integration without yet replacing it with a proven tablet-UI worker, so they are not safe to merge wholesale. This remains a policy/size issue, not silently resolved.
+
+
+## Live verification checkpoint — 2026-12-29 23:00 UTC
+
+### Mainline and integrated tablet
+- Main remains `35343aeeb5cc8f69f842997f138033077bed3e5a`.
+- PR #684 is merged. Main push build `52626120879` completed SUCCESS on that exact SHA, including six JVM shards, source inventory, debug APK and disposable phone-twin instrumentation.
+- PR #659 is now merged (2026-12-29 15:58 UTC). The live main tree contains `FileMechanismsStore.kt` and its tests; the older checkpoint saying it remains a draft is superseded.
+- Tablet control is not merely a plan: current main contains `RemoteTabletSettingsSection` wired from `SettingsScreen`, owner-approved Wireless Debugging pairing, KADB transport, TLS certificate pinning, typed batch execution, app allowlisting and postcondition receipts. This is source/instrumentation coverage only. No physical Tab A7 pairing, action, reconnect or recovery was observed. The separate #563/#564 stacks remain stale and must not be merged wholesale.
+- The current canonical plan still says arbitrary tablet APK/split extraction, per-split hashes/signer provenance and private dispatch into universal REA are incomplete. The existing tablet package inventory is not full app study.
+
+### Brain PR #685
+- Current head: `8d2700f4e60a859f1728b4d7c699bcb9c2f16301`, base main, draft.
+- First exact-head run `52628751523` failed because the new `trace/TurnTrace.kt` completion timestamp was missing from `WallClockAllowlistTest`. The JUnit artifact proved the sole failing assertion was the undeclared `trace/TurnTrace.kt=1` entry; the timestamp is a persisted diagnostics record, not a cognitive decision clock.
+- Added the exact ALLOWED count and a reason to REASONS. Exact-head rerun `52631422188`: all six JVM shards now PASS (including the previously failing shard 5); aggregate JVM evidence PASS. Whole-repository source audit, debug APK and disposable Android phone-twin instrumentation were still running at last inspection. Workflow-lint validation passed.
+- No PR #685 merge, signed artifact or real phone inference acceptance yet. PR #523 remains unmerged and blocked.
+
+### REA PR #678
+- Current head: `08240c1e6e20d3aa00269384c1f95c54d1d5a7ac`, base main.
+- The prior candidate contract failed for a concrete provider mismatch: the workflow installed JADX MCP 0.7.1 (engine reported 0.7.1), while the inspected REA 7.2.0 client required engine 0.8.0. The REA diagnostic supplied the exact v0.8.0 JAR SHA-256 `4b9a01c23845c123c217840182d2b5f2c26a7ca20dec3d08810b310fc80a2372`.
+- Corrected the workflow to download v0.8.0 and verify that SHA-256. On the new head, workflow lint, REA runner contract, assimilation contract and Neomas investigation passed. The exact-candidate REA contract and instrumented sandbox were still in progress; the main build was still running with several JVM shards and instrumentation in progress. Do not merge before all of those exact-head checks pass.
+- PR #678's fix is not yet evidence that arbitrary REA target types work in production; its contract run must prove exact APK evidence and provenance.
+
+### Signed baseline and release gate
+- Mainline signed-release run `52629096448` succeeded for exact source `35343aeeb5cc8f69f842997f138033077bed3e5a`. It built candidate Friday `1.0.3246`, versionCode `4246`, package `ai.friday.assistant`, verified the pinned production certificate fingerprint `FD84811F911585D8152DC2BFFF700D8FCE36D5A07DF392BE89F91D5646A6D1B8`, and preserved artifact `friday-signed-release-1656` (ID `18191130729`, 217,195,599-byte ZIP).
+- Publication was withheld by policy. This candidate predates #678/#685 and is not the final integrated update. No install or physical-device acceptance is established.
+- The release workflow is correctly gated to build the exact CI-verified source, check source freshness, signer identity and versionCode, and preserve a signed candidate without publishing unless explicitly authorized.
+
+### Continuous development and physical acceptance
+- `.github/workflows/agent-repair-loop.yml` is a scheduled six-hour failure-intake/reconciliation workflow. It deduplicates and records failed CI runs; it does not autonomously diagnose, patch, test and merge code.
+- `.github/workflows/opencode-builder.yml` explicitly disables the hosted Builder agent (`if: false`) under the on-device-only policy. Its notice says Builder is blocked until an admitted local model is available. Therefore a genuine 24/7 autonomous development loop is NOT VERIFIED and is not currently delivered by those workflows.
+- Main source has the local Builder/task architecture, but no verified end-to-end production loop from local model → Builder → exact-SHA sandbox → REA → regression-first repair → independent verification → reviewable PR.
+- Physical phone/tablet state remains NOT EXAMINED. The user intentionally defers physical acceptance until the integrated signed update is ready.
+
+### Next gates
+1. Complete exact-head #685 build, source audit, debug APK and disposable instrumentation; investigate any new failure from its captured output.
+2. Complete #678 exact-candidate REA provenance and instrumented sandbox plus its full build; investigate any new failure from its artifact.
+3. Integrate only passing PRs, update the canonical delivery plan and embedded copy together, and let main CI plus signed release rebuild the exact integrated SHA.
+4. Verify the final signed artifact's versionCode, certificate, APK SHA-256, size and exact source revision. Do not publish or claim physical acceptance.
+5. Then owner-supervised physical phone and Galaxy Tab A7 acceptance, including local Qwen3 real-token inference and tablet pairing/action receipts. The 24/7 on-device development loop remains a separate unaccepted requirement until the local Builder cycle is actually proven.
