@@ -178,7 +178,7 @@ class LiquidSymbiosisEngineTest {
     @Test
     fun `cerebellar forward model must beat persistence baseline on a predictable host trend`() {
         val predictor = JepaLatentPredictor()
-        val noControlChange = doubleArrayOf(0.0, 0.0, 0.0)
+        val noControlChange = doubleArrayOf(0.0, 0.0, 0.0, 0.0)
         val modelErrors = mutableListOf<Double>()
         val persistenceErrors = mutableListOf<Double>()
 
@@ -264,14 +264,16 @@ class LiquidSymbiosisEngineTest {
         val after = before.copy(
             contextBudget = 1024,
             concurrency = 2,
+            chunkSize = 512,
             backgroundWeight = 0.0,
             rewardEma = -0.75
         )
 
         val action = encodeSymbioticControlAction(before, after)
         assertEquals(-0.25, action[0], 1e-9)
-        assertEquals(-0.25, action[1], 1e-9)
-        assertEquals(0.25, action[2], 1e-9)
+        assertEquals(0.25, action[1], 1e-9)
+        assertEquals(-0.25, action[2], 1e-9)
+        assertEquals(0.25, action[3], 1e-9)
     }
 
     @Test
