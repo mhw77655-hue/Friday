@@ -21,6 +21,7 @@ import ai.friday.assistant.model.ModelTier
 import ai.friday.assistant.model.OrganRole
 import ai.friday.assistant.model.OrganWakeRequest
 import ai.friday.assistant.model.ResourceSnapshot
+import ai.friday.assistant.process.UnifiedProcessAlgorithm
 import ai.friday.assistant.turn.TurnContext
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
