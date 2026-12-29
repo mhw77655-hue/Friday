@@ -172,6 +172,12 @@ class VoiceOrganismHost(
         // validated, non-empty WAV artifact restores READY; malformed provider
         // output must remain visible to health routing and fallback.
         _voiceState.value = classifyVoiceSynthesisResult(audio)
+        if (audio == null) {
+            val provider = runCatching {
+                resultJson?.let { org.json.JSONObject(it).optString("provider").takeIf(String::isNotBlank) }
+            }.getOrNull()
+            report(createVoiceHabitatSynthesisFailureReport(provider))
+        }
         audio
     }
 
@@ -183,11 +189,16 @@ class VoiceOrganismHost(
     )
 
     suspend fun recognizeWavDetailed(localeTag: String, wavPath: String): SpeechRecognitionResult = withContext(Dispatchers.IO) {
-        val svc = service ?: return@withContext SpeechRecognitionResult(null, "sherpa-onnx-moonshine-v2", "Voice service is not bound.")
+        val svc = service ?: run {
+            report(createVoiceHabitatRecognitionFailureReport())
+            return@withContext SpeechRecognitionResult(null, "sherpa-onnx-moonshine-v2", "Voice service is not bound.")
+        }
         val response = runCatching { svc.recognizeWav(localeTag, wavPath) }.getOrElse {
-            return@withContext SpeechRecognitionResult(null, "sherpa-onnx-moonshine-v2", "Voice service request failed: " + (it.message ?: it::class.java.simpleName))
+            report(createVoiceHabitatRecognitionFailureReport())
+            return@withContext SpeechRecognitionResult(null, "sherpa-onnx-moonshine-v2", "Voice service request failed: " + it::class.java.simpleName)
         }
         val json = runCatching { org.json.JSONObject(response) }.getOrElse {
+            report(createVoiceHabitatRecognitionFailureReport())
             return@withContext SpeechRecognitionResult(null, "sherpa-onnx-moonshine-v2", "Voice service returned an invalid recognition response.")
         }
         val provider = json.optString("provider", "sherpa-onnx-moonshine-v2").take(64)
@@ -203,6 +214,7 @@ class VoiceOrganismHost(
         if (!json.optBoolean("success", false)) {
             val error = json.optString("error", "Local speech recognition failed.").take(240)
             Log.w(TAG, "Local ASR failed: " + error)
+            report(createVoiceHabitatRecognitionFailureReport(provider))
             return@withContext SpeechRecognitionResult(null, provider, error, trace)
         }
         val text = json.optString("text").trim().takeIf { it.isNotBlank() }
