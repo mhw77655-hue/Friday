@@ -72,6 +72,7 @@ internal object ReaTaskLedgerCodec {
                 .put("file", workflowFile)
                 .put("run_id", JSONObject.NULL)
                 .put("run_url", JSONObject.NULL)
+                .put("head_sha", JSONObject.NULL)
                 .put("conclusion", JSONObject.NULL))
             .put("evidence_packet", JSONObject()
                 .put("available", false)
@@ -91,6 +92,7 @@ internal object ReaTaskLedgerCodec {
         status: String? = null,
         runId: Long? = null,
         runUrl: String? = null,
+        headSha: String? = null,
         conclusion: String? = null,
         summary: String? = null,
         packetAvailable: Boolean? = null,
@@ -110,6 +112,7 @@ internal object ReaTaskLedgerCodec {
         }
         if (runId != null) task.getJSONObject("workflow").put("run_id", runId)
         if (runUrl != null) task.getJSONObject("workflow").put("run_url", runUrl)
+        if (headSha != null) task.getJSONObject("workflow").put("head_sha", headSha)
         if (conclusion != null) task.getJSONObject("workflow").put("conclusion", conclusion)
         if (summary != null) task.put("summary", summary)
         if (packetAvailable != null) task.getJSONObject("evidence_packet").put("available", packetAvailable)
