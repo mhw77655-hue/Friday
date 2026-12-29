@@ -2,28 +2,37 @@ name: Friday REA Android investigation
 run-name: Friday REA investigation ${{ inputs.investigation_id || github.run_id }}
 
 on:
-  push:
-    branches: [ main ]
-    paths:
-      - "tools/rea/**"
-      - ".github/workflows/rea-investigation.yml"
+  # Analyze the exact signed candidate only after the production-signing workflow
+  # has completed. This avoids studying a stale hard-coded Friday APK.
+  workflow_run:
+    workflows: ["Friday signed release"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       investigation_id:
         description: Friday-generated unique investigation identifier
         required: true
         type: string
+      signed_release_run_id:
+        description: Successful Friday signed-release workflow run to inspect (blank selects the latest successful main run)
+        required: false
+        type: string
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
-  group: friday-rea-android-${{ github.event.inputs.investigation_id || github.event.pull_request.number || github.run_id }}
+  group: friday-rea-android-${{ inputs.investigation_id || github.event.workflow_run.id || github.run_id }}
   cancel-in-progress: false
 
 jobs:
   rea-android-static-investigation:
     name: REA MCP static APK investigation
+    if: >-
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') ||
+      (github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner)
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -49,7 +58,80 @@ jobs:
           distribution: temurin
           java-version: "21"
 
+      - name: Select and verify the exact signed Friday candidate
+        id: signed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_RUN_ID: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.id || inputs.signed_release_run_id || '' }}
+          EXPECTED_HEAD_SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          SIGNED_RUN_ID="$REQUESTED_RUN_ID"
+          if [[ -z "$SIGNED_RUN_ID" ]]; then
+            SIGNED_RUN_ID="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow release.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
+          fi
+          if [[ -z "$SIGNED_RUN_ID" ]]; then
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "No successful signed-release run is available; static REA is skipped." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          RUN_JSON="$(gh run view "$SIGNED_RUN_ID" --repo "$GITHUB_REPOSITORY" --json databaseId,number,headSha,headBranch,conclusion,workflowName)"
+          RUN_SHA="$(jq -r '.headSha' <<< "$RUN_JSON")"
+          RUN_BRANCH="$(jq -r '.headBranch' <<< "$RUN_JSON")"
+          RUN_CONCLUSION="$(jq -r '.conclusion' <<< "$RUN_JSON")"
+          RUN_NAME="$(jq -r '.workflowName' <<< "$RUN_JSON")"
+          RUN_NUMBER="$(jq -r '.number' <<< "$RUN_JSON")"
+          [[ "$RUN_BRANCH" == "main" && "$RUN_CONCLUSION" == "success" && "$RUN_NAME" == "Friday signed release" ]]
+          [[ "$RUN_SHA" =~ ^[0-9a-f]{40}$ ]]
+          if [[ -n "$EXPECTED_HEAD_SHA" && "$RUN_SHA" != "$EXPECTED_HEAD_SHA" ]]; then
+            echo "::error::Signed release head SHA differs from the triggering workflow_run SHA."
+            exit 1
+          fi
+
+          ARTIFACT_NAME="friday-signed-release-$RUN_NUMBER"
+          ARTIFACT_DIR="$RUNNER_TEMP/friday-signed-release"
+          mkdir -p "$ARTIFACT_DIR"
+          if ! gh run download "$SIGNED_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "$ARTIFACT_NAME" --dir "$ARTIFACT_DIR"; then
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "Signed workflow succeeded but produced no preserved APK artifact ($ARTIFACT_NAME); static REA is skipped." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          APK="$(find "$ARTIFACT_DIR" -type f -name app-release.apk -print -quit)"
+          METADATA="$(find "$ARTIFACT_DIR" -type f -name friday-release-metadata.json -print -quit)"
+          CHECKSUM="$(find "$ARTIFACT_DIR" -type f -name friday.apk.sha256 -print -quit)"
+          test -s "$APK" && test -s "$METADATA" && test -s "$CHECKSUM"
+          jq -e --arg sha "$RUN_SHA" '
+            .schema_version == 1 and
+            .application_id == "ai.friday.assistant" and
+            .commit_sha == $sha and
+            (.version_code | type == "number") and
+            (.version_name | type == "string") and
+            (.apk_sha256 | test("^[0-9a-f]{64}$"))
+          ' "$METADATA" >/dev/null
+          EXPECTED_APK_SHA="$(jq -r '.apk_sha256' "$METADATA")"
+          ACTUAL_APK_SHA="$(sha256sum "$APK" | awk '{print $1}')"
+          CHECKSUM_SHA="$(awk 'NR == 1 {print $1}' "$CHECKSUM")"
+          [[ "$ACTUAL_APK_SHA" == "$EXPECTED_APK_SHA" && "$CHECKSUM_SHA" == "$EXPECTED_APK_SHA" ]]
+
+          echo "FRIDAY_APK=$APK" >> "$GITHUB_ENV"
+          echo "FRIDAY_RELEASE_METADATA=$METADATA" >> "$GITHUB_ENV"
+          echo "FRIDAY_RELEASE_RUN_ID=$SIGNED_RUN_ID" >> "$GITHUB_ENV"
+          echo "FRIDAY_SOURCE_SHA=$RUN_SHA" >> "$GITHUB_ENV"
+          echo "available=true" >> "$GITHUB_OUTPUT"
+          {
+            echo "## Exact signed Friday target selected"
+            echo
+            echo "- Release run: $SIGNED_RUN_ID"
+            echo "- Source SHA: $RUN_SHA"
+            echo "- Version: $(jq -r '.version_name' "$METADATA") (versionCode $(jq -r '.version_code' "$METADATA"))"
+            echo "- APK SHA-256: $EXPECTED_APK_SHA"
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Record pinned upstream REA package integrity
+        if: steps.signed.outputs.available == 'true'
         id: rea-package
         shell: bash
         run: |
@@ -64,6 +146,7 @@ jobs:
           npm --version
 
       - name: Install and verify the exact JADX provider required by REA 6.10.1
+        if: steps.signed.outputs.available == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -77,23 +160,25 @@ jobs:
           javac -version
 
       - name: Check REA's actual Android provider readiness
+        if: steps.signed.outputs.available == 'true'
         shell: bash
         run: |
           set -euo pipefail
           npx --yes "rea-agents@${{ steps.rea-package.outputs.version }}" doctor --provider jadx --json \
             | tee "$RUNNER_TEMP/rea-doctor-jadx.json"
 
-      - name: Download pinned Friday, Shizuku, Termux and Termux:Boot APK targets
+      - name: Download pinned Shizuku, Termux and Termux:Boot APK targets
+        if: steps.signed.outputs.available == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/rea-targets"
-          # Match the owner's confirmed installed Friday version for this investigation.
-          gh release download friday-v1.0.631 --repo mhw77655-hue/Friday \
-            --pattern app-release.apk --pattern friday.apk.sha256 --dir "$RUNNER_TEMP/rea-targets"
-          (cd "$RUNNER_TEMP/rea-targets" && sed 's#friday.apk#app-release.apk#' friday.apk.sha256 | sha256sum -c -)
+          # Friday APK comes from the exact verified signed candidate selected above.
+          cp "$FRIDAY_APK" "$RUNNER_TEMP/rea-targets/app-release.apk"
+          cp "$FRIDAY_RELEASE_METADATA" "$RUNNER_TEMP/rea-targets/friday-release-metadata.json"
+          printf '%s  %s\\n' "$(jq -r '.apk_sha256' "$FRIDAY_RELEASE_METADATA")" "app-release.apk" > "$RUNNER_TEMP/rea-targets/friday.apk.sha256"
           curl -fL --retry 3 \
             -o "$RUNNER_TEMP/rea-targets/shizuku-v13.6.0.apk" \
             https://github.com/RikkaApps/Shizuku/releases/download/v13.6.0/shizuku-v13.6.0.r1086.2650830c-release.apk
@@ -121,7 +206,8 @@ jobs:
             | sed 's#  .*#  termux-boot-v0.8.1.apk#' | sha256sum -c -)
           sha256sum "$RUNNER_TEMP/rea-targets/"*.apk | tee "$RUNNER_TEMP/rea-target-sha256.txt"
 
-      - name: Invoke the real REA MCP server against all four Android APKs
+      - name: Invoke the real REA MCP server against the signed Friday APK and pinned Android tools
+        if: steps.signed.outputs.available == 'true'
         env:
           REA_PACKAGE_VERSION: ${{ steps.rea-package.outputs.version }}
           REA_PACKAGE_INTEGRITY: ${{ steps.rea-package.outputs.integrity }}
@@ -144,6 +230,8 @@ jobs:
           cp "$RUNNER_TEMP/rea-doctor-jadx.json" "$RUNNER_TEMP/rea-evidence/" 2>/dev/null || true
           cp "$RUNNER_TEMP/rea-target-sha256.txt" "$RUNNER_TEMP/rea-evidence/" 2>/dev/null || true
           cp "$RUNNER_TEMP/rea-package-integrity.txt" "$RUNNER_TEMP/rea-evidence/" 2>/dev/null || true
+          cp "$FRIDAY_RELEASE_METADATA" "$RUNNER_TEMP/rea-evidence/" 2>/dev/null || true
+          printf '%s\\n' "${FRIDAY_RELEASE_RUN_ID:-not-selected}" > "$RUNNER_TEMP/rea-evidence/signed-release-run-id.txt"
           java -version 2> "$RUNNER_TEMP/rea-evidence/java-version.txt" || true
           node --version > "$RUNNER_TEMP/rea-evidence/node-version.txt" || true
 
