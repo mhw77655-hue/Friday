@@ -11,6 +11,7 @@ private const val MIN_PREDICTOR_SAMPLES = 24L
 private const val PREDICTOR_REQUIRED_ADVANTAGE = 0.9
 private const val MIN_PREDICTOR_BASELINE_ERROR = 0.001
 private const val MAX_PREDICTIVE_RESERVE_MB = 256L
+private const val MAX_ENCODED_HOST_MEMORY_MB = 4096L
 
 internal fun encodeSymbioticControlAction(before: OrganStrategy, after: OrganStrategy): DoubleArray =
     doubleArrayOf(
@@ -394,6 +395,7 @@ class LiquidSymbiosisEngine(private val persistenceFile: File? = null) {
      */
     private fun predictiveAdmissionReserveMb(): Long {
         val currentHost = host ?: return 0L
+        if (currentHost.availableMemoryMb > MAX_ENCODED_HOST_MEMORY_MB) return 0L
         if (!currentHost.cpuLoadMeasured || !predictor.beatsPersistenceForDimension(
                 dimension = 0,
                 minimumSamples = MIN_PREDICTOR_SAMPLES,
@@ -403,7 +405,8 @@ class LiquidSymbiosisEngine(private val persistenceFile: File? = null) {
         ) return 0L
 
         val forecast = predictor.predict(encode(currentHost), doubleArrayOf(0.0, 0.0, 0.0))
-        val forecastMemoryMb = (forecast[0] * 4096.0).toLong().coerceIn(0L, 4096L)
+        val forecastMemoryMb = (forecast[0] * MAX_ENCODED_HOST_MEMORY_MB.toDouble())
+            .toLong().coerceIn(0L, MAX_ENCODED_HOST_MEMORY_MB)
         val predictedDeclineMb = (currentHost.availableMemoryMb - forecastMemoryMb).coerceAtLeast(0L)
         return (predictedDeclineMb / 2L).coerceAtMost(MAX_PREDICTIVE_RESERVE_MB)
     }
@@ -464,7 +467,7 @@ class LiquidSymbiosisEngine(private val persistenceFile: File? = null) {
     }
 
     private fun encode(s: LiquidHostState): DoubleArray = doubleArrayOf(
-        (s.availableMemoryMb / 4096.0).coerceIn(0.0, 1.0),
+        (s.availableMemoryMb / MAX_ENCODED_HOST_MEMORY_MB.toDouble()).coerceIn(0.0, 1.0),
         s.cpuLoad / 100.0, s.thermalPressure, s.batteryPercent / 100.0,
         if (s.charging) 1.0 else 0.0,
         (strategies.getValue(SymbioticOrgan.REASONING).contextBudget / 4096.0).coerceIn(0.0, 1.0)
