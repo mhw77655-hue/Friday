@@ -44,6 +44,7 @@ import ai.friday.assistant.memory.MemoryGraphStore
 import ai.friday.assistant.memory.MemoryImportanceScorer
 import ai.friday.assistant.memory.SignalSplitScorer
 import ai.friday.assistant.prediction.ExpectationStateEngine
+import ai.friday.assistant.prediction.ExpectationStateOrgan
 import ai.friday.assistant.prediction.JsonFileExpectationStore
 import ai.friday.assistant.model.CognitiveAdmissionPolicy
 import ai.friday.assistant.model.ModelBackend
@@ -593,6 +594,28 @@ class TurnPathAssembly private constructor(
                         failureStack = transition.failureStack.take(4)
                     )
                 }
+            )
+
+            // The predictive-state experiment is a real, optional organ on the
+            // same production turn fabric. It sees only categorical situation
+            // features and a pseudonymous person key; raw user text never enters
+            // the expectation store. Predictions remain evidence-only.
+            processAlgorithm.register(
+                ExpectationStateOrgan(
+                    engine = expectationEngine,
+                    isKnownPerson = { person ->
+                        person == WorldModelService.USER_NODE_NAME ||
+                            personRelationshipModel.isRegisteredPerson(person)
+                    },
+                    relationshipFeatures = { person ->
+                        val relationship = personRelationshipModel.relationshipState(person)
+                        mapOf(
+                            "relationship_trust" to relationship.trustTier.name,
+                            "relationship_stage" to relationship.trajectoryStage.name
+                        )
+                    },
+                    defaultPerson = WorldModelService.USER_NODE_NAME
+                )
             )
 
             // ── The entry point ────────────────────────────────────────────────
