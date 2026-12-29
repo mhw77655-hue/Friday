@@ -7,7 +7,10 @@ import ai.friday.assistant.evolution.GenomeFactory
 import ai.friday.assistant.genome.GenomeRegistry
 import ai.friday.assistant.builder.CapabilityGapDetector
 import ai.friday.assistant.failure.FailureSurface
+import ai.friday.assistant.microsystem.CallableMicroSystem
+import ai.friday.assistant.microsystem.MicroSystemContract
 import ai.friday.assistant.microsystem.MicroSystemRegistry
+import ai.friday.assistant.microsystem.OperationResult
 import ai.friday.assistant.microsystem.SpecMicroSystem
 import ai.friday.assistant.microsystem.SyncMessage
 import ai.friday.assistant.mutant.AlgorithmSpec
@@ -285,6 +288,30 @@ class NervousSystemTest {
         val route = gns.route("lookup", mapOf("key" to "hi"))
         assertTrue(route.success)
         assertEquals("hello", (route.result?.data as Map<*, *>)["result"])
+    }
+
+    @Test
+    fun `capability router retains failed provider diagnostics for recovery`() = runBlocking {
+        val registry = MicroSystemRegistry()
+        val behavior = Behavior.Clamp(0.0, 100.0)
+        val spec = BehaviorSynthesizer.specFor(behavior, AlgorithmSpec.Strategy.DETERMINISTIC)
+        val genome = GenomeFactory.genomeFor(CapabilityRequirement("clamp", "clamp", behavior))
+        val delegate = SpecMicroSystem("failing_clamp_delegate", genome, spec)
+        delegate.initialize()
+        val failing = object : MicroSystemContract by delegate, CallableMicroSystem {
+            override val id: String = "failing_clamp"
+            override suspend fun call(inputs: Map<String, Any>) = OperationResult(
+                success = false,
+                data = mapOf("diagnostic" to "preserve-this"),
+                error = "controlled provider failure"
+            )
+        }
+        registry.register(failing)
+
+        val route = CapabilityRouter(registry, FailureSurface()).route("clamp", mapOf("value" to 10.0))
+        assertFalse(route.success)
+        assertEquals("controlled provider failure", route.lastError)
+        assertEquals("preserve-this", (route.result?.data as Map<*, *>)["diagnostic"])
     }
 
     @Test
