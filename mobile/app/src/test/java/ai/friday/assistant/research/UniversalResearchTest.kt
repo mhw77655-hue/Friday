@@ -5,6 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlinx.coroutines.runBlocking
 
 /**
  * Universal research (§7): evidence discipline, cross-domain catalog,
@@ -98,6 +99,21 @@ class UniversalResearchTest {
         )
 
         assertTrue(result.candidates.none { it.id == learned.id })
+    }
+
+    @Test
+    fun `repeating persisted research does not duplicate or overwrite prior candidates`() = runBlocking {
+        val store = InMemoryMechanismsStore()
+        val engine = UniversalResearchEngine(store = store)
+        val gap = "route requests to the cheapest healthy provider"
+
+        val first = engine.researchPersist(gap)
+        val countAfterFirst = store.count()
+        val second = engine.researchPersist(gap)
+
+        assertTrue(first.storedCount > 0)
+        assertEquals(countAfterFirst, store.count())
+        assertEquals(first.storedCount, second.storedCount)
     }
 
     @Test
