@@ -1285,3 +1285,22 @@ jobs:
             candidate/INSTALLABILITY.txt
           if-no-files-found: error
           retention-days: 30
+
+  rea-assimilation-contract:
+    name: REA assimilation packet contract
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout exact pull request revision
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Node.js for deterministic REA contract tests
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.23.4"
+      - name: Validate REA converter syntax
+        run: node --check tools/rea/evidence-converter.mjs
+      - name: Run provider-neutral REA evidence conversion tests
+        run: node --test tools/rea/evidence-converter.test.mjs tools/rea/adapters/neomas-memory-ui.test.mjs
