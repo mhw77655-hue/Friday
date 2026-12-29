@@ -197,7 +197,7 @@ class ReaInvestigationCoordinator(context: Context) {
             status = nextStatus,
             runId = run.id,
             runUrl = run.url,
-            headSha = run.headSha,
+            headSha = run.headSha.takeIf { it.matches(Regex("[a-fA-F0-9]{40}")) },
             conclusion = run.conclusion,
             summary = summary,
             packetAvailable = packetAvailable,
