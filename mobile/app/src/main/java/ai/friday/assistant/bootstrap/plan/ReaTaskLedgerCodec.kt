@@ -111,6 +111,7 @@ internal object ReaTaskLedgerCodec {
             task.put("status", next)
         }
         if (runId != null) task.getJSONObject("workflow").put("run_id", runId)
+        if (headSha != null) require(headSha.matches(Regex("[a-fA-F0-9]{40}"))) { "Invalid REA workflow head SHA" }
         if (runUrl != null) task.getJSONObject("workflow").put("run_url", runUrl)
         if (headSha != null) task.getJSONObject("workflow").put("head_sha", headSha)
         if (conclusion != null) task.getJSONObject("workflow").put("conclusion", conclusion)
