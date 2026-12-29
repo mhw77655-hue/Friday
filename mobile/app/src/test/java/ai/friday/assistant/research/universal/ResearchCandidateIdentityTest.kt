@@ -16,6 +16,25 @@ class ResearchCandidateIdentityTest {
     }
 
     @Test
+    fun `length prefixing prevents newline and delimiter collisions`() {
+        val first = ResearchCandidateIdentity.version(
+            candidate().copy(name = "alpha\nbeta", description = "gamma")
+        )
+        val second = ResearchCandidateIdentity.version(
+            candidate().copy(name = "alpha", description = "beta\ngamma")
+        )
+        val third = ResearchCandidateIdentity.version(
+            candidate().copy(inputs = listOf("a|b", "c"))
+        )
+        val fourth = ResearchCandidateIdentity.version(
+            candidate().copy(inputs = listOf("a", "b|c"))
+        )
+
+        assertNotEquals(first.id, second.id)
+        assertNotEquals(third.id, fourth.id)
+    }
+
+    @Test
     fun `changed implementation creates a new immutable candidate version`() {
         val original = ResearchCandidateIdentity.version(candidate())
         val changed = ResearchCandidateIdentity.version(
