@@ -17,7 +17,6 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 
 /**
  * R2 — the voice organism as the nervous system sees it.
@@ -140,8 +139,10 @@ class VoiceOrganismMicroSystem(
     }
 
     override suspend fun initialize() {
+        // Registration must never block Friday's bootstrap waiting for Binder.
+        // The host lifecycle collector refreshes health and activates routing
+        // when the habitat actually binds.
         host.start()
-        host.state.first { it.state == VoiceOrganismHost.State.BOUND || it.state == VoiceOrganismHost.State.DISABLED }
         refreshHealth()
     }
 
