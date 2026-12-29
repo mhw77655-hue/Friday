@@ -6,7 +6,7 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
-private const val PREDICTOR_ACTION_VERSION = "2"
+private const val PREDICTOR_ACTION_VERSION = "3"
 private const val MIN_PREDICTOR_SAMPLES = 24L
 private const val PREDICTOR_REQUIRED_ADVANTAGE = 0.9
 private const val MIN_PREDICTOR_BASELINE_ERROR = 0.001
@@ -16,6 +16,7 @@ private const val MAX_ENCODED_HOST_MEMORY_MB = 4096L
 internal fun encodeSymbioticControlAction(before: OrganStrategy, after: OrganStrategy): DoubleArray =
     doubleArrayOf(
         ((after.contextBudget - before.contextBudget) / 4096.0).coerceIn(-1.0, 1.0),
+        ((after.chunkSize - before.chunkSize) / 1024.0).coerceIn(-1.0, 1.0),
         (after.backgroundWeight - before.backgroundWeight).coerceIn(-1.0, 1.0),
         ((after.concurrency - before.concurrency) / 4.0).coerceIn(-1.0, 1.0)
     )
@@ -70,7 +71,7 @@ data class LiquidSymbiosisSnapshot(
  */
 class JepaLatentPredictor(
     private val dimensions: Int = 6,
-    private val actionDimensions: Int = 3,
+    private val actionDimensions: Int = 4,
     private val learningRate: Double = 0.015,
     private val replayCapacity: Int = 24,
     private val replayPasses: Int = 2
@@ -189,7 +190,7 @@ class JepaLatentPredictor(
 
     @Synchronized
     fun exportState(): Map<String, String> = buildMap {
-        put("modelVersion", "2")
+        put("modelVersion", "3")
         put("samples", samples.toString())
         put("errorEma", errorEma.toString())
         put("baselineErrorEma", baselineErrorEma.toString())
@@ -207,7 +208,7 @@ class JepaLatentPredictor(
 
     @Synchronized
     fun restoreState(state: Map<String, String>) {
-        if (state["modelVersion"] != "2") return
+        if (state["modelVersion"] != "3") return
         samples = state["samples"]?.toLongOrNull()?.coerceAtLeast(0L) ?: 0L
         errorEma = state["errorEma"]?.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
         baselineErrorEma = state["baselineErrorEma"]?.toDoubleOrNull()
@@ -276,7 +277,7 @@ class LiquidSymbiosisEngine(private val persistenceFile: File? = null) {
     private var lastAdaptation = "Awaiting live phone observations"
     private val predictor = JepaLatentPredictor()
     private var previousLatent: DoubleArray? = null
-    private var previousAction = doubleArrayOf(0.0, 0.0, 0.0)
+    private var previousAction = doubleArrayOf(0.0, 0.0, 0.0, 0.0)
     private var lastPersistAtMs = 0L
 
     init { restore() }
@@ -297,7 +298,7 @@ class LiquidSymbiosisEngine(private val persistenceFile: File? = null) {
             // Do not train the host predictor on an invented CPU value.
             previousLatent = null
         }
-        previousAction = doubleArrayOf(0.0, 0.0, 0.0)
+        previousAction = doubleArrayOf(0.0, 0.0, 0.0, 0.0)
         val beforeReasoning = strategies.getValue(SymbioticOrgan.REASONING)
         val beforeBackground = strategies.getValue(SymbioticOrgan.BACKGROUND)
         adaptToHost(host!!)
@@ -306,6 +307,7 @@ class LiquidSymbiosisEngine(private val persistenceFile: File? = null) {
         accumulatePreviousAction(
             doubleArrayOf(
                 ((afterReasoning.contextBudget - beforeReasoning.contextBudget) / 4096.0).coerceIn(-1.0, 1.0),
+                ((afterReasoning.chunkSize - beforeReasoning.chunkSize) / 1024.0).coerceIn(-1.0, 1.0),
                 (afterBackground.backgroundWeight - beforeBackground.backgroundWeight).coerceIn(-1.0, 1.0),
                 ((afterReasoning.concurrency - beforeReasoning.concurrency) / 4.0).coerceIn(-1.0, 1.0)
             )
@@ -383,7 +385,7 @@ class LiquidSymbiosisEngine(private val persistenceFile: File? = null) {
     )
 
     private fun accumulatePreviousAction(delta: DoubleArray) {
-        previousAction = DoubleArray(3) { index ->
+        previousAction = DoubleArray(4) { index ->
             (previousAction[index] + delta[index]).coerceIn(-1.0, 1.0)
         }
     }
@@ -404,7 +406,7 @@ class LiquidSymbiosisEngine(private val persistenceFile: File? = null) {
             )
         ) return 0L
 
-        val forecast = predictor.predict(encode(currentHost), doubleArrayOf(0.0, 0.0, 0.0))
+        val forecast = predictor.predict(encode(currentHost), doubleArrayOf(0.0, 0.0, 0.0, 0.0))
         val forecastMemoryMb = (forecast[0] * MAX_ENCODED_HOST_MEMORY_MB.toDouble())
             .toLong().coerceIn(0L, MAX_ENCODED_HOST_MEMORY_MB)
         val predictedDeclineMb = (currentHost.availableMemoryMb - forecastMemoryMb).coerceAtLeast(0L)
