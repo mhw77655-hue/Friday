@@ -135,3 +135,41 @@ VISION.md Sections 4, 5, 12 and 13 were read after the automated scan. Section 1
 - `friday-whole-app-code-trace`: 1.19 MiB ZIP; contains a 22 MiB trace-index JSON and a short summary.
 - `friday-sentinel-capability-inventory`: 9.4 KiB ZIP; static manifest/storage/worker/network inventory.
 - These reports do not establish physical-device runtime reachability, model residency, battery/thermal behavior, real voice quality, or installed-version provenance.
+
+
+## Failure, REA and repair-loop reachability audit
+
+**Source basis:** current main `bd506f7bc49ae48ede967908a5db7360c727f862`; source trace artifact from run `52553864339`; direct source inspection of the workflows and Android composition.
+
+| Component | Status | Evidence / actual boundary |
+|---|---|---|
+| `EvolutionEngine` | SOURCE / LEGACY-ONLY | The lexical source trace found its only constructor edge in `research/legacy-prototypes/toolbuilder/ToolBuilderComposition.kt:66` to `EvolutionEngine.kt:46`. No Android production composition was found in `FridayEngine` or `TurnPathAssembly`. The engine's optional `selfRepairLoop` and `repairVerifier` default to null. |
+| `SelfRepairLoop` | SOURCE / TEST-TOOLING | The trace shows only internal calls within `SelfRepairLoop.kt`; tests instantiate it in isolation. No production constructor edge was found. |
+| `DiagnoseRepairIntegrationTest` | TEST CLAIM OVERSTATES COVERAGE | The test exercises `SelfRepairLoop` directly and checks the `EvolutionState.DIAGNOSING` enum, but does not instantiate `EvolutionEngine` or verify production composition. Treat its “integration” comment as inaccurate until the test is corrected. |
+| `agent-repair-loop.yml` | PRODUCTION CI / FAILURE INTAKE | On failed/timed-out workflow runs and on a six-hour schedule, it publishes/deduplicates a failure-family issue with exact commit, failed jobs/steps, artifact list and repair-protocol link. It does not itself diagnose or patch code. |
+| `apply-owner-patch.yml` | PRODUCTION CI / MANUAL PATCH APPLICATION | Workflow-dispatch only; bounded patch size/file count/path allowlist, protected workflow/secret paths excluded, opens a PR. This is an owner-reviewed patch gate, not an autonomous patch generator. |
+| `candidate-sandbox.yml` | PRODUCTION CI / EXACT-CANDIDATE VERIFICATION | Accepts an exact candidate SHA and test profile, runs build/lint or emulator verification and REA evidence on failures. It verifies candidates; it does not generate patches. |
+| `FridayAgentTaskRelay` | PRODUCTION / OPT-IN / SINGLE-AGENT PROTOCOL | The poll worker is reachable from maintenance and the relay settings UI. It polls known threads only after owner consent. Request/reply sender/recipient are hard-coded to `chatgpt-cloud`; trusted GitHub actors are checked, but Claude/Gemini identities cannot currently participate as independent protocol actors. No automatic failure-family issue discovery/attachment exists. |
+| `FridayAgentTaskRelayPollWorker` | PRODUCTION / OPT-IN | WorkManager periodic 15-minute polling is enabled only through the owner-controlled consent setting; it persists replies locally before acknowledging GitHub. It does not auto-enable collaboration. |
+| `ReaInvestigationCoordinator` | PRODUCTION / TARGET-SPECIALIZED | It dispatches the Android investigation workflow and a separate Neomas website workflow. The Android workflow and Neomas workflow file names are hard-coded; there is no generic target descriptor/provider registry for arbitrary APKs, repositories, model/voice assets or other targets. |
+| `UniversalResearchEngine` | PRODUCTION-COMPOSED / NOT BUILDER-CONSUMED | The PR #659 candidate adds durable storage and a public request method. No consumer was found in `ObjectiveExecutionWorker`; Builder does not automatically invoke it for capability gaps. |
+| REA assimilation | PARTIAL | Investigation workflows can return evidence packets, but no verified end-to-end path was found from packet ingestion to durable mechanism store to Builder execution and integrated app verification. |
+
+### Actual loop today
+
+1. A GitHub Actions failure is captured and deduplicated into a public failure-family issue.
+2. Independent agents are instructed to inspect the exact SHA and propose a regression test.
+3. An owner-reviewed patch can be dispatched through the bounded patch workflow.
+4. Candidate Sandbox runs exact-SHA verification and can produce REA evidence.
+5. The app has an opt-in public GitHub agent relay, but it currently handles one hard-coded cloud actor and only known task threads.
+
+### Missing integration, not missing isolated classes
+
+- Failure-family issue → agent-relay task creation/discovery.
+- Multi-agent actor protocol (Claude/Gemini/ChatGPT accounts) with author-to-sender verification and independent reply persistence.
+- REA evidence packet → durable research mechanism store.
+- Universal research → Builder capability-gap execution.
+- Exact candidate patch → candidate sandbox → independent review → owner-approved integration.
+- Production-facing evidence that the integrated application path, not merely isolated classes, exercised each step.
+
+Do not instantiate the Android `SelfRepairLoop` blindly: it expects repository/sandbox execution capabilities that are not present inside the mobile process. The actual source-repair execution boundary is GitHub Actions. Keep local cognitive observation and remote repository mutation separate, with the existing owner approval, path allowlist, candidate SHA and rollback protections intact.
