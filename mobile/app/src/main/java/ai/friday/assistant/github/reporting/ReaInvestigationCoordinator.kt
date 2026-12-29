@@ -167,25 +167,47 @@ class ReaInvestigationCoordinator(context: Context) {
         }
 
         if (run.status == "completed" && run.conclusion == "success") {
-            if (before.workflowKind == WORKFLOW_NEOMAS && !packetStore.exists(investigationId)) {
+            if (before.workflowKind == WORKFLOW_NEOMAS) {
                 try {
-                    val packetJson = client.downloadNeomasAssimilationPacket(run.id)
+                    // A packet saved before a failed assimilation is retried locally.
+                    // This avoids downloading the same untrusted evidence again.
+                    val packetJson = if (packetStore.exists(investigationId)) {
+                        checkNotNull(packetStore.read(investigationId)) {
+                            "Previously stored REA packet could not be read."
+                        }
+                    } else {
+                        client.downloadNeomasAssimilationPacket(run.id)
+                    }
                     val stored = packetStore.save(investigationId, packetJson)
+                    val assimilated = ai.friday.assistant.FridayEngine.assimilateReaEvidence(packetJson)
+                    val evidenceOnly = assimilated.candidates.isEmpty()
                     summary = JSONObject()
                         .put("packet_id", stored.packetId)
                         .put("target_locator", stored.targetLocator)
                         .put("finding_count", stored.findingCount)
                         .put("evidence_count", stored.evidenceCount)
                         .put("candidate_count", stored.candidateCount)
+                        .put("mechanisms_assimilated", assimilated.storedCount)
+                        .put("mechanism_candidates", assimilated.candidates.size)
+                        .put("mechanism_source", "REA")
+                        .put(
+                            "mechanism_status",
+                            if (evidenceOnly) "EVIDENCE_ONLY_NO_PROPOSALS"
+                            else "HYPOTHESIS_REQUIRES_INDEPENDENT_VERIFICATION"
+                        )
                         .toString()
                     packetAvailable = true
                     packetId = stored.packetId
                     packetError = ""
-                    checkpoint = "PACKET_VALIDATED_AND_STORED"
+                    checkpoint = if (evidenceOnly) {
+                        "PACKET_ASSIMILATED_EVIDENCE_ONLY"
+                    } else {
+                        "PACKET_ASSIMILATED_AS_UNVERIFIED_HYPOTHESES"
+                    }
                 } catch (failure: Exception) {
-                    packetError = failure.message ?: "Friday could not ingest the REA evidence packet."
+                    packetError = failure.message ?: "Friday could not assimilate the REA evidence packet."
                     lastError = packetError
-                    checkpoint = "PACKET_INGESTION_FAILED"
+                    checkpoint = "PACKET_ASSIMILATION_PENDING"
                 }
             } else if (before.workflowKind == WORKFLOW_ANDROID && summary == null) {
                 summary = runCatching { client.downloadReaInvestigationSummary(run.id) }
