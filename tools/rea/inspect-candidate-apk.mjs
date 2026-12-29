@@ -9,6 +9,7 @@ import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { resolve, basename } from "node:path";
 import { convertReaResult } from "./evidence-converter.mjs";
 import { spawn } from "node:child_process";
+import { normalizeReaToolResult, summarizeReaToolError } from "./rea-tool-result.mjs";
 
 const version = process.env.REA_PACKAGE_VERSION;
 const integrity = process.env.REA_PACKAGE_INTEGRITY ?? "";
@@ -180,9 +181,9 @@ async function callInspection(server, toolName, args, identity) {
       ...identity,
       tool: toolName,
       evidence_ids: collectEvidenceIds(result),
-      structured_content: result?.structuredContent ?? null,
-      content: result?.content ?? [],
-      error: result?.isError ? JSON.stringify(result.content ?? result).slice(0, 1200) : null,
+      structured_content: normalizeReaToolResult(result).structuredContent,
+      content: normalizeReaToolResult(result).content,
+      error: normalizeReaToolResult(result).isError ? summarizeReaToolError(result) : null,
     };
   } catch (error) {
     return { ...identity, tool: toolName, evidence_ids: [], structured_content: null, content: [], error: String(error?.message ?? error).slice(0, 1200) };
@@ -208,8 +209,17 @@ async function main() {
       throw new Error("Pinned REA release does not advertise inspect_android_package(path).");
     }
     const packageResult = await server.call("inspect_android_package", { path: apkPath });
-    if (packageResult?.isError || (!packageResult?.structuredContent && !packageResult?.content?.length)) {
-      throw new Error("REA returned no usable Android package evidence.");
+    const normalizedPackageResult = normalizeReaToolResult(packageResult);
+    if (normalizedPackageResult.isError || (!normalizedPackageResult.structuredContent && normalizedPackageResult.content.length === 0)) {
+      const diagnostic = {
+        schema_version: 1,
+        target: { path_basename: basename(apkPath), bytes: file.size, sha256: apkSha256 },
+        rea: { package: "rea-agents", version, integrity, server: initialized.serverInfo },
+        operation: "inspect_android_package",
+        error: summarizeReaToolError(packageResult),
+      };
+      await writeFile(resolve(outputDir, "candidate-rea-package-error.json"), JSON.stringify(diagnostic, null, 2) + "\\n");
+      throw new Error("REA returned no usable Android package evidence: " + summarizeReaToolError(packageResult));
     }
     const searches = [];
     if (search?.inputSchema?.properties?.path && search?.inputSchema?.properties?.query) {
@@ -223,7 +233,8 @@ async function main() {
       ]) {
         const result = await server.call("search_android_classes", { path: apkPath, query });
         if (result?.isError) throw new Error(`REA class search failed for ${query}.`);
-        searches.push({ query, structured_content: result?.structuredContent ?? null, content: result?.content ?? [] });
+        const normalized = normalizeReaToolResult(result);
+        searches.push({ query, structured_content: normalized.structuredContent, content: normalized.content, error: normalized.isError ? summarizeReaToolError(result) : null });
       }
     }
     const failureLogPath = process.env.CANDIDATE_FAILURE_LOG ?? "";
@@ -316,8 +327,8 @@ async function main() {
       source: { candidate_commit_sha: candidateSha },
       rea: { package: "rea-agents", version, integrity, server: initialized.serverInfo, protocol_version: initialized.protocolVersion },
       captured_at: new Date().toISOString(),
-      package_evidence: packageResult.structuredContent ?? null,
-      package_text: packageResult.content ?? [],
+      package_evidence: normalizedPackageResult.structuredContent,
+      package_text: normalizedPackageResult.content,
       failure_symbols: failureSymbols,
       inspection_availability: {
         class_inspection: supports(classInspector, ["path", "class_name"]),
