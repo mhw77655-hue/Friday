@@ -5725,7 +5725,7 @@ Every REA investigation is a child objective in the existing `ObjectiveExecution
 - Each investigation has a unique task ID, target identity, checkpoint, retry budget, exact workflow/run IDs, artifact identities and terminal state.
 - Independent investigations may execute concurrently within the shared CPU, memory, battery, storage, network and model-resource budget.
 - Workflow concurrency is keyed by task ID or an explicitly deduplicated target/revision key. An unrelated investigation must never cancel another.
-- The global evolution controller coordinates parallel work across the Android app, cloud/runtime, tablet, OmniRoute, AI council, memory, REA, Builder/verification, voice and business workflows.
+- The existing UnifiedProcessAlgorithm and ObjectiveExecutionLedgerStore coordinate parallel work across the Android app, cloud/runtime, tablet, OmniRoute, AI council, brain memory, REA, Builder/verification, voice and business workflows. Extend these production mechanisms; do not create a second scheduler, parallel task ledger or separate Friday.
 - Shared evidence promotion and conflicting production mutations pass through one serialized approval and global regression gate. Parallel work is not permission for concurrent writes to the same production state.
 
 ### Dependency self-replacement rule
