@@ -450,10 +450,23 @@ class CognitiveEngine(
         threadTracker?.ingestTurn(cognitiveResult.turnIndex, userText)
 
         // THINKING-WITHOUT-THINKING: learn from coarse interaction state, not raw
-        // content. Owner history is not mixed with an explicitly named person.
-        val predictiveState = if (interlocutor == null) {
-            expectationEngine?.observeTurn(buildSituationState(userText, sessionContext))
-        } else null
+        // content. Owner and registered-person histories use separate opaque keys;
+        // unregistered entities never acquire or borrow a person history.
+        val predictionIdentity: Pair<String, ai.friday.assistant.social.RelationshipState?>? =
+            if (interlocutor == null) {
+                ai.friday.assistant.identity.WorldModelService.USER_NODE_NAME to null
+            } else {
+                identityContext?.personRelationshipModel?.let { people ->
+                    people.predictionIdentityKey(interlocutor)?.let { key ->
+                        key to people.relationshipState(interlocutor)
+                    }
+                }
+            }
+        val predictiveState = predictionIdentity?.let { (personKey, relationshipState) ->
+            expectationEngine?.observeTurn(
+                buildSituationState(userText, sessionContext, personKey, relationshipState)
+            )
+        }
 
         // Classify intent via LLM seam and route accordingly
         val intentCategory = classifyIntent(userText, cognitiveResult.intentResult)
@@ -782,7 +795,9 @@ class CognitiveEngine(
 
     private fun buildSituationState(
         userText: String,
-        context: TurnContext?
+        context: TurnContext?,
+        personKey: String,
+        relationshipState: ai.friday.assistant.social.RelationshipState?
     ): ai.friday.assistant.prediction.SituationState {
         val trimmed = userText.trim()
         val firstWord = trimmed.lowercase().split(Regex("\\s+")).firstOrNull().orEmpty()
@@ -804,8 +819,14 @@ class CognitiveEngine(
             gapSeconds < 3600 -> "hour"
             else -> "long"
         }
+        val relationshipFields = relationshipState?.let {
+            mapOf(
+                "relationshipTrust" to it.trustTier.name,
+                "relationshipStage" to it.trajectoryStage.name
+            )
+        }.orEmpty()
         return ai.friday.assistant.prediction.SituationState(
-            personKey = ai.friday.assistant.identity.WorldModelService.USER_NODE_NAME,
+            personKey = personKey,
             fields = mapOf(
                 "channel" to (context?.channel ?: "unknown"),
                 "hourBand" to (context?.localHour?.div(4)?.toString() ?: "unknown"),
@@ -813,7 +834,7 @@ class CognitiveEngine(
                 "gapBand" to gapBucket,
                 "messageKind" to messageKind,
                 "lengthBand" to lengthBucket
-            )
+            ) + relationshipFields
         )
     }
 

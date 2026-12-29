@@ -28,6 +28,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -645,6 +646,44 @@ class TurnPathAssemblyTest {
         assertTrue(generatedPrompt.orEmpty().contains("do not invent experiences", ignoreCase = true))
     }
 
+
+    @Test
+    fun `registered interlocutors receive isolated privacy-safe predictive state`() = runBlocking {
+        val assembly = TurnPathAssembly.assemble(
+            Fixture().ports({ ResourceSnapshot.alwaysHealthy() }, { 1_000L })
+        )
+        assembly.personRelationshipModel.registerPerson("Sara")
+
+        var saraResult: ai.friday.assistant.cognitive.CognitiveEngine.CognitiveTurnResult? = null
+        repeat(5) {
+            saraResult = assembly.engine.process(
+                userText = "hello friday",
+                interlocutor = "Sara",
+                modelCall = { "Hello." }
+            )
+        }
+
+        val prediction = saraResult?.predictiveState
+        assertNotNull("registered people should have their own predictive history", prediction)
+        assertFalse("raw person names must not be persisted as prediction keys", prediction!!.personKey.contains("Sara"))
+        assertEquals("STRANGER", prediction.likelyNext["relationshipTrust"])
+        assertEquals("NEW", prediction.likelyNext["relationshipStage"])
+
+        assembly.personRelationshipModel.registerPerson("Mona")
+        val mona = assembly.engine.process(
+            userText = "hello friday",
+            interlocutor = "Mona",
+            modelCall = { "Hello." }
+        )
+        assertNull("another person's history must not be borrowed", mona.predictiveState)
+
+        val unregistered = assembly.engine.process(
+            userText = "hello friday",
+            interlocutor = "Acme",
+            modelCall = { "Hello." }
+        )
+        assertNull("unregistered entities must not acquire a person prediction history", unregistered.predictiveState)
+    }
 
     @Test
     fun `failed production process organ reaches the canonical immune failure surface`() = runBlocking {

@@ -5,6 +5,8 @@ import ai.friday.assistant.jvmtest.JvmCompositionHarness
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -98,6 +100,24 @@ class PersonRelationshipModelTest {
         val other = model.relationshipState("Mona")
         assertEquals("each relationship keeps its own tier — Mona stays a stranger",
             TrustTier.STRANGER, other.trustTier)
+    }
+
+    @Test
+    fun `prediction identity key is opaque stable and unique per registered person`() {
+        val (_, _, model) = freshModel()
+        assertNull(model.predictionIdentityKey("Unknown"))
+
+        model.registerPerson("Sara")
+        val saraKey = model.predictionIdentityKey("Sara")
+        assertNotNull(saraKey)
+        assertFalse(saraKey!!.contains("Sara"))
+        assertEquals(saraKey, model.predictionIdentityKey("Sara"))
+
+        model.registerPerson("Sara")
+        assertEquals("re-registering the same person must not rotate the key", saraKey, model.predictionIdentityKey("Sara"))
+
+        model.registerPerson("Mona")
+        assertNotEquals(saraKey, model.predictionIdentityKey("Mona"))
     }
 
     @Test
