@@ -11,8 +11,8 @@ internal object ReaTaskLedgerCodec {
 
     private val terminal = setOf("COMPLETED", "FAILED", "CANCELLED")
     private val transitions = mapOf(
-        "DISPATCH_PENDING" to setOf("QUEUED", "IN_PROGRESS", "BLOCKED", "FAILED", "CANCELLED"),
-        "QUEUED" to setOf("IN_PROGRESS", "BLOCKED", "FAILED", "CANCELLED"),
+        "DISPATCH_PENDING" to setOf("QUEUED", "IN_PROGRESS", "COMPLETED", "BLOCKED", "FAILED", "CANCELLED"),
+        "QUEUED" to setOf("IN_PROGRESS", "COMPLETED", "BLOCKED", "FAILED", "CANCELLED"),
         "IN_PROGRESS" to setOf("COMPLETED", "BLOCKED", "FAILED", "CANCELLED"),
         "BLOCKED" to setOf("QUEUED", "CANCELLED")
     )
