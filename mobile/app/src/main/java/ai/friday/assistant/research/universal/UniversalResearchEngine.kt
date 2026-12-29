@@ -4,6 +4,7 @@ import ai.friday.assistant.cloud.CloudModelRouter
 import ai.friday.assistant.research.Mechanism
 import ai.friday.assistant.research.ResearchDomain
 import ai.friday.assistant.research.universal.CrossDomainMapper.MappedCandidate
+import java.text.Normalizer
 
 /**
  * Universal Research Engine (§7) — FRIDAY's highest-level research mechanism:
@@ -57,16 +58,52 @@ class UniversalResearchEngine(
     ): ResearchResult {
         val catalogCandidates = catalog.search(problemStatement, targetDomains)
             .map(mapper::map)
+        val queryTokens = researchTokens(problemStatement)
+        val rememberedCandidates = if (queryTokens.isEmpty()) {
+            emptyList()
+        } else {
+            store?.readAll().orEmpty()
+                .asSequence()
+                .filter { candidate ->
+                    targetDomains.isEmpty() ||
+                        candidate.targetDomain == ResearchDomain.OTHER ||
+                        candidate.targetDomain in targetDomains
+                }
+                .mapNotNull { candidate ->
+                    val candidateTokens = researchTokens(
+                        listOf(
+                            candidate.name,
+                            candidate.description,
+                            candidate.structure,
+                            candidate.principle,
+                            candidate.implementationSketch,
+                            candidate.targetDomain.name
+                        ).plus(candidate.inputs).plus(candidate.outputs).plus(candidate.constraints)
+                            .joinToString(" ")
+                    )
+                    val score = queryTokens.intersect(candidateTokens).size
+                    val requiredMatches = if (queryTokens.size == 1) 1 else 2
+                    if (score >= requiredMatches) score to mapper.map(candidate) else null
+                }
+                .sortedByDescending { it.first }
+                .map { it.second }
+                .toList()
+        }
 
         // A problem statement describes the gap; it is not a source observation.
-        // Only catalog entries with their own provenance may enter this result.
-        // New observations must arrive through an evidence-bearing research channel
-        // (REA, a documented source, or a measured experiment), never be synthesized
-        // from the request text itself.
+        // Only catalog entries or previously persisted evidence-bearing candidates
+        // may enter this result. New observations must arrive through REA, a
+        // documented source, or a measured experiment.
+        val combined = (catalogCandidates + rememberedCandidates)
+            .sortedWith(
+                compareByDescending<MappedCandidate> { evidenceRank(it.evidence) }
+                    .thenByDescending { it.evidence.confidence }
+            )
+            .distinctBy { it.mechanismId }
         val filtered = if (requireVerified) {
-            catalogCandidates.filter { it.evidence.isProof }
+            combined.filter { it.evidence.isProof }
         } else {
-            catalogCandidates
+            combined
         }
         val limited = filtered.take(maxResults)
 
@@ -102,9 +139,10 @@ class UniversalResearchEngine(
         val candidates = mutableListOf<MechanismCandidate>()
         val channels = mutableSetOf<CandidateSource>()
 
-        // Channel 1: local catalog + extraction (the engine's own research).
-        val local = research(gapDescription, targetDomains, requireVerified = false, maxResults = maxResults)
-        candidates += local.candidates.map { toMechanismCandidate(it) }
+        // Channel 1: local catalog. Previously persisted candidates are recalled
+        // by research(), but are not re-created/re-written as fresh discoveries here.
+        val local = catalog.search(gapDescription, targetDomains).map(mapper::map).take(maxResults)
+        candidates += local.map { toMechanismCandidate(it) }
         channels += CandidateSource.LOCAL_CATALOG
 
         // Channel 2: cloud reasoning via the real CloudModelRouter.
@@ -125,7 +163,7 @@ class UniversalResearchEngine(
             channels += CandidateSource.FABRICATOR
         }
 
-        val storedCount = store?.let { s -> candidates.count { s.write(it) } } ?: 0
+        val storedCount = store?.writeAll(candidates) ?: 0
 
         return PersistedResearchResult(
             problemStatement = gapDescription,
@@ -133,6 +171,37 @@ class UniversalResearchEngine(
             channels = channels,
             storedCount = storedCount
         )
+    }
+
+    private fun evidenceRank(evidence: ResearchEvidence): Int = when (evidence.status) {
+        EvidenceStatus.VERIFIED -> 4
+        EvidenceStatus.SOURCE_FACT -> 3
+        EvidenceStatus.ABSTRACTION -> 2
+        EvidenceStatus.HYPOTHESIS -> 1
+        else -> 0
+    }
+
+    private fun researchTokens(text: String): Set<String> {
+        val ignored = setOf(
+            "the", "and", "for", "with", "from", "that", "this", "into", "when", "where", "what", "how",
+            "friday", "system", "capability", "problem", "gap", "research", "candidate", "mechanism",
+            "implementation", "task", "tasks", "build", "create", "make", "use", "using", "need", "needs",
+            "want", "wants", "something", "everything", "service", "external",
+            "الذي", "التي", "هذا", "هذه", "ذلك", "هناك", "عندما", "كيف", "ماذا", "لكن", "لان",
+            "عليه", "عليها", "بين", "بعد", "قبل", "على", "من", "في", "عن", "مع", "كل", "كانت",
+            "يكون", "تكون", "وهي", "وهو"
+        )
+        val normalized = Normalizer.normalize(text, Normalizer.Form.NFKC)
+            .replace(Regex("\\p{Mn}+"), "")
+            .replace(Regex("[أإآٱ]"), "ا")
+            .replace('ى', 'ي')
+            .replace('ة', 'ه')
+            .lowercase()
+        return Regex("[\\p{L}\\p{N}]+")
+            .findAll(normalized)
+            .map { it.value }
+            .filter { it.length >= 3 && it !in ignored }
+            .toSet()
     }
 
     private fun toMechanismCandidate(mapped: MappedCandidate): MechanismCandidate = MechanismCandidate(
