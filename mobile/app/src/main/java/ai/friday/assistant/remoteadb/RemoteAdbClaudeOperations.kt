@@ -31,7 +31,7 @@ internal object RemoteTabletOperations {
             .put("device_id", "galaxy-tab-a7")
             .put("scope", "third_party_only")
             .put("package_count", packages.size)
-            .put("packages", JSONArray().apply { packages.forEach(::put) })
+            .put("packages", JSONArray().apply { packages.forEach { put(it) } })
     }
 
     private suspend fun batch(context: Context, args: JSONObject): JSONObject {
