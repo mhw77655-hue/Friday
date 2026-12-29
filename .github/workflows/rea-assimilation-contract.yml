@@ -1,6 +1,12 @@
 name: Friday REA assimilation contract
 
 on:
+  pull_request:
+    paths:
+      - "tools/rea/**"
+      - "mobile/app/src/main/java/ai/friday/assistant/github/reporting/ReaAssimilationPacketStore.kt"
+      - "mobile/app/src/test/java/ai/friday/assistant/github/reporting/ReaAssimilationPacketStoreTest.kt"
+      - ".github/workflows/rea-assimilation-contract.yml"
   push:
     branches: [main]
     paths:
