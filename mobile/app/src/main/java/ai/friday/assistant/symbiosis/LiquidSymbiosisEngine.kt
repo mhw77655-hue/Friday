@@ -5,6 +5,19 @@ import java.util.Properties
 import kotlin.math.max
 import kotlin.math.min
 
+private const val PREDICTOR_ACTION_VERSION = "2"
+private const val MIN_PREDICTOR_SAMPLES = 24L
+private const val PREDICTOR_REQUIRED_ADVANTAGE = 0.9
+private const val MIN_PREDICTOR_BASELINE_ERROR = 0.001
+private const val MAX_PREDICTIVE_RESERVE_MB = 256L
+
+internal fun encodeSymbioticControlAction(before: OrganStrategy, after: OrganStrategy): DoubleArray =
+    doubleArrayOf(
+        ((after.contextBudget - before.contextBudget) / 4096.0).coerceIn(-1.0, 1.0),
+        (after.backgroundWeight - before.backgroundWeight).coerceIn(-1.0, 1.0),
+        ((after.concurrency - before.concurrency) / 4.0).coerceIn(-1.0, 1.0)
+    )
+
 enum class SymbioticOrgan { REASONING, SPEECH_INPUT, SPEECH_OUTPUT, MEMORY, VISION, BACKGROUND }
 
 data class OrganStrategy(
@@ -242,7 +255,18 @@ class LiquidSymbiosisEngine(private val persistenceFile: File? = null) {
             previousLatent = null
         }
         previousAction = doubleArrayOf(0.0, 0.0, 0.0)
+        val beforeReasoning = strategies.getValue(SymbioticOrgan.REASONING)
+        val beforeBackground = strategies.getValue(SymbioticOrgan.BACKGROUND)
         adaptToHost(host!!)
+        val afterReasoning = strategies.getValue(SymbioticOrgan.REASONING)
+        val afterBackground = strategies.getValue(SymbioticOrgan.BACKGROUND)
+        accumulatePreviousAction(
+            doubleArrayOf(
+                ((afterReasoning.contextBudget - beforeReasoning.contextBudget) / 4096.0).coerceIn(-1.0, 1.0),
+                (afterBackground.backgroundWeight - beforeBackground.backgroundWeight).coerceIn(-1.0, 1.0),
+                ((afterReasoning.concurrency - beforeReasoning.concurrency) / 4.0).coerceIn(-1.0, 1.0)
+            )
+        )
         persist()
         return snapshot()
     }
@@ -267,15 +291,11 @@ class LiquidSymbiosisEngine(private val persistenceFile: File? = null) {
             memoryPeakMb = max(old.memoryPeakMb, peakMemoryMb.coerceAtLeast(0L)),
             rewardEma = nextReward
         )
-        val oldContext = old.contextBudget
-        val oldBackground = old.backgroundWeight
         adaptOrgan(organ)
         val updated = strategies.getValue(organ)
-        previousAction = doubleArrayOf(
-            reward,
-            ((updated.contextBudget - oldContext) / 4096.0).coerceIn(-1.0, 1.0),
-            (updated.backgroundWeight - oldBackground).coerceIn(-1.0, 1.0)
-        )
+        // The forward model receives only controllable strategy changes. Reward
+        // is an observed outcome and must never leak into the action input.
+        accumulatePreviousAction(encodeSymbioticControlAction(old, updated))
         generation++
         lastAdaptation = "$organ learned from ${if (succeeded) "success" else "failure"}"
         persist(force = true)
@@ -295,7 +315,9 @@ class LiquidSymbiosisEngine(private val persistenceFile: File? = null) {
         val contextPenalty = (2048 - learned.contextBudget).coerceAtLeast(0) / 4
         val failurePressure = (learned.failedRuns - learned.successfulRuns)
             .coerceAtLeast(0L) * 64L
-        return (contextPenalty.toLong() + failurePressure).coerceIn(0L, 512L)
+        return (
+            contextPenalty.toLong() + failurePressure + predictiveAdmissionReserveMb()
+        ).coerceIn(0L, 512L)
     }
 
     /** True only while the learned background strategy grants non-zero budget. */
@@ -304,7 +326,42 @@ class LiquidSymbiosisEngine(private val persistenceFile: File? = null) {
         strategies.getValue(SymbioticOrgan.BACKGROUND).backgroundWeight > 0.0
 
     @Synchronized
-    fun snapshot() = LiquidSymbiosisSnapshot(generation, host, strategies.toMap(), lastAdaptation, predictionError)
+    fun snapshot() = LiquidSymbiosisSnapshot(
+        generation = generation,
+        host = host,
+        organs = strategies.toMap(),
+        lastAdaptation = lastAdaptation,
+        lastPredictionError = predictor.predictionErrorEma(),
+        baselinePredictionError = predictor.baselineErrorEma(),
+        predictorSamples = predictor.sampleCount(),
+        predictiveAdmissionReserveMb = predictiveAdmissionReserveMb()
+    )
+
+    private fun accumulatePreviousAction(delta: DoubleArray) {
+        previousAction = DoubleArray(3) { index ->
+            (previousAction[index] + delta[index]).coerceIn(-1.0, 1.0)
+        }
+    }
+
+    /**
+     * A forecast may only tighten admission after a full replay window and
+     * after beating the zero-change persistence baseline on prequential error.
+     * It can never increase the available memory budget or bypass existing gates.
+     */
+    private fun predictiveAdmissionReserveMb(): Long {
+        val currentHost = host ?: return 0L
+        if (!currentHost.cpuLoadMeasured || !predictor.beatsPersistence(
+                minimumSamples = MIN_PREDICTOR_SAMPLES,
+                requiredAdvantage = PREDICTOR_REQUIRED_ADVANTAGE,
+                minimumBaselineError = MIN_PREDICTOR_BASELINE_ERROR
+            )
+        ) return 0L
+
+        val forecast = predictor.predict(encode(currentHost), doubleArrayOf(0.0, 0.0, 0.0))
+        val forecastMemoryMb = (forecast[0] * 4096.0).toLong().coerceIn(0L, 4096L)
+        val predictedDeclineMb = (currentHost.availableMemoryMb - forecastMemoryMb).coerceAtLeast(0L)
+        return (predictedDeclineMb / 2L).coerceAtMost(MAX_PREDICTIVE_RESERVE_MB)
+    }
 
     private fun adaptToHost(state: LiquidHostState) {
         val constrained = state.memoryPressureObserved || state.availableMemoryMb < 650L ||
@@ -379,10 +436,13 @@ class LiquidSymbiosisEngine(private val persistenceFile: File? = null) {
             // fallback and an absolute 1,400 MB pressure cutoff. Preserve
             // outcome evidence, but reset resource-dependent choices once.
             val hasProvenancedResourceState = p.getProperty("resourceMeasurementVersion") == "2"
-            if (hasProvenancedResourceState) {
+            if (hasProvenancedResourceState &&
+                p.getProperty("predictorActionVersion") == PREDICTOR_ACTION_VERSION
+            ) {
                 predictor.restoreState(p.stringPropertyNames()
                     .filter { it.startsWith("jepa.") }
                     .associate { it.removePrefix("jepa.") to p.getProperty(it) })
+                predictionError = predictor.predictionErrorEma()
             }
             SymbioticOrgan.entries.forEach { organ ->
                 val prefix = "organ.${organ.name}."
@@ -414,6 +474,7 @@ class LiquidSymbiosisEngine(private val persistenceFile: File? = null) {
             file.parentFile?.mkdirs()
             val p = Properties()
             p.setProperty("resourceMeasurementVersion", "2")
+            p.setProperty("predictorActionVersion", PREDICTOR_ACTION_VERSION)
             p.setProperty("generation", generation.toString())
             p.setProperty("lastAdaptation", lastAdaptation)
             predictor.exportState().forEach { (key, value) -> p.setProperty("jepa.$key", value) }
