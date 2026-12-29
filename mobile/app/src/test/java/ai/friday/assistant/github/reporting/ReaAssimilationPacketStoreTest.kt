@@ -112,6 +112,18 @@ class ReaAssimilationPacketStoreTest {
         assertEquals("android-apk", accepted.getJSONObject("target").getString("kind"))
     }
 
+    @Test fun rejectsConflictingLocatorAndArtifactDigests() {
+        val packet = validPacket()
+        packet.put("target", JSONObject()
+            .put("kind", "android-apk")
+            .put("locator", "sha256:" + "c".repeat(64))
+            .put("sha256", "d".repeat(64))
+        )
+        assertTrue(runCatching {
+            ReaAssimilationPacketStore.validatePacket(packet.toString())
+        }.isFailure)
+    }
+
     @Test fun acceptsPinnedSourceRepositoryCommit() {
         val packet = validPacket()
         packet.put("target", JSONObject()
