@@ -152,12 +152,27 @@ class VoiceOrganismHost(
         _voiceState.value = VoiceState.BUSY
         val resultJson = try {
             svc.synthesize(text, language, voiceId ?: "", encodeOptions(params), path)
-        } catch (e: RemoteException) {
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: RemoteException) {
+            _voiceState.value = VoiceState.FAILED
+            null
+        } catch (_: LinkageError) {
+            _voiceState.value = VoiceState.FAILED
+            null
+        } catch (_: Exception) {
+            // Binder wrappers can surface security/state/runtime failures as
+            // exceptions other than RemoteException. Never leave the voice
+            // habitat stuck BUSY or let a failed call look like a live provider.
             _voiceState.value = VoiceState.FAILED
             null
         }
-        _voiceState.value = VoiceState.READY
-        decodeAudioResult(resultJson, path)
+        val audio = decodeAudioResult(resultJson, path)
+        // A successful Binder call is not a successful synthesis. Only a
+        // validated, non-empty WAV artifact restores READY; malformed provider
+        // output must remain visible to health routing and fallback.
+        _voiceState.value = classifyVoiceSynthesisResult(audio)
+        audio
     }
 
     data class SpeechRecognitionResult(
@@ -245,11 +260,17 @@ class VoiceOrganismHost(
         val o = runCatching { org.json.JSONObject(json) }.getOrNull() ?: return null
         if (!o.optBoolean("success", false)) return null
         val file = File(path)
-        if (!file.exists() || file.length() <= 44) return null
+        if (!hasValidWaveHeader(file)) return null
+        val sampleRate = o.optInt("sampleRate", 0)
+        val channels = o.optInt("channels", 1)
+        val durationMs = o.optLong("durationMs", 0)
+        if (sampleRate !in MIN_TTS_SAMPLE_RATE..MAX_TTS_SAMPLE_RATE ||
+            channels !in 1..MAX_TTS_CHANNELS || durationMs <= 0L
+        ) return null
         return VoiceAudio(
-            sampleRate = o.optInt("sampleRate", 0),
-            channels = o.optInt("channels", 1),
-            durationMs = o.optLong("durationMs", 0),
+            sampleRate = sampleRate,
+            channels = channels,
+            durationMs = durationMs,
             audioFile = file,
             providerId = o.optString("providerId", "unknown").take(64)
         )
@@ -422,3 +443,37 @@ class VoiceOrganismHost(
         }
     }
 }
+
+/** A successful transport call is not a successful synthesis without a validated artifact. */
+internal fun hasValidWaveHeader(file: File): Boolean {
+    if (!file.isFile || file.length() <= 44L) return false
+    return runCatching {
+        val header = ByteArray(12)
+        file.inputStream().use { input ->
+            var offset = 0
+            while (offset < header.size) {
+                val count = input.read(header, offset, header.size - offset)
+                if (count <= 0) return@use false
+                offset += count
+            }
+            header.copyOfRange(0, 4).contentEquals(byteArrayOf(0x52, 0x49, 0x46, 0x46)) &&
+                header.copyOfRange(8, 12).contentEquals(byteArrayOf(0x57, 0x41, 0x56, 0x45))
+        }
+    }.getOrDefault(false)
+}
+
+internal fun classifyVoiceSynthesisResult(audio: VoiceOrganismHost.VoiceAudio?): VoiceOrganismHost.VoiceState =
+    if (audio != null &&
+        audio.sampleRate in MIN_TTS_SAMPLE_RATE..MAX_TTS_SAMPLE_RATE &&
+        audio.channels in 1..MAX_TTS_CHANNELS &&
+        audio.durationMs > 0L &&
+        hasValidWaveHeader(audio.audioFile)
+    ) {
+        VoiceOrganismHost.VoiceState.READY
+    } else {
+        VoiceOrganismHost.VoiceState.FAILED
+    }
+
+private const val MIN_TTS_SAMPLE_RATE = 8_000
+private const val MAX_TTS_SAMPLE_RATE = 192_000
+private const val MAX_TTS_CHANNELS = 2

@@ -55,6 +55,7 @@ class TurnPathAssemblyTest {
     ) {
         lateinit var backend: FakeModelBackend
         lateinit var storageDir: java.io.File
+        lateinit var failureSurface: FailureSurface
 
         fun ports(
             snapshot: () -> ResourceSnapshot,
@@ -88,7 +89,7 @@ class TurnPathAssemblyTest {
                 firstSegmentSignal = { },
                 utteranceDoneSignal = { },
                 failureSink = { },
-                failureSurface = FailureSurface(),
+                failureSurface = FailureSurface().also { failureSurface = it },
                 languageModelAvailable = { languageModelAvailable },
                 adaptiveLearning = adaptiveLearningEnabled
             )
@@ -642,6 +643,57 @@ class TurnPathAssemblyTest {
         assertTrue(result.identityContextSuffix.orEmpty().contains("Selected an evidence-checking approach"))
         assertTrue(result.identityContextSuffix.orEmpty().contains("verified-action:repair-17"))
         assertTrue(generatedPrompt.orEmpty().contains("do not invent experiences", ignoreCase = true))
+    }
+
+
+    @Test
+    fun `failed production process organ reaches the canonical immune failure surface`() = runBlocking {
+        val fixture = Fixture()
+        val assembly = TurnPathAssembly.assemble(
+            fixture.ports({ ResourceSnapshot.alwaysHealthy() }, { 1_000L })
+        )
+        assembly.processAlgorithm.register(object : ai.friday.assistant.process.UnifiedProcessAlgorithm.Organ {
+            override val id = "test.failure"
+            override val priority = 1_000.0
+            override fun accepts(
+                event: ai.friday.assistant.process.UnifiedProcessAlgorithm.ProcessEvent,
+                context: ai.friday.assistant.process.UnifiedProcessAlgorithm.ProcessContext
+            ) = event.type == ai.friday.assistant.process.UnifiedProcessAlgorithm.ProcessEvent.COGNITION_REQUIRED
+
+            override fun fallbackEventsOnFailure(
+                event: ai.friday.assistant.process.UnifiedProcessAlgorithm.ProcessEvent,
+                context: ai.friday.assistant.process.UnifiedProcessAlgorithm.ProcessContext
+            ) = listOf(
+                ai.friday.assistant.process.UnifiedProcessAlgorithm.ProcessEvent(
+                    ai.friday.assistant.process.UnifiedProcessAlgorithm.ProcessEvent.LOCAL_EXPRESSION_REQUIRED
+                )
+            )
+
+            override suspend fun execute(
+                event: ai.friday.assistant.process.UnifiedProcessAlgorithm.ProcessEvent,
+                context: ai.friday.assistant.process.UnifiedProcessAlgorithm.ProcessContext
+            ): ai.friday.assistant.process.UnifiedProcessAlgorithm.OrganResult {
+                throw IllegalStateException("private test detail must not enter the failure surface")
+            }
+        })
+
+        val result = assembly.processAlgorithm.processTurn(
+            ai.friday.assistant.process.UnifiedProcessAlgorithm.TurnRequest(
+                text = "exercise the immune bridge",
+                sessionContext = null,
+                interlocutor = null,
+                allowLocalModelWake = true,
+                sendBlock = {}
+            )
+        )
+
+        assertTrue(result.degraded)
+        val failure = fixture.failureSurface.recentFailures.value.firstOrNull {
+            it.subsystem == "PROCESS" && it.operation == "organ:test.failure:human.cognition_required"
+        }
+        assertNotNull("the production composition must forward the UPA failure to FailureSurface", failure)
+        assertEquals("Process organ failed (ILLEGAL_STATE)", failure?.message)
+        assertFalse(failure?.message.orEmpty().contains("private test detail"))
     }
 
 }
