@@ -99,17 +99,6 @@ class ReaAssimilationPacketStore(context: Context) {
         private const val MAX_PACKET_BYTES = 16 * 1024 * 1024
         private const val PACKET_SCHEMA = "friday.rea-assimilation/v1"
 
-        private val ARTIFACT_TARGET_KINDS = setOf(
-            "android-apk",
-            "native-binary",
-            "firmware",
-            "network-capture",
-            "desktop-application",
-            "library-package",
-            "source-archive",
-            "container-image"
-        )
-
         /**
          * REA targets are typed and open-ended, but every locator must be safe
          * and every immutable artifact target must carry a content identity.
@@ -146,17 +135,16 @@ class ReaAssimilationPacketStore(context: Context) {
                     "REA artifact SHA-256 is malformed."
                 }
             }
-            if (kind == "website") {
-                require(scheme == "https") { "Website REA targets must use HTTPS." }
-            } else if (kind in ARTIFACT_TARGET_KINDS) {
-                require(scheme == "sha256" || artifactSha.matches(Regex("[0-9a-f]{64}"))) {
-                    "Artifact REA targets require an immutable SHA-256 identity."
+            when (kind) {
+                "website", "documentation", "research-paper", "standard" -> require(scheme == "https") {
+                    "Public reference REA targets must use HTTPS."
                 }
-            }
-            if (kind == "source-repository") {
-                require(target.optString("commit_sha").matches(Regex("[0-9a-f]{40}"))) {
-                    "Source repository REA targets require an exact commit SHA."
-                }
+                "source-repository" -> require(
+                    scheme == "https" && target.optString("commit_sha").matches(Regex("[0-9a-f]{40}"))
+                ) { "Source repository REA targets require HTTPS and an exact commit SHA." }
+                else -> require(
+                    scheme == "sha256" || artifactSha.matches(Regex("[0-9a-f]{64}"))
+                ) { "Non-reference REA targets require an immutable SHA-256 identity." }
             }
         }
 
