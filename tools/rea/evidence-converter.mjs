@@ -428,6 +428,7 @@ export function convertReaResult({
       server: rea.server ?? null,
       protocol_version: rea.protocol_version ?? rea.protocolVersion ?? null,
       tool: source.tool,
+      artifact_entry: source.artifact_entry,
       captured_at: capturedAt,
       raw_result_sha256: rawSha256,
     },
