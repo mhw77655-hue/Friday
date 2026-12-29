@@ -364,6 +364,16 @@ export function convertReaResult({
 }) {
   validateTarget(target);
   if (result === undefined) throw new TypeError("result is required.");
+  if (artifactEntry !== null && (
+    typeof artifactEntry !== "string" ||
+    artifactEntry.length > 256 ||
+    artifactEntry.startsWith("/") ||
+    artifactEntry.includes("\\") ||
+    artifactEntry.split("/").some((part) => !part || part === "." || part === "..") ||
+    !/^[A-Za-z0-9._/-]+$/.test(artifactEntry)
+  )) {
+    throw new TypeError("artifact entry must be a safe relative path inside the evidence archive.");
+  }
   const targetIdentity = {
     kind: target.kind.trim(),
     locator: target.locator.trim(),
