@@ -174,6 +174,32 @@ class ReaAssimilationPacketStoreTest {
         }.isFailure)
     }
 
+    @Test fun acceptsCompactRawResultReferencesWithDigestAndSafeArchiveEntry() {
+        val packet = validPacket()
+        packet.put("raw_results", JSONArray().put(JSONObject()
+            .put("tool", "inspect_android_package")
+            .put("raw_result_sha256", "a".repeat(64))
+            .put("artifact_entry", "friday.rea.json")
+        ))
+        assertEquals(
+            1,
+            ReaAssimilationPacketStore.validatePacket(packet.toString())
+                .getJSONArray("raw_results").length()
+        )
+    }
+
+    @Test fun rejectsRawResultReferencesWithUnsafeArchiveEntries() {
+        val packet = validPacket()
+        packet.put("raw_results", JSONArray().put(JSONObject()
+            .put("tool", "inspect_android_package")
+            .put("raw_result_sha256", "a".repeat(64))
+            .put("artifact_entry", "../secrets.txt")
+        ))
+        assertTrue(runCatching {
+            ReaAssimilationPacketStore.validatePacket(packet.toString())
+        }.isFailure)
+    }
+
     @Test fun rejectsPacketsWithoutCanonicalEvidence() {
         val packet = validPacket()
         packet.put("evidence_records", JSONArray())
