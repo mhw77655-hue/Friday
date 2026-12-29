@@ -94,6 +94,12 @@ class UniversalResearchTest {
     }
 
     @Test
+    fun `catalog search does not treat unsupported scripts or blank queries as wildcards`() {
+        assertTrue(UniversalCatalog.search("توجيه شبكة ذكي").isEmpty())
+        assertTrue(UniversalCatalog.search("   ").isEmpty())
+    }
+
+    @Test
     fun `research recalls remembered mechanisms from Arabic requests`() {
         val store = InMemoryMechanismsStore()
         val learned = storedCandidate().copy(
