@@ -108,12 +108,15 @@ class GgufInspectorTest {
             file.writeBytes(qwen35MixedGguf())
             val profile = GgufInspector.inspect(file).runtimeMemoryProfile
             assertTrue(profile.hasCompleteEstimate)
-            assertEquals(4112L, profile.directWeightBytes)
+            // Seven full-attention layers (28 / interval 4), with separate K and V buffers.
+            assertEquals(57_344L, profile.contextBytesPerToken)
+            assertEquals(1664L, profile.directWeightBytes)
             // Mismatched Q4_K gate + Q5_K up + Q6_K down become three Q8_0 matrices.
             assertEquals(3L * 1088L, profile.convertedWeightBytes)
-            // Q8_0 embedding includes nine extra rows copied from following
-            // file bytes by the pinned loader's LD_EMB_EXTRA rule (capped at 64).
+            // GGUF uses gg_add_mat with ME_XROWS=0; legacy .asmbin embedding
+            // tail rows are not resident allocations in this path.
             assertFalse(GgufInspector.inspect(file).q4kEmbeddingUnsupported)
+            assertEquals(0L, profile.fileBackedWeightBytes)
             assertTrue(profile.auxiliaryBytes > 0L)
         } finally {
             file.delete()
@@ -150,6 +153,123 @@ class GgufInspectorTest {
         } finally {
             file.delete()
         }
+    }
+
+
+    @Test
+    fun keepsContiguousQ8Qwen3TensorRunsAnonymousUntilNativeConversionIsVerified() {
+        val file = File.createTempFile("friday-gguf-qwen3-map-", ".gguf")
+        try {
+            file.writeBytes(
+                tensorFixture(
+                    architecture = "qwen3",
+                    tensors = listOf(
+                        FixtureTensor("blk.0.attn_q.weight", 8, 0L, 1088),
+                        FixtureTensor("blk.0.attn_k.weight", 8, 1088L, 1088),
+                        FixtureTensor("blk.0.attn_v.weight", 8, 2176L, 1088),
+                        FixtureTensor("blk.0.ffn_gate.weight", 8, 3264L, 1088),
+                        FixtureTensor("blk.0.ffn_up.weight", 8, 4352L, 1088),
+                        FixtureTensor("blk.0.attn_output.weight", 8, 5440L, 1088),
+                        FixtureTensor("blk.0.ffn_down.weight", 8, 6528L, 1088)
+                    )
+                )
+            )
+            val profile = GgufInspector.inspect(file).runtimeMemoryProfile
+            assertTrue(profile.hasCompleteEstimate)
+            assertEquals(229_376L, profile.contextBytesPerToken)
+            assertEquals(7L * 1088L, profile.directWeightBytes)
+            assertEquals(0L, profile.fileBackedWeightBytes)
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun keepsQ8TokenEmbeddingAnonymousUntilNativeConversionIsVerified() {
+        val file = File.createTempFile("friday-gguf-qwen3-embed-map-", ".gguf")
+        try {
+            file.writeBytes(
+                tensorFixture(
+                    architecture = "qwen3",
+                    tensors = listOf(
+                        FixtureTensor("token_embd.weight", 8, 0L, 1088),
+                        FixtureTensor("blk.0.attn_output.weight", 8, 1088L, 1088)
+                    )
+                )
+            )
+            val profile = GgufInspector.inspect(file).runtimeMemoryProfile
+            assertTrue(profile.hasCompleteEstimate)
+            // Contiguous raw GGUF Q8_0 is still not the engine's native row
+            // layout, so it remains anonymous until a verified .asmbin exists.
+            assertEquals(2L * 1088L, profile.directWeightBytes)
+            assertEquals(0L, profile.fileBackedWeightBytes)
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun doesNotCountNoncontiguousFusedQkvAsFileBacked() {
+        val file = File.createTempFile("friday-gguf-qwen3-gap-", ".gguf")
+        try {
+            file.writeBytes(
+                tensorFixture(
+                    architecture = "qwen3",
+                    tensors = listOf(
+                        FixtureTensor("blk.0.attn_q.weight", 8, 0L, 1088),
+                        FixtureTensor("blk.0.attn_k.weight", 8, 2176L, 1088),
+                        FixtureTensor("blk.0.attn_v.weight", 8, 1088L, 1088),
+                        FixtureTensor("blk.0.ffn_gate.weight", 8, 3264L, 1088),
+                        FixtureTensor("blk.0.ffn_up.weight", 8, 4352L, 1088),
+                        FixtureTensor("blk.0.attn_output.weight", 8, 5440L, 1088),
+                        FixtureTensor("blk.0.ffn_down.weight", 8, 6528L, 1088)
+                    )
+                )
+            )
+            val profile = GgufInspector.inspect(file).runtimeMemoryProfile
+            assertEquals(7L * 1088L, profile.directWeightBytes)
+            assertEquals(0L, profile.fileBackedWeightBytes)
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun neverCountsQ4KAsFileBackedEvenWhenItsRunsAreContiguous() {
+        val file = File.createTempFile("friday-gguf-qwen3-q4k-", ".gguf")
+        try {
+            file.writeBytes(
+                tensorFixture(
+                    architecture = "qwen3",
+                    tensors = listOf(
+                        FixtureTensor("blk.0.attn_q.weight", 12, 0L, 576),
+                        FixtureTensor("blk.0.attn_k.weight", 12, 576L, 576),
+                        FixtureTensor("blk.0.attn_v.weight", 12, 1152L, 576),
+                        FixtureTensor("blk.0.ffn_gate.weight", 12, 1728L, 576),
+                        FixtureTensor("blk.0.ffn_up.weight", 12, 2304L, 576),
+                        FixtureTensor("blk.0.attn_output.weight", 12, 2880L, 576),
+                        FixtureTensor("blk.0.ffn_down.weight", 12, 3456L, 576)
+                    )
+                )
+            )
+            val profile = GgufInspector.inspect(file).runtimeMemoryProfile
+            assertEquals(7L * 576L, profile.directWeightBytes)
+            assertEquals(0L, profile.fileBackedWeightBytes)
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsAnyFileBackedAccountingUntilNativeArtifactVerifierExists() {
+        GgufRuntimeMemoryProfile(
+            directWeightBytes = 64L,
+            convertedWeightBytes = 0L,
+            auxiliaryBytes = 0L,
+            unknownTensorCount = 0,
+            fileBackedWeightBytes = 64L,
+            contextBytesPerToken = 8L
+        )
     }
 
     @Test(expected = IllegalArgumentException::class)
@@ -196,10 +316,26 @@ class GgufInspectorTest {
         header.put(byteArrayOf(0x47, 0x47, 0x55, 0x46))
         header.putInt(3)
         header.putLong(tensors.size.toLong())
-        header.putLong(if (chatTemplate == null) 1L else 2L)
+        val contextMetadataCount = if (architecture == "qwen35") 4L else 3L
+        header.putLong(1L + contextMetadataCount + if (chatTemplate == null) 0L else 1L)
         putString(header, "general.architecture")
         header.putInt(8)
         putString(header, architecture)
+        val prefix = if (architecture == "qwen35") "qwen35" else "qwen3"
+        putString(header, "$prefix.block_count")
+        header.putInt(4)
+        header.putInt(28)
+        if (architecture == "qwen35") {
+            putString(header, "qwen35.full_attention_interval")
+            header.putInt(4)
+            header.putInt(4)
+        }
+        putString(header, "$prefix.attention.head_count_kv")
+        header.putInt(4)
+        header.putInt(8)
+        putString(header, "$prefix.attention.key_length")
+        header.putInt(4)
+        header.putInt(128)
         if (chatTemplate != null) {
             putString(header, "tokenizer.chat_template")
             header.putInt(8)

@@ -10,8 +10,10 @@ Friday's brain work serves the human-world side of one continuing individual: Fr
 ### 1. First real neural response — current critical path
 - Use the pinned Qwen3 0.6B resident model in Friday's app-private model vault.
 - Use the isolated `:inference` service and the verified AArch64 worker.
-- Map only proven byte-identical dense tensors read-only from the verified GGUF; use file-backed, demand-paged weights. Keep conversion/repack paths for tensors whose layout is not proven identical.
-- Complete PR #523, then measure on the physical RMX3472: worker RSS/PSS/VmHWM, RssAnon/RssFile, minor/major faults, MemAvailable, PSI/swap where available, load and first-token latency, sustained generation, foreground responsiveness, unload/reload and OOM/ANR.
+- Use the pinned Qwen3 0.6B Q8_0 resident source GGUF only after exact source SHA-256 and byte-length verification. Stream-convert it to the pinned native ASMBIN v2 row layout; verify the complete output SHA-256 and exact length against the independent Python format oracle and pinned llama.cpp reference.
+- Grant file-backed memory credit only when the internal VerifiedNativeModelArtifact capability token binds the native artifact to the exact verified source and marker. Raw GGUF and unverified native files remain fully resident-accounted. Never merge PR #523's under-counting Q8_0 path.
+- The 639,446,688-byte GGUF is not bundled in the APK: the owner explicitly downloads it over an unmetered connection. Conversion creates a 643,469,504-byte app-private ASMBIN; refuse conversion unless the configured free-space reserve is available.
+- Measure on the physical RMX3472: worker RSS/PSS/VmHWM, RssAnon/RssFile, minor/major faults, MemAvailable, PSI/swap where available, load and first-token latency, sustained generation, foreground responsiveness, unload/reload and OOM/ANR.
 - Preserve the 1,536 MiB Android reserve and 512 MiB worker allowance. Never force model loading or bypass admission.
 - HEURISTIC is an emergency fallback only. Label it explicitly and never report it as neural brain output.
 
@@ -42,8 +44,8 @@ Friday's brain work serves the human-world side of one continuing individual: Fr
 - Consider LoRA only after stages 1–5 are stable and gated by regression/rollback evidence.
 
 ### 7. Honest status
-- Show the actual provider and model identity per turn, worker/runtime state, RAM and memory counts.
-- Distinguish file present, checksum verified, admitted, loaded, generating and completed.
+- Show the actual provider and model identity per turn, worker/runtime state, RAM and memory counts, including isolated worker RSS/PSS/VmHWM, anonymous/file RSS and page-fault deltas when available.
+- Distinguish GGUF present, source checksum verified, native ASMBIN verified, memory-admitted, worker-loaded, generating and completed. Expose the proof-backed file-backed byte count and live memory preflight; unknown or unmeasured states remain unknown.
 - Unknown or unmeasured states remain explicitly unknown.
 
 ## Constraints and exclusions
