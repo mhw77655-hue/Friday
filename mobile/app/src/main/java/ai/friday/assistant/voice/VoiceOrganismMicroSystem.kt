@@ -4,7 +4,9 @@ import ai.friday.assistant.failure.FailureReport
 import ai.friday.assistant.genome.Genome
 import ai.friday.assistant.genome.ResourceBudget
 import ai.friday.assistant.microsystem.CurrentResourceUsage
+import ai.friday.assistant.microsystem.CallableMicroSystem
 import ai.friday.assistant.microsystem.MicroSystemContract
+import ai.friday.assistant.microsystem.OperationResult
 import ai.friday.assistant.microsystem.MicroSystemHealth
 import ai.friday.assistant.microsystem.MicroSystemStatus
 import ai.friday.assistant.microsystem.SyncMessage
@@ -30,13 +32,13 @@ import kotlinx.coroutines.flow.first
  */
 class VoiceOrganismMicroSystem(
     private val host: VoiceOrganismHost
-) : MicroSystemContract {
+) : MicroSystemContract, CallableMicroSystem {
 
     override val id = "voice_organism"
 
     override val genome = Genome(
         id = id,
-        capabilities = setOf("voice_synthesis", "speech_recognition", "voice_profile"),
+        capabilities = setOf("voice_synthesis", "speech_recognition"),
         resourceBudget = ResourceBudget(maxMemoryMb = 512, maxCpuPercent = 40.0)
     )
 
@@ -74,6 +76,67 @@ class VoiceOrganismMicroSystem(
     /** Route an incoming sync-fabric message; the habitat has no consumers yet. */
     override suspend fun deliver(message: SyncMessage) {
         _incoming.emit(message)
+    }
+
+    /**
+     * Real callable surface consumed by GlobalNervousSystem. Inputs are typed
+     * and bounded before crossing Binder; raw audio/transcripts are never
+     * written to telemetry.
+     */
+    override suspend fun call(inputs: Map<String, Any>): OperationResult {
+        val startedAt = android.os.SystemClock.elapsedRealtime()
+        val action = inputs["action"] as? String
+            ?: return OperationResult(success = false, error = "Voice action is required")
+        val result = when (action) {
+            "synthesize" -> {
+                val text = (inputs["text"] as? String)?.takeIf { it.isNotBlank() && it.length <= 8_000 }
+                    ?: return OperationResult(success = false, error = "Synthesis text is empty or exceeds 8000 characters")
+                val language = (inputs["language"] as? String)?.take(16) ?: "en"
+                val voiceId = (inputs["voiceId"] as? String)?.take(96)
+                val params = inputs["params"] as? ai.friday.assistant.voice.provider.VoiceSynthesisParams
+                    ?: ai.friday.assistant.voice.provider.VoiceSynthesisParams()
+                val audio = host.synthesizeText(text, language, voiceId, params)
+                    ?: return OperationResult(success = false, error = "Voice habitat synthesis returned no validated audio")
+                OperationResult(
+                    success = true,
+                    data = audio,
+                    confidence = 1.0,
+                    latencyMs = android.os.SystemClock.elapsedRealtime() - startedAt
+                )
+            }
+            "recognize" -> {
+                val locale = (inputs["localeTag"] as? String)?.take(24)
+                    ?: return OperationResult(success = false, error = "Recognition locale is required")
+                val path = inputs["wavPath"] as? String
+                    ?: return OperationResult(success = false, error = "Recognition WAV path is required")
+                val wav = java.io.File(path)
+                if (!wav.isFile || wav.length() !in 44L..16L * 1024L * 1024L) {
+                    return OperationResult(success = false, error = "Recognition WAV is missing or exceeds the 16 MiB limit")
+                }
+                val recognition = host.recognizeWavDetailed(locale, wav.absolutePath)
+                val transcript = recognition.text
+                    ?: return OperationResult(success = false, error = recognition.error ?: "Local recognition failed")
+                OperationResult(
+                    success = true,
+                    data = mapOf("text" to transcript, "provider" to recognition.provider),
+                    confidence = 1.0,
+                    latencyMs = android.os.SystemClock.elapsedRealtime() - startedAt
+                )
+            }
+            else -> OperationResult(success = false, error = "Unsupported voice action: " + action.take(48))
+        }
+        refreshHealth()
+        _currentResources.value = _currentResources.value.copy(
+            latencyMs = result.latencyMs,
+            lastActivityMs = System.currentTimeMillis()
+        )
+        _telemetry.value = _telemetry.value + mapOf(
+            "lastAction" to action,
+            "lastSuccess" to result.success,
+            "lastLatencyMs" to result.latencyMs,
+            "restartCount" to host.state.value.restartCount
+        )
+        return result
     }
 
     override suspend fun initialize() {
