@@ -357,12 +357,24 @@ class ModelManager(
         return try {
             sendMutex.withLock {
                 if (!modelBackend.isAvailable(pinned.handle)) {
+                    reportGap(pinned.handle)
                     GenerateResult("", finishReason = FinishReason.ERROR, model = pinned.handle.modelId)
                 } else {
-                    val content = generateBackendContent(pinned.handle, prompt, options = options)
+                    val content = try {
+                        generateBackendContent(pinned.handle, prompt, options = options)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (failure: Exception) {
+                        reportGenerationFailure(pinned.handle, failure)
+                        return@withLock GenerateResult("", finishReason = FinishReason.ERROR, model = pinned.handle.modelId)
+                    }
                     if (content.isNotBlank()) {
                         GenerateResult(content = content, finishReason = FinishReason.STOP, model = pinned.handle.modelId)
                     } else {
+                        reportGenerationFailure(
+                            pinned.handle,
+                            ModelGenerationFailure("empty_output", "The local backend returned no generated content.")
+                        )
                         GenerateResult("", finishReason = FinishReason.ERROR, model = pinned.handle.modelId)
                     }
                 }
@@ -968,6 +980,66 @@ class ModelManager(
                 failureCause = failureCause,
                 state = state,
                 userMessage = unavailableModelReply(handle)
+            )
+        )
+    }
+
+    /**
+     * Publish a privacy-bounded failure for the local Builder/planner generation
+     * path. The prompt and generated text are deliberately never copied into
+     * FailureSurface; only model/backend/process identity and resource state are.
+     */
+    private suspend fun reportGenerationFailure(handle: ModelHandle, failure: Exception) {
+        val surface = failureSurface ?: return
+        val runtime = runtimeDiagnosticsSnapshot()
+        val resources = runCatching { resourceGovernor.currentSnapshot() }.getOrNull()
+        val cause = when {
+            failure is ModelGenerationFailure && failure.code.contains("timeout", ignoreCase = true) ->
+                ai.friday.assistant.failure.FailureCause.TIMEOUT
+            failure is ModelGenerationFailure && failure.code.contains("resource", ignoreCase = true) ->
+                ai.friday.assistant.failure.FailureCause.RESOURCE_EXHAUSTION
+            failure is ModelGenerationFailure && failure.code.contains("unsupported", ignoreCase = true) ->
+                ai.friday.assistant.failure.FailureCause.UNSUPPORTED
+            failure is LinkageError -> ai.friday.assistant.failure.FailureCause.NATIVE_FAILURE
+            else -> ai.friday.assistant.failure.FailureCause.PROCESS_FAILURE
+        }
+        val resourceState = resources?.let {
+            listOf(
+                "availableMemoryMb=${it.availableMemoryMb}",
+                "cpuLoadPercent=${it.cpuLoadPercent}",
+                "thermalLevel=${it.thermalLevel}",
+                "batteryPercent=${it.batteryPercent}",
+                "charging=${it.isCharging}",
+                "lowMemory=${it.isLowMemory}",
+                "recentOomKills=${it.recentOomKills}",
+                "psiLevel=${it.shizukuMemoryPressureLevel ?: "unknown"}"
+            ).joinToString(";")
+        }
+        surface.report(
+            ai.friday.assistant.failure.FailureReport(
+                subsystem = MODEL_SUBSYSTEM,
+                operation = "generate_on_tier",
+                severity = ai.friday.assistant.failure.FailureSeverity.ERROR,
+                category = ai.friday.assistant.failure.FailureCategory.MODEL,
+                message = "Local model generation failed before a validated response was produced.",
+                source = "ModelManager",
+                cause = if (failure is ModelGenerationFailure) failure.code.take(64) else failure.javaClass.simpleName,
+                state = runtime?.state?.name ?: "UNKNOWN",
+                dependency = runtime?.backendId,
+                recoverability = ai.friday.assistant.failure.Recoverability.RETRYABLE,
+                recoveryAction = ai.friday.assistant.failure.RecoveryAction.RETRY,
+                metadata = mapOf(
+                    "model_id" to handle.modelId.take(128),
+                    "backend_id" to (runtime?.backendId ?: "unknown"),
+                    "process_epoch" to (runtime?.processEpoch ?: "unknown"),
+                    "runtime_state" to (runtime?.state?.name ?: "UNKNOWN"),
+                    "active_model_count" to (runtime?.activeModelCount?.toString() ?: "unknown"),
+                    "active_generation_count" to (runtime?.activeGenerationCount?.toString() ?: "unknown")
+                ),
+                failureCause = cause,
+                environment = "isolated_inference_process",
+                rootCauseHypothesis = "The local inference backend failed during generation; inspect this process-epoch and resource snapshot.",
+                resourceState = resourceState
             )
         )
     }
