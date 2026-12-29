@@ -122,7 +122,7 @@ class VoiceOrganismMicroSystem(
                     subsystem = "VOICE",
                     operation = "synthesize",
                     severity = ai.friday.assistant.failure.FailureSeverity.RECOVERABLE,
-                    category = ai.friday.assistant.failure.FailureCategory.PROVIDER,
+                    category = ai.friday.assistant.failure.FailureCategory.TTS,
                     message = failure.message?.take(240) ?: failure.javaClass.simpleName,
                     source = id
                 )
