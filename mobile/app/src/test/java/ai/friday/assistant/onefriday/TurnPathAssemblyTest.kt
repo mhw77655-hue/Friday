@@ -100,6 +100,19 @@ class TurnPathAssemblyTest {
     // ── The root builds the whole turn path ──────────────────────────────────
 
     @Test
+    fun `production composition accepts the already subscribed immune coordinator`() {
+        val fixture = Fixture()
+        val ports = fixture.ports({ ResourceSnapshot.alwaysHealthy() }, { 1_000L })
+        val shared = ai.friday.assistant.cognitive.immune.ImmuneSystem(fixture.failureSurface)
+
+        val assembly = TurnPathAssembly.assemble(ports, immuneSystem = shared)
+
+        assertSame(fixture.failureSurface, assembly.failureSurface)
+        assertSame(shared, assembly.immuneSystem)
+        assertSame(shared, assembly.capabilityFabric.immuneSystem)
+    }
+
+    @Test
     fun `the composition root builds every turn-path organ from one adapter`() {
         val assembly = TurnPathAssembly.assemble(
             Fixture().ports({ ResourceSnapshot.alwaysHealthy() }, { 1_000L })
