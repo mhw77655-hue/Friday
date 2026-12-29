@@ -160,7 +160,7 @@ class VoiceOrganismHost(
         // A successful Binder call is not a successful synthesis. Only a
         // validated, non-empty WAV artifact restores READY; malformed provider
         // output must remain visible to health routing and fallback.
-        _voiceState.value = if (audio != null) VoiceState.READY else VoiceState.FAILED
+        _voiceState.value = classifyVoiceSynthesisResult(audio)
         audio
     }
 
@@ -426,3 +426,7 @@ class VoiceOrganismHost(
         }
     }
 }
+
+/** A successful transport call is not a successful synthesis without a validated artifact. */
+internal fun classifyVoiceSynthesisResult(audio: VoiceOrganismHost.VoiceAudio?): VoiceOrganismHost.VoiceState =
+    if (audio != null) VoiceOrganismHost.VoiceState.READY else VoiceOrganismHost.VoiceState.FAILED
