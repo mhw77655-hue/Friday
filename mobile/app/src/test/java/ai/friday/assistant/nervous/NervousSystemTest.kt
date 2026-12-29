@@ -315,6 +315,12 @@ class NervousSystemTest {
         assertTrue(nervous.route("clamp", mapOf("value" to 150.0)).success)
         assertEquals("clamp", predictive.predict("lookup").predictedCapability)
 
+        val missing = nervous.route("missing", emptyMap())
+        assertFalse(missing.success)
+        assertEquals(NervousState.DEGRADED, nervous.state.value)
+        // One missing capability must not disable unrelated healthy providers.
+        assertTrue(nervous.route("lookup", mapOf("key" to "hi")).success)
+
         assertEquals(
             AdmissionDecision.ALLOW,
             nervous.admissionView("voice", ModelTier.VOICE, essential = true)
