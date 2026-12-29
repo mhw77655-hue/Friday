@@ -186,3 +186,20 @@ Do not instantiate the Android `SelfRepairLoop` blindly: it expects repository/s
 | Voice model lifecycle failure callback | GAP IDENTIFIED | `VoiceModelManager` accepts an `onFailure: (FailureReport) -> Unit` dependency but the inspected class does not call it. This is a dead reporting seam, not proof that every model failure is invisible: the TTS output path can still report a generic failure. |
 
 **Required repair:** add a versioned, bounded, one-way Binder failure callback from `:voice` to `VoiceOrganismHost`; serialize only sanitized structured failure fields (never transcripts/audio); invoke the existing model-manager callback on admission and missing-file failures; report recognition failures through the same channel; verify the host callback reaches `FailureSurface` and durable `FailureStore`. Preserve process isolation and never make reporting failure break voice execution.
+
+
+## Integration checkpoint — 2026-12-29
+
+**Current main:** `9533a422901469b6bb3c31983ca33c69f9a1a375`.
+
+| Item | Current state |
+|---|---|
+| PR #659 durable research store | MERGED into main as `9533a422901469b6bb3c31983ca33c69f9a1a375`. Exact PR-head run `52553864339` passed all six JVM shards, source audit, debug APK, lint and disposable phone-twin instrumentation. |
+| Mainline build after #659 merge | Run `52558241387` queued at last poll. Formal contracts run `52558241366` passed. A new signed-release run has not yet been observed for `9533a42`. |
+| PR #674 person-scoped predictive learning | Head `6369220e7fd984b7e1c6dde74515d5f14e07aeef`; run `52555593840`. All six JVM shards, source audit and debug APK passed; disposable phone twin still in progress at last poll. |
+| PR #675 REA packet assimilation | Rebased with current main as first parent. Head `11d5ea0ddd3a5ad3b418db3b8fa6f0c5211e2d20`; exact-head run `52558741094` queued at last poll. Pre-rebase run `52554737004` passed all checks, but is not a substitute for exact rebased-head verification. |
+| PR #523 | Still protected; do not merge until Q8_0 memory accounting under-count is corrected and measured. |
+| Business integrity regression test | Branch `fix/business-site-integrity-20261229`, test-only commit `1864a45f926b2e0e33b318f845e64c6699414a9c`. Not yet opened as a PR; no CI result yet. |
+| Audit ledger | Remains on `audit/full-coverage-20261229`; never merge to main. |
+
+The signed APK candidate from run `52545883292` belongs to the previous main head `bd506f7`, not the current `9533a42`. It is not the final artifact for this integrated update. A new signed build and independent artifact hash/version verification are required after the remaining production PRs are integrated.
