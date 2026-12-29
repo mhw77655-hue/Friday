@@ -123,6 +123,19 @@ class ReaAssimilationPacketStoreTest {
         assertEquals("source-repository", accepted.getJSONObject("target").getString("kind"))
     }
 
+    @Test fun acceptsEvidenceOnlyPacketWithoutCapabilityProposals() {
+        val packet = validPacket()
+        packet.put("capability_candidates", JSONArray())
+        packet.put("adaptation_plan", JSONObject()
+            .put("owner_review_required", true)
+            .put("execution_allowed", false)
+            .put("proposal_ids", JSONArray())
+        )
+        val accepted = ReaAssimilationPacketStore.validatePacket(packet.toString())
+        assertEquals(0, accepted.getJSONArray("capability_candidates").length())
+        assertEquals(0, accepted.getJSONObject("adaptation_plan").getJSONArray("proposal_ids").length())
+    }
+
     @Test fun rejectsArtifactTargetsWithoutImmutableIdentity() {
         val packet = validPacket()
         packet.put("target", JSONObject()
