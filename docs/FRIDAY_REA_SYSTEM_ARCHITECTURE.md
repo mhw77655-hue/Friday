@@ -139,6 +139,10 @@ The investigation method is not tied to one REA provider:
 - If upstream REA, a model provider, a cloud host or another external service is unavailable, identify the missing capability and switch to another verified method. The upstream REA tool itself must never be a single point of failure for Friday's ability to investigate.
 - If no adequate capability exists, create a durable capability-acquisition objective and design a Friday-native implementation or adapter. Do not silently substitute a weaker tool while claiming equivalent coverage.
 
+Use REA's live tool-family catalog as a resource-selection contract rather than exposing every tool to every reasoning turn. Select only the families needed for the current target (for example the documented Android, web, .NET, firmware, native or files packs), inspect the live `binary_session.tool_availability` before invoking provider-specific operations, and use hot/cold discovery when the client supports catalog refresh. This keeps tool schemas bounded for small local models and prevents a listed tool from being mistaken for an available provider. The exact family IDs and schemas must come from the pinned running REA version, not from a hard-coded historical count.
+
+Zero-cost provider policy: prefer open-source analysis engines such as Ghidra for native binaries and the verified open-source Android analysis toolchain for APKs. Commercial Hopper/IDA or other licensed providers are not required dependencies and must not be installed or used without explicit owner-provided authorization. A provider's presence is not proof it is healthy; run REA's readiness/availability checks and retain the exact version, host, provider and artifact digest in the evidence packet.
+
 For an external dependency Friday wants to replace, REA must establish:
 1. The exact capability contract and user-visible outcomes currently supplied by the dependency.
 2. Inputs, outputs, protocols, state transitions, persistence, failure modes, security boundaries, permissions and operational/resource requirements.
