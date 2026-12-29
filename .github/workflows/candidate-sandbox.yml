@@ -77,8 +77,19 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
+      # The APK under inspection may be an older commit. Keep the REA runner
+      # code on the caller's exact workflow revision so its version pin and
+      # evidence schema match the package installed below.
+      - name: Check out exact REA runner source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: friday-rea-runner
+          fetch-depth: 1
+          persist-credentials: false
+
       - name: Validate Friday candidate REA client syntax
-        run: node --check tools/rea/inspect-candidate-apk.mjs
+        run: node --check friday-rea-runner/tools/rea/inspect-candidate-apk.mjs
 
       - name: Verify exact candidate identity
         id: identity
@@ -371,7 +382,7 @@ jobs:
         run: |
           set +e
           mkdir -p "$REA_OUTPUT_DIR"
-          node tools/rea/inspect-candidate-apk.mjs \
+          node friday-rea-runner/tools/rea/inspect-candidate-apk.mjs \
             > "$RUNNER_TEMP/friday-candidate-rea/rea-run.stdout" \
             2> "$RUNNER_TEMP/friday-candidate-rea/rea-run.stderr"
           RESULT=$?
