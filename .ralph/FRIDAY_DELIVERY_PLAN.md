@@ -5767,4 +5767,6 @@ An investigation may legitimately produce evidence without a capability proposal
 - The current Android REA workflow still studies a fixed APK set and does not yet ingest arbitrary owner-selected tablet apps. The app coordinator still has a single-active-investigation/SharedPreferences limitation; migration to the shared objective ledger and per-task concurrency remains required.
 - Railway production remains unavailable because its trial expired. No replacement runtime has yet passed restart/reconnect and physical acceptance. The Live Control phone/tablet tunnel is currently unreachable, so tablet physical acceptance remains not examined.
 
-The release is not complete until REA evidence flows into Friday's shared objective ledger, Builder, exact-SHA sandbox, independent verifier and durable experience store; universal tablet target intake is accepted; and the integrated signed app is installed and physically verified.
+The release is not complete until REA evidence flows into Friday's shared objective ledger, Builder, exact-SHA sandbox, independent verifier and durable verified mechanism store; universal tablet target intake is accepted; and the integrated signed app is installed and physically verified.
+
+The research mechanism store is a domain-specific library of evidence-backed mechanisms and procedures. It is not a substitute for the controlling brain workstream's Stage 3 working, episodic and semantic memory, local embedding model and lightweight index. Both must evolve through the shared Friday architecture without being conflated.
