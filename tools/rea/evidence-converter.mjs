@@ -462,7 +462,10 @@ export function mergeReaPackets(packets) {
     .map((finding) => [finding.id, finding])).values()];
   const evidenceRecords = [...new Map(packets.flatMap((packet) => packet.evidence_records ?? [])
     .map((record) => [record.evidence_id, record])).values()];
-  const evidenceRefs = [...new Set(packets.flatMap((packet) => packet.evidence_refs ?? []))].sort();
+  const allEvidenceRefs = [...new Set(packets.flatMap((packet) => packet.evidence_refs ?? []))].sort();
+  const includedEvidenceIds = new Set(evidenceRecords.map((record) => record.evidence_id));
+  const evidenceRefs = [...includedEvidenceIds].sort();
+  const externalEvidenceRefs = allEvidenceRefs.filter((id) => !includedEvidenceIds.has(id));
   const capabilityCandidates = [...new Map(packets.flatMap((packet) => packet.capability_candidates ?? [])
     .map((candidate) => [candidate.candidate_id, candidate])).values()];
   const sources = packets.map((packet) => packet.source);
@@ -476,11 +479,18 @@ export function mergeReaPackets(packets) {
     findings,
     evidence_records: evidenceRecords,
     evidence_refs: evidenceRefs,
+    external_evidence_refs: externalEvidenceRefs,
     limitations: [
       ...findings.filter((finding) => finding.kind === "limitation"),
       ...evidenceRecords.flatMap((record) => record.limitations.map((statement) => ({ evidence_id: record.evidence_id, statement }))),
     ],
     capability_candidates: capabilityCandidates,
+    adaptation_plan: {
+      strategy: capabilityCandidates.length ? "candidate_review" : "evidence_only",
+      owner_review_required: true,
+      execution_allowed: false,
+      proposal_ids: capabilityCandidates.map((candidate) => candidate.candidate_id),
+    },
     assimilation: {
       state: "pending_review",
       accepted_finding_ids: [],
@@ -499,7 +509,7 @@ export function mergeReaPackets(packets) {
     target: first.target,
     evidenceRecords,
     findings,
-    evidenceRefs,
+    evidenceRefs: allEvidenceRefs,
   });
   if (targetAdapter) {
     packetCore.findings.push(...targetAdapter.findings);
