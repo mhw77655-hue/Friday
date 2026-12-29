@@ -173,6 +173,41 @@ test("merges multiple tool results for the same exact target and deduplicates ev
   assert.equal(merged.source.sources.length, 2);
 });
 
+test("merges non-Neomas REA results into an evidence-only packet with explicit unresolved refs", () => {
+  const includedId = "ev_" + "a".repeat(64);
+  const externalId = "ev_" + "f".repeat(64);
+  const digest = "c".repeat(64);
+  const androidTarget = {
+    kind: "android-apk",
+    locator: "sha256:" + digest,
+    sha256: digest,
+    display_name: "Tablet APK",
+  };
+  const packet = convertReaResult({
+    target: androidTarget,
+    rea,
+    tool: "inspect_android_package",
+    result: {
+      structuredContent: {
+        evidence_id: includedId,
+        operation: "inspect_android_package",
+        confidence: "observed",
+        normalized_result: { package_name: "example.app" },
+        evidence_links: [{ evidence_id: externalId }],
+      },
+    },
+  });
+  const merged = mergeReaPackets([packet]);
+  assert.equal(merged.target.kind, "android-apk");
+  assert.deepEqual(merged.evidence_refs, [includedId]);
+  assert.deepEqual(merged.external_evidence_refs, [externalId]);
+  assert.equal(merged.capability_candidates.length, 0);
+  assert.equal(merged.adaptation_plan.owner_review_required, true);
+  assert.equal(merged.adaptation_plan.execution_allowed, false);
+  assert.deepEqual(merged.adaptation_plan.proposal_ids, []);
+  assert.equal(merged.raw_results.length, 1);
+});
+
 test("refuses to merge evidence from different target revisions", () => {
   const first = convertReaResult({ target, rea, result: { structuredContent: {} } });
   const second = convertReaResult({
