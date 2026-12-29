@@ -134,9 +134,10 @@ class UniversalResearchEngine(
         val candidates = mutableListOf<MechanismCandidate>()
         val channels = mutableSetOf<CandidateSource>()
 
-        // Channel 1: local catalog + extraction (the engine's own research).
-        val local = research(gapDescription, targetDomains, requireVerified = false, maxResults = maxResults)
-        candidates += local.candidates.map { toMechanismCandidate(it) }
+        // Channel 1: local catalog. Previously persisted candidates are recalled
+        // by research(), but are not re-created/re-written as fresh discoveries here.
+        val local = catalog.search(gapDescription, targetDomains).map(mapper::map).take(maxResults)
+        candidates += local.map { toMechanismCandidate(it) }
         channels += CandidateSource.LOCAL_CATALOG
 
         // Channel 2: cloud reasoning via the real CloudModelRouter.
