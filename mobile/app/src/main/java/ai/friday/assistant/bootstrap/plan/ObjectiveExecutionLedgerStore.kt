@@ -1021,7 +1021,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
                 existing.optString("task_type") == ReaTaskLedgerCodec.TASK_TYPE &&
                     target.optString("kind") == targetKind &&
                     target.optString("locator") == targetLocator &&
-                    target.optString("sha256").ifBlank { null } == targetSha256?.lowercase() &&
+                    target.optString("sha256").takeIf { it.isNotBlank() } == targetSha256?.lowercase() &&
                     workflow.optString("kind") == workflowKind &&
                     workflow.optString("file") == workflowFile
             ) { "REA task id already belongs to a different target." }
@@ -1093,25 +1093,23 @@ class ObjectiveExecutionLedgerStore(context: Context) {
     }
 
     @Synchronized
-    fun reaInvestigation(taskId: String): JSONObject? =
-        (snapshot()?.optJSONArray("tasks") ?: return null)
-            .let { tasks ->
-                (0 until tasks.length()).mapNotNull { tasks.optJSONObject(it) }
-                    .firstOrNull {
-                        it.optString("task_type") == ReaTaskLedgerCodec.TASK_TYPE &&
-                            it.optString("task_id") == taskId
-                    }?.let { JSONObject(it.toString()) }
-            }
+    fun reaInvestigation(taskId: String): JSONObject? {
+        val tasks = snapshot()?.optJSONArray("tasks") ?: return null
+        return (0 until tasks.length()).mapNotNull { tasks.optJSONObject(it) }
+            .firstOrNull {
+                it.optString("task_type") == ReaTaskLedgerCodec.TASK_TYPE &&
+                    it.optString("task_id") == taskId
+            }?.let { JSONObject(it.toString()) }
+    }
 
     @Synchronized
-    fun reaInvestigations(): List<JSONObject> =
-        (snapshot()?.optJSONArray("tasks") ?: return emptyList())
-            .let { tasks ->
-                (0 until tasks.length()).mapNotNull { tasks.optJSONObject(it) }
-                    .filter { it.optString("task_type") == ReaTaskLedgerCodec.TASK_TYPE }
-                    .sortedBy { it.optLong("created_at_epoch_ms") }
-                    .map { JSONObject(it.toString()) }
-            }
+    fun reaInvestigations(): List<JSONObject> {
+        val tasks = snapshot()?.optJSONArray("tasks") ?: return emptyList()
+        return (0 until tasks.length()).mapNotNull { tasks.optJSONObject(it) }
+            .filter { it.optString("task_type") == ReaTaskLedgerCodec.TASK_TYPE }
+            .sortedBy { it.optLong("created_at_epoch_ms") }
+            .map { JSONObject(it.toString()) }
+    }
 
     @Synchronized
     fun cancelReaInvestigation(taskId: String): Boolean {
