@@ -105,6 +105,7 @@ class FileMechanismsStore(private val file: File) : MechanismsStore {
         try {
             for (index in 0 until array.length()) {
                 val candidate = decode(array.getJSONObject(index))
+                validate(candidate)
                 if (entries.put(candidate.id, candidate) != null) {
                     throw java.io.IOException("Duplicate research mechanism id in durable store: ${candidate.id}")
                 }
