@@ -518,7 +518,12 @@ export function mergeReaPackets(packets) {
       kind: "adapter_limitation",
       statement,
     })));
-    packetCore.adaptation_plan = targetAdapter.adaptation_plan;
+    packetCore.adaptation_plan = {
+      ...targetAdapter.adaptation_plan,
+      owner_review_required: true,
+      execution_allowed: false,
+      proposal_ids: packetCore.capability_candidates.map((candidate) => candidate.candidate_id),
+    };
   }
   return {
     packet_id: "rea_packet_" + sha256(stableJson(packetCore)).slice(0, 32),
