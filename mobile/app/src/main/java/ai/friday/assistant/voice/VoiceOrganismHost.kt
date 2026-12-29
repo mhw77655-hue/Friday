@@ -429,4 +429,8 @@ class VoiceOrganismHost(
 
 /** A successful transport call is not a successful synthesis without a validated artifact. */
 internal fun classifyVoiceSynthesisResult(audio: VoiceOrganismHost.VoiceAudio?): VoiceOrganismHost.VoiceState =
-    if (audio != null) VoiceOrganismHost.VoiceState.READY else VoiceOrganismHost.VoiceState.FAILED
+    if (audio?.audioFile?.isFile == true && audio.audioFile.length() > 44L) {
+        VoiceOrganismHost.VoiceState.READY
+    } else {
+        VoiceOrganismHost.VoiceState.FAILED
+    }
