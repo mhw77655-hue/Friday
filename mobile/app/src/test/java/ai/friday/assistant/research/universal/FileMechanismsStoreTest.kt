@@ -30,7 +30,7 @@ class FileMechanismsStoreTest {
     }
 
     @Test
-    fun `batch writes are persisted once and identical replays are idempotent`() {
+    fun `batch writes accept candidates and identical replays are idempotent`() {
         val directory = Files.createTempDirectory("friday-mechanisms-batch").toFile()
         try {
             val file = File(directory, "mechanisms.json")
