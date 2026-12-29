@@ -868,17 +868,26 @@ object FridayEngine {
                 profileStore = voiceProfileStore,
                 onFailure = { report -> failureSurface.report(report) },
                 routedSynthesis = { text, language, voiceId, params ->
-                    val routed = nervousSystem.route(
-                        capability = "voice_synthesis",
-                        inputs = mapOf(
-                            "action" to "synthesize",
-                            "text" to text,
-                            "language" to language,
-                            "voiceId" to (voiceId ?: ""),
-                            "params" to params
-                        )
+                    val admission = nervousSystem.admissionView(
+                        organRole = "voice",
+                        tier = ai.friday.assistant.model.ModelTier.VOICE,
+                        essential = true
                     )
-                    routed.result?.data as? ai.friday.assistant.voice.VoiceOrganismHost.VoiceAudio
+                    if (admission != ai.friday.assistant.model.AdmissionDecision.ALLOW) {
+                        null // Existing system-TTS fallback is the resident-tier voice path.
+                    } else {
+                        val routed = nervousSystem.route(
+                            capability = "voice_synthesis",
+                            inputs = mapOf(
+                                "action" to "synthesize",
+                                "text" to text,
+                                "language" to language,
+                                "voiceId" to (voiceId ?: ""),
+                                "params" to params
+                            )
+                        )
+                        routed.result?.data as? ai.friday.assistant.voice.VoiceOrganismHost.VoiceAudio
+                    }
                 }
             )
             FridayEngine.voiceOutputPath = voiceOutputPath
