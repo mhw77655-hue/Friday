@@ -11,6 +11,7 @@ import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { basename, resolve } from "node:path";
 import { spawn } from "node:child_process";
 import { extractAndroidClassMethodNames } from "./rea-class-methods.mjs";
+import { extractAndroidClassMatches } from "./android-class-inventory.mjs";
 
 const PACKAGE_VERSION = process.env.REA_PACKAGE_VERSION;
 const PACKAGE_INTEGRITY = process.env.REA_PACKAGE_INTEGRITY ?? "not-recorded";
@@ -182,6 +183,9 @@ async function main() {
   const server = new ReaMcpProcess();
   const records = [];
   const classMethodInventory = new Map();
+  const classSearchInventory = new Map();
+  const classInspections = [];
+  const referenceInspections = [];
   const methodInspections = [];
   try {
     const serverInfo = await server.initialize();
@@ -256,6 +260,12 @@ async function main() {
         "SelfRepairLoop",
         "ObjectiveBuilderCandidateExecutor",
         "CloudVmSandboxExecutor",
+        "ScreenBridge",
+        "FridayShellService",
+        "FridayInspectionRelayClient",
+        "FridayInspectionRelayStore",
+        "FridayInspectionSnapshotProvider",
+        "FridayShizukuPackageInstaller",
       ],
       shizuku: [
         "ShizukuService",
@@ -293,6 +303,9 @@ async function main() {
         if (result?.isError) {
           throw new Error(`REA class search failed for ${target.name}/${query}: ${JSON.stringify(result.content ?? result).slice(0, 2500)}`);
         }
+        const discovered = classSearchInventory.get(target.name) ?? new Set();
+        for (const className of extractAndroidClassMatches(result)) discovered.add(className);
+        classSearchInventory.set(target.name, discovered);
         const searchRecord = {
           schema_version: 1,
           target: target.name,
@@ -329,6 +342,7 @@ async function main() {
       ],
       shizuku: [
         "rikka.shizuku.server.ShizukuService",
+        "rikka.shizuku.Shizuku",
         "moe.shizuku.manager.receiver.BootCompleteReceiver",
         "moe.shizuku.manager.adb.AdbPairingService",
       ],
@@ -344,7 +358,27 @@ async function main() {
     };
 
     for (const target of targets) {
+      const discoveredClasses = classSearchInventory.get(target.name) ?? new Set();
       for (const className of classInspectTargets[target.name] ?? []) {
+        const inventoryKey = `${target.name}:${className}`;
+        if (!discoveredClasses.has(className)) {
+          const missingRecord = {
+            schema_version: 1,
+            target: target.name,
+            target_sha256: records.find((item) => item.name === target.name)?.sha256,
+            class_name: className,
+            tool: "inspect_android_class",
+            status: "not_present_in_target_apk",
+            discovery_queries: classSearchQueries[target.name] ?? [],
+            rea: { package: "rea-agents", version: PACKAGE_VERSION, integrity: PACKAGE_INTEGRITY },
+          };
+          classMethodInventory.set(inventoryKey, new Set());
+          classInspections.push({ target: target.name, class_name: className, status: missingRecord.status });
+          const safeName = className.replace(/[^a-z0-9_.-]/gi, "_");
+          await writeFile(resolve(outputDir, `${target.name}.class-${safeName}.json`), JSON.stringify(missingRecord, null, 2));
+          process.stdout.write(`REA class absent from ${target.name}: ${className}\\n`);
+          continue;
+        }
         const result = await server.callTool("inspect_android_class", {
           path: target.path,
           class_name: className,
@@ -354,7 +388,8 @@ async function main() {
           throw new Error(`REA class inspection failed for ${target.name}/${className}: ${JSON.stringify(result.content ?? result).slice(0, 2500)}`);
         }
         const availableMethods = extractAndroidClassMethodNames(result);
-        classMethodInventory.set(`${target.name}:${className}`, availableMethods);
+        classMethodInventory.set(inventoryKey, availableMethods);
+        classInspections.push({ target: target.name, class_name: className, status: "inspected" });
         const record = {
           schema_version: 1,
           target: target.name,
@@ -482,6 +517,22 @@ async function main() {
     for (const reference of referenceTargets) {
       const target = targets.find((item) => item.name === reference.target);
       if (!target) throw new Error(`Missing APK target for reference trace: ${reference.target}`);
+      const discoveredClasses = classSearchInventory.get(reference.target) ?? new Set();
+      if (!discoveredClasses.has(reference.className)) {
+        const missingRecord = {
+          schema_version: 1,
+          target: reference.target,
+          target_sha256: records.find((item) => item.name === target.name)?.sha256,
+          class_name: reference.className,
+          tool: "trace_android_references",
+          status: "not_present_in_target_apk",
+          rea: { package: "rea-agents", version: PACKAGE_VERSION, integrity: PACKAGE_INTEGRITY },
+        };
+        referenceInspections.push({ target: reference.target, class_name: reference.className, status: missingRecord.status });
+        const safeName = reference.className.replace(/[^a-z0-9_.-]/gi, "_");
+        await writeFile(resolve(outputDir, `${reference.target}.references-${safeName}.json`), JSON.stringify(missingRecord, null, 2));
+        continue;
+      }
       const result = await server.callTool("trace_android_references", {
         path: target.path,
         class_name: reference.className,
@@ -503,6 +554,7 @@ async function main() {
       };
       const safeName = reference.className.replace(/[^a-z0-9_.-]/gi, "_");
       await writeFile(resolve(outputDir, `${reference.target}.references-${safeName}.json`), JSON.stringify(record, null, 2));
+      referenceInspections.push({ target: reference.target, class_name: reference.className, status: "inspected" });
     }
 
     await writeFile(resolve(outputDir, "investigation-summary.json"), JSON.stringify({
@@ -511,8 +563,11 @@ async function main() {
       server: serverInfo,
       tool: "inspect_android_package",
       targets: records,
+      class_inspections: classInspections,
+      missing_classes: classInspections.filter((item) => item.status === "not_present_in_target_apk"),
       method_inspections: methodInspections,
       missing_methods: methodInspections.filter((item) => item.status === "not_present_in_target_apk"),
+      reference_inspections: referenceInspections,
       limitations: [
         "Static APK analysis does not establish runtime behavior.",
         "This workflow has no attached Android handset or ADB device; no process, Shizuku server, Termux background, or force-stop experiment was performed.",
