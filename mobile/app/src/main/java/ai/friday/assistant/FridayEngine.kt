@@ -148,6 +148,7 @@ object FridayEngine {
     @Volatile private var voiceOrganismHost: ai.friday.assistant.voice.VoiceOrganismHost? = null
     @Volatile private var voiceOutputPath: ai.friday.assistant.voice.VoiceOutputPath? = null
     @Volatile private var voiceMicroSystem: ai.friday.assistant.voice.VoiceOrganismMicroSystem? = null
+    @Volatile private var globalNervousSystem: ai.friday.assistant.nervous.GlobalNervousSystem? = null
     @Volatile private var languageRouter: LanguageRouter? = null
     @Volatile private var memoryStore: MemoryStore? = null
     @Volatile private var streamingTts: StreamingTts? = null
@@ -545,6 +546,29 @@ object FridayEngine {
             this.modelOperationalMemory = assembly.ports.modelOperationalMemory()
             val cognitiveEngine = assembly.engine
             val anchorEngine = assembly.anchorEngine
+
+            // One production nervous system, composed around the same
+            // ResourceGovernor that ModelManager already uses. The micro-system
+            // registry is the live organism directory; no shadow admission
+            // authority or second model governor is created here.
+            val organismRegistry = ai.friday.assistant.microsystem.MicroSystemRegistry()
+            val capabilityRouter = ai.friday.assistant.nervous.CapabilityRouter(
+                registry = organismRegistry,
+                failureSurface = failureSurface
+            )
+            val nervousSystem = ai.friday.assistant.nervous.GlobalNervousSystem(
+                router = capabilityRouter,
+                coordinator = ai.friday.assistant.nervous.OrganismCoordinator(
+                    registry = organismRegistry,
+                    router = capabilityRouter
+                ),
+                predictive = ai.friday.assistant.nervous.PredictiveRouter(organismRegistry),
+                arbitration = ai.friday.assistant.nervous.ArbitrationEngine(),
+                registry = organismRegistry,
+                governor = assembly.resourceGovernor,
+                failureSurface = failureSurface
+            )
+            this.globalNervousSystem = nervousSystem
             val userProfile = assembly.userProfile
             continuityLaw = assembly.continuityLaw
             replayCheck = assembly.replayCheck
@@ -806,20 +830,53 @@ object FridayEngine {
             // falling back to the legacy streaming TTS when the habitat is not
             // ready — the body still answers.
             val voiceProfileStore = ai.friday.assistant.voice.VoiceProfileStore(appContext)
+            val voiceMicroSystem = ai.friday.assistant.voice.VoiceOrganismMicroSystem(voiceHost)
+            FridayEngine.voiceMicroSystem = voiceMicroSystem
+            nervousSystem.register(voiceMicroSystem)
+            scope.launch(Dispatchers.IO) {
+                try {
+                    voiceMicroSystem.initialize()
+                    nervousSystem.refreshHealthState()
+                } catch (failure: Throwable) {
+                    if (failure is kotlinx.coroutines.CancellationException) throw failure
+                    failureSurface.report(
+                        ai.friday.assistant.failure.FailureReport(
+                            subsystem = "VOICE_ORGANISM",
+                            operation = "initialize",
+                            severity = ai.friday.assistant.failure.FailureSeverity.DEGRADED,
+                            category = ai.friday.assistant.failure.FailureCategory.AUDIO,
+                            message = "Voice organism registration failed: ${failure.javaClass.simpleName}",
+                            source = "FridayEngine"
+                        )
+                    )
+                    nervousSystem.refreshHealthState()
+                }
+            }
+
             val voiceOutputPath = ai.friday.assistant.voice.VoiceOutputPath(
                 host = voiceHost,
                 context = appContext,
                 scope = scope,
                 fallback = streamingTts,
                 profileStore = voiceProfileStore,
-                onFailure = { report -> failureSurface.report(report) }
+                onFailure = { report -> failureSurface.report(report) },
+                routedSynthesis = { text, language, voiceId, params ->
+                    val routed = nervousSystem.route(
+                        capability = "voice_synthesis",
+                        inputs = mapOf(
+                            "action" to "synthesize",
+                            "text" to text,
+                            "language" to language,
+                            "voiceId" to (voiceId ?: ""),
+                            "params" to params
+                        )
+                    )
+                    routed.result?.data as? ai.friday.assistant.voice.VoiceOrganismHost.VoiceAudio
+                }
             )
             FridayEngine.voiceOutputPath = voiceOutputPath
             ai.friday.assistant.latency.LatencyLayer.setStreamingVoiceOutput(voiceOutputPath)
             bodyCoordinator.attachVoiceOutput(voiceOutputPath)
-
-            val voiceMicroSystem = ai.friday.assistant.voice.VoiceOrganismMicroSystem(voiceHost)
-            FridayEngine.voiceMicroSystem = voiceMicroSystem
 
             // Register the truthful voice_synthesis capability with the global
             // capability registry (nervous-system routing / health surface).
