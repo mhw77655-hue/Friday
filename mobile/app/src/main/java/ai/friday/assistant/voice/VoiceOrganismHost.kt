@@ -156,8 +156,12 @@ class VoiceOrganismHost(
             _voiceState.value = VoiceState.FAILED
             null
         }
-        _voiceState.value = VoiceState.READY
-        decodeAudioResult(resultJson, path)
+        val audio = decodeAudioResult(resultJson, path)
+        // A successful Binder call is not a successful synthesis. Only a
+        // validated, non-empty WAV artifact restores READY; malformed provider
+        // output must remain visible to health routing and fallback.
+        _voiceState.value = if (audio != null) VoiceState.READY else VoiceState.FAILED
+        audio
     }
 
     data class SpeechRecognitionResult(
