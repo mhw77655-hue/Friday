@@ -29,6 +29,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -99,6 +100,19 @@ class TurnPathAssemblyTest {
     // ── The root builds the whole turn path ──────────────────────────────────
 
     @Test
+    fun `production composition accepts the already subscribed immune coordinator`() {
+        val fixture = Fixture()
+        val ports = fixture.ports({ ResourceSnapshot.alwaysHealthy() }, { 1_000L })
+        val shared = ai.friday.assistant.cognitive.immune.ImmuneSystem(fixture.failureSurface)
+
+        val assembly = TurnPathAssembly.assemble(ports, immuneSystem = shared)
+
+        assertSame(fixture.failureSurface, assembly.failureSurface)
+        assertSame(shared, assembly.immuneSystem)
+        assertSame(shared, assembly.capabilityFabric.immuneSystem)
+    }
+
+    @Test
     fun `the composition root builds every turn-path organ from one adapter`() {
         val assembly = TurnPathAssembly.assemble(
             Fixture().ports({ ResourceSnapshot.alwaysHealthy() }, { 1_000L })
@@ -125,6 +139,7 @@ class TurnPathAssemblyTest {
         assertNotNull("the real continuity gate", assembly.continuityGate)
         assertNotNull("the real continuity law", assembly.continuityLaw)
         assertNotNull("the real capability fabric", assembly.capabilityFabric)
+        assertSame("the capability fabric must use Friday's one nervous-system coordinator", assembly.immuneSystem, assembly.capabilityFabric.immuneSystem)
         assertNotNull("the durable capability evidence ledger", assembly.capabilityEvidenceLedger)
         assertNotNull("the real fuzzy command resolver", assembly.fuzzyCommandResolver)
         assertNotNull("the single model loading authority", assembly.modelManager)

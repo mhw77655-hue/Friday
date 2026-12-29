@@ -230,7 +230,15 @@ class VoiceService : Service() {
                         Log.w(TAG, "Primary voice provider $primaryProviderId failed; trying offline system TTS")
                         val fallback = runSynthesis(systemProvider, null, text, language, params, outputFile)
                         if (runCatching { JSONObject(fallback).optBoolean("success", false) }.getOrDefault(false)) {
-                            result.complete(fallback)
+                            // Preserve the recovery event across Binder so the app-process
+                            // supervisor can publish it to Friday's canonical failure surface.
+                            val recovered = runCatching {
+                                JSONObject(fallback)
+                                    .put("fallbackUsed", true)
+                                    .put("primaryProvider", primaryProviderId)
+                                    .toString()
+                            }.getOrDefault(fallback)
+                            result.complete(recovered)
                         } else {
                             val combined = runCatching {
                                 JSONObject(fallback)

@@ -1086,6 +1086,9 @@ jobs:
         if: ${{ (github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.run_automated_tests == 'true')) }}
         run: python3 -m unittest discover -s tools/friday-builder -p 'test_zero_cloud_builder_policy.py' -v
 
+      - name: Enforce open-source local-only dependency policy
+        run: python3 scripts/tests/test_local_only_dependency_policy.py
+
       - name: Index source symbols and cross-file call relationships
         run: |
           set -euo pipefail

@@ -90,6 +90,8 @@ class TurnPathAssembly private constructor(
     /** The claim store every migrated organ publishes into and reads from. */
     val workspace: Workspace,
     val failureSurface: FailureSurface,
+    /** One shared nervous-system coordinator for runtime and capability failures. */
+    val immuneSystem: ImmuneSystem,
     val graphStore: MemoryGraphStore,
     val embeddingProvider: EmbeddingProvider,
     val retriever: BlendedMemoryRetriever,
@@ -182,6 +184,7 @@ class TurnPathAssembly private constructor(
     val platformFingerprint: Map<String, String> = linkedMapOf(
         "ports" to ports.javaClass.name,
         "failureSurface" to failureSurface.javaClass.name,
+        "immuneSystem" to immuneSystem.javaClass.name,
         "graphStore" to graphStore.javaClass.name,
         "embeddingProvider" to embeddingProvider.javaClass.name,
         "memoryStore" to memoryStore.javaClass.name,
@@ -204,7 +207,7 @@ class TurnPathAssembly private constructor(
          * LatencyPipeline per Friday. The Android app obtains all three from
          * this root; test fixtures may assemble it without becoming product hosts.
          */
-        fun assemble(ports: PlatformPorts): TurnPathAssembly {
+        fun assemble(ports: PlatformPorts, immuneSystem: ImmuneSystem? = null): TurnPathAssembly {
             val stores = ports.stores()
 
             // ── Memory substrate: real store, real scorer, real retrieval ──────
@@ -329,7 +332,10 @@ class TurnPathAssembly private constructor(
 
             // ── Capability fabric, routing, and fuzzy command resolution ───────
             val failureSurface = ports.failureSurface()
-            val capabilityFabric = CapabilityFabric(ImmuneSystem(surface = failureSurface))
+            // FridayEngine supplies its already-subscribed coordinator. JVM fixtures
+            // get one coordinator for this same failure surface, never a second one.
+            val sharedImmuneSystem = immuneSystem ?: ImmuneSystem(surface = failureSurface)
+            val capabilityFabric = CapabilityFabric(sharedImmuneSystem)
             ports.registerCapabilities(capabilityFabric)
             val capabilityEvidenceLedger = ai.friday.assistant.cognitive.capability.CapabilityEvidenceLedger(
                 ports.storageDir.resolve("friday"),
@@ -663,6 +669,7 @@ class TurnPathAssembly private constructor(
             return TurnPathAssembly(
                 workspace = workspace,
                 failureSurface = failureSurface,
+                immuneSystem = sharedImmuneSystem,
                 graphStore = graphStore,
                 embeddingProvider = embeddingProvider,
                 retriever = retriever,

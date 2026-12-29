@@ -499,7 +499,8 @@ object FridayEngine {
                     nanoSymbiosis = nanoSymbiosis,
                     deviceControlRouterProvider = { FridayEngine.androidDeviceControlRouter },
                     riskGateProvider = { FridayEngine.androidRiskGate }
-                )
+                ),
+                immuneSystem = immuneSystem
             )
             this.fridayIndividual = assembly.individual
 
@@ -1211,6 +1212,17 @@ object FridayEngine {
             "FridayEngine.init() must run first"
         }
         return engine.researchPersist(gapDescription, targetDomains, maxResults)
+    }
+
+    /** Import validated REA evidence into Friday's durable mechanism library. */
+    fun assimilateReaEvidence(packetJson: String):
+        ai.friday.assistant.research.universal.UniversalResearchEngine.PersistedResearchResult {
+        val engine = checkNotNull(universalResearchEngine) {
+            "FridayEngine.init() must run first"
+        }
+        val validated = ai.friday.assistant.github.reporting.ReaAssimilationPacketStore
+            .validatePacket(packetJson)
+        return engine.assimilateReaPacket(validated.toString())
     }
 
     /**
