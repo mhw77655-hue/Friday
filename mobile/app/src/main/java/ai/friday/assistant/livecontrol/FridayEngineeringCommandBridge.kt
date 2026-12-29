@@ -351,7 +351,7 @@ internal object FridayEngineeringCommandBridge {
 
     internal fun requiresRemoteTabletAuthorization(operation: String, args: JSONObject): Boolean =
         operation == "ui.act" && args.optString("action") in
-            setOf("remote_tablet_status", "remote_tablet_batch")
+            setOf("remote_tablet_status", "remote_tablet_packages", "remote_tablet_batch")
 
     private val READ_ONLY_OPERATION_ALLOWLIST = setOf(
         "tasks.list",
@@ -473,6 +473,9 @@ internal object FridayEngineeringCommandBridge {
                 when (args.optString("action")) {
                     "remote_tablet_status" -> RemoteTabletOperations.execute(
                         context, "remote_tablet.status", JSONObject(args.toString()).apply { remove("action") }
+                    )
+                    "remote_tablet_packages" -> RemoteTabletOperations.execute(
+                        context, "remote_tablet.packages", JSONObject(args.toString()).apply { remove("action") }
                     )
                     "remote_tablet_batch" -> RemoteTabletOperations.execute(
                         context, "remote_tablet.batch", JSONObject(args.toString()).apply { remove("action") }

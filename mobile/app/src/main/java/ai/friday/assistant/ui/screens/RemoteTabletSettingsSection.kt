@@ -49,6 +49,8 @@ internal fun RemoteTabletSettingsSection(context: Context) {
     var certificatePinned by remember { mutableStateOf(false) }
     var displaySize by remember { mutableStateOf("") }
     var approvedPackages by remember { mutableStateOf(manager.approvedPackages().sorted()) }
+    var installedPackages by remember { mutableStateOf<List<String>>(emptyList()) }
+    var inventoryLoaded by remember { mutableStateOf(false) }
     var currentPackage by remember { mutableStateOf("") }
     var packageToApprove by remember { mutableStateOf("") }
     var scopeOwnerApproved by remember { mutableStateOf(false) }
@@ -60,6 +62,10 @@ internal fun RemoteTabletSettingsSection(context: Context) {
         connected = status.connected
         certificatePinned = status.certificatePinned
         approvedPackages = manager.approvedPackages().sorted()
+        if (!status.connected) {
+            installedPackages = emptyList()
+            inventoryLoaded = false
+        }
         displaySize = if (status.screenWidth != null && status.screenHeight != null) {
             "${status.screenWidth} × ${status.screenHeight}"
         } else {
@@ -82,6 +88,8 @@ internal fun RemoteTabletSettingsSection(context: Context) {
         port in 1024..65535 && port != 5555
     val canPair = canConnect && pairPort != null && pairPort in 1024..65535 &&
         pairPort != 5555 && pairPort != port && pairingCode.matches(Regex("^\\d{6}$"))
+    val matchingInstalledPackages = installedPackages.filter { it.contains(packageToApprove, ignoreCase = true) }
+    val visibleInstalledPackages = matchingInstalledPackages.take(20)
 
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Control your Galaxy Tab A7 from Friday through Android Wireless Debugging. Pairing and certificate enrollment happen only here, after your physical approval.")
@@ -208,6 +216,48 @@ internal fun RemoteTabletSettingsSection(context: Context) {
                     scope.launch {
                         busy = true
                         try {
+                            installedPackages = manager.listInstalledPackages()
+                            inventoryLoaded = true
+                            statusText = "Found ${installedPackages.size} third-party apps. Select one below; approval remains a separate owner action."
+                        } catch (error: Exception) {
+                            inventoryLoaded = false
+                            statusText = "Tablet app inventory failed: ${error.message?.take(120) ?: error.javaClass.simpleName}"
+                        } finally {
+                            busy = false
+                        }
+                    }
+                },
+                enabled = connected && !busy,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("List installed tablet apps") }
+        }
+        if (inventoryLoaded && installedPackages.isEmpty()) {
+            Text("No third-party apps were returned by the tablet package manager.")
+        }
+        if (installedPackages.isNotEmpty()) {
+            Text("Select a package to review and approve (showing at most 20 matching results):")
+            if (matchingInstalledPackages.isEmpty()) {
+                Text("No package names match the current filter.")
+            }
+            visibleInstalledPackages.forEach { packageName ->
+                TextButton(
+                    onClick = {
+                        packageToApprove = packageName
+                        currentPackage = packageName
+                    },
+                    enabled = !busy
+                ) { Text(packageName) }
+            }
+            if (matchingInstalledPackages.size > 20) {
+                Text("Showing 20 of ${matchingInstalledPackages.size} matches. Narrow the package filter below.")
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            Button(
+                onClick = {
+                    scope.launch {
+                        busy = true
+                        try {
                             currentPackage = manager.inspectCurrentPackage()
                             statusText = "Inspected foreground app: $currentPackage"
                         } catch (error: Exception) {
@@ -243,7 +293,7 @@ internal fun RemoteTabletSettingsSection(context: Context) {
         OutlinedTextField(
             value = packageToApprove,
             onValueChange = { packageToApprove = it.trim().take(255) },
-            label = { Text("Or enter an app package name") },
+            label = { Text("Filter or enter an app package name") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
