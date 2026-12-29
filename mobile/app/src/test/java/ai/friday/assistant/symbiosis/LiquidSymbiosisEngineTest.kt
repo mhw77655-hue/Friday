@@ -225,7 +225,7 @@ class LiquidSymbiosisEngineTest {
         }
 
         assertEquals(24L, snapshot.predictorSamples)
-        assertTrue(snapshot.lastPredictionError < snapshot.baselinePredictionError * 0.9)
+        assertTrue(snapshot.memoryPredictionError < snapshot.memoryBaselinePredictionError * 0.9)
         assertTrue(snapshot.predictiveAdmissionReserveMb > 0L)
         assertTrue(
             engine.additionalAdmissionReserveMb(SymbioticOrgan.REASONING) >=
@@ -300,6 +300,21 @@ class LiquidSymbiosisEngineTest {
         assertEquals(1536, restored.organs.getValue(SymbioticOrgan.REASONING).contextBudget)
         assertEquals(4L, restored.organs.getValue(SymbioticOrgan.REASONING).successfulRuns)
         assertEquals(0L, restored.predictorSamples)
+    }
+
+
+    @Test
+    fun `memory admission does not trust accuracy on unrelated host dimensions`() {
+        val predictor = JepaLatentPredictor()
+        val noControlChange = doubleArrayOf(0.0, 0.0, 0.0)
+        repeat(40) { step ->
+            val current = doubleArrayOf(0.6, 0.2 + step * 0.01, 0.1, 0.8, 1.0, 0.5)
+            val next = doubleArrayOf(0.6, 0.21 + step * 0.01, 0.1, 0.8, 1.0, 0.5)
+            predictor.observe(current, noControlChange, next)
+        }
+
+        assertEquals(0.0, predictor.baselineErrorEma(0), 1e-9)
+        assertFalse(predictor.beatsPersistenceForDimension(0))
     }
 
 }
