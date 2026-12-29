@@ -326,7 +326,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
             tasks.getJSONObject(index).optString("task_id") == parentTaskId
         } ?: error("Parent task no longer exists.")
         val parent = tasks.getJSONObject(parentIndex)
-        require(parent.optString("task_type") in PARENT_TASK_TYPES) {
+        require(ReaTaskLedgerCodec.isDecomposableParentTask(parent.optString("task_type"))) {
             "Only a parent objective/phase assessment can be decomposed."
         }
         require(parent.optString("status") == "QUEUED") {
@@ -870,7 +870,7 @@ class ObjectiveExecutionLedgerStore(context: Context) {
         for (index in 0 until tasks.length()) {
             val task = tasks.optJSONObject(index) ?: continue
             if (task.optString("task_id") != parentTaskId ||
-                task.optString("task_type") !in PARENT_TASK_TYPES ||
+                !ReaTaskLedgerCodec.isDecomposableParentTask(task.optString("task_type")) ||
                 task.optString("status") != "QUEUED"
             ) continue
             attempts = task.optInt("decomposition_attempts", 0).coerceAtLeast(0) + 1
