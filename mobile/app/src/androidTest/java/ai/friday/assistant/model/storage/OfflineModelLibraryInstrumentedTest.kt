@@ -80,6 +80,41 @@ class OfflineModelLibraryInstrumentedTest {
     }
 
     @Test
+    fun nativeArtifactPathStaysPrivateAndUnverifiedFilesAreNeverAccepted() {
+        val context = ApplicationProvider.getApplicationContext<FridayApplication>()
+        val asset = OfflineModelAsset(
+            id = "native-artifact-path-test",
+            displayName = "Native artifact path test",
+            repository = "local-test",
+            revision = "test",
+            filename = "native-artifact-path-test.gguf",
+            license = "test",
+            description = "Native artifact path guard fixture",
+            expectedMinimumBytes = 8L,
+            resident = true,
+            sha256 = "1".repeat(64),
+            expectedBytes = 8L,
+            nativeArtifactSha256 = "2".repeat(64),
+            nativeArtifactBytes = 16L
+        )
+        val library = OfflineModelLibrary(context).apply { pinnedAssets = listOf(asset) }
+        val native = library.nativeArtifactFile(asset)
+        val privateRoot = File(context.filesDir, "models").canonicalFile
+        assertTrue(native.canonicalPath.startsWith(privateRoot.path + File.separator))
+        assertFalse(library.isVerifiedNativeArtifact(asset))
+        native.parentFile?.mkdirs()
+        native.writeBytes(ByteArray(16))
+        try {
+            assertFalse("A matching file length without a verified GGUF source/marker is not proof.",
+                library.isVerifiedNativeArtifact(asset))
+        } finally {
+            assertTrue(library.remove(asset))
+        }
+        assertFalse(native.exists())
+        assertFalse(File(context.filesDir, "models/" + asset.filename + ".asmbin.verified").exists())
+    }
+
+    @Test
     fun unsafeCatalogFilenameCannotEscapePrivateModelVault() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<FridayApplication>()
         val outside = File(context.filesDir, "friday-path-guard-preserve.txt")
