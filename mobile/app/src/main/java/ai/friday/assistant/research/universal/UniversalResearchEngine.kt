@@ -242,18 +242,32 @@ class UniversalResearchEngine(
             require(proposalRefs.all { it in allowedEvidenceRefs }) {
                 "REA proposal references evidence that is absent from the packet."
             }
+            val externalEvidenceIds = (0 until externalRefs.length())
+                .map { externalRefs.optString(it) }
+                .toSet()
             val facts = proposalRefs.mapNotNull { evidenceId ->
-                val record = evidenceById[evidenceId] ?: return@mapNotNull null
-                val operation = record.optString("operation", "REA observation").take(160)
-                val subject = record.optJSONObject("subject")?.optString("name").orEmpty().take(160)
-                val confidence = record.optString("confidence").lowercase()
-                SourceFact(
-                    id = evidenceId,
-                    domain = targetKind,
-                    claim = "REA observed $operation${if (subject.isBlank()) "" else " for $subject"}.",
-                    reference = "rea-packet:$packetId#$evidenceId",
-                    observed = confidence == "observed"
-                )
+                val record = evidenceById[evidenceId]
+                if (record == null) {
+                    if (evidenceId !in externalEvidenceIds) return@mapNotNull null
+                    SourceFact(
+                        id = evidenceId,
+                        domain = targetKind,
+                        claim = "REA referenced external evidence that Friday has not fetched or independently verified.",
+                        reference = "rea-external:$packetId#$evidenceId",
+                        observed = false
+                    )
+                } else {
+                    val operation = record.optString("operation", "REA observation").take(160)
+                    val subject = record.optJSONObject("subject")?.optString("name").orEmpty().take(160)
+                    val confidence = record.optString("confidence").lowercase()
+                    SourceFact(
+                        id = evidenceId,
+                        domain = targetKind,
+                        claim = "REA observed $operation${if (subject.isBlank()) "" else " for $subject"}.",
+                        reference = "rea-packet:$packetId#$evidenceId",
+                        observed = confidence == "observed"
+                    )
+                }
             }
             val title = proposal.optString("title", proposalId).ifBlank { proposalId }.take(160)
             val description = proposal.optString("description", title).ifBlank { title }.take(4_000)
@@ -288,7 +302,11 @@ class UniversalResearchEngine(
                             "Imported from untrusted REA output.",
                             "Proposal is not proof of capability or permission to execute.",
                             "Owner policy, isolated testing and independent verification are required."
-                        )
+                        ) + if (facts.any { it.reference.startsWith("rea-external:") }) {
+                            listOf("External evidence references have not been fetched or independently verified.")
+                        } else {
+                            emptyList()
+                        }
                     )
                 )
             )
