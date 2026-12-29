@@ -7,11 +7,54 @@ import androidx.test.core.app.ApplicationProvider
 import java.io.File
 import java.util.zip.ZipFile
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BusinessSiteArtifactStoreInstrumentedTest {
+    @Test
+    fun sameLengthTamperingInvalidatesPreviewIntegrity() {
+        val base = ApplicationProvider.getApplicationContext<Context>()
+        val testRoot = File(base.cacheDir, "business-site-integrity-test-" + System.nanoTime())
+        val context = object : ContextWrapper(base) {
+            override fun getApplicationContext(): Context = this
+            override fun getFilesDir(): File = File(testRoot, "files").apply { mkdirs() }
+            override fun getCacheDir(): File = File(testRoot, "cache").apply { mkdirs() }
+            override fun getDatabasePath(name: String): File =
+                File(testRoot, "databases/$name").apply { parentFile?.mkdirs() }
+            override fun openOrCreateDatabase(
+                name: String,
+                mode: Int,
+                factory: SQLiteDatabase.CursorFactory?
+            ): SQLiteDatabase = SQLiteDatabase.openOrCreateDatabase(getDatabasePath(name), factory)
+            override fun deleteDatabase(name: String): Boolean = getDatabasePath(name).delete()
+        }
+
+        val ledger = BusinessLedgerDatabase(context)
+        val leadId = ledger.createLead("Integrity fixture")
+        val siteId = ledger.createSite(leadId, "Integrity fixture", "https://integrity.example.test")
+        val store = BusinessSiteArtifactStore(context)
+        val html = "<!doctype html><html><head><title>Integrity</title></head><body><h1>Original</h1></body></html>"
+        try {
+            store.writeTextFile(siteId, "index.html", "text/html", html)
+            assertTrue(store.hasPreview(siteId))
+
+            val htmlFile = File(context.filesDir, "business-sites/$siteId/index.html")
+            val originalSize = html.toByteArray(Charsets.UTF_8).size
+            htmlFile.writeText("x".repeat(originalSize), Charsets.UTF_8)
+
+            assertFalse(
+                "same-size modified content must fail the stored SHA-256 integrity check",
+                store.hasPreview(siteId)
+            )
+        } finally {
+            store.close()
+            ledger.close()
+            testRoot.deleteRecursively()
+        }
+    }
+
     @Test
     fun versionOneLedgerMigratesAndStaticSiteFilesRoundTripAndExport() {
         val base = ApplicationProvider.getApplicationContext<Context>()
