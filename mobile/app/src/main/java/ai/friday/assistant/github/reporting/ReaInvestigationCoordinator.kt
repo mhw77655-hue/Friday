@@ -1,6 +1,7 @@
 package ai.friday.assistant.github.reporting
 
 import ai.friday.assistant.bootstrap.plan.ObjectiveExecutionLedgerStore
+import ai.friday.assistant.bootstrap.plan.ReaTaskLedgerCodec
 import android.content.Context
 import java.util.UUID
 import org.json.JSONObject
@@ -30,13 +31,8 @@ class ReaInvestigationCoordinator(context: Context) {
     )
 
     /** Most recent active investigation, falling back to the latest historical task. */
-    fun current(): Snapshot? {
-        val tasks = ledgerStore.reaInvestigations()
-        val active = tasks.filter { it.optString("status") in ACTIVE_STATUSES }
-        return (active.maxByOrNull { it.optLong("updated_at_epoch_ms") }
-            ?: tasks.maxByOrNull { it.optLong("updated_at_epoch_ms") })
-            ?.let(::snapshot)
-    }
+    fun current(): Snapshot? =
+        ReaTaskLedgerCodec.current(ledgerStore.reaInvestigations())?.let(::snapshot)
 
     /** All investigations, oldest first, for a multi-task UI or coordinator. */
     fun list(): List<Snapshot> = ledgerStore.reaInvestigations().map(::snapshot)
@@ -272,7 +268,6 @@ class ReaInvestigationCoordinator(context: Context) {
         private const val WORKFLOW_NEOMAS = "neomas"
         private const val ANDROID_WORKFLOW_FILE = ".github/workflows/rea-investigation.yml"
         private const val NEOMAS_WORKFLOW_FILE = ".github/workflows/rea-neomas-investigation.yml"
-        private val ACTIVE_STATUSES = setOf("DISPATCH_PENDING", "QUEUED", "IN_PROGRESS", "BLOCKED")
         private val TERMINAL_DISPLAY_STATUSES = setOf("completed", "failed", "cancelled")
     }
 }
