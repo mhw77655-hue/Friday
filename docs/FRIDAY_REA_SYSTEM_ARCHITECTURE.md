@@ -291,6 +291,9 @@ Use REA's Android analysis family when the live server advertises it: `inspect_a
 1. Complete the executable REA-0 investigation above against Shizuku, Termux, Android lifecycle and Friday itself.
 2. Inventory the existing builder, source index, objective scheduler, execution ledger, capability registry, sandbox, GitHub integration, cloud hooks, device station and release/update mechanisms. Identify actual production wiring and missing links.
 3. Establish one persistent engineering task/evidence model shared across Android and cloud workers.
+   - Every REA investigation is a child objective in the existing ObjectiveExecutionLedgerStore; do not create a second REA queue or a SharedPreferences task authority.
+   - Independent investigations have unique task IDs, checkpoints, retry budgets and resource admission. Workflow concurrency is keyed per task/target revision; unrelated investigations must never cancel one another.
+   - Parallel research/build lanes may run concurrently within the shared resource budget, while evidence promotion and conflicting production mutations pass through one serialized approval/regression gate.
 4. Implement the cloud engineering workspace and isolated repository operations with resumable tasks.
 5. Connect the phone as a first-class device/host station to submit observations, receive authorized test/update tasks and verify results.
 6. Build universal static intake and repository understanding, then Android APK/DEX/native analysis as the first concrete adapter.
