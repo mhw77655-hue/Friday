@@ -147,7 +147,11 @@ class VoiceOrganismHost(
         params: ai.friday.assistant.voice.provider.VoiceSynthesisParams = ai.friday.assistant.voice.provider.VoiceSynthesisParams(),
         outPath: String? = null
     ): VoiceAudio? = withContext(Dispatchers.IO) {
-        val svc = service ?: run { _voiceState.value = VoiceState.DEGRADED; return@withContext null }
+        val svc = service ?: run {
+            _voiceState.value = VoiceState.DEGRADED
+            report(createVoiceHabitatSynthesisFailureReport())
+            return@withContext null
+        }
         val path = outPath ?: File(context.cacheDir, "voice_${System.currentTimeMillis()}.wav").absolutePath
         _voiceState.value = VoiceState.BUSY
         val resultJson = try {
