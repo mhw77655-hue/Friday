@@ -17,7 +17,7 @@ import ai.friday.assistant.cognitive.planning.PlanGraph
  * No event bus of its own: all observation flows through [CognitiveEvent].
  */
 class CapabilityFabric(
-    private val immune: ImmuneSystem,
+    internal val immuneSystem: ImmuneSystem,
     private val emit: (CognitiveEvent) -> Unit = {},
     private val defaultTimeoutMs: Long = 30_000,
     private val nowMs: () -> Long = { System.currentTimeMillis() }
@@ -27,8 +27,8 @@ class CapabilityFabric(
         onStateChanged = { id, from, to -> emit(CognitiveEvent.CapabilityStateChanged(id, from.name, to.name)) }
     )
 
-    val resolver: CapabilityResolver = CapabilityResolver(registry, degradedLevelOf = { immune.degradation.levelOf(it) })
-    val invoker: CapabilityInvoker = CapabilityInvoker(registry, resolver, immune, emit, defaultTimeoutMs, nowMs)
+    val resolver: CapabilityResolver = CapabilityResolver(registry, degradedLevelOf = { immuneSystem.degradation.levelOf(it) })
+    val invoker: CapabilityInvoker = CapabilityInvoker(registry, resolver, immuneSystem, emit, defaultTimeoutMs, nowMs)
 
     /**
      * Register a capability and register its identity + declared dependencies
@@ -40,7 +40,7 @@ class CapabilityFabric(
         if (result is CapabilityRegistry.RegisterResult.Ok) {
             val d = capability.descriptor
             if (d.dependencies.isNotEmpty()) {
-                immune.dependencyGraph.addRequirements(d.id, *d.dependencies.toTypedArray())
+                immuneSystem.dependencyGraph.addRequirements(d.id, *d.dependencies.toTypedArray())
             }
             emit(CognitiveEvent.CapabilityRegistered(d.id, d.version, d.supportedOperations))
         }
@@ -60,10 +60,10 @@ class CapabilityFabric(
     fun replace(id: String, capability: Capability): Boolean {
         val existing = registry.get(id) ?: return false
         if (!registry.replace(id, capability)) return false
-        existing.descriptor.dependencies.forEach { immune.dependencyGraph.removeRequirement(id, it) }
+        existing.descriptor.dependencies.forEach { immuneSystem.dependencyGraph.removeRequirement(id, it) }
         val d = capability.descriptor
         if (d.dependencies.isNotEmpty()) {
-            immune.dependencyGraph.addRequirements(id, *d.dependencies.toTypedArray())
+            immuneSystem.dependencyGraph.addRequirements(id, *d.dependencies.toTypedArray())
         }
         return true
     }

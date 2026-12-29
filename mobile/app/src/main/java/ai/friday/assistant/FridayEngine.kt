@@ -499,7 +499,8 @@ object FridayEngine {
                     nanoSymbiosis = nanoSymbiosis,
                     deviceControlRouterProvider = { FridayEngine.androidDeviceControlRouter },
                     riskGateProvider = { FridayEngine.androidRiskGate }
-                )
+                ),
+                immuneSystem = immuneSystem
             )
             this.fridayIndividual = assembly.individual
 
