@@ -1,6 +1,11 @@
 package ai.friday.assistant.ui.screens
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.net.nsd.NsdManager
+import android.net.nsd.NsdServiceInfo
+import android.net.wifi.WifiManager
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,21 +20,31 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import ai.friday.assistant.remoteadb.AdbQrPairingPayload
 import ai.friday.assistant.remoteadb.RemoteAdbEndpointStore
 import ai.friday.assistant.remoteadb.RemoteAdbRuntime
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.delay
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.qrcode.QRCodeWriter
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 /** Local owner-only pairing and reconnect controls for the approved Galaxy Tab A7. */
 @Composable
@@ -43,6 +58,7 @@ internal fun RemoteTabletSettingsSection(context: Context) {
     var pairingPort by remember { mutableStateOf("") }
     var connectPort by remember(endpointStore) { mutableStateOf(savedEndpoint?.connectPort?.toString().orEmpty()) }
     var pairingCode by remember { mutableStateOf("") }
+    var qrPayload by remember { mutableStateOf<AdbQrPairingPayload?>(null) }
     var ownerApproved by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var connected by remember { mutableStateOf(false) }
@@ -93,7 +109,58 @@ internal fun RemoteTabletSettingsSection(context: Context) {
 
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Control your Galaxy Tab A7 from Friday through Android Wireless Debugging. Pairing and certificate enrollment happen only here, after your physical approval.")
-        Text("On the tablet, open Developer options → Wireless debugging → Pair device with pairing code. Enter the tablet's private IP, the temporary pairing port and six-digit code. Then enter the main Wireless debugging port below.")
+        Text("QR pairing: Friday displays a temporary QR code. On the Galaxy Tab A7 open Developer options → Wireless debugging → Pair device with QR code and scan it. Keep both devices on the same Wi-Fi. Manual six-digit pairing remains available below.")
+        Button(onClick = { ownerApproved = false; qrPayload = AdbQrPairingPayload.create() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Pair with QR code") }
+        qrPayload?.let { payload ->
+            LaunchedEffect(payload) {
+                delay((payload.expiresAtEpochMs - System.currentTimeMillis()).coerceAtLeast(0L))
+                if (qrPayload == payload) {
+                    qrPayload = null
+                    ownerApproved = false
+                    statusText = "QR pairing code expired. Generate a new QR code to try again."
+                }
+            }
+            AlertDialog(
+                onDismissRequest = { qrPayload = null; ownerApproved = false },
+                title = { Text("Scan with Galaxy Tab A7") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("On the tablet choose Wireless debugging → Pair device with QR code. Keep both devices on the same Wi-Fi. This QR secret expires after two minutes.")
+                        Image(bitmap = qrBitmap(payload.wifiQrText).asImageBitmap(), contentDescription = "Temporary ADB pairing QR code", modifier = Modifier.fillMaxWidth())
+                        Checkbox(checked = ownerApproved, onCheckedChange = { ownerApproved = it })
+                        Text("I am physically present and approve pairing this tablet.")
+                    }
+                },
+                confirmButton = {
+                    Button(enabled = ownerApproved && !busy, onClick = {
+                        scope.launch {
+                            busy = true
+                            statusText = "Discovering the tablet QR pairing service…"
+                            try {
+                                check(payload.expiresAtEpochMs - System.currentTimeMillis() > 60_000L) {
+                                    "QR code is too close to expiry. Generate a fresh code and scan it again."
+                                }
+                                val endpoint = discoverAdbQrPairingService(appContext, payload.serviceName)
+                                val connectEndpoint = discoverAdbQrConnectService(appContext, endpoint.first)
+                                manager.pairAndConnectQr(endpoint.first, endpoint.second, connectEndpoint.second, payload.secret, true)
+                                connectPort = connectEndpoint.second.toString()
+                                host = endpoint.first
+                                endpointStore.save(endpoint.first, connectEndpoint.second)
+                                qrPayload = null
+                                refreshStatus()
+                                statusText = "QR pairing succeeded; pinned TLS connection verified."
+                            } catch (error: Exception) {
+                                statusText = "QR pairing failed: ${error.message?.take(140) ?: error.javaClass.simpleName}"
+                            } finally {
+                                busy = false
+                                ownerApproved = false
+                            }
+                        }
+                    }) { Text(if (busy) "Waiting…" else "Discover and pair") }
+                },
+                dismissButton = { TextButton(onClick = { qrPayload = null; ownerApproved = false }) { Text("Cancel") } }
+            )
+        }
         OutlinedTextField(
             value = host,
             onValueChange = { host = it.trim().take(253) },
@@ -382,3 +449,83 @@ internal fun RemoteTabletSettingsSection(context: Context) {
         }
     }
 }
+
+private fun qrBitmap(contents: String): Bitmap {
+    val matrix = QRCodeWriter().encode(contents, BarcodeFormat.QR_CODE, 640, 640)
+    return Bitmap.createBitmap(640, 640, Bitmap.Config.ARGB_8888).also { bitmap ->
+        for (y in 0 until 640) for (x in 0 until 640) bitmap.setPixel(x, y, if (matrix[x, y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE)
+    }
+}
+
+private suspend fun discoverAdbQrPairingService(context: Context, expectedInstance: String): Pair<String, Int> =
+    discoverAdbService(context, "_adb-tls-pairing._tcp.", expectedInstance, null)
+
+private suspend fun discoverAdbQrConnectService(context: Context, expectedHost: String): Pair<String, Int> =
+    discoverAdbService(context, "_adb-tls-connect._tcp.", null, expectedHost)
+
+private suspend fun discoverAdbService(
+    context: Context,
+    serviceType: String,
+    expectedInstance: String?,
+    expectedHost: String?
+): Pair<String, Int> = withTimeout(60_000L) {
+    val nsd = context.getSystemService(Context.NSD_SERVICE) as NsdManager
+    val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+    val multicastLock = wifi.createMulticastLock("FridayAdbQrServiceDiscovery").apply {
+        setReferenceCounted(false)
+    }
+    suspendCancellableCoroutine { continuation ->
+        lateinit var listener: NsdManager.DiscoveryListener
+        var resolving = false
+        fun releaseMulticastLock() {
+            if (multicastLock.isHeld) runCatching { multicastLock.release() }
+        }
+        val resolver = object : NsdManager.ResolveListener {
+            override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
+                resolving = false
+            }
+            override fun onServiceResolved(serviceInfo: NsdServiceInfo) {
+                resolving = false
+                val address = serviceInfo.host?.hostAddress
+                val port = serviceInfo.port
+                val hostMatches = expectedHost == null || address == expectedHost
+                if (!address.isNullOrBlank() && port in 1024..65535 && hostMatches && continuation.isActive) {
+                    runCatching { nsd.stopServiceDiscovery(listener) }
+                    releaseMulticastLock()
+                    continuation.resume(address to port)
+                }
+            }
+        }
+        listener = object : NsdManager.DiscoveryListener {
+            override fun onDiscoveryStarted(serviceType: String) = Unit
+            override fun onServiceFound(serviceInfo: NsdServiceInfo) {
+                if (resolving || serviceInfo.serviceType.trimEnd('.') != serviceType.trimEnd('.')) return
+                if (expectedInstance != null && serviceInfo.serviceName != expectedInstance) return
+                resolving = true
+                nsd.resolveService(serviceInfo, resolver)
+            }
+            override fun onServiceLost(serviceInfo: NsdServiceInfo) = Unit
+            override fun onDiscoveryStopped(serviceType: String) = Unit
+            override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
+                runCatching { nsd.stopServiceDiscovery(this) }
+                releaseMulticastLock()
+                if (continuation.isActive) continuation.resumeWithException(IllegalStateException("adb_mdns_discovery_start_failed_$errorCode"))
+            }
+            override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) = Unit
+        }
+        try {
+            // Android 12 and Android 13 devices without T extension 7 require
+            // an app-held multicast lock for foreground mDNS reception.
+            multicastLock.acquire()
+            nsd.discoverServices(serviceType, NsdManager.PROTOCOL_DNS_SD, listener)
+        } catch (failure: Exception) {
+            releaseMulticastLock()
+            if (continuation.isActive) continuation.resumeWithException(failure)
+        }
+        continuation.invokeOnCancellation {
+            runCatching { nsd.stopServiceDiscovery(listener) }
+            releaseMulticastLock()
+        }
+    }
+}
+

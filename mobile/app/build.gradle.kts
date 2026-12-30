@@ -204,6 +204,7 @@ dependencies {
     compileOnly(project(":mobile:shizuku-hidden-api-stub"))
 
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.google.zxing:core:3.5.3") // QR encoding for Android Wireless Debugging pairing
     implementation(files(rootProject.file("local-repo/com/k2fsa/sherpa/onnx/sherpa-onnx-android/1.13.2/sherpa-onnx-android-1.13.2.aar")))
 
     // Voice model lifecycle (R2): tar.bz2 extraction for model archives
