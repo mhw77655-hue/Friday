@@ -16,6 +16,7 @@
 package com.flyfishxu.kadb.pair
 
 import com.flyfishxu.kadb.AdbPeerCertificateVerifier
+import com.flyfishxu.kadb.AdbPairingPeerCertificateVerifier
 import com.flyfishxu.kadb.cert.AdbKeyPair
 import com.flyfishxu.kadb.cert.HostKeySet
 import org.bouncycastle.asn1.x500.X500Name
@@ -38,8 +39,9 @@ import javax.net.ssl.X509ExtendedTrustManager
 
 /**
  * ADB's self-signed TLS certificate is not trusted through the public CA store.
- * Friday therefore verifies the exact peer certificate against the pin learned
- * during an owner-approved ADB PAKE pairing. There is no trust-all fallback.
+ * Long-lived connect transports require an exact pinned certificate. The
+ * temporary pairing endpoint uses a distinct PAKE-specific verifier because
+ * SPAKE2 authenticates that exchange before the transport pin is enrolled.
  */
 internal object SslUtils {
     @Volatile
@@ -61,21 +63,21 @@ internal object SslUtils {
     fun getSslContext(
         hostKeySet: HostKeySet,
         peerCertificateVerifier: AdbPeerCertificateVerifier
-    ): SSLContext {
-        val (context, usesCustomConscrypt) = createSslContext(hostKeySet, peerCertificateVerifier)
-        customConscrypt = usesCustomConscrypt
-        return context
+    ): SSLContext = createSslContext(hostKeySet) { host, port, certificateDer ->
+        peerCertificateVerifier.verify(host, port, certificateDer)
     }
 
-    fun getSslContext(
+    fun getPairingSslContext(
         keyPair: AdbKeyPair,
-        peerCertificateVerifier: AdbPeerCertificateVerifier
-    ): SSLContext = getSslContext(HostKeySet.single(keyPair), peerCertificateVerifier)
+        pairingPeerCertificateVerifier: AdbPairingPeerCertificateVerifier
+    ): SSLContext = createSslContext(HostKeySet.single(keyPair)) { host, port, certificateDer ->
+        pairingPeerCertificateVerifier.verify(host, port, certificateDer)
+    }
 
     private fun createSslContext(
         hostKeySet: HostKeySet,
-        peerCertificateVerifier: AdbPeerCertificateVerifier
-    ): Pair<SSLContext, Boolean> {
+        peerVerifier: (host: String, port: Int, certificateDer: ByteArray) -> Boolean
+    ): SSLContext {
         var sslContext: SSLContext
         var isCustomConscrypt: Boolean
         try {
@@ -92,14 +94,15 @@ internal object SslUtils {
 
         sslContext.init(
             arrayOf<KeyManager>(newClientKeyManager(hostKeySet)),
-            arrayOf(getPinnedTrustManager(peerCertificateVerifier)),
+            arrayOf(getPeerTrustManager(peerVerifier)),
             SecureRandom()
         )
-        return sslContext to isCustomConscrypt
+        customConscrypt = isCustomConscrypt
+        return sslContext
     }
 
-    private fun getPinnedTrustManager(
-        verifier: AdbPeerCertificateVerifier
+    private fun getPeerTrustManager(
+        verifier: (host: String, port: Int, certificateDer: ByteArray) -> Boolean
     ): X509ExtendedTrustManager = object : X509ExtendedTrustManager() {
         override fun checkClientTrusted(
             chain: Array<out X509Certificate>?,
@@ -155,7 +158,7 @@ internal object SslUtils {
         authType: String?,
         host: String,
         port: Int,
-        verifier: AdbPeerCertificateVerifier
+        verifier: (host: String, port: Int, certificateDer: ByteArray) -> Boolean
     ) {
         if (authType.isNullOrBlank() || port !in 1..65535) {
             throw CertificateException("adb_tls_peer_identity_invalid")
@@ -167,7 +170,7 @@ internal object SslUtils {
             throw CertificateException("adb_tls_peer_certificate_encoding_failed", failure)
         }
         val accepted = try {
-            verifier.verify(host, port, encoded)
+            verifier(host, port, encoded)
         } catch (failure: Throwable) {
             throw CertificateException("adb_tls_peer_verification_failed", failure)
         }
