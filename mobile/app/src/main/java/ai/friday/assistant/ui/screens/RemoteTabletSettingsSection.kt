@@ -62,7 +62,7 @@ internal fun RemoteTabletSettingsSection(context: Context) {
     var ownerApproved by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var connected by remember { mutableStateOf(false) }
-    var certificatePinned by remember { mutableStateOf(false) }
+    var hostIdentityPaired by remember { mutableStateOf(false) }
     var displaySize by remember { mutableStateOf("") }
     var approvedPackages by remember { mutableStateOf(manager.approvedPackages().sorted()) }
     var installedPackages by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -70,13 +70,13 @@ internal fun RemoteTabletSettingsSection(context: Context) {
     var currentPackage by remember { mutableStateOf("") }
     var packageToApprove by remember { mutableStateOf("") }
     var scopeOwnerApproved by remember { mutableStateOf(false) }
-    var statusText by remember { mutableStateOf("Not connected. Pair the tablet once, then reconnect with its saved certificate pin.") }
+    var statusText by remember { mutableStateOf("Not connected. Pair the tablet once; Friday will reconnect with its persistent ADB host key.") }
     var showRevokeConfirmation by remember { mutableStateOf(false) }
 
     suspend fun refreshStatus() {
         val status = withContext(Dispatchers.IO) { manager.status() }
         connected = status.connected
-        certificatePinned = status.certificatePinned
+        hostIdentityPaired = status.hostIdentityPaired
         approvedPackages = manager.approvedPackages().sorted()
         if (!status.connected) {
             installedPackages = emptyList()
@@ -91,10 +91,10 @@ internal fun RemoteTabletSettingsSection(context: Context) {
 
     LaunchedEffect(manager) {
         refreshStatus()
-        if (certificatePinned && !connected) {
-            statusText = "Tablet paired · disconnected. Reconnect using the saved TLS certificate pin."
+        if (hostIdentityPaired && !connected) {
+            statusText = "Tablet paired · disconnected. Reconnect using Friday's persistent ADB host key."
         } else if (connected) {
-            statusText = "Tablet connected with its pinned TLS certificate."
+            statusText = "Tablet connected over TLS using Friday's paired ADB host identity."
         }
     }
 
@@ -108,7 +108,7 @@ internal fun RemoteTabletSettingsSection(context: Context) {
     val visibleInstalledPackages = matchingInstalledPackages.take(20)
 
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Control your Galaxy Tab A7 from Friday through Android Wireless Debugging. Pairing and certificate enrollment happen only here, after your physical approval.")
+        Text("Control your Galaxy Tab A7 from Friday through Android Wireless Debugging. Pairing and ADB host-key enrollment happen only here, after your physical approval.")
         Text("QR pairing: Friday displays a temporary QR code. On the Galaxy Tab A7 open Developer options → Wireless debugging → Pair device with QR code and scan it. Keep both devices on the same Wi-Fi. Manual six-digit pairing remains available below.")
         Button(onClick = { ownerApproved = false; qrPayload = AdbQrPairingPayload.create() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Pair with QR code") }
         qrPayload?.let { payload ->
@@ -258,7 +258,7 @@ internal fun RemoteTabletSettingsSection(context: Context) {
                         try {
                             manager.disconnect()
                             refreshStatus()
-                            statusText = "Disconnected. The saved certificate pin is retained."
+                            statusText = "Disconnected. Friday's paired ADB host identity is retained."
                         } catch (error: Exception) {
                             statusText = "Disconnect failed: ${error.message?.take(120) ?: error.javaClass.simpleName}"
                         } finally {
@@ -270,8 +270,8 @@ internal fun RemoteTabletSettingsSection(context: Context) {
             ) { Text("Disconnect") }
             TextButton(
                 onClick = { showRevokeConfirmation = true },
-                enabled = certificatePinned && !busy
-            ) { Text("Revoke saved certificate pin") }
+                enabled = hostIdentityPaired && !busy
+            ) { Text("Forget saved ADB pairing") }
         }
         Text(statusText)
         if (connected && displaySize.isNotBlank()) Text("Connected display: $displaySize")
@@ -423,24 +423,24 @@ internal fun RemoteTabletSettingsSection(context: Context) {
         if (showRevokeConfirmation) {
             AlertDialog(
                 onDismissRequest = { showRevokeConfirmation = false },
-                title = { Text("Revoke tablet certificate pin?") },
-                text = { Text("Friday will disconnect first and reject future connections until you pair the tablet again. This does not change the tablet's Wireless Debugging settings.") },
+                title = { Text("Forget tablet pairing?") },
+                text = { Text("Friday will disconnect and forget the saved ADB host identity. Pair again to restore access. This does not change the tablet's Wireless Debugging settings.") },
                 confirmButton = {
                     Button(onClick = {
                         showRevokeConfirmation = false
                         scope.launch {
                             busy = true
                             try {
-                                manager.revokeCertificatePin(ownerApproved = true)
+                                manager.forgetPairedHostIdentity(ownerApproved = true)
                                 refreshStatus()
-                                statusText = "Certificate pin revoked. Pair again before any new connection."
+                                statusText = "Saved ADB host identity forgotten. Pair again before reconnecting."
                             } catch (error: Exception) {
-                                statusText = "Pin revocation failed: ${error.message?.take(120) ?: error.javaClass.simpleName}"
+                                statusText = "Pairing reset failed: ${error.message?.take(120) ?: error.javaClass.simpleName}"
                             } finally {
                                 busy = false
                             }
                         }
-                    }) { Text("Revoke pin") }
+                    }) { Text("Forget pairing") }
                 },
                 dismissButton = {
                     TextButton(onClick = { showRevokeConfirmation = false }) { Text("Cancel") }
