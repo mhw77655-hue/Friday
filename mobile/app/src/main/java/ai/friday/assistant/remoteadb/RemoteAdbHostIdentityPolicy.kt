@@ -3,10 +3,9 @@ package ai.friday.assistant.remoteadb
 /**
  * Tracks the stable ADB host identity that the tablet accepted during PAKE pairing.
  *
- * AOSP ADB Wi-Fi deliberately does not authenticate the server certificate to
- * the host: the device's TLS server certificate is ephemeral and may rotate
- * whenever Wireless debugging/adbd restarts. The tablet authenticates Friday's
- * persistent client key instead. Never persist-pin the tablet's transient cert.
+ * Friday separately pins the exact TLS certificate presented by the ADB connect
+ * endpoint. The pairing endpoint's certificate is not reused for that pin. The
+ * tablet also authenticates Friday's persistent Keystore-backed client key.
  */
 internal class RemoteAdbHostIdentityPolicy(
     private val store: RemoteAdbHostIdentityStore
