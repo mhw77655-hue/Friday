@@ -478,7 +478,7 @@ class Kadb(
             host: String,
             port: Int,
             pairingCode: String,
-            peerCertificateVerifier: AdbPeerCertificateVerifier,
+            peerCertificateVerifier: AdbPairingPeerCertificateVerifier,
             name: String = defaultDeviceName(),
             connectTimeoutMs: Int = 10_000,
             socketTimeoutMs: Int = 15_000
