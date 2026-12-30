@@ -312,7 +312,7 @@ internal class RemoteAdbConnectionManager(context: Context) {
             .generateCertificate(ByteArrayInputStream(identity.certificatePem)) as X509Certificate
         return MessageDigest.getInstance("SHA-256")
             .digest(certificate.publicKey.encoded)
-            .joinToString("") { "%02x".format(Locale.ROOT, it) }
+            .joinToString("") { "%02x".format(Locale.ROOT, it.toInt() and 0xff) }
     }
 
     private suspend fun resolvePrivateHosts(host: String): Set<String> = withContext(Dispatchers.IO) {
