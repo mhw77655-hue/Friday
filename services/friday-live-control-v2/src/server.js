@@ -675,7 +675,7 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
       : publicDeviceStatus(deviceId)) : {
       connected: false, enrolled: false, revoked: false
     };
-    return { content: [{ type: "text", text: JSON.stringify(result) }] };
+    return boundedMcpTextResult(result);
   });
 
   mcp.registerTool("friday_capabilities", {
