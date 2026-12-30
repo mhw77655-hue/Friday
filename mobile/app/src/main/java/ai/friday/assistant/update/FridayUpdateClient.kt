@@ -14,6 +14,10 @@ import okhttp3.Request
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.io.ByteArrayInputStream
+import java.security.Signature
+import java.security.cert.CertificateFactory
+import java.security.cert.X509Certificate
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
@@ -91,7 +95,14 @@ class FridayUpdateClient(
             val apkLink = apkUrl?.takeIf { it.startsWith("https://") }
                 ?: return@withContext Result.Rejected("Latest release has no Friday APK asset.")
 
-            val json = getJson(metadataLink)
+            val metadataBytes = getBytes(metadataLink)
+            val json = JSONObject(String(metadataBytes, Charsets.UTF_8))
+            val metadataSignatureUrl = findReleaseAssetUrl(assets, METADATA_SIGNATURE_ASSET)
+            val metadataSignatureVerified = metadataSignatureUrl?.let { signatureUrl ->
+                runCatching {
+                    verifyMetadataSignature(metadataBytes, getBytes(signatureUrl), installed.signerCertificate)
+                }.getOrDefault(false)
+            } ?: false
             val release = Release(
                 packageId = json.getString("application_id"),
                 versionCode = json.getLong("version_code"),
@@ -137,6 +148,7 @@ class FridayUpdateClient(
                 release.patchSha256 != null &&
                 release.patchSizeBytes != null &&
                 release.apkSizeBytes != null &&
+                metadataSignatureVerified &&
                 release.patchSizeBytes < release.apkSizeBytes &&
                 release.baseVersionCode == installed.versionCode &&
                 release.baseApkSha256 == installed.apkSha256 &&
@@ -229,7 +241,12 @@ class FridayUpdateClient(
         return null
     }
 
-    private data class InstalledIdentity(val versionCode: Long, val certificateSha256: String, val apkSha256: String)
+    private data class InstalledIdentity(
+        val versionCode: Long,
+        val certificateSha256: String,
+        val apkSha256: String,
+        val signerCertificate: X509Certificate
+    )
 
     @Suppress("DEPRECATION")
     private fun installedIdentity(): InstalledIdentity {
@@ -259,7 +276,9 @@ class FridayUpdateClient(
         val signer = signers.singleOrNull()
             ?: error("Multiple current APK signers are not supported by the update verifier.")
         val installedApk = File(info.applicationInfo?.sourceDir ?: appContext.applicationInfo.sourceDir)
-        return InstalledIdentity(version, sha256(signer.toByteArray()).uppercase(), sha256(installedApk))
+        val certificate = CertificateFactory.getInstance("X.509")
+            .generateCertificate(ByteArrayInputStream(signer.toByteArray())) as X509Certificate
+        return InstalledIdentity(version, sha256(signer.toByteArray()).uppercase(), sha256(installedApk), certificate)
     }
 
     private fun isOnUnmeteredNetwork(): Boolean {
@@ -270,12 +289,28 @@ class FridayUpdateClient(
             capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
     }
 
-    private fun getJson(url: String): JSONObject {
-        val request = Request.Builder().url(url).header("Accept", "application/vnd.github+json").build()
+    private fun getBytes(url: String): ByteArray {
+        val request = Request.Builder().url(url).header("Accept", "application/octet-stream").build()
         http.newCall(request).execute().use { response ->
             if (!response.isSuccessful) error("Update endpoint returned HTTP ${response.code}.")
-            return JSONObject(response.body?.string() ?: error("Update endpoint returned an empty response."))
+            return response.body?.bytes() ?: error("Update endpoint returned an empty response.")
         }
+    }
+
+    private fun verifyMetadataSignature(metadata: ByteArray, signatureBytes: ByteArray, certificate: X509Certificate): Boolean {
+        val algorithm = when (certificate.publicKey.algorithm.uppercase()) {
+            "RSA" -> "SHA256withRSA"
+            "EC" -> "SHA256withECDSA"
+            else -> return false
+        }
+        val verifier = Signature.getInstance(algorithm)
+        verifier.initVerify(certificate.publicKey)
+        verifier.update(metadata)
+        return verifier.verify(signatureBytes)
+    }
+
+    private fun getJson(url: String): JSONObject {
+        return JSONObject(String(getBytes(url), Charsets.UTF_8))
     }
 
     /**
@@ -500,6 +535,7 @@ class FridayUpdateClient(
         private const val METADATA_ASSET = "friday-release-metadata.json"
         private const val APK_ASSET = "friday.apk"
         private const val PATCH_ASSET = "friday.patch"
+        private const val METADATA_SIGNATURE_ASSET = "friday-release-metadata.sig"
         private const val MAX_APK_BYTES = 1_500L * 1024L * 1024L
         private const val MIN_FREE_SPACE_RESERVE_BYTES = 128L * 1024L * 1024L
         private val CONTENT_RANGE_REGEX = Regex("^bytes (\\d+)-(\\d+)/(\\d+|\\*)$")
