@@ -48,7 +48,7 @@ class DeltaGeneratorTest(unittest.TestCase):
 
     def test_omits_patch_when_not_smaller_than_target(self):
         def fake_bsdiff(argv, check):
-            Path(argv[3]).write_bytes(b"BSDIFF40" + b"x" * 700)
+            Path(argv[3]).write_bytes(b"BSDIFF40" + b"x" * 2000)
         with patch("generate_friday_delta.subprocess.run", side_effect=fake_bsdiff):
             result = generate_delta(self.base, self.base_meta, self.target,
                                     self.target_meta, self.patch)

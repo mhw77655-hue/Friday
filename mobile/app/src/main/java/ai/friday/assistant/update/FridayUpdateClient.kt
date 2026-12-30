@@ -14,7 +14,10 @@ import okhttp3.Request
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.io.ByteArrayInputStream
 import java.security.MessageDigest
+import java.security.Signature
+import java.security.cert.CertificateFactory
 import java.util.concurrent.TimeUnit
 
 /**
@@ -46,6 +49,7 @@ class FridayUpdateClient(
         val versionName: String,
         val sourceCommit: String,
         val certificateSha256: String,
+        val signerCertificateDer: ByteArray,
         val apkSha256: String,
         val apkUrl: String,
         val delta: Delta? = null
@@ -95,7 +99,15 @@ class FridayUpdateClient(
             val apkLink = apkUrl?.takeIf { it.startsWith("https://") }
                 ?: return@withContext Result.Rejected("Latest release has no Friday APK asset.")
 
-            val json = getJson(metadataLink)
+            val metadataBytes = getBytes(metadataLink)
+            val signatureLink = findReleaseAssetUrl(assets, METADATA_SIGNATURE_ASSET)
+            val metadataSigned = signatureLink?.let {
+                verifyMetadataSignature(metadataBytes, getBytes(it), installed.signerCertificateDer)
+            } ?: false
+            if (signatureLink != null && !metadataSigned) {
+                return@withContext Result.Rejected("Release metadata signature does not match the installed production signing identity.")
+            }
+            val json = JSONObject(String(metadataBytes, Charsets.UTF_8))
             val release = Release(
                 packageId = json.getString("application_id"),
                 versionCode = json.getLong("version_code"),
@@ -104,7 +116,7 @@ class FridayUpdateClient(
                 certificateSha256 = normalizeFingerprint(json.getString("certificate_sha256")),
                 apkSha256 = json.getString("apk_sha256").lowercase(),
                 apkUrl = apkLink,
-                delta = json.optJSONObject("delta")?.let { deltaJson ->
+                delta = if (metadataSigned) json.optJSONObject("delta")?.let { deltaJson ->
                     val assetName = deltaJson.optString("asset_name")
                     val patchUrl = findReleaseAssetUrl(assets, assetName)
                     val candidate = Delta(
@@ -123,7 +135,7 @@ class FridayUpdateClient(
                             it.targetApkSha256 == json.getString("apk_sha256").lowercase() &&
                             it.patchUrl.startsWith("https://")
                     }
-                }
+                } else null
             )
             if (release.packageId != appContext.packageName) {
                 return@withContext Result.Rejected("Release package identity does not match this Friday installation.")
@@ -286,6 +298,7 @@ class FridayUpdateClient(
         return InstalledIdentity(
             version,
             sha256(signer.toByteArray()).uppercase(),
+            signer.toByteArray(),
             sha256(installedApk),
             installedApk
         )
@@ -299,13 +312,34 @@ class FridayUpdateClient(
             capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
     }
 
-    private fun getJson(url: String): JSONObject {
-        val request = Request.Builder().url(url).header("Accept", "application/vnd.github+json").build()
+    private fun getBytes(url: String): ByteArray {
+        val request = Request.Builder().url(url).header("Accept", "application/octet-stream").build()
         http.newCall(request).execute().use { response ->
             if (!response.isSuccessful) error("Update endpoint returned HTTP ${response.code}.")
-            return JSONObject(response.body?.string() ?: error("Update endpoint returned an empty response."))
+            return response.body?.bytes() ?: error("Update endpoint returned an empty body.")
         }
     }
+
+    private fun getJson(url: String): JSONObject = JSONObject(String(getBytes(url), Charsets.UTF_8))
+
+    private fun verifyMetadataSignature(
+        metadata: ByteArray,
+        signatureBytes: ByteArray,
+        signerCertificateDer: ByteArray
+    ): Boolean = runCatching {
+        val certificate = CertificateFactory.getInstance("X.509")
+            .generateCertificate(ByteArrayInputStream(signerCertificateDer))
+        val algorithm = when (certificate.publicKey.algorithm.uppercase()) {
+            "RSA" -> "SHA256withRSA"
+            "EC" -> "SHA256withECDSA"
+            else -> return@runCatching false
+        }
+        Signature.getInstance(algorithm).run {
+            initVerify(certificate.publicKey)
+            update(metadata)
+            verify(signatureBytes)
+        }
+    }.getOrDefault(false)
 
     /**
      * Resumable, integrity-checked download. A failed attempt deliberately keeps
@@ -528,6 +562,7 @@ class FridayUpdateClient(
         const val DEFAULT_REPOSITORY = "mhw77655-hue/Friday"
         private const val METADATA_ASSET = "friday-release-metadata.json"
         private const val APK_ASSET = "friday.apk"
+        private const val METADATA_SIGNATURE_ASSET = "friday-release-metadata.sig"
         private const val MAX_APK_BYTES = 1_500L * 1024L * 1024L
         private const val MIN_FREE_SPACE_RESERVE_BYTES = 128L * 1024L * 1024L
         private val CONTENT_RANGE_REGEX = Regex("^bytes (\\d+)-(\\d+)/(\\d+|\\*)$")

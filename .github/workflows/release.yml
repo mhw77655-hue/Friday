@@ -458,7 +458,7 @@ jobs:
           APK="mobile/app/build/outputs/apk/release/app-release.apk"
           METADATA="$RUNNER_TEMP/friday-release-metadata.json"
           CHECKSUM="$RUNNER_TEMP/friday.apk.sha256"
-          ASSETS=("$APK#friday.apk" "$METADATA" "$CHECKSUM")
+          ASSETS=("$APK#friday.apk" "$METADATA" "$RUNNER_TEMP/friday-release-metadata.sig" "$CHECKSUM")
           if [[ -s "$RUNNER_TEMP/friday-delta.bsdiff" ]]; then
             ASSETS+=("$RUNNER_TEMP/friday-delta.bsdiff#friday-delta.bsdiff")
           fi
@@ -519,7 +519,7 @@ jobs:
 
           VERSION_NAME="$(jq -r '.version_name' "$METADATA")"
           TAG="friday-v$VERSION_NAME"
-          ASSETS=("$APK#friday.apk" "$METADATA" "$CHECKSUM")
+          ASSETS=("$APK#friday.apk" "$METADATA" "$RUNNER_TEMP/friday-release-metadata.sig" "$CHECKSUM")
           if [[ -s "$RUNNER_TEMP/friday-delta.bsdiff" ]]; then
             ASSETS+=("$RUNNER_TEMP/friday-delta.bsdiff#friday-delta.bsdiff")
           fi
