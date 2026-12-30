@@ -11,7 +11,20 @@ const {
  * Repeated failures with the same workflow/job/step signature correlate to
  * one open issue. Owner presence is deliberately absent from this contract.
  */
+function isEligibleFailedRun(run) {
+  return Boolean(
+    run &&
+    typeof run === "object" &&
+    Number.isInteger(run.id) &&
+    ["failure", "timed_out", "startup_failure"].includes(run.conclusion)
+  );
+}
+
 async function publishFailureFamily({ github, owner, repo, serverUrl, run }) {
+  if (!isEligibleFailedRun(run)) {
+    return { status: "skipped_invalid_run" };
+  }
+
   const runUrl = run.html_url || `${serverUrl}/${owner}/${repo}/actions/runs/${run.id}`;
 
   // Never check out or execute failed source, download untrusted artifacts,
@@ -132,4 +145,4 @@ async function publishFailureFamily({ github, owner, repo, serverUrl, run }) {
   return { status: "created", issueNumber: created.data.number, fingerprint };
 }
 
-module.exports = { publishFailureFamily };
+module.exports = { publishFailureFamily, isEligibleFailedRun };
