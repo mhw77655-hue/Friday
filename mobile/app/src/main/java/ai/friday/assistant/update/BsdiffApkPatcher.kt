@@ -35,10 +35,12 @@ internal object BsdiffApkPatcher {
                 require(controlLength > 0 && diffLength > 0 && newSize in 1..MAX_PATCHED_APK_BYTES) {
                     "bsdiff_header_bounds_invalid"
                 }
-                val extraLength = patch.length() - HEADER_SIZE - controlLength - diffLength
-                require(extraLength > 0 && HEADER_SIZE + controlLength + diffLength < patch.length()) {
+                val availableAfterHeader = patch.length() - HEADER_SIZE
+                require(controlLength <= availableAfterHeader && diffLength <= availableAfterHeader - controlLength) {
                     "bsdiff_section_bounds_invalid"
                 }
+                val extraLength = availableAfterHeader - controlLength - diffLength
+                require(extraLength > 0) { "bsdiff_section_bounds_invalid" }
                 val controlStart = HEADER_SIZE.toLong()
                 val diffStart = controlStart + controlLength
                 val extraStart = diffStart + diffLength
@@ -56,7 +58,8 @@ internal object BsdiffApkPatcher {
                                         val x = readOffset(control)
                                         val y = readOffset(control)
                                         val z = readOffset(control)
-                                        require(x >= 0 && y >= 0 && x + y <= newSize - newPosition) {
+                                        require(x >= 0 && y >= 0 && z in -MAX_PATCHED_APK_BYTES..MAX_PATCHED_APK_BYTES &&
+                                            x <= newSize - newPosition && y <= newSize - newPosition - x) {
                                             "bsdiff_control_bounds_invalid"
                                         }
                                         var remaining = x
