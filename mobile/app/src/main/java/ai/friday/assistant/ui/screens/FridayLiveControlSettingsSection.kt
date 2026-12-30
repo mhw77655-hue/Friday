@@ -132,6 +132,11 @@ internal fun FridayLiveControlSettingsSection(context: Context) {
             color = FridayColors.TextPrimary
         )
         Text(
+            "The saved relay URL may still contain the legacy Railway hostname. Its current availability is not verified. This URL is remote MCP ingress, not Friday's on-device runtime; replacing it requires another publicly reachable HTTPS endpoint. The GitHub task relay is asynchronous and public-only, not a substitute for private live MCP or tablet control.",
+            style = FridayType.Label,
+            color = FridayColors.TextPrimary
+        )
+        Text(
             "The base Live Control connection never sends conversation content, prompts, transcripts, audio, the phone's own screen, notifications, contacts, location, personal files, private memories or credentials. Tab A7 screen data is separate: it is shared only after pairing, a separate ChatGPT/Claude/voice grant and owner approval for each app; sensitive fields remain blocked. No shell or arbitrary file access is exposed. Android force-stop, battery restrictions, revocation or a blocked foreground-service start can interrupt the connection.",
             style = FridayType.Label,
             color = FridayColors.TextPrimary
