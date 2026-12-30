@@ -65,7 +65,7 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
             const helperPath = require("path").join(process.env.GITHUB_WORKSPACE, ".github/scripts/publish-failure-family.cjs");
-            const { publishFailureFamily } = require(helperPath);
+            const { publishFailureFamily, isEligibleFailedRun } = require(helperPath);
             const run = context.payload.workflow_run;
             const result = await publishFailureFamily({
               github,
@@ -120,7 +120,7 @@ jobs:
                 response => response.data.workflow_runs
               );
               for (const run of runs) {
-                if (!["failure", "timed_out", "startup_failure"].includes(run.conclusion)) continue;
+                if (!isEligibleFailedRun(run)) continue;
                 if (Date.parse(run.created_at || "") < cutoffMs) continue;
                 failures++;
                 const result = await publishFailureFamily({
