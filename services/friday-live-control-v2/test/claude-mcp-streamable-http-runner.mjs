@@ -108,6 +108,9 @@ try {
   });
   const toolsPayload = await readRpcResponse(toolsResponse);
   const commandTool = toolsPayload.result.tools.find(tool => tool.name === "friday_engineering_command");
+  const toolDescriptions = toolsPayload.result.tools.map(tool => tool.description || "");
+  const totalToolDescriptionChars = toolDescriptions.reduce((total, value) => total + value.length, 0);
+  const allToolDescriptionsUnder500 = toolDescriptions.every(value => value.length <= 500);
   if (!commandTool) throw new Error("Claude MCP command tool missing");
   const capabilitiesResponse = await fetch(endpoint, {
     method: "POST",
@@ -178,6 +181,8 @@ try {
     toolsListStatus: toolsResponse.status,
     toolNames: toolsPayload.result.tools.map(tool => tool.name),
     commandDescriptionChars: commandTool.description.length,
+    totalToolDescriptionChars,
+    allToolDescriptionsUnder500,
     capabilitiesStatus: capabilitiesResponse.status,
     capabilitiesHasInlineContracts: Object.hasOwn(capabilities, "argument_contracts"),
     capabilitiesHasExpandedOperations: Array.isArray(capabilities.operations),
