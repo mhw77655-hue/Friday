@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { engineeringResultToMcpContent } from "../src/remote-tablet-mcp-content.js";
+import { boundedMcpTextResult, engineeringResultToMcpContent } from "../src/remote-tablet-mcp-content.js";
 
 const pixel = Buffer.from([0xff, 0xd8, 0xff, 0xd9]).toString("base64");
 
@@ -90,4 +90,19 @@ test("tablet receipts cap screenshot image blocks and preserve omitted-image cou
   const text = JSON.parse(converted.content[0].text);
   assert.equal(text.screenshot_images_omitted, 3);
   assert.ok(Buffer.byteLength(converted.content[0].text, "utf8") <= 12 * 1024);
+});
+
+
+test("generic MCP handler results obey the same 12 KiB text ceiling", () => {
+  const converted = boundedMcpTextResult({
+    status: "completed",
+    operation: "friday.capabilities",
+    manifest: Array.from({ length: 500 }, (_, index) => ({
+      id: "capability-" + index,
+      description: "x".repeat(2_000)
+    }))
+  });
+  assert.equal(converted.content.length, 1);
+  assert.ok(Buffer.byteLength(converted.content[0].text, "utf8") <= 12 * 1024);
+  assert.equal(JSON.parse(converted.content[0].text).response_truncated, true);
 });
