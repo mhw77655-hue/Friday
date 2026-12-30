@@ -104,8 +104,8 @@ class FridayUpdateClient(
             val metadataSigned = signatureLink?.let {
                 verifyMetadataSignature(metadataBytes, getBytes(it), installed.signerCertificateDer)
             } ?: false
-            if (signatureLink != null && !metadataSigned) {
-                return@withContext Result.Rejected("Release metadata signature does not match the installed production signing identity.")
+            if (!acceptsMetadataSignature(signatureAssetPresent = signatureLink != null, signatureValid = metadataSigned)) {
+                return@withContext Result.Rejected("Release metadata signature is missing or does not match the installed production signing identity.")
             }
             val json = JSONObject(String(metadataBytes, Charsets.UTF_8))
             val release = Release(
@@ -566,6 +566,9 @@ class FridayUpdateClient(
             }
             return null
         }
+
+        internal fun acceptsMetadataSignature(signatureAssetPresent: Boolean, signatureValid: Boolean): Boolean =
+            signatureAssetPresent && signatureValid
 
         const val DEFAULT_REPOSITORY = "mhw77655-hue/Friday"
         private const val METADATA_ASSET = "friday-release-metadata.json"
