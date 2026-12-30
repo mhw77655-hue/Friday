@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { publishFailureFamily } = require("./publish-failure-family.cjs");
+const { publishFailureFamily, isEligibleFailedRun } = require("./publish-failure-family.cjs");
 
 function fakeGitHub({ jobs = [], artifacts = [], issues = [] } = {}) {
   const state = { issues: [...issues], created: [] };
@@ -197,4 +197,20 @@ test("missing job metadata still creates a deterministic diagnostic packet", asy
   });
   assert.equal(result.status, "created");
   assert.match(state.created[0].body, /No failed job metadata was returned/);
+});
+
+
+test("malformed workflow run records are rejected without dereferencing conclusion", async () => {
+  assert.equal(isEligibleFailedRun(undefined), false);
+  assert.equal(isEligibleFailedRun(null), false);
+  assert.equal(isEligibleFailedRun({ id: 1234 }), false);
+  assert.equal(isEligibleFailedRun({ id: 1234, conclusion: "success" }), false);
+  assert.equal(isEligibleFailedRun({ id: 1234, conclusion: "failure" }), true);
+
+  const { github, state } = fakeGitHub();
+  const result = await publishFailureFamily({
+    github, owner: "example", repo: "repo", serverUrl: "https://github.com", run: undefined
+  });
+  assert.equal(result.status, "skipped_invalid_run");
+  assert.equal(state.created.length, 0);
 });
