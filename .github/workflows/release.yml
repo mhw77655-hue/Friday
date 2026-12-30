@@ -401,6 +401,11 @@ jobs:
           openssl dgst -sha256 -sign "$KEY_FILE" -out "$RUNNER_TEMP/friday-release-metadata.sig" "$RUNNER_TEMP/friday-release-metadata.json"
           rm -f "$KEY_FILE"
           openssl pkcs12 -in "$FRIDAY_RELEASE_KEYSTORE_PATH" -clcerts -nokeys -passin env:STORE_PASSWORD -out "$RUNNER_TEMP/friday-release-cert.pem"
+          EXPORTED_CERT_SHA256="$(openssl x509 -in "$RUNNER_TEMP/friday-release-cert.pem" -outform DER | sha256sum | awk '{print $1}' | tr '[:lower:]' '[:upper:]')"
+          if [[ "$EXPORTED_CERT_SHA256" != "$ACTUAL_CERT_SHA256" ]]; then
+            echo "::error::Detached manifest signing certificate does not match the APK signer certificate."
+            exit 31
+          fi
           openssl dgst -sha256 -verify <(openssl x509 -in "$RUNNER_TEMP/friday-release-cert.pem" -pubkey -noout) -signature "$RUNNER_TEMP/friday-release-metadata.sig" "$RUNNER_TEMP/friday-release-metadata.json" >/dev/null
 
       - name: Recheck Android source freshness immediately before publication
