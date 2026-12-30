@@ -7,11 +7,12 @@ import org.junit.Test
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.RandomAccessFile
+import java.nio.file.Files
 
 class BsdiffApkPatcherTest {
     @Test
     fun reconstructsTargetWithoutChangingBase() {
-        val dir = createTempDir(prefix = "friday-bsdiff-")
+        val dir = Files.createTempDirectory("friday-bsdiff-").toFile()
         try {
             val base = File(dir, "base.apk").apply { writeBytes("abc".toByteArray()) }
             val target = "axc!".toByteArray()
