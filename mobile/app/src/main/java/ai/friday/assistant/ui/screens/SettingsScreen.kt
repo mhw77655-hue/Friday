@@ -766,7 +766,7 @@ fun SettingsScreen(
         }
         SettingsGroup(
             "Remote tablet control",
-            "Galaxy Tab A7 · owner pairing · TLS-pinned ADB · typed Claude actions",
+            "Galaxy Tab A7 · owner pairing · ADB host-key authenticated TLS · typed Claude actions",
             remoteAdbExpanded,
             { remoteAdbExpanded = !remoteAdbExpanded }
         ) {
