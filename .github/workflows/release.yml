@@ -320,6 +320,12 @@ jobs:
             echo "::warning::Could not list previous signed artifacts; retaining the full signed APK fallback."
             exit 0
           fi
+          BEST_BASE_VERSION=2147483647
+          BEST_BASE_SHA=""
+          BEST_PATCH_SHA=""
+          BEST_PATCH_SIZE=0
+          BEST_PATCH="$RUNNER_TEMP/friday-best.patch"
+          rm -f "$BEST_PATCH"
           while read -r RUN_ID RUN_NUMBER; do
             [[ -n "$RUN_ID" && -n "$RUN_NUMBER" ]] || continue
             BASE_DIR="$RUNNER_TEMP/friday-delta-base-$RUN_ID"
@@ -338,30 +344,37 @@ jobs:
             [[ "$BASE_CERT" == "$EXPECTED_CERT" ]] || continue
             [[ "$BASE_SHA" =~ ^[0-9a-f]{64}$ ]] || continue
             [[ "$(sha256sum "$BASE_APK" | awk '{print $1}')" == "$BASE_SHA" ]] || continue
-            if (( BASE_VERSION >= FRIDAY_VERSION_CODE )); then continue; fi
-            PATCH="$RUNNER_TEMP/friday.patch"
+            if (( BASE_VERSION >= FRIDAY_VERSION_CODE || BASE_VERSION >= BEST_BASE_VERSION )); then continue; fi
+            PATCH="$RUNNER_TEMP/friday-candidate-$BASE_VERSION.patch"
             rm -f "$PATCH"
             if ! bsdiff "$BASE_APK" "$APK" "$PATCH"; then
-              echo "::warning::BSDIFF failed for signed base version $BASE_VERSION; trying the next base or using the full APK."
+              echo "::warning::BSDIFF failed for signed base version $BASE_VERSION; trying another signed base."
               rm -f "$PATCH"
               continue
             fi
             PATCH_SIZE="$(stat -c '%s' "$PATCH")"
             if (( PATCH_SIZE > 0 && PATCH_SIZE < APK_SIZE )); then
-              {
-                echo "FRIDAY_DELTA_BASE_VERSION_CODE=$BASE_VERSION"
-                echo "FRIDAY_DELTA_BASE_APK_SHA256=$BASE_SHA"
-                echo "FRIDAY_DELTA_PATCH_SHA256=$(sha256sum "$PATCH" | awk '{print $1}')"
-                echo "FRIDAY_DELTA_PATCH_SIZE_BYTES=$PATCH_SIZE"
-              } >> "$GITHUB_ENV"
-              echo "BSDIFF delta created: $PATCH_SIZE bytes versus full APK $APK_SIZE bytes (base version $BASE_VERSION)." >> "$GITHUB_STEP_SUMMARY"
-              exit 0
+              mv "$PATCH" "$BEST_PATCH"
+              BEST_BASE_VERSION="$BASE_VERSION"
+              BEST_BASE_SHA="$BASE_SHA"
+              BEST_PATCH_SHA="$(sha256sum "$BEST_PATCH" | awk '{print $1}')"
+              BEST_PATCH_SIZE="$PATCH_SIZE"
+            else
+              rm -f "$PATCH"
             fi
-            rm -f "$PATCH"
-            echo "The newest valid signed base produced no smaller patch; keeping the full APK fallback rather than publishing a delta for an older base." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
           done < <(jq -r '.[] | [.databaseId, .number] | @tsv' <<< "$RUNS")
-          echo "No smaller compatible signed-base delta was available; full APK fallback remains authoritative." >> "$GITHUB_STEP_SUMMARY"
+          if (( BEST_BASE_VERSION < 2147483647 )); then
+            mv "$BEST_PATCH" "$RUNNER_TEMP/friday.patch"
+            {
+              echo "FRIDAY_DELTA_BASE_VERSION_CODE=$BEST_BASE_VERSION"
+              echo "FRIDAY_DELTA_BASE_APK_SHA256=$BEST_BASE_SHA"
+              echo "FRIDAY_DELTA_PATCH_SHA256=$BEST_PATCH_SHA"
+              echo "FRIDAY_DELTA_PATCH_SIZE_BYTES=$BEST_PATCH_SIZE"
+            } >> "$GITHUB_ENV"
+            echo "Smallest-version compatible BSDIFF delta created: $BEST_PATCH_SIZE bytes versus full APK $APK_SIZE bytes (base version $BEST_BASE_VERSION)." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No smaller compatible signed-base delta was available; full APK fallback remains authoritative." >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Verify APK signature and produce release metadata
         if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'true' && steps.changes.outputs.release_needed == 'true'
