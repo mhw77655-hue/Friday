@@ -213,7 +213,7 @@ try {
   }));
   if (initializeResponse.status !== 200 || ![200, 202, 204].includes(notificationResponse.status) ||
       toolsResponse.status !== 200 || !Array.isArray(toolsPayload?.result?.tools) ||
-      commandTool.description.length > 900 ||
+      !allToolDescriptionsUnder500 || totalToolDescriptionChars > 2_400 ||
       capabilitiesResponse.status !== 200 ||
       Object.hasOwn(capabilities, "argument_contracts") ||
       Array.isArray(capabilities.operations) ||
