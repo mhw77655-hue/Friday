@@ -691,14 +691,14 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
       content: [{ type: "text", text: "Friday has not supplied a capability manifest in the current connected session." }]
     };
     return {
-      content: [{ type: "text", text: JSON.stringify({
+      content: [{ type: "text", text: boundedMcpTextResult({
         evidence_type: "packaged_source_declaration",
         device_connected: connection.socket.readyState === 1,
         received_at_epoch_ms: connection.capabilityManifestReceivedAt,
         runtime_availability_verified: false,
         source_revision: connection.capabilityManifestSourceRevision,
         manifest
-      }) }]
+      }).content[0].text }]
     };
   });
 
