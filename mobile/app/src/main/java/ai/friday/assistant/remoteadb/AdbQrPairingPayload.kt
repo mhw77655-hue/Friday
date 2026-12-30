@@ -21,7 +21,7 @@ internal data class AdbQrPairingPayload(
 
         fun create(): AdbQrPairingPayload {
             val suffix = randomToken(10)
-            val secret = randomToken(20)
+            val secret = randomToken(12)
             val serviceName = SERVICE_PREFIX + suffix
             // AOSP's QR handler interprets T=ADB, S as the exact
             // _adb-tls-pairing._tcp instance name, and P as the shared secret.

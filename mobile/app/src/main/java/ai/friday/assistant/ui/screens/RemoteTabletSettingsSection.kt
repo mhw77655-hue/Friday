@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import ai.friday.assistant.remoteadb.AdbQrPairingPayload
 import ai.friday.assistant.remoteadb.RemoteAdbEndpointStore
 import ai.friday.assistant.remoteadb.RemoteAdbRuntime
 import kotlinx.coroutines.launch

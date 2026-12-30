@@ -10,7 +10,7 @@ class AdbQrPairingPayloadTest {
         val payload = AdbQrPairingPayload.create()
         assertTrue(payload.serviceName.startsWith("studio-"))
         assertEquals(17, payload.serviceName.length)
-        assertEquals(20, payload.secret.length)
+        assertEquals(12, payload.secret.length)
         assertEquals(
             "WIFI:T:ADB;S:${payload.serviceName};P:${payload.secret};;",
             payload.wifiQrText
