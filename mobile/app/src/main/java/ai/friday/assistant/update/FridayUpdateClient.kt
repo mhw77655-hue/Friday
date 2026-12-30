@@ -169,7 +169,7 @@ class FridayUpdateClient(
             if (delta != null) {
                 val patch = File(stagingDirectory, "friday-${release.versionCode}.bsdiff")
                 val reconstructed = File(stagingDirectory, "friday-${release.versionCode}.reconstructed.apk")
-                runCatching {
+                try {
                     patch.delete()
                     reconstructed.delete()
                     download(delta.patchUrl, patch, onDownloadProgress)
@@ -179,10 +179,11 @@ class FridayUpdateClient(
                     val problem = verifyApkArchive(reconstructed, release)
                     require(problem == null) { problem ?: "Reconstructed APK verification failed." }
                     require(reconstructed.renameTo(apk)) { "Verified reconstructed APK could not be atomically staged." }
-                }.onSuccess {
                     patch.delete()
                     return@withContext Result.Staged(release, apk)
-                }.onFailure {
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
                     reconstructed.delete()
                     patch.delete()
                     File(stagingDirectory, patch.name + ".part").delete()
