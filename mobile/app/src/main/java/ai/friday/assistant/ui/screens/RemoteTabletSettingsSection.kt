@@ -127,9 +127,11 @@ internal fun RemoteTabletSettingsSection(context: Context) {
                             statusText = "Discovering the tablet QR pairing service…"
                             try {
                                 val endpoint = discoverAdbQrPairingService(appContext, payload.serviceName)
-                                val mainPort = connectPort.toIntOrNull() ?: error("Enter the tablet's main Wireless debugging port.")
-                                manager.pairAndConnectQr(endpoint.first, endpoint.second, mainPort, payload.secret, true)
-                                endpointStore.save(endpoint.first, mainPort)
+                                val connectEndpoint = discoverAdbQrConnectService(appContext, endpoint.first)
+                                manager.pairAndConnectQr(endpoint.first, endpoint.second, connectEndpoint.second, payload.secret, true)
+                                connectPort = connectEndpoint.second.toString()
+                                host = endpoint.first
+                                endpointStore.save(endpoint.first, connectEndpoint.second)
                                 qrPayload = null
                                 refreshStatus()
                                 statusText = "QR pairing succeeded; pinned TLS connection verified."
@@ -438,35 +440,54 @@ private fun qrBitmap(contents: String): Bitmap {
     }
 }
 
-private suspend fun discoverAdbQrPairingService(context: Context, expectedInstance: String): Pair<String, Int> = withTimeout(60_000L) {
+private suspend fun discoverAdbQrPairingService(context: Context, expectedInstance: String): Pair<String, Int> =
+    discoverAdbService(context, "_adb-tls-pairing._tcp.", expectedInstance, null)
+
+private suspend fun discoverAdbQrConnectService(context: Context, expectedHost: String): Pair<String, Int> =
+    discoverAdbService(context, "_adb-tls-connect._tcp.", null, expectedHost)
+
+private suspend fun discoverAdbService(
+    context: Context,
+    serviceType: String,
+    expectedInstance: String?,
+    expectedHost: String?
+): Pair<String, Int> = withTimeout(60_000L) {
     val nsd = context.getSystemService(Context.NSD_SERVICE) as NsdManager
     suspendCancellableCoroutine { continuation ->
+        lateinit var listener: NsdManager.DiscoveryListener
+        var resolving = false
         val resolver = object : NsdManager.ResolveListener {
             override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
-                if (continuation.isActive) continuation.resumeWithException(IllegalStateException("adb_qr_service_resolution_failed_$errorCode"))
+                resolving = false
             }
             override fun onServiceResolved(serviceInfo: NsdServiceInfo) {
+                resolving = false
                 val address = serviceInfo.host?.hostAddress
                 val port = serviceInfo.port
-                if (address.isNullOrBlank() || port !in 1024..65535) {
-                    if (continuation.isActive) continuation.resumeWithException(IllegalStateException("adb_qr_service_endpoint_invalid"))
-                } else if (continuation.isActive) continuation.resume(address to port)
+                val hostMatches = expectedHost == null || address == expectedHost
+                if (!address.isNullOrBlank() && port in 1024..65535 && hostMatches && continuation.isActive) {
+                    runCatching { nsd.stopServiceDiscovery(listener) }
+                    continuation.resume(address to port)
+                }
             }
         }
-        val listener = object : NsdManager.DiscoveryListener {
+        listener = object : NsdManager.DiscoveryListener {
             override fun onDiscoveryStarted(serviceType: String) = Unit
             override fun onServiceFound(serviceInfo: NsdServiceInfo) {
-                if (serviceInfo.serviceName == expectedInstance && serviceInfo.serviceType.trimEnd('.') == "_adb-tls-pairing._tcp") nsd.resolveService(serviceInfo, resolver)
+                if (resolving || serviceInfo.serviceType.trimEnd('.') != serviceType.trimEnd('.')) return
+                if (expectedInstance != null && serviceInfo.serviceName != expectedInstance) return
+                resolving = true
+                nsd.resolveService(serviceInfo, resolver)
             }
             override fun onServiceLost(serviceInfo: NsdServiceInfo) = Unit
             override fun onDiscoveryStopped(serviceType: String) = Unit
             override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
                 runCatching { nsd.stopServiceDiscovery(this) }
-                if (continuation.isActive) continuation.resumeWithException(IllegalStateException("adb_qr_discovery_start_failed_$errorCode"))
+                if (continuation.isActive) continuation.resumeWithException(IllegalStateException("adb_mdns_discovery_start_failed_$errorCode"))
             }
             override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) = Unit
         }
-        nsd.discoverServices("_adb-tls-pairing._tcp.", NsdManager.PROTOCOL_DNS_SD, listener)
+        nsd.discoverServices(serviceType, NsdManager.PROTOCOL_DNS_SD, listener)
         continuation.invokeOnCancellation { runCatching { nsd.stopServiceDiscovery(listener) } }
     }
 }
