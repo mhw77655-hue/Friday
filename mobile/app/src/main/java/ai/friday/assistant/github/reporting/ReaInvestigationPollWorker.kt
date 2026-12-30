@@ -31,12 +31,6 @@ class ReaInvestigationPollWorker(
             ?: return@withContext Result.failure(
                 Data.Builder().putString("status", "missing_investigation_id").build()
             )
-        if (runAttemptCount >= MAX_ATTEMPTS) {
-            return@withContext Result.failure(
-                Data.Builder().putString("status", "poll_attempt_limit_reached").build()
-            )
-        }
-
         try {
             val coordinator = ReaInvestigationCoordinator(applicationContext)
             val before = coordinator.get(investigationId)
@@ -92,7 +86,6 @@ class ReaInvestigationPollWorker(
 
     companion object {
         private const val KEY_INVESTIGATION_ID = "investigation_id"
-        private const val MAX_ATTEMPTS = 20
         private const val BACKOFF_SECONDS = 30L
         private const val UNIQUE_PREFIX = "friday-rea-investigation-"
 
