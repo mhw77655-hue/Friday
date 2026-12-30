@@ -120,7 +120,8 @@ test("all Claude-facing MCP tool descriptions stay within a compact discovery bu
   const source = await readFile(new URL("../src/server.js", import.meta.url), "utf8");
   const descriptions = [...source.matchAll(
     /mcp\.registerTool\("([^"]+)"[\s\S]*?    description:([\s\S]*?)    inputSchema:/g
-  )];  assert.ok(descriptions.length >= 20, "expected the complete MCP tool catalogue");
+  )];
+  assert.ok(descriptions.length >= 20, "expected the complete MCP tool catalogue");
   for (const [, toolName, expression] of descriptions) {
     assert.ok(expression.length <= 500, `${toolName} description is ${expression.length} chars`);
   }
