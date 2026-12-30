@@ -48,7 +48,7 @@ class ReaInvestigationSupervisorWorker(
 
         internal fun needsReconciliation(snapshot: ReaInvestigationCoordinator.Snapshot): Boolean =
             when (snapshot.status) {
-                "dispatched", "queued", "in_progress", "blocked" -> true
+                "dispatched", "queued", "in_progress" -> true
                 "completed" -> if (snapshot.workflowKind == "neomas") {
                     !snapshot.packetAvailable
                 } else {
