@@ -312,9 +312,14 @@ jobs:
             echo "FRIDAY_DELTA_PATCH_SHA256="
             echo "FRIDAY_DELTA_PATCH_SIZE_BYTES="
           } >> "$GITHUB_ENV"
-          sudo apt-get update
-          sudo apt-get install -y bsdiff
-          RUNS="$(gh run list --repo "$REPOSITORY" --workflow release.yml --status success --limit 12 --json databaseId,number)"
+          if ! sudo apt-get update || ! sudo apt-get install -y bsdiff; then
+            echo "::warning::BSDIFF tooling is unavailable; retaining the full signed APK fallback."
+            exit 0
+          fi
+          if ! RUNS="$(gh run list --repo "$REPOSITORY" --workflow release.yml --status success --limit 12 --json databaseId,number)"; then
+            echo "::warning::Could not list previous signed artifacts; retaining the full signed APK fallback."
+            exit 0
+          fi
           while read -r RUN_ID RUN_NUMBER; do
             [[ -n "$RUN_ID" && -n "$RUN_NUMBER" ]] || continue
             BASE_DIR="$RUNNER_TEMP/friday-delta-base-$RUN_ID"
@@ -336,7 +341,11 @@ jobs:
             if (( BASE_VERSION >= FRIDAY_VERSION_CODE )); then continue; fi
             PATCH="$RUNNER_TEMP/friday.patch"
             rm -f "$PATCH"
-            bsdiff "$BASE_APK" "$APK" "$PATCH"
+            if ! bsdiff "$BASE_APK" "$APK" "$PATCH"; then
+              echo "::warning::BSDIFF failed for signed base version $BASE_VERSION; trying the next base or using the full APK."
+              rm -f "$PATCH"
+              continue
+            fi
             PATCH_SIZE="$(stat -c '%s' "$PATCH")"
             if (( PATCH_SIZE > 0 && PATCH_SIZE < APK_SIZE )); then
               {
