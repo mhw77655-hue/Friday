@@ -234,7 +234,7 @@ internal fun RemoteTabletSettingsSection(context: Context) {
                         busy = true
                         statusText = "Checking the saved ADB host identity and reconnecting…"
                         try {
-                            manager.connectPinned(host.trim(), port!!, ownerApproved = true)
+                            manager.connectPaired(host.trim(), port!!, ownerApproved = true)
                             endpointStore.save(host.trim(), port!!)
                             refreshStatus()
                             statusText = "Reconnected using Friday's saved ADB host identity."
