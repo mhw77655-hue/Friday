@@ -9,7 +9,6 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -18,9 +17,10 @@ import kotlinx.coroutines.withContext
 /**
  * Durable supervisor for all Friday-owned REA investigations.
  *
- * Unlike the one-shot per-investigation poll, this schedule survives ordinary
- * process death and revisits active or evidence-incomplete tasks. It only
- * retrieves/validates evidence; it cannot authorize repairs or promote code.
+ * It re-enqueues each active investigation's unique one-time poll worker.
+ * WorkManager's KEEP policy prevents concurrent refreshes of the same ledger
+ * task; this supervisor never races the poller by refreshing the same task
+ * itself. It only schedules/reconciles work, never applies findings or repairs.
  */
 class ReaInvestigationSupervisorWorker(
     appContext: Context,
@@ -29,26 +29,12 @@ class ReaInvestigationSupervisorWorker(
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         try {
             val coordinator = ReaInvestigationCoordinator(applicationContext)
-            val pending = coordinator.list().filter(::needsReconciliation)
-            if (pending.isEmpty()) return@withContext Result.success()
-
-            var retryNeeded = false
-            for (task in pending.take(MAX_TASKS_PER_PASS)) {
-                try {
-                    val refreshed = coordinator.refresh(task.investigationId)
-                    if (refreshed != null && needsReconciliation(refreshed)) retryNeeded = true
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: IOException) {
-                    retryNeeded = true
-                } catch (_: Exception) {
-                    // Keep the durable task pending. The next constrained pass
-                    // can recover from temporary GitHub/auth/network failures.
-                    retryNeeded = true
+            coordinator.list()
+                .filter(::needsReconciliation)
+                .forEach { task ->
+                    ReaInvestigationPollWorker.check(applicationContext, task.investigationId)
                 }
-            }
-            if (pending.size > MAX_TASKS_PER_PASS) retryNeeded = true
-            if (retryNeeded) Result.retry() else Result.success()
+            Result.success()
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -59,7 +45,6 @@ class ReaInvestigationSupervisorWorker(
     companion object {
         const val UNIQUE_PERIODIC_WORK = "friday-rea-investigation-supervisor"
         private const val INTERVAL_MINUTES = 15L
-        private const val MAX_TASKS_PER_PASS = 20
 
         internal fun needsReconciliation(snapshot: ReaInvestigationCoordinator.Snapshot): Boolean =
             when (snapshot.status) {
