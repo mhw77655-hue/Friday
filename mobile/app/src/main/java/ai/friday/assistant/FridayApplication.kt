@@ -98,6 +98,9 @@ class FridayApplication : Application() {
             startupTask("objective execution scheduling") {
                 ai.friday.assistant.bootstrap.plan.ObjectiveExecutionWorker.enqueue(this)
             }
+            startupTask("REA investigation supervision scheduling") {
+                ai.friday.assistant.github.reporting.ReaInvestigationSupervisorWorker.enqueue(this)
+            }
             startupTask("update health verification") {
                 ai.friday.assistant.update.FridayUpdateStateStore(this).verifyPendingHealthCheck()
             }
