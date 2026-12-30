@@ -113,3 +113,24 @@ test("batch result compaction preserves small results without truncation", () =>
   assert.deepEqual(compact.results[0].result, { connected: true });
   assert.equal(compact.results[1].error, "snapshot_unavailable");
 });
+
+
+test("Claude-facing MCP tool descriptions stay within a compact discovery budget", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../src/server.js", import.meta.url), "utf8");
+  for (const toolName of [
+    "friday_engineering_command",
+    "friday_engineering_batch",
+    "friday_device_intelligence_scan",
+    "friday_tablet_control",
+    "friday_connection_diagnostics"
+  ]) {
+    const start = source.indexOf(`mcp.registerTool("${toolName}"`);
+    assert.notEqual(start, -1, `missing MCP tool ${toolName}`);
+    const descriptionStart = source.indexOf("    description:", start);
+    const schemaStart = source.indexOf("    inputSchema:", descriptionStart);
+    assert.ok(descriptionStart >= 0 && schemaStart > descriptionStart);
+    const expression = source.slice(descriptionStart, schemaStart);
+    assert.ok(expression.length <= 650, `${toolName} description is ${expression.length} chars`);
+  }
+});
