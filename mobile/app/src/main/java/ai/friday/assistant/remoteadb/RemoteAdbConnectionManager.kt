@@ -99,7 +99,7 @@ internal class RemoteAdbConnectionManager(context: Context) {
      * host to the tablet with mutual TLS; the tablet's own server certificate is
      * intentionally not pinned because adbd rotates it when Wireless debugging restarts.
      */
-    suspend fun connectPinned(
+    suspend fun connectPaired(
         host: String,
         connectPort: Int,
         ownerApproved: Boolean
@@ -112,7 +112,7 @@ internal class RemoteAdbConnectionManager(context: Context) {
         disconnectLocked()
         configureHostIdentity()
         val hostIdentityFingerprint = currentHostPublicKeyFingerprint()
-        connectPinnedLocked(host, connectPort, acceptedHosts, hostIdentityFingerprint)
+        connectPairedLocked(host, connectPort, acceptedHosts, hostIdentityFingerprint)
     }
 
     /**
