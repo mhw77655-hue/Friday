@@ -2,6 +2,12 @@ name: Friday REA Neomas website investigation
 run-name: Friday REA Neomas investigation ${{ github.event.inputs.investigation_id || github.run_id }}
 
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "scripts/rea/**"
+      - "tools/rea/evidence-converter.mjs"
+      - ".github/workflows/rea-neomas-investigation.yml"
   push:
     branches: [main]
     paths:
@@ -50,7 +56,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          VERSION="6.10.1"
+          VERSION="7.2.0"
           INTEGRITY="$(npm view "rea-agents@$VERSION" dist.integrity)"
           test -n "$INTEGRITY"
           CHROME_BIN="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || command -v chromium-browser)"
