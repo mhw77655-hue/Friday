@@ -358,6 +358,8 @@ jobs:
               exit 0
             fi
             rm -f "$PATCH"
+            echo "The newest valid signed base produced no smaller patch; keeping the full APK fallback rather than publishing a delta for an older base." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
           done < <(jq -r '.[] | [.databaseId, .number] | @tsv' <<< "$RUNS")
           echo "No smaller compatible signed-base delta was available; full APK fallback remains authoritative." >> "$GITHUB_STEP_SUMMARY"
 
