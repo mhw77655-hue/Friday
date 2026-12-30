@@ -10,7 +10,7 @@ class FridayLiveControlStoreTest {
     private val deviceId = "11111111-1111-4111-8111-111111111111"
 
     private fun legacyRelay(enrolled: Boolean = true) = FakeSharedPreferences().apply {
-        values["server_url"] = "https://friday-inspection-production.up.railway.app"
+        values["server_url"] = "https://relay.example.invalid"
         values["device_id"] = deviceId
         values["enrolled"] = enrolled
         values["enabled"] = true // an old inspection lease must never carry over
@@ -27,9 +27,48 @@ class FridayLiveControlStoreTest {
         val store = FridayLiveControlStore(FakeSharedPreferences(), legacyRelay(), legacyTunnel(true, true), { cleaned++ })
         assertTrue(store.isEnrolled())
         assertEquals(deviceId, store.deviceId())
-        assertEquals("https://friday-inspection-production.up.railway.app", store.serverUrl())
+        assertEquals("https://relay.example.invalid", store.serverUrl())
         assertTrue(store.isEnabled())
         assertTrue(store.isEngineeringControlEnabled())
+        assertEquals(1, cleaned)
+    }
+
+    @Test
+    fun migrationClearsKnownOfflineRailwayEndpointAndEveryRemoteGrant() {
+        val prefs = FakeSharedPreferences().apply {
+            values["server_url"] = "https://friday-inspection-production.up.railway.app"
+            values["device_id"] = deviceId
+            values["enrolled"] = true
+            values["enabled"] = true
+            values["engineering_control_enabled"] = true
+            values["remote_tablet_control_enabled"] = true
+            values["voice_remote_tablet_control_enabled"] = true
+            values["shared_vault_read_enabled"] = true
+            values["shared_vault_write_enabled"] = true
+            values["antigravity_vault_read_enabled"] = true
+            values["antigravity_vault_write_enabled"] = true
+            values["gemini_vault_read_enabled"] = true
+            values["gemini_vault_write_enabled"] = true
+            values["consented_at_epoch_ms"] = 123L
+            values["migration_version"] = 1
+        }
+        var cleaned = 0
+        val store = FridayLiveControlStore(prefs, null, null, { cleaned++ })
+
+        assertNull(store.serverUrl())
+        assertNull(store.deviceId())
+        assertFalse(store.isEnrolled())
+        assertFalse(store.isEnabled())
+        assertFalse(store.isEngineeringControlEnabled())
+        assertFalse(store.isRemoteTabletControlEnabled())
+        assertFalse(store.isVoiceRemoteTabletControlEnabled())
+        assertFalse(store.isSharedVaultReadEnabled())
+        assertFalse(store.isSharedVaultWriteEnabled())
+        assertFalse(store.isAntigravityVaultReadEnabled())
+        assertFalse(store.isAntigravityVaultWriteEnabled())
+        assertFalse(store.isGeminiVaultReadEnabled())
+        assertFalse(store.isGeminiVaultWriteEnabled())
+        assertEquals(2, store.migrationVersion())
         assertEquals(1, cleaned)
     }
 
