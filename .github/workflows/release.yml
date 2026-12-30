@@ -339,10 +339,12 @@ jobs:
             bsdiff "$BASE_APK" "$APK" "$PATCH"
             PATCH_SIZE="$(stat -c '%s' "$PATCH")"
             if (( PATCH_SIZE > 0 && PATCH_SIZE < APK_SIZE )); then
-              echo "FRIDAY_DELTA_BASE_VERSION_CODE=$BASE_VERSION" >> "$GITHUB_ENV"
-              echo "FRIDAY_DELTA_BASE_APK_SHA256=$BASE_SHA" >> "$GITHUB_ENV"
-              echo "FRIDAY_DELTA_PATCH_SHA256=$(sha256sum "$PATCH" | awk '{print $1}')" >> "$GITHUB_ENV"
-              echo "FRIDAY_DELTA_PATCH_SIZE_BYTES=$PATCH_SIZE" >> "$GITHUB_ENV"
+              {
+                echo "FRIDAY_DELTA_BASE_VERSION_CODE=$BASE_VERSION"
+                echo "FRIDAY_DELTA_BASE_APK_SHA256=$BASE_SHA"
+                echo "FRIDAY_DELTA_PATCH_SHA256=$(sha256sum "$PATCH" | awk '{print $1}')"
+                echo "FRIDAY_DELTA_PATCH_SIZE_BYTES=$PATCH_SIZE"
+              } >> "$GITHUB_ENV"
               echo "BSDIFF delta created: $PATCH_SIZE bytes versus full APK $APK_SIZE bytes (base version $BASE_VERSION)." >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
