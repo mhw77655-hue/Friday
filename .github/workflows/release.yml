@@ -352,6 +352,7 @@ jobs:
         if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'true' && steps.changes.outputs.release_needed == 'true'
         env:
           EXPECTED_CERT_SHA256: ${{ secrets.FRIDAY_RELEASE_CERT_SHA256 }}
+          STORE_PASSWORD: ${{ secrets.FRIDAY_RELEASE_STORE_PASSWORD }}
         run: |
           set -euo pipefail
           APK="mobile/app/build/outputs/apk/release/app-release.apk"
@@ -525,7 +526,7 @@ jobs:
           test -s "$METADATA"
           test -s "$CHECKSUM"
           jq -e --arg sha "$TARGET_SHA" --arg cert "$EXPECTED_CERT_SHA256" '
-            .schema_version == 1 and
+            .schema_version >= 1 and
             .application_id == "ai.friday.assistant" and
             .commit_sha == $sha and
             .certificate_sha256 == $cert and
@@ -534,13 +535,16 @@ jobs:
           EXPECTED_APK_SHA="$(jq -r '.apk_sha256' "$METADATA")"
           ACTUAL_APK_SHA="$(sha256sum "$APK" | awk '{print $1}')"
           [[ "$EXPECTED_APK_SHA" == "$ACTUAL_APK_SHA" ]]
+          openssl dgst -sha256 -verify <(openssl x509 -in "$RUNNER_TEMP/friday-release-cert.pem" -pubkey -noout) -signature "$RUNNER_TEMP/friday-release-metadata.sig" "$METADATA" >/dev/null
 
           VERSION_NAME="$(jq -r '.version_name' "$METADATA")"
           TAG="friday-v$VERSION_NAME"
+          ASSETS=("$APK#friday.apk" "$METADATA" "$RUNNER_TEMP/friday-release-metadata.sig" "$CHECKSUM")
+          [[ -s "$RUNNER_TEMP/friday.patch" ]] && ASSETS+=("$RUNNER_TEMP/friday.patch#friday.patch")
           if gh release view "$TAG" --repo "$REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$APK#friday.apk" "$METADATA" "$CHECKSUM" --clobber --repo "$REPOSITORY"
+            gh release upload "$TAG" "${ASSETS[@]}" --clobber --repo "$REPOSITORY"
           else
-            gh release create "$TAG" "$APK#friday.apk" "$METADATA" "$CHECKSUM" \
+            gh release create "$TAG" "${ASSETS[@]}" \
               --repo "$REPOSITORY" \
               --title "Friday $VERSION_NAME" \
               --notes "Owner-requested Live Control recovery update: bounded, non-blocking command diagnostics; failure summaries use the bounded in-memory ring; unbounded append-only turn-trace counting is withheld from remote commands; and retired tunnel storage is isolated from Live Control. The approved product source is pinned to the exact CI-validated commit. Production signature, certificate fingerprint, source commit and SHA-256 were verified by CI. Commit: $TARGET_SHA." \
