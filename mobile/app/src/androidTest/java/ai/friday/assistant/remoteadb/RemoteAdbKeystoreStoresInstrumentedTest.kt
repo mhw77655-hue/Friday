@@ -48,16 +48,24 @@ class RemoteAdbKeystoreStoresInstrumentedTest {
             "friday_remote_adb_pins_v1",
             Context.MODE_PRIVATE
         )
+        val transportPreferences = context.getSharedPreferences(
+            AndroidRemoteAdbCertificatePinStore.PREFS_NAME,
+            Context.MODE_PRIVATE
+        )
         val deviceId = "legacy-tab-${System.nanoTime()}"
         legacyPreferences.edit().putString("encrypted_pins", "legacy-pairing-endpoint-pin").commit()
-        val store = AndroidRemoteAdbCertificatePinStore(context)
-
-        assertEquals(null, store.getFingerprint(deviceId))
-        assertEquals(
-            null,
-            context.getSharedPreferences(AndroidRemoteAdbCertificatePinStore.PREFS_NAME, Context.MODE_PRIVATE)
-                .getString(AndroidRemoteAdbCertificatePinStore.PAYLOAD_KEY, null)
-        )
+        transportPreferences.edit().clear().commit()
+        try {
+            val store = AndroidRemoteAdbCertificatePinStore(context)
+            assertEquals(null, store.getFingerprint(deviceId))
+            assertEquals(
+                null,
+                transportPreferences.getString(AndroidRemoteAdbCertificatePinStore.PAYLOAD_KEY, null)
+            )
+        } finally {
+            legacyPreferences.edit().clear().commit()
+            transportPreferences.edit().clear().commit()
+        }
     }
 
     @Test
