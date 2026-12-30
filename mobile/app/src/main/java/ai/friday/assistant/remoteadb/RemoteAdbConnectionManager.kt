@@ -162,7 +162,7 @@ internal class RemoteAdbConnectionManager(context: Context) {
         }
     }
 
-    private suspend fun connectPinnedLocked(
+    private suspend fun connectPairedLocked(
         host: String,
         connectPort: Int,
         acceptedHosts: Set<String>,
