@@ -131,6 +131,6 @@ test("Claude-facing MCP tool descriptions stay within a compact discovery budget
     const schemaStart = source.indexOf("    inputSchema:", descriptionStart);
     assert.ok(descriptionStart >= 0 && schemaStart > descriptionStart);
     const expression = source.slice(descriptionStart, schemaStart);
-    assert.ok(expression.length <= 650, `${toolName} description is ${expression.length} chars`);
+    assert.ok(expression.length <= 500, `${toolName} description is ${expression.length} chars`);
   }
 });
