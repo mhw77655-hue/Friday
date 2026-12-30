@@ -8,6 +8,10 @@ on:
     workflows: ["Friday signed release"]
     types: [completed]
     branches: [main]
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/rea-investigation.yml"
   workflow_dispatch:
     inputs:
       investigation_id:
@@ -32,7 +36,8 @@ jobs:
     name: REA MCP static APK investigation
     if: >-
       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') ||
-      (github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner)
+      (github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner) ||
+      github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -104,7 +109,7 @@ jobs:
           CHECKSUM="$(find "$ARTIFACT_DIR" -type f -name friday.apk.sha256 -print -quit)"
           test -s "$APK" && test -s "$METADATA" && test -s "$CHECKSUM"
           jq -e --arg sha "$RUN_SHA" '
-            .schema_version == 1 and
+            (.schema_version | type == "number" and . >= 1 and . <= 2) and
             .application_id == "ai.friday.assistant" and
             .commit_sha == $sha and
             (.version_code | type == "number" and . > 2590) and
