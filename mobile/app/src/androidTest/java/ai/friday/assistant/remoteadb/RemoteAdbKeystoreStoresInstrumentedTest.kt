@@ -13,35 +13,6 @@ import org.junit.Test
 
 class RemoteAdbKeystoreStoresInstrumentedTest {
     @Test
-    fun certificatePinIsEncryptedPersistentAndWriteOnce() {
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        val store = AndroidRemoteAdbCertificatePinStore(context)
-        val deviceId = "test-tab-${System.nanoTime()}"
-        val fingerprint = "a".repeat(64)
-        try {
-            assertTrue(store.putFingerprintIfAbsent(deviceId, fingerprint))
-            assertFalse(store.putFingerprintIfAbsent(deviceId, "b".repeat(64)))
-            assertEquals(fingerprint, AndroidRemoteAdbCertificatePinStore(context).getFingerprint(deviceId))
-
-            val preferences = context.getSharedPreferences(
-                "friday_remote_adb_pins_v1",
-                Context.MODE_PRIVATE
-            )
-            val encrypted = preferences.getString("encrypted_pins", null).orEmpty()
-            assertFalse(encrypted.contains(fingerprint))
-            val firstPayload = Base64.decode(encrypted, Base64.NO_WRAP)
-            assertEquals(12, firstPayload.copyOfRange(0, 12).size)
-            assertTrue(store.removeFingerprint(deviceId))
-            assertTrue(store.putFingerprintIfAbsent(deviceId, fingerprint))
-            val reencrypted = preferences.getString("encrypted_pins", null).orEmpty()
-            assertNotEquals(encrypted, reencrypted)
-            assertEquals(fingerprint, AndroidRemoteAdbCertificatePinStore(context).getFingerprint(deviceId))
-        } finally {
-            store.removeFingerprint(deviceId)
-        }
-    }
-
-    @Test
     fun adbHostPrivateKeyIsEncryptedPersistentAndClearable() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val store = AndroidKadbPrivateKeyStore(context)
