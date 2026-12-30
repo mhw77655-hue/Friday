@@ -100,4 +100,21 @@ class RemoteAdbTlsPinPolicyTest {
         assertTrue(policy.hasPin("galaxy-tab-a7"))
     }
 
+    @Test fun persistedPinMustRepresentThePostPairingTransportPeer() {
+        val store = MemoryPinStore()
+        val policy = RemoteAdbTlsPinPolicy(store)
+        val attempt = policy.beginPairing("galaxy-tab-a7", "192.168.1.42", ownerApproved = true)
+        val pairingEndpointCertificate = byteArrayOf(1, 2, 3)
+        val transportEndpointCertificate = byteArrayOf(9, 8, 7)
+
+        // The pairing TLS certificate only protects the PAKE exchange. The
+        // persistent pin must be enrolled from the separate ADB transport TLS
+        // endpoint after PAKE succeeds and the transport is verified.
+        policy.observePairingPeer(attempt, "192.168.1.42", transportEndpointCertificate)
+        policy.completePairing(attempt)
+
+        assertTrue(policy.verifyPinnedPeer("galaxy-tab-a7", transportEndpointCertificate))
+        assertFalse(policy.verifyPinnedPeer("galaxy-tab-a7", pairingEndpointCertificate))
+    }
+
 }
