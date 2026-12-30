@@ -158,6 +158,10 @@ class FridayUpdateClient(
                 try {
                     download(release.patchUrl!!, patchFile, onDownloadProgress)
                     check(sha256(patchFile) == release.patchSha256) { "Differential update checksum mismatch." }
+                    val freeBytes = StatFs(stagingDirectory.absolutePath).availableBytes
+                    check(freeBytes >= release.apkSizeBytes!! + MIN_FREE_SPACE_RESERVE_BYTES) {
+                        "Not enough free storage to reconstruct the verified Friday APK."
+                    }
                     BsdiffApkPatcher.apply(installedApk, patchFile, apk)
                     check(sha256(apk) == release.apkSha256) { "Differential reconstruction did not match the target APK checksum." }
                     val patchArchiveProblem = verifyApkArchive(apk, release)
