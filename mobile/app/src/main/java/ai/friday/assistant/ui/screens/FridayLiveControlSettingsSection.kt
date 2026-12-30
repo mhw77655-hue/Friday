@@ -372,7 +372,7 @@ internal fun FridayLiveControlSettingsSection(context: Context) {
             Column(modifier = Modifier.weight(1f)) {
                 Text("Allow ChatGPT to control Galaxy Tab A7", style = FridayType.Body)
                 Text(
-                    "Separate owner grant for ChatGPT's remote tablet status and typed actions. Claude has its own separate tablet grant in Claude Companion settings. Pairing, TLS pinning and per-app approvals are still required. Turning Live Control off revokes this grant.",
+                    "Separate owner grant for ChatGPT's remote tablet status and typed actions. Claude has its own separate tablet grant in Claude Companion settings. Pairing, ADB host-key authentication and per-app approvals are still required. Turning Live Control off revokes this grant.",
                     style = FridayType.Label
                 )
             }
@@ -410,7 +410,7 @@ internal fun FridayLiveControlSettingsSection(context: Context) {
         Text("Connection status: $status", style = FridayType.Technical, color = FridayColors.CoreIdle)
         if (!enrolled) {
             Text(
-                "This phone has no active Live Control pairing. Pair it with a one-time code from the Live Control server.",
+                "This phone has no active Friday Live Control relay pairing. Pair it with a one-time code from the Friday Live Control relay.",
                 style = FridayType.Label,
                 color = FridayColors.TextPrimary
             )
