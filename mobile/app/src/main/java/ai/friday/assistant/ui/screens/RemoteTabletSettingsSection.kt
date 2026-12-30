@@ -116,11 +116,12 @@ internal fun RemoteTabletSettingsSection(context: Context) {
                 delay((payload.expiresAtEpochMs - System.currentTimeMillis()).coerceAtLeast(0L))
                 if (qrPayload == payload) {
                     qrPayload = null
+                    ownerApproved = false
                     statusText = "QR pairing code expired. Generate a new QR code to try again."
                 }
             }
             AlertDialog(
-                onDismissRequest = { qrPayload = null },
+                onDismissRequest = { qrPayload = null; ownerApproved = false },
                 title = { Text("Scan with Galaxy Tab A7") },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -150,11 +151,14 @@ internal fun RemoteTabletSettingsSection(context: Context) {
                                 statusText = "QR pairing succeeded; pinned TLS connection verified."
                             } catch (error: Exception) {
                                 statusText = "QR pairing failed: ${error.message?.take(140) ?: error.javaClass.simpleName}"
-                            } finally { busy = false }
+                            } finally {
+                                busy = false
+                                ownerApproved = false
+                            }
                         }
                     }) { Text(if (busy) "Waiting…" else "Discover and pair") }
                 },
-                dismissButton = { TextButton(onClick = { qrPayload = null }) { Text("Cancel") } }
+                dismissButton = { TextButton(onClick = { qrPayload = null; ownerApproved = false }) { Text("Cancel") } }
             )
         }
         OutlinedTextField(
