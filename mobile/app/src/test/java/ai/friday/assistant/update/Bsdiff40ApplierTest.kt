@@ -30,6 +30,22 @@ class Bsdiff40ApplierTest {
     }
 
     @Test
+    fun rejectsControlRecordsThatCannotAdvanceOutput() {
+        val patch = makePatch(
+            control = encodeOffset(0) + encodeOffset(0) + encodeOffset(0),
+            diff = byteArrayOf(),
+            extra = byteArrayOf(),
+            newSize = 1L
+        )
+        withFiles(byteArrayOf(1), patch) { oldFile, patchFile, output ->
+            assertThrows(IllegalArgumentException::class.java) {
+                Bsdiff40Applier.apply(oldFile, patchFile, output)
+            }
+            assertFalse(output.exists())
+        }
+    }
+
+    @Test
     fun rejectsInvalidMagicAndDoesNotLeaveOutput() {
         withFiles(byteArrayOf(1), ByteArray(32)) { oldFile, patchFile, output ->
             assertThrows(IllegalArgumentException::class.java) {

@@ -320,13 +320,7 @@ class FridayUpdateClient(
         }
     }
 
-    private fun getJson(url: String): JSONObject {
-        val request = Request.Builder().url(url).header("Accept", "application/vnd.github+json").build()
-        http.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) error("Update endpoint returned HTTP ${response.code}.")
-            return JSONObject(response.body?.string() ?: error("Update endpoint returned an empty response."))
-        }
-    }
+    private fun getJson(url: String): JSONObject = JSONObject(String(getBytes(url), Charsets.UTF_8))
 
     private fun verifyMetadataSignature(
         metadata: ByteArray,

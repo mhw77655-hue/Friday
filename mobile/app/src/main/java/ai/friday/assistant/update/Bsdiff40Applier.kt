@@ -55,6 +55,7 @@ internal object Bsdiff40Applier {
                             val copyLength = readOffset(control)
                             val seekAdjustment = readOffset(control)
                             require(addLength >= 0L && copyLength >= 0L) { "bsdiff_control_length_invalid" }
+                            require(addLength > 0L || copyLength > 0L) { "bsdiff_control_makes_no_progress" }
                             val remainingOutput = newSize - newPosition
                             require(addLength <= remainingOutput && copyLength <= remainingOutput - addLength) {
                                 "bsdiff_control_overflows_output"
