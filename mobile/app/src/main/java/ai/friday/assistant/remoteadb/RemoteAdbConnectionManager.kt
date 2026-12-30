@@ -87,6 +87,32 @@ internal class RemoteAdbConnectionManager(context: Context) {
         }
     }
 
+    suspend fun pairAndConnectQr(host: String, pairingPort: Int, connectPort: Int, pairingSecret: String, ownerApproved: Boolean): RemoteAdbConnectionStatus = connectionMutex.withLock {
+        require(ownerApproved) { "remote_adb_pairing_owner_approval_required" }
+        validatePorts(pairingPort, connectPort)
+        require(pairingSecret.length in 8..64 && pairingSecret.all { it.isLetterOrDigit() }) { "remote_adb_qr_secret_invalid" }
+        val acceptedHosts = resolvePrivateHosts(host)
+        disconnectLocked()
+        configureHostIdentity()
+        val attempt = pinPolicy.beginPairing(DEVICE_ID, host, ownerApproved = true)
+        var pairingCommitted = false
+        try {
+            val verifier = AdbPeerCertificateVerifier { peerHost, peerPort, certificateDer ->
+                if (peerPort != pairingPort || normalizeHost(peerHost) !in acceptedHosts) false
+                else runCatching { pinPolicy.observePairingPeer(attempt, host, certificateDer); true }.getOrDefault(false)
+            }
+            withContext(Dispatchers.IO) {
+                Kadb.pair(host, pairingPort, pairingSecret, verifier, connectTimeoutMs = CONNECT_TIMEOUT_MS, socketTimeoutMs = SOCKET_TIMEOUT_MS)
+            }
+            pinPolicy.completePairing(attempt)
+            pairingCommitted = true
+            connectPinnedLocked(host, connectPort, acceptedHosts)
+        } catch (failure: Throwable) {
+            if (!pairingCommitted) runCatching { pinPolicy.abortPairing(attempt) }
+            throw failure
+        }
+    }
+
     /**
      * Reconnect to an already paired tablet without requiring its short-lived PAKE code.
      * The persisted certificate pin remains mandatory and is checked inside the TLS handshake.
