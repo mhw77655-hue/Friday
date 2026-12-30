@@ -39,7 +39,11 @@ internal data class AdbQrPairingPayload(
             }
         }
 
-        private fun randomDigits(length: Int): String = buildString(length) {\n            repeat(length) { append(('0'.code + random.nextInt(10)).toChar()) }\n        }\n\n        private fun randomToken(length: Int): String = buildString(length) {
+        private fun randomDigits(length: Int): String = buildString(length) {
+            repeat(length) { append(('0'.code + random.nextInt(10)).toChar()) }
+        }
+
+        private fun randomToken(length: Int): String = buildString(length) {
             repeat(length) {
                 append(TOKEN_ALPHABET[random.nextInt(TOKEN_ALPHABET.length)])
             }
