@@ -15,7 +15,7 @@ import {
 import { validateCapabilityManifestEnvelope } from "./capability-manifest.js";
 import { createSerialPersistenceQueue, loadState, persistStateFile } from "./state-store.js";
 import { collectDeviceIntelligence, legacyDevicePackageRequest } from "./device-intelligence-workflow.js";
-import { engineeringResultToMcpContent } from "./remote-tablet-mcp-content.js";
+import { boundedMcpTextResult, engineeringResultToMcpContent } from "./remote-tablet-mcp-content.js";
 import {
   searchEngineeringTools,
   validateEngineeringBatch,
@@ -490,7 +490,7 @@ export function createAntigravityMcpServer() {
   }, async () => {
     const deviceId = activeConnectedDeviceId();
     const result = deviceId ? publicDeviceStatus(deviceId) : { connected: false, enrolled: false, revoked: false };
-    return { content: [{ type: "text", text: JSON.stringify(result) }] };
+    return boundedMcpTextResult(result);
   });
 
   mcp.registerTool("friday_antigravity_role", {
@@ -519,7 +519,7 @@ export function createAntigravityMcpServer() {
       const result = await executeWorkflowEngineeringCommand(
         deviceId, operation, args, "ANTIGRAVITY", "antigravity-" + randomUUID()
       );
-      return { content: [{ type: "text", text: JSON.stringify(compactEngineeringResult(result)) }] };
+      return boundedMcpTextResult(compactEngineeringResult(result));
     } catch (error) {
       return {
         isError: true,
@@ -738,7 +738,7 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
         authorization: engineeringAuthorization(id, actor)
       }));
     }
-    return { content: [{ type: "text", text: JSON.stringify(summary) }] };
+    return boundedMcpTextResult(summary);
   });
 
   const readOnlySet = isClaude ? CLAUDE_MCP_READ_ONLY_OPERATIONS : CHATGPT_ENGINEERING_READ_ONLY_OPERATIONS;
@@ -892,7 +892,7 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
     audit(failed ? "engineering_batch_partial" : "engineering_batch_completed", deviceId);
     return {
       isError: failed,
-      content: [{ type: "text", text: JSON.stringify(compactEngineeringBatchResults(results)) }]
+      content: [{ type: "text", text: boundedMcpTextResult(compactEngineeringBatchResults(results)).content[0].text }]
     };
   });
 
@@ -1037,10 +1037,10 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
       const result = await requestEngineeringCommand(deviceId, command);
       if (result.status === "PENDING") {
         audit("engineering_command_pending", deviceId);
-        return { content: [{ type: "text", text: JSON.stringify({
+        return { content: [{ type: "text", text: boundedMcpTextResult({
           command_id: command.command_id, status: "PENDING",
           message: "Friday has not returned the execution result yet. Query friday_engineering_command_status."
-        }) }] };
+        }).content[0].text }] };
       }
       audit("engineering_command_result_received", deviceId);
       if (result.status === "rejected" || result.status === "failed") {
@@ -1064,9 +1064,9 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
     try {
       const result = await requestEngineeringCommandStatus(deviceId, command_id);
       audit("engineering_command_status_read", deviceId);
-      if (!result.found) return { content: [{ type: "text", text: JSON.stringify({
+      if (!result.found) return boundedMcpTextResult({
         command_id, status: result.status || "PENDING"
-      }) }] };
+      });
       return engineeringResultToMcpContent(result.result);
     } catch (error) {
       return { isError: true, content: [{ type: "text", text: error instanceof Error ? error.message : "Engineering command status unavailable." }] };
@@ -1098,12 +1098,12 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
     inputSchema: { limit: z.number().int().min(1).max(50).optional() },
     _meta: { securitySchemes: [{ type: "oauth2", scopes: ["openid", "email", "offline_access"] }] }
   }, async ({ limit = 50 } = {}) => ({
-    content: [{ type: "text", text: JSON.stringify({
+    content: [{ type: "text", text: boundedMcpTextResult({
       service: "friday-live-control-v2",
       actor,
       mcp_server_version: isClaude ? "6.0.0" : "2.0.0",
       ...(isClaude ? getClaudeMcpDiagnostics(limit) : getChatGptMcpDiagnostics(limit))
-    }) }]
+    }).content[0].text }]
   }));
   return mcp;
 }
