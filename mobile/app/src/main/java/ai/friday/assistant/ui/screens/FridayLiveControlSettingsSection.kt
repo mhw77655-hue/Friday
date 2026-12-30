@@ -132,7 +132,7 @@ internal fun FridayLiveControlSettingsSection(context: Context) {
             color = FridayColors.TextPrimary
         )
         Text(
-            "The known legacy Railway endpoint is offline and is automatically cleared during upgrade, along with its stale remote grants. Friday's on-device capabilities remain local. Remote MCP needs a replacement public HTTPS ingress; the GitHub task relay is asynchronous and public-only, not a substitute for private live MCP or tablet control.",
+            "An obsolete remote relay URL is automatically cleared during upgrade, along with its stale remote grants. Friday's on-device capabilities remain local. Remote MCP needs a replacement public HTTPS ingress; the GitHub task relay is asynchronous and public-only, not a substitute for private live MCP or tablet control.",
             style = FridayType.Label,
             color = FridayColors.TextPrimary
         )
