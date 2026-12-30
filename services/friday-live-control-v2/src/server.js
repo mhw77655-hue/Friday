@@ -846,7 +846,7 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
   });
 
   mcp.registerTool("friday_engineering_batch", {
-    description: "Run 1–8 allowlisted read-only operations sequentially and return one compact result capped at 16 KiB. Mutations are rejected; use friday_engineering_command for owner-authorized changes.",
+    description: "Run 1–8 allowlisted read-only operations sequentially and return one compact result capped at 12 KiB. Mutations are rejected; use friday_engineering_command for owner-authorized changes.",
     inputSchema: {
       operations: z.array(z.object({
         operation: z.string().min(1).max(128),
