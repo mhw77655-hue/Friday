@@ -16,6 +16,10 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.Locale
+import java.io.ByteArrayInputStream
+import java.security.MessageDigest
+import java.security.cert.CertificateFactory
+import java.security.cert.X509Certificate
 import java.util.concurrent.CancellationException
 
 private const val DEVICE_ID = "galaxy-tab-a7"
@@ -23,7 +27,7 @@ private const val DEVICE_ID = "galaxy-tab-a7"
 internal data class RemoteAdbConnectionStatus(
     val connected: Boolean,
     val deviceId: String = DEVICE_ID,
-    val certificatePinned: Boolean = false,
+    val hostIdentityPaired: Boolean = false,
     val screenWidth: Int? = null,
     val screenHeight: Int? = null
 )
@@ -35,7 +39,7 @@ internal data class RemoteAdbConnectionStatus(
 internal class RemoteAdbConnectionManager(context: Context) {
     private val appContext = context.applicationContext
     private val scopePreferences = appContext.getSharedPreferences("friday_remote_adb_scope", Context.MODE_PRIVATE)
-    private val pinPolicy = RemoteAdbTlsPinPolicy(AndroidRemoteAdbCertificatePinStore(appContext))
+    private val hostIdentityPolicy = RemoteAdbHostIdentityPolicy(AndroidRemoteAdbHostIdentityStore(appContext))
     private val connectionMutex = Mutex()
     @Volatile private var transport: RemoteAdbKadbTransport? = null
     @Volatile private var batchExecutor: RemoteAdbBatchExecutor? = null
@@ -55,28 +59,18 @@ internal class RemoteAdbConnectionManager(context: Context) {
         disconnectLocked()
 
         configureHostIdentity()
-        val attempt = pinPolicy.beginPairing(DEVICE_ID, host, ownerApproved = true)
-        var pairingCommitted = false
-        try {
-            // The pairing endpoint's TLS certificate is not the transport identity.
-            // PAKE authenticates this owner-approved pairing exchange; enroll the
-            // persistent pin from the separate connect endpoint after it is verified.
-            val pairingVerifier = AdbPeerCertificateVerifier { peerHost, peerPort, _ ->
-                peerPort == pairingPort && normalizeHost(peerHost) in acceptedHosts
-            }
-            withContext(Dispatchers.IO) {
-                Kadb.pair(
-                    host, pairingPort, pairingCode, pairingVerifier,
-                    connectTimeoutMs = CONNECT_TIMEOUT_MS,
-                    socketTimeoutMs = SOCKET_TIMEOUT_MS
-                )
-            }
-            connectAfterPairingLocked(host, connectPort, acceptedHosts, attempt)
-                .also { pairingCommitted = true }
-        } catch (failure: Throwable) {
-            if (!pairingCommitted) runCatching { pinPolicy.abortPairing(attempt) }
-            throw failure
+        val hostIdentityFingerprint = currentHostPublicKeyFingerprint()
+        val pairingVerifier = AdbPeerCertificateVerifier { peerHost, peerPort, _ ->
+            peerPort == pairingPort && normalizeHost(peerHost) in acceptedHosts
         }
+        withContext(Dispatchers.IO) {
+            Kadb.pair(
+                host, pairingPort, pairingCode, pairingVerifier,
+                connectTimeoutMs = CONNECT_TIMEOUT_MS,
+                socketTimeoutMs = SOCKET_TIMEOUT_MS
+            )
+        }
+        connectAfterPairingLocked(host, connectPort, acceptedHosts, hostIdentityFingerprint)
     }
 
     suspend fun pairAndConnectQr(host: String, pairingPort: Int, connectPort: Int, pairingSecret: String, ownerApproved: Boolean): RemoteAdbConnectionStatus = connectionMutex.withLock {
@@ -86,28 +80,24 @@ internal class RemoteAdbConnectionManager(context: Context) {
         val acceptedHosts = resolvePrivateHosts(host)
         disconnectLocked()
         configureHostIdentity()
-        val attempt = pinPolicy.beginPairing(DEVICE_ID, host, ownerApproved = true)
-        var pairingCommitted = false
-        try {
-            // Do not pin the pairing endpoint certificate: the durable pin
-            // belongs to the distinct ADB transport endpoint below.
-            val verifier = AdbPeerCertificateVerifier { peerHost, peerPort, _ ->
-                peerPort == pairingPort && normalizeHost(peerHost) in acceptedHosts
-            }
-            withContext(Dispatchers.IO) {
-                Kadb.pair(host, pairingPort, pairingSecret, verifier, connectTimeoutMs = CONNECT_TIMEOUT_MS, socketTimeoutMs = SOCKET_TIMEOUT_MS)
-            }
-            connectAfterPairingLocked(host, connectPort, acceptedHosts, attempt)
-                .also { pairingCommitted = true }
-        } catch (failure: Throwable) {
-            if (!pairingCommitted) runCatching { pinPolicy.abortPairing(attempt) }
-            throw failure
+        val hostIdentityFingerprint = currentHostPublicKeyFingerprint()
+        val verifier = AdbPeerCertificateVerifier { peerHost, peerPort, _ ->
+            peerPort == pairingPort && normalizeHost(peerHost) in acceptedHosts
         }
+        withContext(Dispatchers.IO) {
+            Kadb.pair(
+                host, pairingPort, pairingSecret, verifier,
+                connectTimeoutMs = CONNECT_TIMEOUT_MS,
+                socketTimeoutMs = SOCKET_TIMEOUT_MS
+            )
+        }
+        connectAfterPairingLocked(host, connectPort, acceptedHosts, hostIdentityFingerprint)
     }
 
     /**
-     * Reconnect to an already paired tablet without requiring its short-lived PAKE code.
-     * The persisted certificate pin remains mandatory and is checked inside the TLS handshake.
+     * Reconnect using Friday's persistent ADB host key. AOSP authenticates the
+     * host to the tablet with mutual TLS; the tablet's own server certificate is
+     * intentionally not pinned because adbd rotates it when Wireless debugging restarts.
      */
     suspend fun connectPinned(
         host: String,
@@ -121,30 +111,24 @@ internal class RemoteAdbConnectionManager(context: Context) {
         val acceptedHosts = resolvePrivateHosts(host)
         disconnectLocked()
         configureHostIdentity()
-        connectPinnedLocked(host, connectPort, acceptedHosts)
+        val hostIdentityFingerprint = currentHostPublicKeyFingerprint()
+        connectPinnedLocked(host, connectPort, acceptedHosts, hostIdentityFingerprint)
     }
 
     /**
-     * Complete the first transport connection after a successful PAKE pairing.
-     * The pairing and connect ports are separate TLS endpoints, so only the
-     * connect endpoint's certificate is eligible for the durable device pin.
-     * The candidate is committed only after the ADB shell and display probes pass.
+     * Complete the first transport connection after PAKE succeeds.
+     * The ADB server certificate is ephemeral by AOSP design; trust is anchored
+     * in the persistent host key that the tablet accepted during PAKE pairing.
+     * Restrict the socket to the explicitly selected private host and connect port.
      */
     private suspend fun connectAfterPairingLocked(
         host: String,
         connectPort: Int,
         acceptedHosts: Set<String>,
-        attempt: PairingAttempt
+        hostIdentityFingerprint: String
     ): RemoteAdbConnectionStatus {
-        val verifier = AdbPeerCertificateVerifier { peerHost, peerPort, certificateDer ->
-            if (peerPort != connectPort || normalizeHost(peerHost) !in acceptedHosts) {
-                false
-            } else {
-                runCatching {
-                    pinPolicy.observePairingPeer(attempt, host, certificateDer)
-                    true
-                }.getOrDefault(false)
-            }
+        val verifier = AdbPeerCertificateVerifier { peerHost, peerPort, _ ->
+            peerPort == connectPort && normalizeHost(peerHost) in acceptedHosts
         }
         val adb = withContext(Dispatchers.IO) {
             Kadb.create(
@@ -166,11 +150,11 @@ internal class RemoteAdbConnectionManager(context: Context) {
                 parseScreenSize(sizeOutput.allOutput)
             }
             val connected = RemoteAdbKadbTransport(adb, dimensions.first, dimensions.second)
-            // Persist only after PAKE and the actual ADB transport probes both pass.
-            pinPolicy.completePairing(attempt)
+            // Remember the stable client identity only after PAKE and ADB probes pass.
+            hostIdentityPolicy.markPaired(hostIdentityFingerprint, ownerApproved = true)
             transport = connected
             batchExecutor = RemoteAdbBatchExecutor(connected, approvedPackages())
-            return RemoteAdbConnectionStatus(true, certificatePinned = true,
+            return RemoteAdbConnectionStatus(true, hostIdentityPaired = true,
                 screenWidth = dimensions.first, screenHeight = dimensions.second)
         } catch (failure: Throwable) {
             withContext(Dispatchers.IO) { adb.close() }
@@ -181,15 +165,18 @@ internal class RemoteAdbConnectionManager(context: Context) {
     private suspend fun connectPinnedLocked(
         host: String,
         connectPort: Int,
-        acceptedHosts: Set<String>
+        acceptedHosts: Set<String>,
+        hostIdentityFingerprint: String
     ): RemoteAdbConnectionStatus {
-        require(pinPolicy.hasPin(DEVICE_ID)) {
-            "remote_adb_certificate_pin_missing_pair_first"
+        require(hostIdentityPolicy.isPaired(hostIdentityFingerprint)) {
+            "remote_adb_host_identity_changed_pair_again"
         }
-        val connectionVerifier = AdbPeerCertificateVerifier { peerHost, peerPort, certificateDer ->
-            peerPort == connectPort &&
-                normalizeHost(peerHost) in acceptedHosts &&
-                pinPolicy.verifyPinnedPeer(DEVICE_ID, certificateDer)
+        // AOSP host clients accept the adbd server certificate and authenticate
+        // themselves with the persistent client key. The device verifies that
+        // key against the one enrolled by PAKE; a server-certificate pin is invalid
+        // across Wireless debugging restarts because adbd rotates that certificate.
+        val connectionVerifier = AdbPeerCertificateVerifier { peerHost, peerPort, _ ->
+            peerPort == connectPort && normalizeHost(peerHost) in acceptedHosts
         }
         val adb = withContext(Dispatchers.IO) {
             Kadb.create(
@@ -213,7 +200,7 @@ internal class RemoteAdbConnectionManager(context: Context) {
             val connected = RemoteAdbKadbTransport(adb, dimensions.first, dimensions.second)
             transport = connected
             batchExecutor = RemoteAdbBatchExecutor(connected, approvedPackages())
-            return RemoteAdbConnectionStatus(true, certificatePinned = true, screenWidth = dimensions.first, screenHeight = dimensions.second)
+            return RemoteAdbConnectionStatus(true, hostIdentityPaired = true, screenWidth = dimensions.first, screenHeight = dimensions.second)
         } catch (failure: Throwable) {
             withContext(Dispatchers.IO) { adb.close() }
             throw failure
@@ -294,15 +281,15 @@ internal class RemoteAdbConnectionManager(context: Context) {
         val current = transport
         return RemoteAdbConnectionStatus(
             connected = current != null,
-            certificatePinned = pinPolicy.hasPin(DEVICE_ID),
+            hostIdentityPaired = hostIdentityPolicy.isPaired(),
             screenWidth = current?.screenWidth,
             screenHeight = current?.screenHeight
         )
     }
 
-    suspend fun revokeCertificatePin(ownerApproved: Boolean) = connectionMutex.withLock {
+    suspend fun forgetPairedHostIdentity(ownerApproved: Boolean) = connectionMutex.withLock {
         disconnectLocked()
-        pinPolicy.revokePin(DEVICE_ID, ownerApproved)
+        hostIdentityPolicy.forget(ownerApproved)
         Unit
     }
 
@@ -317,6 +304,15 @@ internal class RemoteAdbConnectionManager(context: Context) {
         RemoteAdbIdentityBootstrap.configure(appContext)
         KadbCert.ensureReady()
         Unit
+    }
+
+    private fun currentHostPublicKeyFingerprint(): String {
+        val identity = KadbCert.ensureReady()
+        val certificate = CertificateFactory.getInstance("X.509")
+            .generateCertificate(ByteArrayInputStream(identity.certificatePem)) as X509Certificate
+        return MessageDigest.getInstance("SHA-256")
+            .digest(certificate.publicKey.encoded)
+            .joinToString("") { "%02x".format(Locale.ROOT, it) }
     }
 
     private suspend fun resolvePrivateHosts(host: String): Set<String> = withContext(Dispatchers.IO) {
