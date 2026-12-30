@@ -173,9 +173,12 @@ class FridayUpdateClient(
                     apk.delete()
                     throw cancelled
                 } catch (_: Exception) {
-                    // Never install a partial reconstruction. The established
-                    // full-APK path is the recovery route for every delta failure.
+                    // Never install a partial reconstruction. Discard the delta
+                    // and its resumable fragments before falling back so a failed
+                    // patch cannot consume the space needed for the full APK.
                     patchFile.delete()
+                    File(patchFile.parentFile, patchFile.name + ".part").delete()
+                    File(patchFile.parentFile, patchFile.name + ".part.json").delete()
                     apk.delete()
                 }
             }
