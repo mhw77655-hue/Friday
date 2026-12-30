@@ -4,8 +4,8 @@ This is Friday's public MCP ingress and authenticated message relay. It exposes 
 
 ## Production invariants
 
-- The repository retains a Railway deployment target and a previously configured public hostname. Its current availability is **not verified**; the latest canonical delivery-plan note (2026-12-29) records that the Railway trial expired. Do not treat this as a live, working replacement until its health and reconnect path are verified.
-- Friday's on-device operations execute in the Android app. This service is the remote MCP ingress/OAuth/message relay. The saved URL in Friday Settings may still contain the legacy Railway hostname; changing it requires a replacement public HTTPS ingress. The GitHub task relay is asynchronous and public-only, so it is not a replacement for private/live MCP or device control.
+- Railway was inspected on 2026-12-30: the `friday-live-control-v2` service is **offline**, its latest deployment (2026-11-28) failed during image build, and its generated domain has no live deployment URL. Recent main-branch commits were skipped by Railway; no redeploy was attempted because the project requires zero-cost/on-device operation.
+- Friday's on-device operations execute in the Android app. This service is only the remote MCP ingress/OAuth/message relay. The Android upgrade now clears the known offline Railway hostname and its stale remote grants. The GitHub task relay is asynchronous and public-only, so it is not a replacement for private/live MCP or device control.
 - Keep `FRIDAY_STATE_PATH` pointed at the existing persisted state file. This preserves the enrolled device public key and pairing record; never reset pairing as a connection-repair shortcut.
 - Keep the Android `/device` WebSocket path and signed challenge format compatible with the installed client.
 - Keep the existing MCP endpoint at `/mcp` so the authenticated ChatGPT connector does not need a new URL. The separate `/claude/mcp` resource must not change its resource audience or command actor.
@@ -41,7 +41,7 @@ npm test
 
 ## Deployment
 
-The repository's Railway deployment target uses root directory `/services/friday-live-control-v2`, start command `npm start`, health check `/health`, and a `/data` volume. Deployment status is not established by this repository file. Preserve the existing state volume and OAuth resource URL if the service is intentionally restored; do not create a second service or reset pairing. Removing the external relay entirely requires another publicly reachable HTTPS endpoint; a phone behind ordinary NAT/firewalls cannot directly receive Claude's remote MCP requests without such an ingress path.
+The repository retains the Railway deployment configuration (root directory `/services/friday-live-control-v2`, start command `npm start`, health check `/health`, and a `/data` volume), but the live service is offline. Do not deploy or restore it under the zero-budget/on-device requirement. Removing the external relay entirely means remote MCP clients cannot reach the phone behind ordinary NAT/firewalls; a replacement public ingress would be required.
 
 
 ### Persisted enrollment recovery
