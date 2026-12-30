@@ -1,10 +1,10 @@
 # Friday Live Control v2
 
-This is the sole production command-and-inspection server for the Friday Android application. It communicates with the Android Live Control v2 client over the authenticated `/device` WebSocket and exposes two owner-authenticated MCP resources: `/mcp` for the existing ChatGPT connector and `/claude/mcp` for Claude's actor-isolated Friday integration.
+This is Friday's public MCP ingress and authenticated message relay. It exposes `/mcp` for the ChatGPT connector and `/claude/mcp` for Claude, then forwards approved device commands over the phone's outbound authenticated `/device` WebSocket. Android actions, model execution, local memory and device-side operations run on Friday's phone; this service provides public reachability, OAuth, command routing and durable pairing state. It is not Friday's brain or Android execution runtime.
 
 ## Production invariants
 
-- Use the existing Railway service `friday-live-control-v2`, its public hostname, OAuth resource URL, and mounted `/data` volume.
+- The current public relay deployment is the existing Railway service `friday-live-control-v2`, using its public hostname, OAuth resource URL, and mounted `/data` volume. Railway hosts the ingress/relay only; it does not execute Friday's on-device operations.
 - Keep `FRIDAY_STATE_PATH` pointed at the existing persisted state file. This preserves the enrolled device public key and pairing record; never reset pairing as a connection-repair shortcut.
 - Keep the Android `/device` WebSocket path and signed challenge format compatible with the installed client.
 - Keep the existing MCP endpoint at `/mcp` so the authenticated ChatGPT connector does not need a new URL. The separate `/claude/mcp` resource must not change its resource audience or command actor.
@@ -40,7 +40,7 @@ npm test
 
 ## Deployment
 
-The existing Railway service is `friday-live-control-v2`, with root directory `/services/friday-live-control-v2`, start command `npm start`, health check `/health`, and the existing `/data` volume. Deploy only after the service checks pass. Preserve the existing state volume and OAuth resource URL; do not create a second service or reset pairing.
+The current external relay is deployed as the Railway service `friday-live-control-v2`, with root directory `/services/friday-live-control-v2`, start command `npm start`, health check `/health`, and the existing `/data` volume. This is an ingress requirement for remote MCP clients, not the location where Friday's device capabilities execute. Deploy only after the service checks pass. Preserve the existing state volume and OAuth resource URL; do not create a second service or reset pairing. Removing this relay entirely requires another publicly reachable HTTPS endpoint; a phone behind ordinary NAT/firewalls cannot directly receive Claude's remote MCP requests without such an ingress path.
 
 
 ### Persisted enrollment recovery
