@@ -579,7 +579,7 @@ export function createGeminiMcpServer() {
   }, async () => {
     const deviceId = activeConnectedDeviceId();
     const result = deviceId ? publicDeviceStatus(deviceId) : { connected: false, enrolled: false, revoked: false };
-    return { content: [{ type: "text", text: JSON.stringify(result) }] };
+    return boundedMcpTextResult(result);
   });
 
   mcp.registerTool("friday_gemini_role", {
@@ -608,7 +608,7 @@ export function createGeminiMcpServer() {
       const result = await executeWorkflowEngineeringCommand(
         deviceId, operation, args, "GEMINI", "gemini-" + randomUUID()
       );
-      return { content: [{ type: "text", text: JSON.stringify(compactEngineeringResult(result)) }] };
+      return boundedMcpTextResult(compactEngineeringResult(result));
     } catch (error) {
       return {
         isError: true,
@@ -838,11 +838,11 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
       ...item,
       arguments_contract: compactEngineeringResult(item.arguments_contract)
     }));
-    return { content: [{ type: "text", text: JSON.stringify({
+    return boundedMcpTextResult({
       query,
       results,
       hint: "Use friday_engineering_batch for up to eight read-only operations. Use friday_engineering_command for one authorized mutation."
-    }) }] };
+    });
   });
 
   mcp.registerTool("friday_engineering_batch", {
