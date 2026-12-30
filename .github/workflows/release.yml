@@ -294,6 +294,60 @@ jobs:
             -PfridayVersionName="$VERSION_NAME" \
             -PfridayArm64Only=true \
 
+      - name: Generate a verified BSDIFF delta from the latest signed candidate
+        id: delta
+        if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'true' && steps.changes.outputs.release_needed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_CERT_SHA256: ${{ secrets.FRIDAY_RELEASE_CERT_SHA256 }}
+          STORE_PASSWORD: ${{ secrets.FRIDAY_RELEASE_STORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          APK="mobile/app/build/outputs/apk/release/app-release.apk"
+          APK_SIZE="$(stat -c '%s' "$APK")"
+          echo "FRIDAY_APK_SIZE_BYTES=$APK_SIZE" >> "$GITHUB_ENV"
+          echo "FRIDAY_DELTA_BASE_VERSION_CODE=" >> "$GITHUB_ENV"
+          echo "FRIDAY_DELTA_BASE_APK_SHA256=" >> "$GITHUB_ENV"
+          echo "FRIDAY_DELTA_PATCH_SHA256=" >> "$GITHUB_ENV"
+          echo "FRIDAY_DELTA_PATCH_SIZE_BYTES=" >> "$GITHUB_ENV"
+          sudo apt-get update
+          sudo apt-get install -y bsdiff
+          RUNS="$(gh run list --repo "$REPOSITORY" --workflow release.yml --status success --limit 12 --json databaseId,number)"
+          while read -r RUN_ID RUN_NUMBER; do
+            [[ -n "$RUN_ID" && -n "$RUN_NUMBER" ]] || continue
+            BASE_DIR="$RUNNER_TEMP/friday-delta-base-$RUN_ID"
+            rm -rf "$BASE_DIR"; mkdir -p "$BASE_DIR"
+            if ! gh run download "$RUN_ID" --repo "$REPOSITORY" --name "friday-signed-release-$RUN_NUMBER" --dir "$BASE_DIR" >/dev/null 2>&1; then
+              continue
+            fi
+            BASE_APK="$(find "$BASE_DIR" -type f \( -name app-release.apk -o -name friday.apk \) -print -quit)"
+            BASE_META="$(find "$BASE_DIR" -type f -name friday-release-metadata.json -print -quit)"
+            [[ -s "$BASE_APK" && -s "$BASE_META" ]] || continue
+            BASE_VERSION="$(jq -r '.version_code // 0' "$BASE_META")"
+            BASE_SHA="$(jq -r '.apk_sha256 // empty' "$BASE_META")"
+            BASE_CERT="$(jq -r '.certificate_sha256 // empty' "$BASE_META" | tr -d '[:space:]:' | tr '[:lower:]' '[:upper:]')"
+            EXPECTED_CERT="$(printf '%s' "$EXPECTED_CERT_SHA256" | tr -d '[:space:]:' | tr '[:lower:]' '[:upper:]')"
+            [[ "$BASE_VERSION" =~ ^[0-9]+$ && "$BASE_VERSION" -gt 0 ]] || continue
+            [[ "$BASE_CERT" == "$EXPECTED_CERT" ]] || continue
+            [[ "$BASE_SHA" =~ ^[0-9a-f]{64}$ ]] || continue
+            [[ "$(sha256sum "$BASE_APK" | awk '{print $1}')" == "$BASE_SHA" ]] || continue
+            if (( BASE_VERSION >= FRIDAY_VERSION_CODE )); then continue; fi
+            PATCH="$RUNNER_TEMP/friday.patch"
+            rm -f "$PATCH"
+            bsdiff "$BASE_APK" "$APK" "$PATCH"
+            PATCH_SIZE="$(stat -c '%s' "$PATCH")"
+            if (( PATCH_SIZE > 0 && PATCH_SIZE < APK_SIZE )); then
+              echo "FRIDAY_DELTA_BASE_VERSION_CODE=$BASE_VERSION" >> "$GITHUB_ENV"
+              echo "FRIDAY_DELTA_BASE_APK_SHA256=$BASE_SHA" >> "$GITHUB_ENV"
+              echo "FRIDAY_DELTA_PATCH_SHA256=$(sha256sum "$PATCH" | awk '{print $1}')" >> "$GITHUB_ENV"
+              echo "FRIDAY_DELTA_PATCH_SIZE_BYTES=$PATCH_SIZE" >> "$GITHUB_ENV"
+              echo "BSDIFF delta created: $PATCH_SIZE bytes versus full APK $APK_SIZE bytes (base version $BASE_VERSION)." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            rm -f "$PATCH"
+          done < <(jq -r '.[] | [.databaseId, .number] | @tsv' <<< "$RUNS")
+          echo "No smaller compatible signed-base delta was available; full APK fallback remains authoritative." >> "$GITHUB_STEP_SUMMARY"
+
       - name: Verify APK signature and produce release metadata
         if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'true' && steps.changes.outputs.release_needed == 'true'
         env:
@@ -313,19 +367,34 @@ jobs:
           APK_SHA256="$(sha256sum "$APK" | awk '{print $1}')"
           printf '%s  %s\n' "$APK_SHA256" "friday.apk" > "$RUNNER_TEMP/friday.apk.sha256"
           python3 - "$FRIDAY_VERSION_CODE" "$FRIDAY_VERSION_NAME" "$TARGET_SHA" "$ACTUAL_CERT_SHA256" "$APK_SHA256" > "$RUNNER_TEMP/friday-release-metadata.json" <<'PY'
-          import json, sys
+          import json, os, sys
           version_code, version_name, commit, certificate, apk_sha = sys.argv[1:]
-          print(json.dumps({
-              "schema_version": 1,
+          metadata = {
+              "schema_version": 2,
               "application_id": "ai.friday.assistant",
               "version_code": int(version_code),
               "version_name": version_name,
               "commit_sha": commit,
               "certificate_sha256": certificate,
               "apk_sha256": apk_sha,
+              "apk_size_bytes": int(os.environ.get("FRIDAY_APK_SIZE_BYTES", "0")),
               "update_mode": "same-signature-in-place"
-          }, separators=(",", ":")))
+          }
+          base_version = os.environ.get("FRIDAY_DELTA_BASE_VERSION_CODE", "")
+          if base_version:
+              metadata.update({
+                  "base_version_code": int(base_version),
+                  "base_apk_sha256": os.environ["FRIDAY_DELTA_BASE_APK_SHA256"],
+                  "patch_sha256": os.environ["FRIDAY_DELTA_PATCH_SHA256"],
+                  "patch_size_bytes": int(os.environ["FRIDAY_DELTA_PATCH_SIZE_BYTES"])
+              })
+          print(json.dumps(metadata, separators=(",", ":")))
           PY
+          KEY_FILE="$RUNNER_TEMP/friday-release-private-key.pem"
+          openssl pkcs12 -in "$FRIDAY_RELEASE_KEYSTORE_PATH" -nocerts -nodes -passin env:STORE_PASSWORD -out "$KEY_FILE"
+          chmod 600 "$KEY_FILE"
+          openssl dgst -sha256 -sign "$KEY_FILE" -out "$RUNNER_TEMP/friday-release-metadata.sig" "$RUNNER_TEMP/friday-release-metadata.json"
+          rm -f "$KEY_FILE"
 
       - name: Recheck Android source freshness immediately before publication
         id: final_freshness
@@ -390,8 +459,10 @@ jobs:
           path: |
             mobile/app/build/outputs/apk/release/app-release.apk
             ${{ runner.temp }}/friday-release-metadata.json
+            ${{ runner.temp }}/friday-release-metadata.sig
             ${{ runner.temp }}/friday.apk.sha256
-          if-no-files-found: error
+            ${{ runner.temp }}/friday.patch
+          if-no-files-found: warn
           retention-days: 30
 
       - name: Publish the signed release
@@ -405,10 +476,14 @@ jobs:
           APK="mobile/app/build/outputs/apk/release/app-release.apk"
           METADATA="$RUNNER_TEMP/friday-release-metadata.json"
           CHECKSUM="$RUNNER_TEMP/friday.apk.sha256"
+          SIGNATURE="$RUNNER_TEMP/friday-release-metadata.sig"
+          PATCH="$RUNNER_TEMP/friday.patch"
+          ASSETS=("$APK#friday.apk" "$METADATA" "$SIGNATURE" "$CHECKSUM")
+          [[ -s "$PATCH" ]] && ASSETS+=("$PATCH#friday.patch")
           if gh release view "$TAG" --repo "$REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$APK#friday.apk" "$METADATA" "$CHECKSUM" --clobber --repo "$REPOSITORY"
+            gh release upload "$TAG" "${ASSETS[@]}" --clobber --repo "$REPOSITORY"
           else
-            gh release create "$TAG" "$APK#friday.apk" "$METADATA" "$CHECKSUM" \
+            gh release create "$TAG" "${ASSETS[@]}" \
               --repo "$REPOSITORY" \
               --title "Friday $FRIDAY_VERSION_NAME" \
               --notes "CI-verified signed Friday Android release. Commit: $TARGET_SHA. APK certificate is checked against the pinned release fingerprint." \
