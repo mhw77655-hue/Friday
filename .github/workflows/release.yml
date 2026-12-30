@@ -345,12 +345,14 @@ jobs:
             exit 0
           fi
           if ! gh release download "$PREVIOUS_TAG" --repo "$REPOSITORY" \
-              --pattern friday.apk --pattern friday-release-metadata.json --dir "$BASE_DIR"; then
+              --pattern friday.apk --pattern app-release.apk --pattern friday-release-metadata.json --dir "$BASE_DIR"; then
             echo "::warning::Could not retrieve the exact previous release pair; full APK fallback retained."
             echo "available=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if [[ ! -s "$BASE_DIR/friday.apk" || ! -s "$BASE_DIR/friday-release-metadata.json" ]]; then
+          BASE_APK="$BASE_DIR/friday.apk"
+          if [[ ! -s "$BASE_APK" ]]; then BASE_APK="$BASE_DIR/app-release.apk"; fi
+          if [[ ! -s "$BASE_APK" || ! -s "$BASE_DIR/friday-release-metadata.json" ]]; then
             echo "::warning::Previous release is missing the APK or metadata; full APK fallback retained."
             echo "available=false" >> "$GITHUB_OUTPUT"
             exit 0
@@ -361,7 +363,7 @@ jobs:
             exit 0
           fi
           if ! python3 scripts/generate_friday_delta.py \
-              --base-apk "$BASE_DIR/friday.apk" \
+              --base-apk "$BASE_APK" \
               --base-metadata "$BASE_DIR/friday-release-metadata.json" \
               --target-apk mobile/app/build/outputs/apk/release/app-release.apk \
               --target-metadata "$RUNNER_TEMP/friday-release-metadata.json" \
