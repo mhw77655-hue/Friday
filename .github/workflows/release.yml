@@ -396,6 +396,8 @@ jobs:
           chmod 600 "$KEY_FILE"
           openssl dgst -sha256 -sign "$KEY_FILE" -out "$RUNNER_TEMP/friday-release-metadata.sig" "$RUNNER_TEMP/friday-release-metadata.json"
           rm -f "$KEY_FILE"
+          openssl pkcs12 -in "$FRIDAY_RELEASE_KEYSTORE_PATH" -clcerts -nokeys -passin env:STORE_PASSWORD -out "$RUNNER_TEMP/friday-release-cert.pem"
+          openssl dgst -sha256 -verify <(openssl x509 -in "$RUNNER_TEMP/friday-release-cert.pem" -pubkey -noout) -signature "$RUNNER_TEMP/friday-release-metadata.sig" "$RUNNER_TEMP/friday-release-metadata.json" >/dev/null
 
       - name: Recheck Android source freshness immediately before publication
         id: final_freshness

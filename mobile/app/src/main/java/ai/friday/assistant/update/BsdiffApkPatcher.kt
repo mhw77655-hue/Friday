@@ -58,7 +58,7 @@ internal object BsdiffApkPatcher {
                                         val x = readOffset(control)
                                         val y = readOffset(control)
                                         val z = readOffset(control)
-                                        require(x >= 0 && y >= 0 && z in -MAX_PATCHED_APK_BYTES..MAX_PATCHED_APK_BYTES &&
+                                        require(x >= 0 && y >= 0 && x + y > 0L && z in -MAX_PATCHED_APK_BYTES..MAX_PATCHED_APK_BYTES &&
                                             x <= newSize - newPosition && y <= newSize - newPosition - x) {
                                             "bsdiff_control_bounds_invalid"
                                         }
