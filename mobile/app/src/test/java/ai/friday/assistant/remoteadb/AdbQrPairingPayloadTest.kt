@@ -17,7 +17,7 @@ class AdbQrPairingPayloadTest {
             "WIFI:T:ADB;S:${payload.serviceName};P:${payload.secret};;",
             payload.wifiQrText
         )
-        assertTrue(payload.secret.matches(Regex("^\\\\d{10}$")))
+        assertTrue(payload.secret.matches(Regex("^\\d{10}$")))
     }
 
     @Test
