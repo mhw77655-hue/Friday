@@ -31,6 +31,15 @@ class FridayUpdateClient(
     private val appContext = context.applicationContext
     private val stagingDirectory = File(appContext.noBackupFilesDir, "friday-update-staging")
 
+    data class Delta(
+        val algorithm: String,
+        val baseVersionCode: Long,
+        val baseApkSha256: String,
+        val patchSha256: String,
+        val targetApkSha256: String,
+        val patchUrl: String
+    )
+
     data class Release(
         val packageId: String,
         val versionCode: Long,
@@ -38,7 +47,8 @@ class FridayUpdateClient(
         val sourceCommit: String,
         val certificateSha256: String,
         val apkSha256: String,
-        val apkUrl: String
+        val apkUrl: String,
+        val delta: Delta? = null
     )
 
     sealed interface Result {
@@ -93,7 +103,27 @@ class FridayUpdateClient(
                 sourceCommit = json.getString("commit_sha"),
                 certificateSha256 = normalizeFingerprint(json.getString("certificate_sha256")),
                 apkSha256 = json.getString("apk_sha256").lowercase(),
-                apkUrl = apkLink
+                apkUrl = apkLink,
+                delta = json.optJSONObject("delta")?.let { deltaJson ->
+                    val assetName = deltaJson.optString("asset_name")
+                    val patchUrl = findReleaseAssetUrl(assets, assetName)
+                    val candidate = Delta(
+                        algorithm = deltaJson.optString("algorithm"),
+                        baseVersionCode = deltaJson.optLong("base_version_code", -1L),
+                        baseApkSha256 = deltaJson.optString("base_apk_sha256").lowercase(),
+                        patchSha256 = deltaJson.optString("patch_sha256").lowercase(),
+                        targetApkSha256 = deltaJson.optString("target_apk_sha256").lowercase(),
+                        patchUrl = patchUrl.orEmpty()
+                    )
+                    candidate.takeIf {
+                        it.algorithm == "BSDIFF40" &&
+                            it.baseVersionCode > 0L &&
+                            it.baseApkSha256.matches(Regex("[0-9a-f]{64}")) &&
+                            it.patchSha256.matches(Regex("[0-9a-f]{64}")) &&
+                            it.targetApkSha256 == json.getString("apk_sha256").lowercase() &&
+                            it.patchUrl.startsWith("https://")
+                    }
+                }
             )
             if (release.packageId != appContext.packageName) {
                 return@withContext Result.Rejected("Release package identity does not match this Friday installation.")
@@ -119,6 +149,35 @@ class FridayUpdateClient(
                     return@withContext existing
                 }
                 apk.delete()
+            }
+            val delta = release.delta?.takeIf {
+                it.baseVersionCode == installed.versionCode &&
+                    it.baseApkSha256 == installed.apkSha256 &&
+                    it.targetApkSha256 == release.apkSha256
+            }
+            if (delta != null) {
+                val patch = File(stagingDirectory, "friday-${release.versionCode}.bsdiff")
+                val reconstructed = File(stagingDirectory, "friday-${release.versionCode}.reconstructed.apk")
+                runCatching {
+                    patch.delete()
+                    reconstructed.delete()
+                    download(delta.patchUrl, patch, onDownloadProgress)
+                    require(sha256(patch) == delta.patchSha256) { "Downloaded delta patch checksum mismatch." }
+                    Bsdiff40Applier.apply(installed.apkFile, patch, reconstructed)
+                    require(sha256(reconstructed) == release.apkSha256) { "Reconstructed APK checksum mismatch." }
+                    val problem = verifyApkArchive(reconstructed, release)
+                    require(problem == null) { problem ?: "Reconstructed APK verification failed." }
+                    require(reconstructed.renameTo(apk)) { "Verified reconstructed APK could not be atomically staged." }
+                }.onSuccess {
+                    patch.delete()
+                    return@withContext Result.Staged(release, apk)
+                }.onFailure {
+                    reconstructed.delete()
+                    patch.delete()
+                    File(stagingDirectory, patch.name + ".part").delete()
+                    File(stagingDirectory, patch.name + ".part.json").delete()
+                    // A mismatched or corrupt delta falls back to the verified full APK.
+                }
             }
             download(apkLink, apk, onDownloadProgress)
             val actualHash = sha256(apk)
@@ -186,7 +245,12 @@ class FridayUpdateClient(
         return null
     }
 
-    private data class InstalledIdentity(val versionCode: Long, val certificateSha256: String)
+    private data class InstalledIdentity(
+        val versionCode: Long,
+        val certificateSha256: String,
+        val apkSha256: String,
+        val apkFile: File
+    )
 
     @Suppress("DEPRECATION")
     private fun installedIdentity(): InstalledIdentity {
@@ -215,7 +279,16 @@ class FridayUpdateClient(
         } ?: error("Installed Friday signing identity is unavailable.")
         val signer = signers.singleOrNull()
             ?: error("Multiple current APK signers are not supported by the update verifier.")
-        return InstalledIdentity(version, sha256(signer.toByteArray()).uppercase())
+        val installedApk = File(appContext.applicationInfo.sourceDir)
+        check(installedApk.isFile && installedApk.length() > 0L) {
+            "Installed Friday APK bytes are unavailable for exact-base delta verification."
+        }
+        return InstalledIdentity(
+            version,
+            sha256(signer.toByteArray()).uppercase(),
+            sha256(installedApk),
+            installedApk
+        )
     }
 
     private fun isOnUnmeteredNetwork(): Boolean {
