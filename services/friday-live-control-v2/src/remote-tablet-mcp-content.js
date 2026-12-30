@@ -86,6 +86,10 @@ function boundedText(value) {
  * The text budget applies to every Claude/ChatGPT engineering result, not only
  * tablet screenshots. Screenshots are validated, emitted separately and capped.
  */
+export function boundedMcpTextResult(value, { isError = false } = {}) {
+  return { isError, content: [{ type: "text", text: boundedText(value) }] };
+}
+
 export function engineeringResultToMcpContent(result) {
   if (!result || typeof result !== "object" || Array.isArray(result) ||
       !Array.isArray(result.receipts)) {
