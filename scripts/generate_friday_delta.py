@@ -66,6 +66,7 @@ def generate_delta(base_apk: Path, base_metadata: Path, target_apk: Path,
         "base_apk_sha256": base_hash,
         "patch_sha256": sha256(output_patch),
         "patch_size_bytes": patch_size,
+        "target_apk_size_bytes": target_size,
         "target_apk_sha256": target_hash,
     }
     target_metadata.write_text(json.dumps(target, separators=(",", ":"), sort_keys=True) + "\n",

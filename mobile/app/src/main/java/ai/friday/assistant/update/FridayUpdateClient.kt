@@ -39,6 +39,7 @@ class FridayUpdateClient(
         val baseVersionCode: Long,
         val baseApkSha256: String,
         val patchSha256: String,
+        val targetApkSizeBytes: Long,
         val targetApkSha256: String,
         val patchUrl: String
     )
@@ -123,6 +124,7 @@ class FridayUpdateClient(
                         baseVersionCode = deltaJson.optLong("base_version_code", -1L),
                         baseApkSha256 = deltaJson.optString("base_apk_sha256").lowercase(),
                         patchSha256 = deltaJson.optString("patch_sha256").lowercase(),
+                        targetApkSizeBytes = deltaJson.optLong("target_apk_size_bytes", -1L),
                         targetApkSha256 = deltaJson.optString("target_apk_sha256").lowercase(),
                         patchUrl = patchUrl.orEmpty()
                     )
@@ -131,6 +133,7 @@ class FridayUpdateClient(
                             it.baseVersionCode > 0L &&
                             it.baseApkSha256.matches(Regex("[0-9a-f]{64}")) &&
                             it.patchSha256.matches(Regex("[0-9a-f]{64}")) &&
+                            it.targetApkSizeBytes in 1..MAX_APK_BYTES &&
                             it.targetApkSha256 == json.getString("apk_sha256").lowercase() &&
                             it.patchUrl.startsWith("https://")
                     }
@@ -174,6 +177,10 @@ class FridayUpdateClient(
                     reconstructed.delete()
                     download(delta.patchUrl, patch, onDownloadProgress)
                     require(sha256(patch) == delta.patchSha256) { "Downloaded delta patch checksum mismatch." }
+                    require(StatFs(stagingDirectory.absolutePath).availableBytes >=
+                        delta.targetApkSizeBytes + MIN_FREE_SPACE_RESERVE_BYTES) {
+                        "Not enough free storage to reconstruct the Friday update safely."
+                    }
                     Bsdiff40Applier.apply(installed.apkFile, patch, reconstructed)
                     require(sha256(reconstructed) == release.apkSha256) { "Reconstructed APK checksum mismatch." }
                     val problem = verifyApkArchive(reconstructed, release)

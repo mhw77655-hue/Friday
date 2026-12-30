@@ -44,6 +44,7 @@ class DeltaGeneratorTest(unittest.TestCase):
         metadata = json.loads(self.target_meta.read_text())
         self.assertEqual(metadata["delta"]["base_version_code"], 10)
         self.assertEqual(metadata["delta"]["algorithm"], "BSDIFF40")
+        self.assertEqual(metadata["delta"]["target_apk_size_bytes"], self.target.stat().st_size)
         self.assertEqual(metadata["delta"]["patch_sha256"], hashlib.sha256(self.patch.read_bytes()).hexdigest())
 
     def test_omits_patch_when_not_smaller_than_target(self):
