@@ -16,7 +16,7 @@
 
 package com.flyfishxu.kadb.pair
 
-import com.flyfishxu.kadb.AdbPeerCertificateVerifier
+import com.flyfishxu.kadb.AdbPairingPeerCertificateVerifier
 
 import com.flyfishxu.kadb.cert.AdbKeyPair
 import com.flyfishxu.kadb.cert.AndroidPubkey.encodeWithName
@@ -44,7 +44,7 @@ internal class PairingConnectionCtx(
     private val mPort: Int,
     pwd: ByteArray,
     keyPair: AdbKeyPair,
-    peerCertificateVerifier: AdbPeerCertificateVerifier,
+    peerCertificateVerifier: AdbPairingPeerCertificateVerifier,
     deviceName: String,
     private val mConnectTimeoutMs: Int,
     private val mSocketTimeoutMs: Int
@@ -60,7 +60,7 @@ internal class PairingConnectionCtx(
             (keyPair.certificate.publicKey as RSAPublicKey), Objects.requireNonNull(deviceName)
         )
     )
-    private val mSslContext: SSLContext = SslUtils.getSslContext(keyPair, peerCertificateVerifier)
+    private val mSslContext: SSLContext = SslUtils.getPairingSslContext(keyPair, peerCertificateVerifier)
     private val mRole = Role.Client
     private var mInputStream: DataInputStream? = null
     private var mOutputStream: DataOutputStream? = null
