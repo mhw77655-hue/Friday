@@ -521,10 +521,7 @@ export function createAntigravityMcpServer() {
       );
       return boundedMcpTextResult(compactEngineeringResult(result));
     } catch (error) {
-      return {
-        isError: true,
-        content: [{ type: "text", text: error instanceof Error ? error.message : "Friday vault operation failed." }]
-      };
+      return boundedMcpTextResult(error instanceof Error ? error.message : "Friday vault operation failed.", { isError: true });
     }
   }
 
@@ -927,10 +924,7 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
       return engineeringResultToMcpContent(result);
     } catch (error) {
       audit("remote_tablet_command_failed", deviceId);
-      return {
-        isError: true,
-        content: [{ type: "text", text: error instanceof Error ? error.message : "Remote tablet command failed." }]
-      };
+      return boundedMcpTextResult(error instanceof Error ? error.message : "Remote tablet command failed.", { isError: true });
     }
   });
 
@@ -960,10 +954,7 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
       return engineeringResultToMcpContent(report);
     } catch (error) {
       audit("device_intelligence_scan_failed", deviceId);
-      return {
-        isError: true,
-        content: [{ type: "text", text: error instanceof Error ? error.message : "Device intelligence scan failed." }]
-      };
+      return boundedMcpTextResult(error instanceof Error ? error.message : "Device intelligence scan failed.", { isError: true });
     }
   });
 
@@ -995,7 +986,7 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
         isClaude ? "CLAUDE" : null
       );
     } catch (error) {
-      return { isError: true, content: [{ type: "text", text: error instanceof Error ? error.message : "Engineering command was invalid." }] };
+      return boundedMcpTextResult(error instanceof Error ? error.message : "Engineering command was invalid.", { isError: true });
     }
 
     // Older ChatGPT connector schemas expose runtime.refresh_inventory but do
@@ -1024,7 +1015,7 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
         return engineeringResultToMcpContent(page);
       } catch (error) {
         audit("device_intelligence_scan_failed", deviceId);
-        return { isError: true, content: [{ type: "text", text: error instanceof Error ? error.message : "Device package workflow failed." }] };
+        return boundedMcpTextResult(error instanceof Error ? error.message : "Device package workflow failed.", { isError: true });
       }
     }
 
@@ -1048,7 +1039,7 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
       }
       return engineeringResultToMcpContent(result);
     } catch (error) {
-      return { isError: true, content: [{ type: "text", text: error instanceof Error ? error.message : "Engineering command transport failed." }] };
+      return boundedMcpTextResult(error instanceof Error ? error.message : "Engineering command transport failed.", { isError: true });
     }
   });
 
@@ -1069,7 +1060,7 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
       });
       return engineeringResultToMcpContent(result.result);
     } catch (error) {
-      return { isError: true, content: [{ type: "text", text: error instanceof Error ? error.message : "Engineering command status unavailable." }] };
+      return boundedMcpTextResult(error instanceof Error ? error.message : "Engineering command status unavailable.", { isError: true });
     }
   });
 
@@ -1087,10 +1078,7 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
       const snapshot = await requestSnapshot(deviceId);
       return engineeringResultToMcpContent(snapshot);
     } catch (error) {
-      return {
-        isError: true,
-        content: [{ type: "text", text: error instanceof Error ? error.message : "Live inspection unavailable." }]
-      };
+      return boundedMcpTextResult(error instanceof Error ? error.message : "Live inspection unavailable.", { isError: true });
     }
   });
   mcp.registerTool("friday_connection_diagnostics", {
