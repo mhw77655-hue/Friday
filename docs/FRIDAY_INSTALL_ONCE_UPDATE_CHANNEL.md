@@ -75,3 +75,16 @@ Every transition has explicit evidence. A GitHub green check is not proof that t
 ## What this means for the first phone installation
 
 Never install a CI debug APK as the permanent body. The production-signed seed already exists as [Friday 1.0.543](https://github.com/mhw77655-hue/Friday/releases/tag/friday-v1.0.543). Before asking the owner to install it, verify the offline signing-key backups and complete a same-key in-place upgrade plus data-continuity test on an emulator. Then install the production seed once on the phone. Subsequent source improvements should flow through the signed update channel; uninstalling or clearing app data must not be a routine development step.
+
+
+## Differential APK delivery — implementation under verification (2026-12-30)
+
+PR #689 adds an optional BSDIFF40 delivery path while preserving the full signed APK as the recovery artifact.
+
+The release workflow searches the most recent successful signed-candidate workflow artifacts for a prior APK and metadata. It accepts a base only when the APK digest matches its metadata and its recorded production certificate fingerprint matches the pinned release certificate. A delta is published only when it is non-empty and smaller than the target APK.
+
+The release metadata now carries the base version and digest, target APK size, patch size and patch digest. CI signs the exact metadata bytes with the production release key and publishes a detached signature. The installed updater verifies that signature with the public key from the currently installed Friday signer certificate before trusting delta fields.
+
+The client applies a delta only when the installed version and SHA-256 exactly match the declared base. BSDIFF reconstruction streams through app-private staging rather than loading the APK into memory. The reconstructed bytes must match the target SHA-256, package ID, version and production signing certificate before reaching the existing installer. Base mismatch, missing signature, missing patch, oversized patch, patch corruption or reconstruction failure falls back to the established full-APK path. The installed APK is never modified in place.
+
+This is not accepted yet. Required evidence: exact-head CI, BSDIFF round-trip/corruption tests, actionlint, a signed candidate with measured patch/full sizes, and an in-place physical update from versionCode 4248 that preserves Friday's app data. If the delta is not smaller, the updater must use the full APK and the release report must say so.
