@@ -12,9 +12,11 @@ import java.security.SecureRandom
 internal data class AdbQrPairingPayload(
     val serviceName: String,
     val secret: String,
-    val wifiQrText: String
+    val wifiQrText: String,
+    val expiresAtEpochMs: Long
 ) {
     companion object {
+        const val QR_LIFETIME_MS = 120_000L
         private const val SERVICE_PREFIX = "studio-"
         private const val TOKEN_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789"
         private val random = SecureRandom()
@@ -23,10 +25,11 @@ internal data class AdbQrPairingPayload(
             val suffix = randomToken(10)
             val secret = randomToken(12)
             val serviceName = SERVICE_PREFIX + suffix
+            val expiresAt = System.currentTimeMillis() + QR_LIFETIME_MS
             // AOSP's QR handler interprets T=ADB, S as the exact
             // _adb-tls-pairing._tcp instance name, and P as the shared secret.
             val text = "WIFI:T:ADB;S:${escapeWifiField(serviceName)};P:${escapeWifiField(secret)};;"
-            return AdbQrPairingPayload(serviceName, secret, text)
+            return AdbQrPairingPayload(serviceName, secret, text, expiresAt)
         }
 
         internal fun escapeWifiField(value: String): String = buildString(value.length) {

@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,6 +40,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.delay
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
 import kotlin.coroutines.resume
@@ -110,12 +112,19 @@ internal fun RemoteTabletSettingsSection(context: Context) {
         Text("QR pairing: Friday displays a temporary QR code. On the Galaxy Tab A7 open Developer options → Wireless debugging → Pair device with QR code and scan it. Keep both devices on the same Wi-Fi. Manual six-digit pairing remains available below.")
         Button(onClick = { ownerApproved = false; qrPayload = AdbQrPairingPayload.create() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Pair with QR code") }
         qrPayload?.let { payload ->
+            LaunchedEffect(payload) {
+                delay((payload.expiresAtEpochMs - System.currentTimeMillis()).coerceAtLeast(0L))
+                if (qrPayload == payload) {
+                    qrPayload = null
+                    statusText = "QR pairing code expired. Generate a new QR code to try again."
+                }
+            }
             AlertDialog(
                 onDismissRequest = { qrPayload = null },
                 title = { Text("Scan with Galaxy Tab A7") },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("On the tablet choose Wireless debugging → Pair device with QR code. Keep both devices on the same Wi-Fi.")
+                        Text("On the tablet choose Wireless debugging → Pair device with QR code. Keep both devices on the same Wi-Fi. This QR secret expires after two minutes.")
                         Image(bitmap = qrBitmap(payload.wifiQrText).asImageBitmap(), contentDescription = "Temporary ADB pairing QR code", modifier = Modifier.fillMaxWidth())
                         Checkbox(checked = ownerApproved, onCheckedChange = { ownerApproved = it })
                         Text("I am physically present and approve pairing this tablet.")
