@@ -334,6 +334,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          python3 -m unittest scripts/tests/test_generate_friday_delta.py
           PATCH="$RUNNER_TEMP/friday-delta.bsdiff"
           BASE_DIR="$RUNNER_TEMP/friday-delta-base"
           mkdir -p "$BASE_DIR"
