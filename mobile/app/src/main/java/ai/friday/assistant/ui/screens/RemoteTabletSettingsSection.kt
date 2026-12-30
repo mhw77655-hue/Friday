@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
+import android.net.wifi.WifiManager
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -453,9 +454,16 @@ private suspend fun discoverAdbService(
     expectedHost: String?
 ): Pair<String, Int> = withTimeout(60_000L) {
     val nsd = context.getSystemService(Context.NSD_SERVICE) as NsdManager
+    val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+    val multicastLock = wifi.createMulticastLock("FridayAdbQrServiceDiscovery").apply {
+        setReferenceCounted(false)
+    }
     suspendCancellableCoroutine { continuation ->
         lateinit var listener: NsdManager.DiscoveryListener
         var resolving = false
+        fun releaseMulticastLock() {
+            if (multicastLock.isHeld) runCatching { multicastLock.release() }
+        }
         val resolver = object : NsdManager.ResolveListener {
             override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
                 resolving = false
@@ -467,6 +475,7 @@ private suspend fun discoverAdbService(
                 val hostMatches = expectedHost == null || address == expectedHost
                 if (!address.isNullOrBlank() && port in 1024..65535 && hostMatches && continuation.isActive) {
                     runCatching { nsd.stopServiceDiscovery(listener) }
+                    releaseMulticastLock()
                     continuation.resume(address to port)
                 }
             }
@@ -483,12 +492,24 @@ private suspend fun discoverAdbService(
             override fun onDiscoveryStopped(serviceType: String) = Unit
             override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
                 runCatching { nsd.stopServiceDiscovery(this) }
+                releaseMulticastLock()
                 if (continuation.isActive) continuation.resumeWithException(IllegalStateException("adb_mdns_discovery_start_failed_$errorCode"))
             }
             override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) = Unit
         }
-        nsd.discoverServices(serviceType, NsdManager.PROTOCOL_DNS_SD, listener)
-        continuation.invokeOnCancellation { runCatching { nsd.stopServiceDiscovery(listener) } }
+        try {
+            // Android 12 and Android 13 devices without T extension 7 require
+            // an app-held multicast lock for foreground mDNS reception.
+            multicastLock.acquire()
+            nsd.discoverServices(serviceType, NsdManager.PROTOCOL_DNS_SD, listener)
+        } catch (failure: Exception) {
+            releaseMulticastLock()
+            if (continuation.isActive) continuation.resumeWithException(failure)
+        }
+        continuation.invokeOnCancellation {
+            runCatching { nsd.stopServiceDiscovery(listener) }
+            releaseMulticastLock()
+        }
     }
 }
 
