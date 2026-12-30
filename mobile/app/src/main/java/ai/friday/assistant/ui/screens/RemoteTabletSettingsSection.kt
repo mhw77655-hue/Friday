@@ -205,7 +205,7 @@ internal fun RemoteTabletSettingsSection(context: Context) {
                 onClick = {
                     scope.launch {
                         busy = true
-                        statusText = "Pairing and validating the tablet's TLS certificate…"
+                        statusText = "Pairing and validating Friday's ADB host identity over TLS…"
                         try {
                             manager.pairAndConnect(
                                 host = host.trim(),
