@@ -108,7 +108,7 @@ internal class AndroidRemoteAdbCertificatePinStore(context: Context) :
         return generator.generateKey()
     }
 
-    private companion object {
+    internal companion object {
         val lock = Any()
         const val PREFS_NAME = "friday_remote_adb_transport_pins_v2"
         const val PAYLOAD_KEY = "encrypted_pins"
