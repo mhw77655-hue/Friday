@@ -232,7 +232,7 @@ internal fun RemoteTabletSettingsSection(context: Context) {
                 onClick = {
                     scope.launch {
                         busy = true
-                        statusText = "Checking the saved TLS certificate pin and reconnecting…"
+                        statusText = "Checking the saved ADB host identity and reconnecting…"
                         try {
                             manager.connectPinned(host.trim(), port!!, ownerApproved = true)
                             endpointStore.save(host.trim(), port!!)
@@ -246,7 +246,7 @@ internal fun RemoteTabletSettingsSection(context: Context) {
                         }
                     }
                 },
-                enabled = canConnect && certificatePinned && !connected,
+                enabled = canConnect && hostIdentityPaired && !connected,
                 modifier = Modifier.weight(1f)
             ) { Text("Reconnect") }
         }
