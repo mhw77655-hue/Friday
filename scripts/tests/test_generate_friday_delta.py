@@ -62,6 +62,17 @@ class DeltaGeneratorTest(unittest.TestCase):
             generate_delta(self.base, self.base_meta, self.target,
                            self.target_meta, self.patch)
 
+    def test_normalizes_signer_fingerprint_format(self):
+        metadata = json.loads(self.target_meta.read_text())
+        metadata["certificate_sha256"] = ":".join(["aa"] * 32)
+        self.target_meta.write_text(json.dumps(metadata))
+        def fake_bsdiff(argv, check):
+            Path(argv[3]).write_bytes(b"BSDIFF40" + b"x" * 40)
+        with patch("generate_friday_delta.subprocess.run", side_effect=fake_bsdiff):
+            result = generate_delta(self.base, self.base_meta, self.target,
+                                    self.target_meta, self.patch)
+        self.assertTrue(result["available"])
+
     def test_rejects_signer_mismatch(self):
         metadata = json.loads(self.target_meta.read_text())
         metadata["certificate_sha256"] = "B" * 64

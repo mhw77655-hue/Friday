@@ -26,7 +26,8 @@ def generate_delta(base_apk: Path, base_metadata: Path, target_apk: Path,
     target = json.loads(target_metadata.read_text(encoding="utf-8"))
     if base.get("application_id") != target.get("application_id"):
         raise ValueError("delta_package_identity_mismatch")
-    if base.get("certificate_sha256") != target.get("certificate_sha256"):
+    normalize_cert = lambda value: str(value).replace(":", "").replace(" ", "").upper()
+    if normalize_cert(base.get("certificate_sha256")) != normalize_cert(target.get("certificate_sha256")):
         raise ValueError("delta_signing_identity_mismatch")
     if int(target.get("version_code", 0)) <= int(base.get("version_code", 0)):
         raise ValueError("delta_version_not_monotonic")
