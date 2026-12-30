@@ -25,7 +25,6 @@ class ReaInvestigationSupervisorWorkerTest {
         assertTrue(ReaInvestigationSupervisorWorker.needsReconciliation(snapshot("queued")))
         assertTrue(ReaInvestigationSupervisorWorker.needsReconciliation(snapshot("in_progress")))
         assertTrue(ReaInvestigationSupervisorWorker.needsReconciliation(snapshot("dispatched")))
-        assertTrue(ReaInvestigationSupervisorWorker.needsReconciliation(snapshot("blocked")))
     }
 
     @Test fun retriesEvidenceRetrievalUntilThePacketOrSummaryIsDurable() {
@@ -44,5 +43,6 @@ class ReaInvestigationSupervisorWorkerTest {
     @Test fun terminalFailedAndCancelledInvestigationsAreNotPolledForever() {
         assertFalse(ReaInvestigationSupervisorWorker.needsReconciliation(snapshot("failed")))
         assertFalse(ReaInvestigationSupervisorWorker.needsReconciliation(snapshot("cancelled")))
+        assertFalse(ReaInvestigationSupervisorWorker.needsReconciliation(snapshot("blocked")))
     }
 }
