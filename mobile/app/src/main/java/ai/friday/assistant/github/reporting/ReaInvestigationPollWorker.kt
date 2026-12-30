@@ -65,7 +65,7 @@ class ReaInvestigationPollWorker(
             val evidenceReady = if (snapshot.workflowKind == "neomas") {
                 snapshot.packetAvailable
             } else {
-                snapshot.summary != null
+                !snapshot.summary.isNullOrBlank()
             }
             if (!evidenceReady) return@withContext Result.retry()
 
