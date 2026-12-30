@@ -389,11 +389,13 @@ jobs:
           FRIDAY_RELEASE_STORE_PASSWORD: ${{ secrets.FRIDAY_RELEASE_STORE_PASSWORD }}
         run: |
           set -euo pipefail
+          umask 077
           KEY="$RUNNER_TEMP/friday-metadata-signing-key.pem"
           CERT="$RUNNER_TEMP/friday-metadata-signing-cert.pem"
           PUBLIC_KEY="$RUNNER_TEMP/friday-metadata-signing-public.pem"
           METADATA="$RUNNER_TEMP/friday-release-metadata.json"
           SIGNATURE="$RUNNER_TEMP/friday-release-metadata.sig"
+          trap 'rm -f "$KEY" "$CERT" "$PUBLIC_KEY"' EXIT
           openssl pkcs12 -in "$FRIDAY_RELEASE_KEYSTORE_PATH" -nocerts -nodes \
             -passin env:FRIDAY_RELEASE_STORE_PASSWORD -out "$KEY"
           openssl pkcs12 -in "$FRIDAY_RELEASE_KEYSTORE_PATH" -clcerts -nokeys \
@@ -401,7 +403,6 @@ jobs:
           openssl x509 -in "$CERT" -pubkey -noout > "$PUBLIC_KEY"
           openssl dgst -sha256 -sign "$KEY" -out "$SIGNATURE" "$METADATA"
           openssl dgst -sha256 -verify "$PUBLIC_KEY" -signature "$SIGNATURE" "$METADATA"
-          rm -f "$KEY" "$CERT" "$PUBLIC_KEY"
           test -s "$SIGNATURE"
 
       - name: Recheck Android source freshness immediately before publication
