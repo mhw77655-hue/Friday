@@ -76,7 +76,7 @@ internal class RemoteAdbConnectionManager(context: Context) {
     suspend fun pairAndConnectQr(host: String, pairingPort: Int, connectPort: Int, pairingSecret: String, ownerApproved: Boolean): RemoteAdbConnectionStatus = connectionMutex.withLock {
         require(ownerApproved) { "remote_adb_pairing_owner_approval_required" }
         validatePorts(pairingPort, connectPort)
-        require(QR_PAIRING_SECRET_PATTERN.matches(pairingSecret)) { "remote_adb_qr_secret_invalid" }
+        require(pairingSecret.length in 8..64 && pairingSecret.all { it.code in 0x21..0x7e }) { "remote_adb_qr_secret_invalid" }
         val acceptedHosts = resolvePrivateHosts(host)
         disconnectLocked()
         configureHostIdentity()
@@ -346,7 +346,6 @@ internal class RemoteAdbConnectionManager(context: Context) {
         const val CONNECT_TIMEOUT_MS = 10_000
         const val SOCKET_TIMEOUT_MS = 15_000
         val PAIRING_CODE_PATTERN = Regex("^\\d{6}$")
-        val QR_PAIRING_SECRET_PATTERN = Regex("^\\d{10}$")
         val SCREEN_SIZE_PATTERN = Regex("(?:Physical|Override) size: (\\d+)x(\\d+)")
         const val APPROVED_PACKAGES_KEY = "approved_packages"
     }
