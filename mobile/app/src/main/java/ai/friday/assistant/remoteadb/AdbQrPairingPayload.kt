@@ -23,7 +23,7 @@ internal data class AdbQrPairingPayload(
 
         fun create(): AdbQrPairingPayload {
             val suffix = randomToken(10)
-            val secret = randomToken(12)
+            val secret = randomDigits(10)
             val serviceName = SERVICE_PREFIX + suffix
             val expiresAt = System.currentTimeMillis() + QR_LIFETIME_MS
             // AOSP's QR handler interprets T=ADB, S as the exact
@@ -39,7 +39,7 @@ internal data class AdbQrPairingPayload(
             }
         }
 
-        private fun randomToken(length: Int): String = buildString(length) {
+        private fun randomDigits(length: Int): String = buildString(length) {\n            repeat(length) { append(('0'.code + random.nextInt(10)).toChar()) }\n        }\n\n        private fun randomToken(length: Int): String = buildString(length) {
             repeat(length) {
                 append(TOKEN_ALPHABET[random.nextInt(TOKEN_ALPHABET.length)])
             }
