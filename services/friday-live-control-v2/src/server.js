@@ -957,7 +957,7 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
         )
       );
       audit("device_intelligence_scan_completed", deviceId);
-      return { content: [{ type: "text", text: JSON.stringify(report) }] };
+      return engineeringResultToMcpContent(report);
     } catch (error) {
       audit("device_intelligence_scan_failed", deviceId);
       return {
@@ -1016,14 +1016,14 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
               executeWorkflowEngineeringCommand(deviceId, workflowOperation, workflowArguments)
           );
           audit("device_intelligence_scan_completed", deviceId);
-          return { content: [{ type: "text", text: JSON.stringify(report) }] };
+          return engineeringResultToMcpContent(report);
         }
         const page = await executeWorkflowEngineeringCommand(
           deviceId,
           "device.packages.page",
           { offset: legacyPackageRequest.offset, limit: legacyPackageRequest.limit }
         );
-        return { content: [{ type: "text", text: JSON.stringify(page) }] };
+        return engineeringResultToMcpContent(page);
       } catch (error) {
         audit("device_intelligence_scan_failed", deviceId);
         return { isError: true, content: [{ type: "text", text: error instanceof Error ? error.message : "Device package workflow failed." }] };
@@ -1087,7 +1087,7 @@ export function createMcpServer({ actor = "CHATGPT" } = {}) {
     };
     try {
       const snapshot = await requestSnapshot(deviceId);
-      return { content: [{ type: "text", text: JSON.stringify(snapshot) }] };
+      return engineeringResultToMcpContent(snapshot);
     } catch (error) {
       return {
         isError: true,
