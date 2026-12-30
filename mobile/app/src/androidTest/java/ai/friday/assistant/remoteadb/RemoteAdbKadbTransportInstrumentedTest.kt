@@ -1,6 +1,6 @@
 package ai.friday.assistant.remoteadb
 
-import com.flyfishxu.kadb.AdbPeerCertificateVerifier
+import com.flyfishxu.kadb.AdbPairingPeerCertificateVerifier
 import com.flyfishxu.kadb.Kadb
 import android.os.Build
 import javax.net.ssl.SSLSocket
@@ -63,7 +63,7 @@ class RemoteAdbKadbTransportInstrumentedTest {
                     host = "127.0.0.1",
                     port = server.localPort,
                     pairingCode = "123456",
-                    peerCertificateVerifier = AdbPeerCertificateVerifier { _, _, _ -> true },
+                    peerCertificateVerifier = AdbPairingPeerCertificateVerifier { _, _, _ -> true },
                     connectTimeoutMs = 1_000,
                     socketTimeoutMs = 750
                 )
