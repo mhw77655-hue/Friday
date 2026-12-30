@@ -65,4 +65,19 @@ class RemoteAdbKeystoreStoresInstrumentedTest {
             store.clear()
         }
     }
+    @Test
+    fun pairedHostPublicKeyFingerprintPersistsAndCanBeForgotten() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val store = AndroidRemoteAdbHostIdentityStore(context)
+        val fingerprint = "c".repeat(64)
+        try {
+            store.saveFingerprint(fingerprint)
+            assertEquals(fingerprint, AndroidRemoteAdbHostIdentityStore(context).readFingerprint())
+            store.clearFingerprint()
+            assertEquals(null, AndroidRemoteAdbHostIdentityStore(context).readFingerprint())
+        } finally {
+            store.clearFingerprint()
+        }
+    }
+
 }
