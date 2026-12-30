@@ -327,6 +327,86 @@ jobs:
           }, separators=(",", ":")))
           PY
 
+      - name: Generate an optional exact-base BSDIFF40 update
+        id: delta
+        if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'true' && steps.changes.outputs.release_needed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 -m unittest scripts/tests/test_generate_friday_delta.py
+          PATCH="$RUNNER_TEMP/friday-delta.bsdiff"
+          BASE_DIR="$RUNNER_TEMP/friday-delta-base"
+          mkdir -p "$BASE_DIR"
+          PREVIOUS_TAG="$(gh release list --repo "$REPOSITORY" --limit 1 --json tagName --jq '.[0].tagName // empty')"
+          if [[ -z "$PREVIOUS_TAG" ]]; then
+            echo "No prior published release; retaining the full APK as the initial install."
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! gh release download "$PREVIOUS_TAG" --repo "$REPOSITORY" \
+              --pattern friday.apk --pattern app-release.apk --pattern friday-release-metadata.json --dir "$BASE_DIR"; then
+            echo "::warning::Could not retrieve the exact previous release pair; full APK fallback retained."
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          BASE_APK="$BASE_DIR/friday.apk"
+          if [[ ! -s "$BASE_APK" ]]; then BASE_APK="$BASE_DIR/app-release.apk"; fi
+          if [[ ! -s "$BASE_APK" || ! -s "$BASE_DIR/friday-release-metadata.json" ]]; then
+            echo "::warning::Previous release is missing the APK or metadata; full APK fallback retained."
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! sudo apt-get install -y bsdiff; then
+            echo "::warning::BSDIFF generator is unavailable; full APK fallback retained."
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! python3 scripts/generate_friday_delta.py \
+              --base-apk "$BASE_APK" \
+              --base-metadata "$BASE_DIR/friday-release-metadata.json" \
+              --target-apk mobile/app/build/outputs/apk/release/app-release.apk \
+              --target-metadata "$RUNNER_TEMP/friday-release-metadata.json" \
+              --output-patch "$PATCH"; then
+            echo "::warning::Delta generation failed; full APK fallback retained."
+            rm -f "$PATCH"
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [[ -s "$PATCH" ]]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+            PATCH_BYTES="$(stat -c '%s' "$PATCH")"
+            APK_BYTES="$(stat -c '%s' mobile/app/build/outputs/apk/release/app-release.apk)"
+            echo "BSDIFF40 update: $PATCH_BYTES bytes versus full APK $APK_BYTES bytes."
+            echo "- Differential asset: $PATCH_BYTES bytes" >> "$GITHUB_STEP_SUMMARY"
+            echo "- Full APK: $APK_BYTES bytes" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "Patch was not smaller; full APK fallback remains the only asset."
+          fi
+
+      - name: Sign release metadata with the production APK identity
+        if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'true' && steps.changes.outputs.release_needed == 'true'
+        env:
+          FRIDAY_RELEASE_STORE_PASSWORD: ${{ secrets.FRIDAY_RELEASE_STORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          KEY="$RUNNER_TEMP/friday-metadata-signing-key.pem"
+          CERT="$RUNNER_TEMP/friday-metadata-signing-cert.pem"
+          PUBLIC_KEY="$RUNNER_TEMP/friday-metadata-signing-public.pem"
+          METADATA="$RUNNER_TEMP/friday-release-metadata.json"
+          SIGNATURE="$RUNNER_TEMP/friday-release-metadata.sig"
+          trap 'rm -f "$KEY" "$CERT" "$PUBLIC_KEY"' EXIT
+          openssl pkcs12 -in "$FRIDAY_RELEASE_KEYSTORE_PATH" -nocerts -nodes \
+            -passin env:FRIDAY_RELEASE_STORE_PASSWORD -out "$KEY"
+          openssl pkcs12 -in "$FRIDAY_RELEASE_KEYSTORE_PATH" -clcerts -nokeys \
+            -passin env:FRIDAY_RELEASE_STORE_PASSWORD -out "$CERT"
+          openssl x509 -in "$CERT" -pubkey -noout > "$PUBLIC_KEY"
+          openssl dgst -sha256 -sign "$KEY" -out "$SIGNATURE" "$METADATA"
+          openssl dgst -sha256 -verify "$PUBLIC_KEY" -signature "$SIGNATURE" "$METADATA"
+          test -s "$SIGNATURE"
+
       - name: Recheck Android source freshness immediately before publication
         id: final_freshness
         if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'true' && steps.changes.outputs.release_needed == 'true'
@@ -390,8 +470,10 @@ jobs:
           path: |
             mobile/app/build/outputs/apk/release/app-release.apk
             ${{ runner.temp }}/friday-release-metadata.json
+            ${{ runner.temp }}/friday-release-metadata.sig
             ${{ runner.temp }}/friday.apk.sha256
-          if-no-files-found: error
+            ${{ runner.temp }}/friday-delta.bsdiff
+          if-no-files-found: ignore
           retention-days: 30
 
       - name: Publish the signed release
@@ -405,10 +487,14 @@ jobs:
           APK="mobile/app/build/outputs/apk/release/app-release.apk"
           METADATA="$RUNNER_TEMP/friday-release-metadata.json"
           CHECKSUM="$RUNNER_TEMP/friday.apk.sha256"
+          ASSETS=("$APK#friday.apk" "$METADATA" "$RUNNER_TEMP/friday-release-metadata.sig" "$CHECKSUM")
+          if [[ -s "$RUNNER_TEMP/friday-delta.bsdiff" ]]; then
+            ASSETS+=("$RUNNER_TEMP/friday-delta.bsdiff#friday-delta.bsdiff")
+          fi
           if gh release view "$TAG" --repo "$REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$APK#friday.apk" "$METADATA" "$CHECKSUM" --clobber --repo "$REPOSITORY"
+            gh release upload "$TAG" "${ASSETS[@]}" --clobber --repo "$REPOSITORY"
           else
-            gh release create "$TAG" "$APK#friday.apk" "$METADATA" "$CHECKSUM" \
+            gh release create "$TAG" "${ASSETS[@]}" \
               --repo "$REPOSITORY" \
               --title "Friday $FRIDAY_VERSION_NAME" \
               --notes "CI-verified signed Friday Android release. Commit: $TARGET_SHA. APK certificate is checked against the pinned release fingerprint." \
@@ -462,10 +548,14 @@ jobs:
 
           VERSION_NAME="$(jq -r '.version_name' "$METADATA")"
           TAG="friday-v$VERSION_NAME"
+          ASSETS=("$APK#friday.apk" "$METADATA" "$RUNNER_TEMP/friday-release-metadata.sig" "$CHECKSUM")
+          if [[ -s "$RUNNER_TEMP/friday-delta.bsdiff" ]]; then
+            ASSETS+=("$RUNNER_TEMP/friday-delta.bsdiff#friday-delta.bsdiff")
+          fi
           if gh release view "$TAG" --repo "$REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$APK#friday.apk" "$METADATA" "$CHECKSUM" --clobber --repo "$REPOSITORY"
+            gh release upload "$TAG" "${ASSETS[@]}" --clobber --repo "$REPOSITORY"
           else
-            gh release create "$TAG" "$APK#friday.apk" "$METADATA" "$CHECKSUM" \
+            gh release create "$TAG" "${ASSETS[@]}" \
               --repo "$REPOSITORY" \
               --title "Friday $VERSION_NAME" \
               --notes "Owner-requested Live Control recovery update: bounded, non-blocking command diagnostics; failure summaries use the bounded in-memory ring; unbounded append-only turn-trace counting is withheld from remote commands; and retired tunnel storage is isolated from Live Control. The approved product source is pinned to the exact CI-validated commit. Production signature, certificate fingerprint, source commit and SHA-256 were verified by CI. Commit: $TARGET_SHA." \
