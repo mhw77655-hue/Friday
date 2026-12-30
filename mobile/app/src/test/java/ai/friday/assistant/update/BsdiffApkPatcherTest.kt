@@ -27,7 +27,7 @@ class BsdiffApkPatcherTest {
 
     @Test
     fun rejectsWrongPatchMagic() {
-        val dir = createTempDir(prefix = "friday-bsdiff-")
+        val dir = Files.createTempDirectory("friday-bsdiff-").toFile()
         try {
             val base = File(dir, "base.apk").apply { writeBytes(byteArrayOf(1)) }
             val patch = File(dir, "bad.patch").apply { writeBytes(ByteArray(40)) }
@@ -41,9 +41,9 @@ class BsdiffApkPatcherTest {
         val ctrlBytes = ByteArrayOutputStream().also { stream ->
             stream.write(offset(control.first)); stream.write(offset(control.second)); stream.write(offset(control.third))
         }.toByteArray()
-        val ctrlCompressed = ByteArrayOutputStream().also { BZip2CompressorOutputStream(it).use { out -> out.write(ctrlBytes) } }.toByteArray()
-        val diffCompressed = ByteArrayOutputStream().also { BZip2CompressorOutputStream(it).use { out -> out.write(diff) } }.toByteArray()
-        val extraCompressed = ByteArrayOutputStream().also { BZip2CompressorOutputStream(it).use { out -> out.write(extra) } }.toByteArray()
+        val ctrlCompressed = ByteArrayOutputStream().also { stream -> BZip2CompressorOutputStream(stream).use { it.write(ctrlBytes) } }.toByteArray()
+        val diffCompressed = ByteArrayOutputStream().also { stream -> BZip2CompressorOutputStream(stream).use { it.write(diff) } }.toByteArray()
+        val extraCompressed = ByteArrayOutputStream().also { stream -> BZip2CompressorOutputStream(stream).use { it.write(extra) } }.toByteArray()
         RandomAccessFile(file, "rw").use { out ->
             out.write("BSDIFF40".toByteArray())
             out.write(offset(ctrlCompressed.size.toLong()))
