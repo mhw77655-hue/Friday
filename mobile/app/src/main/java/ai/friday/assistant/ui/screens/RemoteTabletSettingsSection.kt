@@ -148,7 +148,7 @@ internal fun RemoteTabletSettingsSection(context: Context) {
                                 endpointStore.save(endpoint.first, connectEndpoint.second)
                                 qrPayload = null
                                 refreshStatus()
-                                statusText = "QR pairing succeeded; pinned TLS connection verified."
+                                statusText = "QR pairing succeeded; Friday's ADB host key is enrolled and the TLS transport is verified."
                             } catch (error: Exception) {
                                 statusText = "QR pairing failed: ${error.message?.take(140) ?: error.javaClass.simpleName}"
                             } finally {
@@ -237,7 +237,7 @@ internal fun RemoteTabletSettingsSection(context: Context) {
                             manager.connectPinned(host.trim(), port!!, ownerApproved = true)
                             endpointStore.save(host.trim(), port!!)
                             refreshStatus()
-                            statusText = "Reconnected using the saved TLS certificate pin."
+                            statusText = "Reconnected using Friday's saved ADB host identity."
                         } catch (error: Exception) {
                             refreshStatus()
                             statusText = "Reconnect failed: ${error.message?.take(140) ?: error.javaClass.simpleName}"
