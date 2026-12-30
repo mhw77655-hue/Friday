@@ -305,11 +305,13 @@ jobs:
           set -euo pipefail
           APK="mobile/app/build/outputs/apk/release/app-release.apk"
           APK_SIZE="$(stat -c '%s' "$APK")"
-          echo "FRIDAY_APK_SIZE_BYTES=$APK_SIZE" >> "$GITHUB_ENV"
-          echo "FRIDAY_DELTA_BASE_VERSION_CODE=" >> "$GITHUB_ENV"
-          echo "FRIDAY_DELTA_BASE_APK_SHA256=" >> "$GITHUB_ENV"
-          echo "FRIDAY_DELTA_PATCH_SHA256=" >> "$GITHUB_ENV"
-          echo "FRIDAY_DELTA_PATCH_SIZE_BYTES=" >> "$GITHUB_ENV"
+          {
+            echo "FRIDAY_APK_SIZE_BYTES=$APK_SIZE"
+            echo "FRIDAY_DELTA_BASE_VERSION_CODE="
+            echo "FRIDAY_DELTA_BASE_APK_SHA256="
+            echo "FRIDAY_DELTA_PATCH_SHA256="
+            echo "FRIDAY_DELTA_PATCH_SIZE_BYTES="
+          } >> "$GITHUB_ENV"
           sudo apt-get update
           sudo apt-get install -y bsdiff
           RUNS="$(gh run list --repo "$REPOSITORY" --workflow release.yml --status success --limit 12 --json databaseId,number)"
