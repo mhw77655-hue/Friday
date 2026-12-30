@@ -136,6 +136,9 @@ internal fun RemoteTabletSettingsSection(context: Context) {
                             busy = true
                             statusText = "Discovering the tablet QR pairing service…"
                             try {
+                                check(payload.expiresAtEpochMs - System.currentTimeMillis() > 60_000L) {
+                                    "QR code is too close to expiry. Generate a fresh code and scan it again."
+                                }
                                 val endpoint = discoverAdbQrPairingService(appContext, payload.serviceName)
                                 val connectEndpoint = discoverAdbQrConnectService(appContext, endpoint.first)
                                 manager.pairAndConnectQr(endpoint.first, endpoint.second, connectEndpoint.second, payload.secret, true)
