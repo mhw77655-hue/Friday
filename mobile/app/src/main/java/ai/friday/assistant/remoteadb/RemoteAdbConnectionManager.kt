@@ -165,8 +165,9 @@ internal class RemoteAdbConnectionManager(context: Context) {
                 check(sizeOutput.exitCode == 0) { "remote_adb_screen_size_unavailable" }
                 parseScreenSize(sizeOutput.allOutput)
             }
-            pinPolicy.completePairing(attempt)
             val connected = RemoteAdbKadbTransport(adb, dimensions.first, dimensions.second)
+            // Persist only after PAKE and the actual ADB transport probes both pass.
+            pinPolicy.completePairing(attempt)
             transport = connected
             batchExecutor = RemoteAdbBatchExecutor(connected, approvedPackages())
             return RemoteAdbConnectionStatus(true, certificatePinned = true,
