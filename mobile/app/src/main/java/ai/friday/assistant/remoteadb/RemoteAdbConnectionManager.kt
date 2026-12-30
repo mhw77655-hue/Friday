@@ -2,6 +2,7 @@ package ai.friday.assistant.remoteadb
 
 import android.content.Context
 import com.flyfishxu.kadb.AdbPeerCertificateVerifier
+import com.flyfishxu.kadb.AdbPairingPeerCertificateVerifier
 import com.flyfishxu.kadb.Kadb
 import com.flyfishxu.kadb.KadbOptions
 import com.flyfishxu.kadb.cert.AndroidKadbPrivateKeyStore
@@ -67,7 +68,7 @@ internal class RemoteAdbConnectionManager(context: Context) {
         try {
             // PAKE authenticates the pairing service. Its TLS certificate is
             // not reused as the durable pin for the separate ADB connect port.
-            val pairingVerifier = AdbPeerCertificateVerifier { peerHost, peerPort, _ ->
+            val pairingVerifier = AdbPairingPeerCertificateVerifier { peerHost, peerPort, _ ->
                 peerPort == pairingPort && normalizeHost(peerHost) in acceptedHosts
             }
             withContext(Dispatchers.IO) {
@@ -98,7 +99,7 @@ internal class RemoteAdbConnectionManager(context: Context) {
         try {
             // PAKE authenticates the pairing service. Its TLS certificate is
             // not reused as the durable pin for the separate ADB connect port.
-            val verifier = AdbPeerCertificateVerifier { peerHost, peerPort, _ ->
+            val verifier = AdbPairingPeerCertificateVerifier { peerHost, peerPort, _ ->
                 peerPort == pairingPort && normalizeHost(peerHost) in acceptedHosts
             }
             withContext(Dispatchers.IO) {
