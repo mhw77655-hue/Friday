@@ -76,7 +76,7 @@ internal class RemoteAdbConnectionManager(context: Context) {
     suspend fun pairAndConnectQr(host: String, pairingPort: Int, connectPort: Int, pairingSecret: String, ownerApproved: Boolean): RemoteAdbConnectionStatus = connectionMutex.withLock {
         require(ownerApproved) { "remote_adb_pairing_owner_approval_required" }
         validatePorts(pairingPort, connectPort)
-        require(pairingSecret.length in 8..64 && pairingSecret.all { it.isLetterOrDigit() }) { "remote_adb_qr_secret_invalid" }
+        require(QR_PAIRING_SECRET_PATTERN.matches(pairingSecret)) { "remote_adb_qr_secret_invalid" }
         val acceptedHosts = resolvePrivateHosts(host)
         disconnectLocked()
         configureHostIdentity()
