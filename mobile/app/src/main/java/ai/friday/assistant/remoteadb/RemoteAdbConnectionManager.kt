@@ -58,17 +58,11 @@ internal class RemoteAdbConnectionManager(context: Context) {
         val attempt = pinPolicy.beginPairing(DEVICE_ID, host, ownerApproved = true)
         var pairingCommitted = false
         try {
-            val pairingVerifier = AdbPeerCertificateVerifier { peerHost, peerPort, certificateDer ->
-                if (peerPort != pairingPort || normalizeHost(peerHost) !in acceptedHosts) {
-                    false
-                } else {
-                    runCatching {
-                        // The TLS peer host may be the resolved IP; the host has already
-                        // been checked against the private-LAN allowlist above.
-                        pinPolicy.observePairingPeer(attempt, host, certificateDer)
-                        true
-                    }.getOrDefault(false)
-                }
+            // The pairing endpoint's TLS certificate is not the transport identity.
+            // PAKE authenticates this owner-approved pairing exchange; enroll the
+            // persistent pin from the separate connect endpoint after it is verified.
+            val pairingVerifier = AdbPeerCertificateVerifier { peerHost, peerPort, _ ->
+                peerPort == pairingPort && normalizeHost(peerHost) in acceptedHosts
             }
             withContext(Dispatchers.IO) {
                 Kadb.pair(
@@ -77,10 +71,8 @@ internal class RemoteAdbConnectionManager(context: Context) {
                     socketTimeoutMs = SOCKET_TIMEOUT_MS
                 )
             }
-            pinPolicy.completePairing(attempt)
-            pairingCommitted = true
-
-            connectPinnedLocked(host, connectPort, acceptedHosts)
+            connectAfterPairingLocked(host, connectPort, acceptedHosts, attempt)
+                .also { pairingCommitted = true }
         } catch (failure: Throwable) {
             if (!pairingCommitted) runCatching { pinPolicy.abortPairing(attempt) }
             throw failure
@@ -97,16 +89,16 @@ internal class RemoteAdbConnectionManager(context: Context) {
         val attempt = pinPolicy.beginPairing(DEVICE_ID, host, ownerApproved = true)
         var pairingCommitted = false
         try {
-            val verifier = AdbPeerCertificateVerifier { peerHost, peerPort, certificateDer ->
-                if (peerPort != pairingPort || normalizeHost(peerHost) !in acceptedHosts) false
-                else runCatching { pinPolicy.observePairingPeer(attempt, host, certificateDer); true }.getOrDefault(false)
+            // Do not pin the pairing endpoint certificate: the durable pin
+            // belongs to the distinct ADB transport endpoint below.
+            val verifier = AdbPeerCertificateVerifier { peerHost, peerPort, _ ->
+                peerPort == pairingPort && normalizeHost(peerHost) in acceptedHosts
             }
             withContext(Dispatchers.IO) {
                 Kadb.pair(host, pairingPort, pairingSecret, verifier, connectTimeoutMs = CONNECT_TIMEOUT_MS, socketTimeoutMs = SOCKET_TIMEOUT_MS)
             }
-            pinPolicy.completePairing(attempt)
-            pairingCommitted = true
-            connectPinnedLocked(host, connectPort, acceptedHosts)
+            connectAfterPairingLocked(host, connectPort, acceptedHosts, attempt)
+                .also { pairingCommitted = true }
         } catch (failure: Throwable) {
             if (!pairingCommitted) runCatching { pinPolicy.abortPairing(attempt) }
             throw failure
@@ -130,6 +122,59 @@ internal class RemoteAdbConnectionManager(context: Context) {
         disconnectLocked()
         configureHostIdentity()
         connectPinnedLocked(host, connectPort, acceptedHosts)
+    }
+
+    /**
+     * Complete the first transport connection after a successful PAKE pairing.
+     * The pairing and connect ports are separate TLS endpoints, so only the
+     * connect endpoint's certificate is eligible for the durable device pin.
+     * The candidate is committed only after the ADB shell and display probes pass.
+     */
+    private suspend fun connectAfterPairingLocked(
+        host: String,
+        connectPort: Int,
+        acceptedHosts: Set<String>,
+        attempt: PairingAttempt
+    ): RemoteAdbConnectionStatus {
+        val verifier = AdbPeerCertificateVerifier { peerHost, peerPort, certificateDer ->
+            if (peerPort != connectPort || normalizeHost(peerHost) !in acceptedHosts) {
+                false
+            } else {
+                runCatching {
+                    pinPolicy.observePairingPeer(attempt, host, certificateDer)
+                    true
+                }.getOrDefault(false)
+            }
+        }
+        val adb = withContext(Dispatchers.IO) {
+            Kadb.create(
+                host = host,
+                port = connectPort,
+                connectTimeout = CONNECT_TIMEOUT_MS,
+                socketTimeout = SOCKET_TIMEOUT_MS,
+                options = KadbOptions(peerCertificateVerifier = verifier)
+            )
+        }
+        try {
+            val dimensions = withContext(Dispatchers.IO) {
+                val ready = adb.shell("echo friday_adb_ready")
+                check(ready.exitCode == 0 && ready.output.trim() == READY_MARKER) {
+                    "remote_adb_transport_handshake_failed"
+                }
+                val sizeOutput = adb.shell("wm size")
+                check(sizeOutput.exitCode == 0) { "remote_adb_screen_size_unavailable" }
+                parseScreenSize(sizeOutput.allOutput)
+            }
+            pinPolicy.completePairing(attempt)
+            val connected = RemoteAdbKadbTransport(adb, dimensions.first, dimensions.second)
+            transport = connected
+            batchExecutor = RemoteAdbBatchExecutor(connected, approvedPackages())
+            return RemoteAdbConnectionStatus(true, certificatePinned = true,
+                screenWidth = dimensions.first, screenHeight = dimensions.second)
+        } catch (failure: Throwable) {
+            withContext(Dispatchers.IO) { adb.close() }
+            throw failure
+        }
     }
 
     private suspend fun connectPinnedLocked(
