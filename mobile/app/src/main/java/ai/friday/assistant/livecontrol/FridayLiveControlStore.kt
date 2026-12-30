@@ -2,6 +2,7 @@ package ai.friday.assistant.livecontrol
 
 import android.content.Context
 import android.content.SharedPreferences
+import java.net.URI
 import java.util.UUID
 
 /**
@@ -10,10 +11,9 @@ import java.util.UUID
  * redacted status code. The device's private identity key stays in Android
  * Keystore ([FridayLiveControlDeviceKeyStore]) and is never stored here.
  *
- * Both grants default to OFF. On first use the store migrates an existing
- * install's enrollment (server URL, device ID) and its owner consent from the
- * retired direct-tunnel/inspection preference files exactly once, without a
- * second pairing and without widening what the owner granted.
+ * Both grants default to OFF. Migration preserves custom relay enrollments and
+ * owner consent, but clears the known offline Railway endpoint and all stale
+ * remote grants. On-device capabilities remain independent of this relay.
  */
 class FridayLiveControlStore internal constructor(
     private val prefs: SharedPreferences,
@@ -285,10 +285,34 @@ class FridayLiveControlStore internal constructor(
     private fun migrateOnce() {
         if (prefs.getInt(KEY_MIGRATION_VERSION, 0) >= MIGRATION_VERSION) return
         val relayUrl = legacyRelay?.getString("server_url", null)?.takeIf { it.isNotBlank() }
+        val savedUrl = prefs.getString(KEY_SERVER_URL, null)?.takeIf { it.isNotBlank() } ?: relayUrl
+        val editor = prefs.edit()
+        if (isKnownOfflineRailwayRelay(savedUrl)) {
+            // This exact Railway service has no running deployment. Do not
+            // preserve a dead remote endpoint or its standing grants.
+            editor.remove(KEY_SERVER_URL)
+                .remove(KEY_DEVICE_ID)
+                .putBoolean(KEY_ENROLLED, false)
+                .putBoolean(KEY_ENABLED, false)
+                .putBoolean(KEY_ENGINEERING_CONTROL, false)
+                .putBoolean(KEY_REMOTE_TABLET_CONTROL, false)
+                .putBoolean(KEY_VOICE_REMOTE_TABLET_CONTROL, false)
+                .putBoolean(KEY_SHARED_VAULT_READ, false)
+                .putBoolean(KEY_SHARED_VAULT_WRITE, false)
+                .putBoolean(KEY_ANTIGRAVITY_VAULT_READ, false)
+                .putBoolean(KEY_ANTIGRAVITY_VAULT_WRITE, false)
+                .putBoolean(KEY_GEMINI_VAULT_READ, false)
+                .putBoolean(KEY_GEMINI_VAULT_WRITE, false)
+                .putLong(KEY_CONSENTED_AT, 0L)
+                .putString(KEY_STATUS, FridayLiveControlStatus.DISABLED.code)
+                .putInt(KEY_STATUS_DETAIL, 0)
+                .putInt(KEY_MIGRATION_VERSION, MIGRATION_VERSION)
+            if (editor.commit()) afterMigration()
+            return
+        }
         val relayId = legacyRelay?.getString("device_id", null)?.takeIf { it.isNotBlank() }
         val relayEnrolled = legacyRelay?.getBoolean("enrolled", false) == true
         val hasEnrollment = prefs.getBoolean(KEY_ENROLLED, false) || (relayEnrolled && relayUrl != null && relayId != null)
-        val editor = prefs.edit()
         if (!prefs.getBoolean(KEY_ENROLLED, false) && relayEnrolled && relayUrl != null && relayId != null) {
             editor.putString(KEY_SERVER_URL, relayUrl).putString(KEY_DEVICE_ID, relayId).putBoolean(KEY_ENROLLED, true)
         }
@@ -307,12 +331,20 @@ class FridayLiveControlStore internal constructor(
         if (editor.commit()) afterMigration()
     }
 
+    private fun isKnownOfflineRailwayRelay(value: String?): Boolean {
+        if (value.isNullOrBlank()) return false
+        return runCatching {
+            URI(value).host.equals(LEGACY_OFFLINE_RAILWAY_HOST, ignoreCase = true)
+        }.getOrDefault(false)
+    }
+
     companion object {
         private val STATUS_LOCK = Any()
         const val PREFERENCES = "friday_live_control"
         const val LEGACY_RELAY_PREFERENCES = "friday_live_inspection"
         const val LEGACY_TUNNEL_PREFERENCES = "friday_openai_tunnel_secure"
-        private const val MIGRATION_VERSION = 1
+        private const val MIGRATION_VERSION = 2
+        private const val LEGACY_OFFLINE_RAILWAY_HOST = "friday-inspection-production.up.railway.app"
         private const val KEY_SERVER_URL = "server_url"
         private const val KEY_DEVICE_ID = "device_id"
         private const val KEY_ENROLLED = "enrolled"

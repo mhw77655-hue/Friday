@@ -27,7 +27,7 @@ class RemoteAdbTlsPinPolicyTest {
         val store = MemoryPinStore()
         val policy = RemoteAdbTlsPinPolicy(store)
         val attempt = policy.beginPairing("galaxy-tab-a7", "192.168.1.42", ownerApproved = true)
-        val fingerprint = policy.observePairingPeer(attempt, "192.168.1.42", byteArrayOf(1, 2, 3))
+        val fingerprint = policy.observeTransportPeer(attempt, "192.168.1.42", byteArrayOf(1, 2, 3))
         assertEquals(null, store.getFingerprint("galaxy-tab-a7"))
         assertEquals(fingerprint, policy.completePairing(attempt))
         assertTrue(policy.verifyPinnedPeer("galaxy-tab-a7", byteArrayOf(1, 2, 3)))
@@ -40,7 +40,7 @@ class RemoteAdbTlsPinPolicyTest {
         }
         val attempt = policy.beginPairing("galaxy-tab-a7", "192.168.1.42", ownerApproved = true)
         assertThrows(IllegalArgumentException::class.java) {
-            policy.observePairingPeer(attempt, "192.168.1.43", byteArrayOf(1))
+            policy.observeTransportPeer(attempt, "192.168.1.43", byteArrayOf(1))
         }
     }
 
@@ -48,7 +48,7 @@ class RemoteAdbTlsPinPolicyTest {
         val store = MemoryPinStore()
         val policy = RemoteAdbTlsPinPolicy(store)
         val attempt = policy.beginPairing("galaxy-tab-a7", "tablet.local", ownerApproved = true)
-        policy.observePairingPeer(attempt, "tablet.local", byteArrayOf(7, 8, 9))
+        policy.observeTransportPeer(attempt, "tablet.local", byteArrayOf(7, 8, 9))
         policy.abortPairing(attempt)
         assertEquals(null, store.getFingerprint("galaxy-tab-a7"))
         assertThrows(IllegalStateException::class.java) { policy.completePairing(attempt) }
@@ -58,12 +58,12 @@ class RemoteAdbTlsPinPolicyTest {
         val store = MemoryPinStore()
         val policy = RemoteAdbTlsPinPolicy(store)
         val first = policy.beginPairing("galaxy-tab-a7", "tablet.local", ownerApproved = true)
-        policy.observePairingPeer(first, "tablet.local", byteArrayOf(1, 2, 3))
+        policy.observeTransportPeer(first, "tablet.local", byteArrayOf(1, 2, 3))
         val original = policy.completePairing(first)
         assertFalse(policy.verifyPinnedPeer("galaxy-tab-a7", byteArrayOf(3, 2, 1)))
         val second = policy.beginPairing("galaxy-tab-a7", "tablet.local", ownerApproved = true)
         assertThrows(SecurityException::class.java) {
-            policy.observePairingPeer(second, "tablet.local", byteArrayOf(3, 2, 1))
+            policy.observeTransportPeer(second, "tablet.local", byteArrayOf(3, 2, 1))
         }
         assertEquals(original, store.getFingerprint("galaxy-tab-a7"))
     }
@@ -71,9 +71,9 @@ class RemoteAdbTlsPinPolicyTest {
     @Test fun samePairingSessionCannotObserveTwoDifferentCertificates() {
         val policy = RemoteAdbTlsPinPolicy(MemoryPinStore())
         val attempt = policy.beginPairing("galaxy-tab-a7", "tablet.local", ownerApproved = true)
-        policy.observePairingPeer(attempt, "tablet.local", byteArrayOf(1))
+        policy.observeTransportPeer(attempt, "tablet.local", byteArrayOf(1))
         assertThrows(SecurityException::class.java) {
-            policy.observePairingPeer(attempt, "tablet.local", byteArrayOf(2))
+            policy.observeTransportPeer(attempt, "tablet.local", byteArrayOf(2))
         }
     }
 
@@ -81,7 +81,7 @@ class RemoteAdbTlsPinPolicyTest {
         val store = MemoryPinStore()
         val policy = RemoteAdbTlsPinPolicy(store)
         val attempt = policy.beginPairing("galaxy-tab-a7", "tablet.local", ownerApproved = true)
-        policy.observePairingPeer(attempt, "tablet.local", byteArrayOf(1))
+        policy.observeTransportPeer(attempt, "tablet.local", byteArrayOf(1))
         policy.completePairing(attempt)
         assertThrows(IllegalArgumentException::class.java) {
             policy.revokePin("galaxy-tab-a7", ownerApproved = false)
@@ -94,7 +94,7 @@ class RemoteAdbTlsPinPolicyTest {
         val policy = RemoteAdbTlsPinPolicy(store)
         assertFalse(policy.hasPin("galaxy-tab-a7"))
         val attempt = policy.beginPairing("galaxy-tab-a7", "192.168.1.42", ownerApproved = true)
-        policy.observePairingPeer(attempt, "192.168.1.42", byteArrayOf(4, 5, 6))
+        policy.observeTransportPeer(attempt, "192.168.1.42", byteArrayOf(4, 5, 6))
         assertFalse(policy.hasPin("galaxy-tab-a7"))
         policy.completePairing(attempt)
         assertTrue(policy.hasPin("galaxy-tab-a7"))
@@ -110,7 +110,7 @@ class RemoteAdbTlsPinPolicyTest {
         // The pairing TLS certificate only protects the PAKE exchange. The
         // persistent pin must be enrolled from the separate ADB transport TLS
         // endpoint after PAKE succeeds and the transport is verified.
-        policy.observePairingPeer(attempt, "192.168.1.42", transportEndpointCertificate)
+        policy.observeTransportPeer(attempt, "192.168.1.42", transportEndpointCertificate)
         policy.completePairing(attempt)
 
         assertTrue(policy.verifyPinnedPeer("galaxy-tab-a7", transportEndpointCertificate))

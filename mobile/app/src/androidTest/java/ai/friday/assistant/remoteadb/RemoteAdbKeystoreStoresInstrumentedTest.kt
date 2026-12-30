@@ -24,7 +24,7 @@ class RemoteAdbKeystoreStoresInstrumentedTest {
             assertEquals(fingerprint, AndroidRemoteAdbCertificatePinStore(context).getFingerprint(deviceId))
 
             val preferences = context.getSharedPreferences(
-                "friday_remote_adb_pins_v1",
+                AndroidRemoteAdbCertificatePinStore.PREFS_NAME,
                 Context.MODE_PRIVATE
             )
             val encrypted = preferences.getString("encrypted_pins", null).orEmpty()
@@ -38,6 +38,33 @@ class RemoteAdbKeystoreStoresInstrumentedTest {
             assertEquals(fingerprint, AndroidRemoteAdbCertificatePinStore(context).getFingerprint(deviceId))
         } finally {
             store.removeFingerprint(deviceId)
+        }
+    }
+
+    @Test
+    fun legacyPairingEndpointPinIsNotReusedAsTheTransportCertificatePin() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val legacyPreferences = context.getSharedPreferences(
+            "friday_remote_adb_pins_v1",
+            Context.MODE_PRIVATE
+        )
+        val transportPreferences = context.getSharedPreferences(
+            AndroidRemoteAdbCertificatePinStore.PREFS_NAME,
+            Context.MODE_PRIVATE
+        )
+        val deviceId = "legacy-tab-${System.nanoTime()}"
+        legacyPreferences.edit().putString("encrypted_pins", "legacy-pairing-endpoint-pin").commit()
+        transportPreferences.edit().clear().commit()
+        try {
+            val store = AndroidRemoteAdbCertificatePinStore(context)
+            assertEquals(null, store.getFingerprint(deviceId))
+            assertEquals(
+                null,
+                transportPreferences.getString(AndroidRemoteAdbCertificatePinStore.PAYLOAD_KEY, null)
+            )
+        } finally {
+            legacyPreferences.edit().clear().commit()
+            transportPreferences.edit().clear().commit()
         }
     }
 
@@ -63,6 +90,20 @@ class RemoteAdbKeystoreStoresInstrumentedTest {
             assertArrayEquals(keyMaterial, store.readPrivateKeyPem())
         } finally {
             store.clear()
+        }
+    }
+    @Test
+    fun pairedHostPublicKeyFingerprintPersistsAndCanBeForgotten() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val store = AndroidRemoteAdbHostIdentityStore(context)
+        val fingerprint = "c".repeat(64)
+        try {
+            store.saveFingerprint(fingerprint)
+            assertEquals(fingerprint, AndroidRemoteAdbHostIdentityStore(context).readFingerprint())
+            store.clearFingerprint()
+            assertEquals(null, AndroidRemoteAdbHostIdentityStore(context).readFingerprint())
+        } finally {
+            store.clearFingerprint()
         }
     }
 }

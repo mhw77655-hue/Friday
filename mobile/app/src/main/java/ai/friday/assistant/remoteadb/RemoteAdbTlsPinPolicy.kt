@@ -33,11 +33,11 @@ internal class RemoteAdbTlsPinPolicy(
     }
 
     /**
-     * Called by the TLS trust manager during the pairing TLS handshake.
+     * Called by the TLS trust manager during the first post-PAKE ADB transport TLS handshake.
      * A new certificate may be observed only for the explicitly approved host.
      * If a pin already exists, pairing cannot silently rotate it.
      */
-    fun observePairingPeer(
+    fun observeTransportPeer(
         attempt: PairingAttempt,
         peerHost: String,
         certificateDer: ByteArray

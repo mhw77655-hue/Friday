@@ -127,7 +127,12 @@ internal fun FridayLiveControlSettingsSection(context: Context) {
         }
         Text("LIVE CONTROL", style = FridayType.Technical, color = FridayColors.CoreIdle)
         Text(
-            "Friday keeps one outbound, device-authenticated connection to the Live Control service so authorized ChatGPT, Claude and Antigravity clients can inspect Friday and invoke the typed operations declared by the installed build. It is OFF until you turn it on, and pairing alone never connects. While it is on, Friday shows a visible foreground notification so the connection survives when you switch apps. Turning it off closes the connection immediately.",
+            "Friday runs the approved operations on this phone. This HTTPS relay only carries authenticated requests from remote ChatGPT, Claude and Antigravity clients to Friday; it does not execute the device actions itself. Friday keeps one outbound, device-authenticated connection so the phone remains reachable behind normal home Wi-Fi and mobile-network firewalls. It is OFF until you turn it on, and pairing alone never connects. While it is on, Friday shows a visible foreground notification so the connection survives when you switch apps. Turning it off closes the connection immediately.",
+            style = FridayType.Label,
+            color = FridayColors.TextPrimary
+        )
+        Text(
+            "An obsolete remote relay URL is automatically cleared during upgrade, along with its stale remote grants. Friday's on-device capabilities remain local. Remote MCP needs a replacement public HTTPS ingress; the GitHub task relay is asynchronous and public-only, not a substitute for private live MCP or tablet control.",
             style = FridayType.Label,
             color = FridayColors.TextPrimary
         )
@@ -141,8 +146,8 @@ internal fun FridayLiveControlSettingsSection(context: Context) {
                 value = serverUrl,
                 onValueChange = { serverUrl = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("Live Control server HTTPS URL") },
-                placeholder = { Text("https://your-friday-service.up.railway.app") },
+                label = { Text("Friday Live Control relay HTTPS URL") },
+                placeholder = { Text("https://your-friday-relay.example") },
                 singleLine = true
             )
             OutlinedTextField(
@@ -372,7 +377,7 @@ internal fun FridayLiveControlSettingsSection(context: Context) {
             Column(modifier = Modifier.weight(1f)) {
                 Text("Allow ChatGPT to control Galaxy Tab A7", style = FridayType.Body)
                 Text(
-                    "Separate owner grant for ChatGPT's remote tablet status and typed actions. Claude has its own separate tablet grant in Claude Companion settings. Pairing, TLS pinning and per-app approvals are still required. Turning Live Control off revokes this grant.",
+                    "Separate owner grant for ChatGPT's remote tablet status and typed actions. Claude has its own separate tablet grant in Claude Companion settings. Pairing, ADB host-key authentication and per-app approvals are still required. Turning Live Control off revokes this grant.",
                     style = FridayType.Label
                 )
             }
@@ -410,7 +415,7 @@ internal fun FridayLiveControlSettingsSection(context: Context) {
         Text("Connection status: $status", style = FridayType.Technical, color = FridayColors.CoreIdle)
         if (!enrolled) {
             Text(
-                "This phone has no active Live Control pairing. Pair it with a one-time code from the Live Control server.",
+                "This phone has no active Friday Live Control relay pairing. Pair it with a one-time code from the Friday Live Control relay.",
                 style = FridayType.Label,
                 color = FridayColors.TextPrimary
             )

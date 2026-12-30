@@ -1,0 +1,78 @@
+package ai.friday.assistant.github.reporting
+
+import android.content.Context
+import androidx.work.BackoffPolicy
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * Durable supervisor for all Friday-owned REA investigations.
+ *
+ * It re-enqueues each active investigation's unique one-time poll worker.
+ * WorkManager's KEEP policy prevents concurrent refreshes of the same ledger
+ * task; this supervisor never races the poller by refreshing the same task
+ * itself. It only schedules/reconciles work, never applies findings or repairs.
+ */
+class ReaInvestigationSupervisorWorker(
+    appContext: Context,
+    params: WorkerParameters
+) : CoroutineWorker(appContext, params) {
+    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        try {
+            val coordinator = ReaInvestigationCoordinator(applicationContext)
+            coordinator.list()
+                .filter(::needsReconciliation)
+                .forEach { task ->
+                    ReaInvestigationPollWorker.check(applicationContext, task.investigationId)
+                }
+            Result.success()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            Result.retry()
+        }
+    }
+
+    companion object {
+        const val UNIQUE_PERIODIC_WORK = "friday-rea-investigation-supervisor"
+        private const val INTERVAL_MINUTES = 15L
+
+        internal fun needsReconciliation(snapshot: ReaInvestigationCoordinator.Snapshot): Boolean =
+            when (snapshot.status) {
+                "dispatched", "queued", "in_progress" -> true
+                "completed" -> if (snapshot.workflowKind == "neomas") {
+                    !snapshot.packetAvailable
+                } else {
+                    snapshot.summary.isNullOrBlank()
+                }
+                else -> false
+            }
+
+        fun enqueue(context: Context) {
+            val request = PeriodicWorkRequestBuilder<ReaInvestigationSupervisorWorker>(
+                INTERVAL_MINUTES, TimeUnit.MINUTES
+            )
+                .setConstraints(
+                    Constraints.Builder()
+                        .setRequiredNetworkType(NetworkType.CONNECTED)
+                        .build()
+                )
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+                .build()
+            WorkManager.getInstance(context.applicationContext).enqueueUniquePeriodicWork(
+                UNIQUE_PERIODIC_WORK,
+                ExistingPeriodicWorkPolicy.KEEP,
+                request
+            )
+        }
+    }
+}

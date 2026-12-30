@@ -108,17 +108,17 @@ internal class AndroidRemoteAdbCertificatePinStore(context: Context) :
         return generator.generateKey()
     }
 
-    private companion object {
+    internal companion object {
         val lock = Any()
-        const val PREFS_NAME = "friday_remote_adb_pins_v1"
+        const val PREFS_NAME = "friday_remote_adb_transport_pins_v2"
         const val PAYLOAD_KEY = "encrypted_pins"
-        const val KEY_ALIAS = "friday.remote-adb-certificate-pins.v1"
+        const val KEY_ALIAS = "friday.remote-adb-transport-certificate-pins.v2"
         const val ANDROID_KEY_STORE = "AndroidKeyStore"
         const val TRANSFORMATION = "AES/GCM/NoPadding"
         const val IV_BYTES = 12
         const val TAG_BITS = 128
         const val TAG_BYTES = TAG_BITS / 8
-        val AAD = "Friday.RemoteAdb.CertificatePins.v1".toByteArray(Charsets.UTF_8)
+        val AAD = "Friday.RemoteAdb.TransportCertificatePins.v2".toByteArray(Charsets.UTF_8)
         val PIN_PATTERN = Regex("^[0-9a-f]{64}$")
         val DEVICE_ID_PATTERN = Regex("^[A-Za-z0-9._:-]{1,64}$")
     }
