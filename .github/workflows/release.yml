@@ -355,7 +355,11 @@ jobs:
             echo "available=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          sudo apt-get install -y bsdiff
+          if ! sudo apt-get install -y bsdiff; then
+            echo "::warning::BSDIFF generator is unavailable; full APK fallback retained."
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if ! python3 scripts/generate_friday_delta.py \
               --base-apk "$BASE_DIR/friday.apk" \
               --base-metadata "$BASE_DIR/friday-release-metadata.json" \
