@@ -201,7 +201,7 @@ class ReaInvestigationCoordinator(context: Context) {
                     lastError = packetError
                     checkpoint = "PACKET_ASSIMILATION_PENDING"
                 }
-            } else if (before.workflowKind == WORKFLOW_ANDROID && summary == null) {
+            } else if (before.workflowKind == WORKFLOW_ANDROID && summary.isNullOrBlank()) {
                 summary = runCatching { client.downloadReaInvestigationSummary(run.id) }
                     .onFailure { lastError = it.message ?: "Could not download Android REA summary." }
                     .getOrNull()
