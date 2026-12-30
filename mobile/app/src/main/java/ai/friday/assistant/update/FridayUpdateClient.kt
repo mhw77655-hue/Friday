@@ -49,7 +49,6 @@ class FridayUpdateClient(
         val versionName: String,
         val sourceCommit: String,
         val certificateSha256: String,
-        val signerCertificateDer: ByteArray,
         val apkSha256: String,
         val apkUrl: String,
         val delta: Delta? = null
@@ -260,6 +259,7 @@ class FridayUpdateClient(
     private data class InstalledIdentity(
         val versionCode: Long,
         val certificateSha256: String,
+        val signerCertificateDer: ByteArray,
         val apkSha256: String,
         val apkFile: File
     )

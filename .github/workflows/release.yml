@@ -379,6 +379,27 @@ jobs:
             echo "Patch was not smaller; full APK fallback remains the only asset."
           fi
 
+      - name: Sign release metadata with the production APK identity
+        if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'true' && steps.changes.outputs.release_needed == 'true'
+        env:
+          FRIDAY_RELEASE_STORE_PASSWORD: ${{ secrets.FRIDAY_RELEASE_STORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          KEY="$RUNNER_TEMP/friday-metadata-signing-key.pem"
+          CERT="$RUNNER_TEMP/friday-metadata-signing-cert.pem"
+          PUBLIC_KEY="$RUNNER_TEMP/friday-metadata-signing-public.pem"
+          METADATA="$RUNNER_TEMP/friday-release-metadata.json"
+          SIGNATURE="$RUNNER_TEMP/friday-release-metadata.sig"
+          openssl pkcs12 -in "$FRIDAY_RELEASE_KEYSTORE_PATH" -nocerts -nodes \
+            -passin env:FRIDAY_RELEASE_STORE_PASSWORD -out "$KEY"
+          openssl pkcs12 -in "$FRIDAY_RELEASE_KEYSTORE_PATH" -clcerts -nokeys \
+            -passin env:FRIDAY_RELEASE_STORE_PASSWORD -out "$CERT"
+          openssl x509 -in "$CERT" -pubkey -noout > "$PUBLIC_KEY"
+          openssl dgst -sha256 -sign "$KEY" -out "$SIGNATURE" "$METADATA"
+          openssl dgst -sha256 -verify "$PUBLIC_KEY" -signature "$SIGNATURE" "$METADATA"
+          rm -f "$KEY" "$CERT" "$PUBLIC_KEY"
+          test -s "$SIGNATURE"
+
       - name: Recheck Android source freshness immediately before publication
         id: final_freshness
         if: steps.signing.outputs.configured == 'true' && steps.freshness.outputs.current == 'true' && steps.changes.outputs.release_needed == 'true'
@@ -442,6 +463,7 @@ jobs:
           path: |
             mobile/app/build/outputs/apk/release/app-release.apk
             ${{ runner.temp }}/friday-release-metadata.json
+            ${{ runner.temp }}/friday-release-metadata.sig
             ${{ runner.temp }}/friday.apk.sha256
             ${{ runner.temp }}/friday-delta.bsdiff
           if-no-files-found: ignore
