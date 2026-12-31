@@ -335,3 +335,49 @@ The user's present Termux/OmniRoute use can serve as an external engineering/res
 - Trace `ObjectiveExecutionWorker` and `ObjectiveBuilderCandidateExecutor` into candidate sandbox/REA/independent verifier; cloud decomposition alone is not source synthesis or a completed Builder cycle.
 - Trace voice input and output to this same local `CognitiveEngine` and validate one uninterrupted real turn.
 - Verify actual installed model asset ID, SHA, load, generated response, resource telemetry and unload/recovery on the owner's phone.
+
+
+## 17. Voice and tablet production-path status
+
+### Voice source trace
+
+- `body/BodyCoordinator.kt` SHA `49974b2dc56072b3863629edb07e2b3519e03695` (1,439 lines).
+- `voice/VoiceOrganismHost.kt` SHA `3d496a31762c14744fcd426d38e893c0fa93de8e` (504 lines).
+- `voice/FridaySpeechRecognizer.kt` SHA `6dbfad8cd0ce77fe024ef5a0c871f1ef213333de` (402 lines).
+- `voice/VoiceService.kt` SHA `841a623756d5729d344919924903010d54511cf9` (524 lines).
+- `voice/IVoiceService.kt` SHA `b02e8e6abef832de1d21fff56ebd5bad787cf6fd` (269 lines).
+- `voice/VoiceModelManager.kt` SHA `239d15e4a05f261d09bae270e9bc6de781fe1ad5` (200 lines).
+- `voice/VoiceTurnLifecycle.kt` SHA `9dd8e344a7afb1cb8dc6e620c75f7c4544d35e49` (197 lines).
+
+Source facts:
+- Android manifest isolates voice service in `:voice`; VoiceOrganismHost in the app process binds, supervises, detects binder/process death, rebinds and records recovery.
+- BodyCoordinator constructs selectable recognition using a hybrid local Moonshine/Sherpa path and Android's on-device SpeechRecognizer fallback. The platform adapter explicitly requires Android 12+ and offline/on-device recognition; network recognition is disabled. Partial hypotheses are ephemeral UI feedback; only final result is submitted into Friday's one turn path.
+- VoiceService exposes offline Sherpa-ONNX Moonshine V2 Arabic/English recognition via a bounded WAV input, plus synthesis and system-TTS fallback where allowed. Voice synthesis is only accepted when a valid nonempty WAV is returned; failures are surfaced.
+- BodyCoordinator observes the single Friday turn pipeline and associates cognition/reply delivery with TTS lifecycle; it does not start a second model request.
+- VoiceTurnLifecycle stores bounded content-free stages (recognizer, accepted turn, cognition, reply, TTS, cancel/fail) and no transcript/audio payload in the lifecycle recorder.
+
+Not proved:
+- Actual RMX3472 complete microphone→Arabic/Egyptian Arabic+English recognition→same local cognition→audible TTS turn.
+- Real Egyptian dialect accuracy, code-switching, barge-in/interruption while speaking, screen-off/Doze, long-duration and thermal behavior.
+- A green emulator voice test or valid WAV artifact is not physical voice acceptance. Issue #270's full-turn contract remains open.
+
+### Tablet settings source correction
+
+The current main `RemoteTabletSettingsSection.kt` explicitly includes a **Pair with QR code** action, temporary QR payload (2-minute expiry), owner physical-presence approval, mDNS discovery and `pairAndConnectQr`; manual six-digit pairing remains below. It also includes Disconnect and Forget saved ADB pairing. This corrects older PR/issues that describe QR pairing as missing. QR UI is present in current main; actual Galaxy Tab A7 QR pairing remains not physically verified.
+
+The settings page is intentionally the local owner-only enrollment/permission surface. It is not the entire command console. Typed tablet operations are exposed through the authorized `FridayEngineeringCommandBridge` operation IDs `remote_tablet_status`, `remote_tablet_packages`, and `remote_tablet_batch`, dispatched to the same local `RemoteAdbRuntime`. This is a distinct command ingress and transport surface; do not add more settings buttons merely to duplicate it.
+
+### Latest main CI evidence — exact run/job inspection
+
+Main build run `53004501454` for `db133f600ff80a4d539409d7423698fe7d66eaae` completed SUCCESS on 2026-12-31 (about 16m16s). Its 15 jobs included:
+- all six deterministic JVM test shards — success;
+- whole-repository source inventory and Kotlin vision audit — success;
+- disposable Android phone-twin instrumentation — success;
+- pinned AArch64 offline inference worker build — success;
+- debug APK, Android Lint and focused regressions for model identity, Builder queue, voice lifecycle, memory embedding outage and cognition/continuity — success;
+- aggregate JVM evidence and verified debug test APK packaging — success.
+- mutation-test mutant-kill job and disposable release build with a disposable CI key were explicitly skipped. This is not an adversarial-complete campaign and debug artifact is not a production-signed update.
+
+Signed-release run `53006936830` completed SUCCESS (about 9m34s) for the same source. Permanent signing secrets were present; production APK built; APK signature and metadata verified; source freshness passed; an optional BSDIFF delta was generated; the signed APK was preserved as an Actions artifact. **Release publication was explicitly skipped** by policy, and no physical installation is proven.
+
+This is stronger than a simple green build: the exact run did execute JVM and disposable emulator/instrumentation tests. It remains CI/emulator evidence only. No physical phone or tablet state was captured in this run; the device-evidence upload step was skipped.
