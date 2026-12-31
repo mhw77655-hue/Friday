@@ -143,3 +143,29 @@ Important limitation: the current mainline plan includes dated historical status
 4. Trace each critical contract into production entry points and shared authorities; tests count only when production constructs/reaches the tested code.
 5. Reconcile current PRs/issues/CI/artifacts and physical acceptance; update this map with evidence and explicit not-examined entries.
 6. Only after the dependency map is source-verified, rank implementation blockers and begin the highest-leverage repair on a non-main branch. Preserve PR #523 restriction.
+
+
+## 13. First production-source trace — 2027-01-01
+
+Exact mainline source paths and blob SHAs were fetched:
+
+| Component | Source evidence | Finding |
+|---|---|---|
+| Android composition root | `mobile/app/src/main/java/ai/friday/assistant/FridayEngine.kt` — `c3d058a40016cd5eb90b39c0564c540a1eba26cf` | Production constructs exactly one `TurnPathAssembly` through `AndroidPlatformPorts`; NAE starts observing the host before assembly. This is a real production composition root, not merely a test fixture. |
+| Turn assembly | `.../onefriday/TurnPathAssembly.kt` — `e46280141b8f054cb55819d7d097234c8bb94500` | Builds memory retrieval, identity/relationship, a `CapabilityFabric` registered through platform ports, and one `UnifiedProcessAlgorithm` with `CognitiveEngine.process` as the cognitive reply. Returns the shared components to FridayEngine. |
+| Process fabric | `.../process/UnifiedProcessAlgorithm.kt` — `df5eec504c0a86ead75934f501e9aeb85f1f2dd6` | Has bounded event/organ transitions and production callbacks for experience capture, cognitive reply, local expression, outcome learning, resource snapshot and workload metrics. This is the current production process fabric, not the separate historical JARVIS nervous-system concept. |
+| Capability fabric | `.../cognitive/capability/CapabilityFabric.kt` — `4d5fad30de8576ee44daa788fc9539312bdae1ee` | Wraps the canonical CapabilityRegistry, resolver and invoker, and shares the immune dependency graph. In TurnPathAssembly, capabilities are registered through `ports.registerCapabilities(capabilityFabric)`. |
+| Objective ledger | `.../bootstrap/plan/ObjectiveExecutionLedgerStore.kt` — `f91d9b1217642db47c7ae76ecb3dab84b243dd30` | Persists canonical plan snapshot and execution ledger under app-private `friday-development/plan`; reconciles plan hashes and protects damaged history; includes durable REA child objectives and interrupted-task recovery. |
+| Objective worker | `.../bootstrap/plan/ObjectiveExecutionWorker.kt` — `cee9ddbfb25cec3e898247ec3e79334ab18fd7a2` | Production WorkManager worker imports/reconciles canonical plan, recovers interrupted tasks, publishes owner approvals, prioritizes Objective F children, and delegates public projection to the cloud Builder only when authorized resources exist. This is not equivalent to a fully local Builder. |
+| Tablet executor | `.../remoteadb/RemoteAdbBatchExecutor.kt` — `070e5f015b3316d12a7b2d5ff3989a5021d9c7fe` | Implements bounded sequential typed actions; validates batch size and app scope; observes fresh UI; enforces focused editable non-password input and postcondition checks. |
+| Tablet connection | `.../remoteadb/RemoteAdbConnectionManager.kt` — `305003f3c6baf1306012f291bd41a3675e2d61dd` | After owner-approved pairing, establishes KADB transport, checks ADB handshake and screen size, marks identity paired, and constructs the batch executor. |
+| Tablet command ingress | `.../livecontrol/FridayEngineeringCommandBridge.kt` — `7fd680b9c9499fc49e03c70fc438a2b8e6da7599` | Explicitly imports `RemoteTabletOperations`; allowlists status/packages/batch and dispatches them to the same local `RemoteAdbRuntime`. It also reads the ObjectiveExecutionLedgerStore. This is the source-level bridge from authorized remote command envelopes to the phone-owned tablet executor. |
+| Tablet settings | `.../ui/screens/RemoteTabletSettingsSection.kt` — `aa2c2d14e29e40aae7d691d39fa9a5c777ab3040` | UI uses the same `RemoteAdbRuntime` singleton; pairing/authorization remain local owner actions. |
+
+### Source-level conclusions (not physical acceptance)
+
+- The production source does contain the main integrated authorities the plans require: `TurnPathAssembly`, `UnifiedProcessAlgorithm`, `CapabilityFabric`, `ObjectiveExecutionLedgerStore`, and the Remote ADB command path. This corrects the simplistic claim that these systems are merely isolated modules.
+- There are still distinct domains: cognitive turn/process, capability invocation, durable engineering objectives, and tablet I/O. The current integration seams are explicit, but this pass has not proven every capability is invoked from the conversational turn or that all objective/learning outcomes feed one durable developmental memory.
+- The tablet source path is connected end-to-end at code level: local pairing UI → `RemoteAdbConnectionManager` → `RemoteAdbBatchExecutor`; authorized command ingress → `FridayEngineeringCommandBridge` → `RemoteTabletOperations` → same runtime. Physical Tab A7 tap/type/swipe/scroll and recovery remain unverified.
+- The current public/live cloud relay remains separately unavailable per the Bridge V2 spec. A source-implemented command ingress does not prove a live remote MCP endpoint can reach the sleeping/NATed phone.
+- The source trace has not yet inspected the complete model backend/inference path, all registered production capabilities, the objective plan importer/sync worker, the exact Friday UI-to-UPA entry route, or the complete command-bridge authentication/permission gates. Those remain open audit items.
