@@ -9,7 +9,7 @@ Friday's phone is the gateway and authoritative task/evidence store. The tablet 
 The current zero-cost local path is:
 
 1. Friday's Android app on the phone pairs with the Galaxy Tab A7 through Android Wireless Debugging using the ADB pairing code.
-2. The phone pins the tablet's ADB TLS certificate and reconnects only to the approved private-LAN host/port.
+2. The phone reconnects only to the PAKE-discovered private-LAN host and current wireless-debugging port. The tablet authenticates Friday using the persistent client certificate enrolled during PAKE. AOSP ADB hosts deliberately accept the adbd server certificate; Friday therefore does not apply a server-certificate pin to this protocol.
 3. Friday sends typed, bounded tablet actions through `RemoteAdbBatchExecutor`: observe UI, screenshot, launch an owner-approved app, tap, type, swipe, scroll, back and verify postconditions.
 4. The local objective ledger records the task and action evidence. The tablet connection is optional; Friday's core conversation, local state and queued work must continue when it is unavailable.
 5. The new `remote_tablet_packages` action returns a bounded, sorted list of third-party package identifiers only. It requires both the engineering-control grant and the dedicated tablet grant. It does not read app data, enumerate system packages, export APKs or grant app permissions.
@@ -35,8 +35,9 @@ Under the zero-budget/no-vendor-hosting constraint, GitHub is an optional outbou
 ## Security boundaries
 
 - Wireless Debugging pairing requires the owner and a short-lived pairing code.
-- The ADB peer certificate is pinned and checked on reconnect.
-- Hosts are restricted to private-LAN addresses; legacy ADB port 5555 is rejected.
+- Owner-approved PAKE enrolls Friday's persistent client certificate in adbd; the tablet authenticates that host certificate during ADB mutual TLS.
+- Friday restricts the connection to the PAKE-discovered private-LAN address and current wireless-debugging port. The AOSP ADB host accepts the adbd server certificate by protocol design, so there is no separate server-certificate pin to mismatch.
+- Legacy ADB TCP port 5555 is rejected; only the current Wireless Debugging TLS connect port is accepted.
 - Tablet actions are typed and allowlisted. Raw shell, arbitrary paths, arbitrary code execution, permission bypass and unrelated-app control are not exposed.
 - Package inventory is third-party-only, bounded to 500 identifiers/128 KiB, rejects malformed/duplicate package names and is separately authorized.
 - Launching or studying a package requires owner approval through the existing package-scope policy.
@@ -53,3 +54,6 @@ Under the zero-budget/no-vendor-hosting constraint, GitHub is an optional outbou
 7. Produce an integrated signed release and physically verify it on the phone and tablet.
 
 Until these checks pass, the tablet path is source-implemented, not physically accepted; the Railway-backed live MCP service is unavailable.
+
+
+Protocol reference: [AOSP ADB Wi-Fi design](https://android.googlesource.com/platform/packages/modules/adb/+/HEAD/docs/dev/adb_wifi.md) and [AOSP ADB TLS transport](https://android.googlesource.com/platform/system/core/+/refs/heads/main/adb/transport.cpp). The host-side transport explicitly allows the server certificate while adbd verifies the paired host key.
