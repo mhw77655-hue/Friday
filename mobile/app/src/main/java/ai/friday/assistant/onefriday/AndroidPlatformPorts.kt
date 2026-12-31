@@ -282,8 +282,10 @@ class AndroidPlatformPorts(
         // of this route; OmniRoute enforces provider subscription/quota policy.
         return listOf(ai.friday.assistant.cloud.OmniRouteCloudProvider(
             ai.friday.assistant.cloud.OmniRouteCredentialStore(context),
+            // Start on first authorized machine-side request; Settings is not
+            // a prerequisite for using Friday's own embedded inference resource.
             runtimeReady = {
-                ai.friday.assistant.runtime.OmniRouteRuntimeService.isReady(context)
+                ai.friday.assistant.runtime.OmniRouteRuntimeService.ensureStarted(context)
             }
         ))
     }
