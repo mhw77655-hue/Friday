@@ -298,3 +298,40 @@ The proposed business track is a Friday capability, not a separate product. Rese
 - All 23 workflow definitions were enumerated, but all definitions, every recent run/job/log/duration and all 12,696 artifact contents were not individually inspected.
 - Source inventory, all package/test assertions, dependency licenses/SBOM, and all external repositories/services have not been exhaustively reviewed.
 - Current physical phone/tablet runtime is not examined because the bridge is disconnected and Live Control endpoint is offline.
+
+
+## 16. Model and OmniRoute boundary — decisive production wiring finding
+
+Additional exact mainline files were traced:
+
+- `model/InferenceService.kt` SHA `fa3c43cbc59ac7a96a1e8ef81c2562acb1c89ec6`.
+- `model/storage/ResidentModelBootstrapWorker.kt` SHA `ad72ba6d8fd2572b0900c91fb003bee9645153a5`.
+- `onefriday/AndroidPlatformPorts.kt` SHA `1c2e4a878f9d49f15b7f87eaf64b1b51e06c030e`.
+- `cloud/CloudModelRouter.kt` SHA `d60b35cade029a009d6d39fb5b2c532fff23f93f`.
+- `cloud/OmniRouteCloudProvider.kt` SHA `bb623ae5b7bbc64fd604bb24039e246a186cbe34`.
+- `cloud/BuilderCloudProviderPolicy.kt` SHA `5d8474c19143db960eab9871765c96bcf597e661`.
+- `cloud/CloudRouterModelProvider.kt` SHA `c2e979789872f13152042dd2b22fb52228ad6570`.
+- `bootstrap/plan/BuilderCloudTaskWorker.kt` SHA `21d0bd1b831c30bd248765b9ceaca5e64f9a1612`.
+- `bootstrap/plan/ObjectiveCloudDecompositionWorker.kt` SHA `cc33ad7c534938b8e932f33d351fad80f95c04df`.
+- `AndroidManifest.xml` SHA fetched with the manifest; it declares distinct `:inference`, `:voice`, `:omniroute`, `:assistant` and primary processes/services.
+
+### Three separate inference/execution roles — do not conflate them
+
+1. **Human-Friday conversation brain:** `TurnPathAssembly` constructs the single `ModelManager` over `ProcessIsolatedModelBackend`; Android manifest places `InferenceService` in `:inference`, and `InferenceService.onCreate()` constructs the pinned `NanoAwareAarch64AsmBackend` for the AArch64 worker. The local selected model, its actual resident state and generation are the acceptance targets. `ModelManager.switchProvider()` explicitly refuses legacy CLOUD/REMOTE_FRIDAY conversation switching and says network inference is outside the human runtime. `AndroidPlatformPorts.hasLanguageModel()` checks whether a selected local model exists; the legacy activeProvider may remain HEURISTIC/NONE and is not the local-model authority.
+2. **Machine-side external reasoning:** `AndroidPlatformPorts.cloudProviders()` creates the Friday-owned `OmniRouteCloudProvider` using the embedded runtime. `TurnPathAssembly` creates a `CloudModelRouter` for this pool but explicitly keeps it outside the human conversation `ModelManager`. It is intended for machine-side engineering/research, not a substitute identity/brain. It is pinned to `auto/subscription`, uses the local loopback endpoint, Keystore-protected key, and forbids paid/API fallback. A real successful request is still unverified.
+3. **Builder pool:** `AndroidPlatformPorts.builderCloudProviders()` uses `BuilderCloudProviderPolicy`, which composes the ChatGPT plan provider only when direct plan scope and explicit background-use consent are both true, plus the no-additional-payment OmniRoute subscription provider. `BuilderCloudTaskWorker` enforces PUBLIC task projections, digest-bound one-shot approvals, durable checkpoints and no automatic replay of ambiguous requests. `ObjectiveCloudDecompositionWorker` verifies repository visibility before sending public objective projections. This is a machine-side work resource, not local source-build execution and not proof a full Builder mission has completed.
+
+### Model bootstrap limitation
+
+`ResidentModelBootstrapWorker` is explicit: it never downloads weights. It waits for FridayEngine readiness, a host report for the exact APK source revision, packaged native inference, an already owner-confirmed and SHA-verified installed Qwen resident asset, compatible GGUF inspection, verified native ASMBIN conversion, complete working-set estimate and live NAE admission. If no verified Qwen asset is installed, it records `WAITING_FOR_LOCAL_MODEL`; if resources fail admission it waits/retries. This is safer than pretending a model exists, but it means the brain cannot become neural until the model is actually provisioned and admitted.
+
+### Consequence for the integrated plan
+
+The user's present Termux/OmniRoute use can serve as an external engineering/research resource to help develop Friday's local brain, but it must not be mistaken for the finished human-side brain. The correct route is: use the authorized subscription-backed OmniRoute resource to investigate/build/test the local brain path; independently finish model asset admission and on-device local neural inference; then prove the local conversation works offline without Termux, OmniRoute, Railway or provider availability. Keep the existing process-isolated local inference authority and one identity/continuity trunk. Do not route ordinary human turns through the cloud model pool just to make the app appear intelligent.
+
+### Remaining exact-path checks
+
+- Confirm whether `OmniRouteRuntimeService.ensureStarted` is invoked on real app paths, and inspect latest runtime state only from a live phone connection.
+- Trace `ObjectiveExecutionWorker` and `ObjectiveBuilderCandidateExecutor` into candidate sandbox/REA/independent verifier; cloud decomposition alone is not source synthesis or a completed Builder cycle.
+- Trace voice input and output to this same local `CognitiveEngine` and validate one uninterrupted real turn.
+- Verify actual installed model asset ID, SHA, load, generated response, resource telemetry and unload/recovery on the owner's phone.
