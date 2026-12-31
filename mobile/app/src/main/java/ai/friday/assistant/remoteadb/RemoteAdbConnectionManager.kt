@@ -119,7 +119,7 @@ internal class RemoteAdbConnectionManager(context: Context) {
 
     /**
      * Reconnect only when both Friday's persistent host key identity and the
-     * tablet's exact ADB transport TLS certificate match the owner-approved pairing.
+     * tablet's ADB transport TLS public-key pin match the owner-approved pairing.
      */
     suspend fun connectPaired(
         host: String,
@@ -149,12 +149,12 @@ internal class RemoteAdbConnectionManager(context: Context) {
         attempt: PairingAttempt,
         hostIdentityFingerprint: String
     ): RemoteAdbConnectionStatus {
-        val verifier = AdbPeerCertificateVerifier { peerHost, peerPort, certificateDer ->
+        val verifier = AdbPeerCertificateVerifier { peerHost, peerPort, publicKeyDer ->
             if (peerPort != connectPort || normalizeHost(peerHost) !in acceptedHosts) {
                 false
             } else {
                 runCatching {
-                    pinPolicy.observeTransportPeer(attempt, host, certificateDer)
+                    pinPolicy.observeTransportPeer(attempt, host, publicKeyDer)
                     true
                 }.getOrDefault(false)
             }
@@ -204,10 +204,10 @@ internal class RemoteAdbConnectionManager(context: Context) {
         require(pinPolicy.hasPin(DEVICE_ID)) {
             "remote_adb_certificate_pin_missing_pair_first"
         }
-        val connectionVerifier = AdbPeerCertificateVerifier { peerHost, peerPort, certificateDer ->
+        val connectionVerifier = AdbPeerCertificateVerifier { peerHost, peerPort, publicKeyDer ->
             peerPort == connectPort &&
                 normalizeHost(peerHost) in acceptedHosts &&
-                pinPolicy.verifyPinnedPeer(DEVICE_ID, certificateDer)
+                pinPolicy.verifyPinnedPeer(DEVICE_ID, publicKeyDer)
         }
         val adb = withContext(Dispatchers.IO) {
             Kadb.create(
