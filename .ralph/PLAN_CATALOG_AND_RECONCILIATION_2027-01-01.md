@@ -146,3 +146,53 @@ The tablet architecture is also more mature than a simple ADB button panel: the 
 ### Next pass priority
 
 Read all remaining 109 candidates in bounded batches, then scan the remaining 142 documentation/configuration files for embedded objectives, specs and owner instructions. Inspect all relevant objective/ledger implementation files and CI evidence separately. Do not change the canonical delivery plan until the complete inventory is classified.
+
+## Second reading pass — additional full-text inspections
+
+Additional documents fetched from live main and read:
+- .ralph/CLAUDE_FULL_INSPECTION_OBJECTIVE.md (45 lines): full connection inspection scope, page-aware GitHub inventory, phone surfaces and explicit not-examined ledger.
+- .ralph/FRIDAY_1_0_1475_PHYSICAL_ACCEPTANCE_2026-12-15.md (72): historical physical failure; Qwen not loaded, resource governor rejected it, voice and persistence not proven, Shizuku helper anomaly remained.
+- .ralph/FRIDAY_BRAIN_OUTCOME_BRIEF.md (62): controlling brain sequence: neural response, Cortex, memory, nervous system, sleep, learning; preserve reserve and exact native artifact verification.
+- .ralph/FRIDAY_BUILD_PLAN.md (17): superseded pointer only.
+- .ralph/archive/FRIDAY_DELIVERY_PLAN_pre_reform_2026-11-26.md: historical plan only.
+- 2026-12-12-final-acceptance-report.md (146), FRIDAY_1421_FULL_AUDIT.md (570), FRIDAY_COMPLETE_FORENSIC_FAILURE_AUDIT.md (340): historical evidence, not current truth.
+- IDLE_RAM_AND_PROCESS_LIFECYCLE_AUDIT.md and Plan_Claude_Android_App___1_.txt: historical memory/lifecycle and Claude integration evidence; not current status.
+- docs/CHATGPT_PLAN_SEAT.md: separately consented ChatGPT plan inference seat; not the offline brain or OmniRoute.
+- docs/FRIDAY_ANDROID_CAPABILITY_TRUTH_AUDIT.md (180): production routes vs source/UI claims; actual phone and Builder state must be separately proven.
+- docs/FRIDAY_ARCHITECTURE_TRUTH_AUDIT.md (90): historical mismatch audit; generated capabilities and seed are not durable/general intelligence.
+- docs/FRIDAY_EXECUTION_AND_EVOLUTION_GOVERNANCE.md (297): normative evidence, traceability, independent verification and controlled experiment rules.
+- docs/FRIDAY_HOST_ADAPTATION_CONTROL_PLANE.md: host payload builder is not a cloud control plane; authenticated enrollment, signed proposals and physical acceptance remain distinct.
+- docs/FRIDAY_HUMAN_INDIVIDUAL_RESEARCH.md (340): multimodal perception, natural turn-taking, lifecycle memory, calibrated social hypotheses, causal development and agency; research, not implementation proof.
+- docs/FRIDAY_LANGUAGE_AND_FORMAL_METHOD_RESEARCH.md (175): retain Kotlin/C++/Python backbone; selectively evaluate formal methods/Rust/SQLite/ONNX/LiteRT; avoid a language zoo.
+- docs/FRIDAY_LAYA_AND_ARCHITECTURE_RESEARCH_AUDIT.md (231): corrects Jev vs Laya; provider-neutral typed decisions with calibration/abstention; Apple CoreML results do not transfer to Android.
+- docs/FRIDAY_LOCAL_STATION_AND_CLOUD_DEVELOPMENT_ARCHITECTURE.md (228): phone provides bounded evidence, CI/cloud builds, no generic remote shell or immortal background promises.
+- docs/FRIDAY_REA_SYSTEM_ARCHITECTURE.md (324): REA is upstream Reverse Engineer Anything and must be used as the real tool, not reimplemented under the same name.
+- docs/FRIDAY_SEED_DESIGN_HYPOTHESIS.md (148): provisional model-free seed hypothesis, not final architecture.
+- docs/FRIDAY_SELF_GOVERNANCE_AND_REPOSITORY_TRUTH.md (98): filenames do not confer authority; provenance/reachability/evidence do.
+- docs/FRIDAY_SENTINEL_CONTINUOUS_RELIABILITY_AUDIT.md (121): independent QA cannot edit production, waive gates or certify its own repair.
+- docs/FRIDAY_VISION_CONTRACT.md (118): one Friday, liquid trunk/open branches, cross-host continuity, voice-first, development and protected floor.
+- docs/OBJECTIVE_1_ADVERSARIAL_VALIDATION_PLAN.md (207): risk-weighted mutation, fuzz, state-machine, concurrency, fault-injection, Android/native/security/soak tests.
+- docs/OBJECTIVE_1_BUILDER_CANDIDATE.md (35): candidate only; host study, plan bootstrap, bounded source generation and PR creation.
+- docs/OBJECTIVE_1_EXECUTION_RETROSPECTIVE.md (143): inspect before asking owner, separate debug/release, one acceptance ledger, avoid premature claims.
+- docs/OBJECTIVE_1_FOUNDATION_ACCEPTANCE.md (241): Objective 1 means installed Builder can operate its development environment, durable state and worker pool; historical gates remain unaccepted.
+- docs/OBJECTIVE_1_SOURCE_AUDIT_TRIAGE.md (99): automated audit findings are leads, not confirmed defects.
+- docs/PHYSICAL_DEVICE_ACCEPTANCE_AND_SLEEP_WORKFLOW.md (98): emulator and physical handset have different proof roles.
+- docs/PREDICTIVE_COGNITION_JEPA_VIDEO_AND_MODEL_STRATEGY.md (182): predictive state/reflex and video learning are research directions requiring measured held-out outcomes.
+- docs/architecture/REMOTE_ADB_CLAUDE_INTEGRATION.md (115), REMOTE_TABLET_ADB_DECISION.md (143), REMOTE_TABLET_AGENT_RUNTIME_PLAN.md (214), REMOTE_UI_PERCEPTION_ACCURACY.md (76), UNIVERSAL_CHAT_VOICE_TABLET_CONTROL.md (150): existing typed, provider-neutral tablet contracts; compact context and action receipts; physical acceptance remains separate.
+- docs/superpowers/plans/2026-12-01-friday-mcp-capability-contract.md (83): versioned machine-readable manifest and manifest-bound invocations.
+- docs/superpowers/plans/2026-12-10-friday-december-completion.md (146): offline neural cognition, real Builder, durable individuality and adaptive resources are the end-of-December outcome.
+- docs/superpowers/plans/2026-12-10-resident-reclaim-raw-memory-pressure.md (52): distinguish raw RAM/kernel pressure from reserve-adjusted admission; do not weaken model admission.
+- docs/testing/REMOTE_TABLET_PHYSICAL_ACCEPTANCE.md (103): runbook is not proof of tablet pairing; benign actions and explicit stop conditions.
+
+## New priority conflicts and conclusions
+1. The brain brief fixes the implementation sequence: neural response, Cortex, memory, nervous system, sleep, learning.
+2. The user's later explicit choice of OmniRoute through Termux with no local model conflicts with the older Qwen3 brain brief. Resolve in favour of the latest owner instruction and reconcile the canonical plan before brain implementation; do not assume the older brief overrides it.
+3. Tablet work already has provider-neutral execution, accessibility perception, compact context and typed batches. The remaining work is production reachability and physical acceptance, not another architecture.
+4. 24/7 means resilient, OS-compliant continuity and independent failure domains, not an immortal Android process.
+5. Host payload and objective-plan bootstrap do not equal autonomous Builder; the importer marks objectives UNASSESSED and does not resolve dependencies, select/execute tasks or operate an AI worker pool.
+6. REA means the real upstream Reverse Engineer Anything tool (morluto/rea, rea-agents).
+7. Full inspection is a defined acceptance objective and needs complete GitHub pagination plus phone evidence; the installed app has not been verified to expose all surfaces.
+8. Historical phone evidence says Qwen was not loaded, voice not tested, helper lifecycle anomaly remained; re-check current device before treating as live.
+
+## Reading status and remaining gaps
+This pass read the documents listed above. It did not complete every line of all 109 filename candidates in one continuous pass: the connector output cap truncated the very large archived plan and Claude history in earlier batches. Still not fully read: complete archived pre-reform plan, complete Plan_Claude_Android_App___1_.txt, forensic JSON files, remaining 142 documentation/configuration files outside the filename filter, all 20 design-system token files, and complete vault architecture/milestone/design corpus. The complete recursive tree is established; the complete full-text read is not.
