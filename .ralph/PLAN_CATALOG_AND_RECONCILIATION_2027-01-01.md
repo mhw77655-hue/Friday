@@ -81,3 +81,68 @@ The following expected paths were not confirmed by direct fetch in this pass:
 ## Honest completion state
 
 This branch contains an initial, evidence-backed catalogue of the governing documents and 16 supporting documents successfully fetched. It is **not** an exhaustive inventory of every plan in GitHub or every connected source, and it is **not** a full-text concatenation. The canonical 5,820-line plan and the three governing sources were fetched in full; the 16 supporting documents above were also fetched in full. Their full contents were retrieved by the GitHub connector; this catalogue records their identity, size and authority rather than duplicating hundreds of thousands of characters into another competing roadmap.
+
+
+## Expanded live-tree inventory (2027-01-01)
+
+A complete recursive Git tree was retrieved from the GitHub Git Trees API for `main`:
+- `truncated=false`
+- 1,659 repository paths total
+- 251 documentation/configuration-like files (`.md`, `.mdx`, `.rst`, `.txt`, `.yml`, `.yaml`, `.json`)
+- 109 files matched the broad plan/spec/objective/ledger/roadmap/vision/constitution/architecture/design/ADR/outcome/milestone/requirement/prompt/strategy/audit/acceptance/handoff/capability/governance/research filename filter.
+- The complete candidate path list is recorded in the audit execution transcript for this branch; this catalogue's first 19 tables cover the high-value subset fetched and classified.
+- This supersedes the earlier statement that a complete tree was unavailable. The tree is now established. A filename filter is a discovery aid, not proof that every candidate is a plan.
+
+### Additional authoritative and high-priority files discovered
+
+| Path | Blob SHA | Lines | Role / disposition |
+|---|---|---:|---|
+| `2026-12-12-end-of-year-delivery.md` | `af3863b5726c322125179a4f9f39ef2fefe28fad` | 529 | End-of-year execution report; historical status evidence, not active authority |
+| `Friday-End-of-Year-Delivery-Report.md` | same blob | 529 | Duplicate path/content of prior report |
+| `.ralph/FRIDAY_BRAIN_OUTCOME_BRIEF.md` | `da1fea2d9c506e4cd3c44e3067e508360ed2a110` | 62 | Controlling brain outcome brief; preserve as subordinate outcome gate |
+| `.ralph/FRIDAY_BUILD_PLAN.md` | `9b75c0ccf6738078bacb5723c34a804a9d4d71d3` | 17 | Explicit superseded pointer; not active plan |
+| `.ralph/CLAUDE_FULL_INSPECTION_OBJECTIVE.md` | `bc1107918389b4142b5bc93e5070194a8d7a27e3` | 45 | Full-connection inspection objective |
+| `.ralph/FRIDAY_1_0_1475_PHYSICAL_ACCEPTANCE_2026-12-15.md` | `67edec9c9fdc375418a37b223fd12ab5ff3d9bed` | 72 | Historical physical acceptance evidence; explicitly contains blocked/unproven areas |
+| `2026-12-12-final-acceptance-report.md` | `62b2f66f53021809369c2cbe0a54e1fd9fd8e6c3` | 146 | Historical acceptance report with concrete blocker register |
+| `FRIDAY_1421_FULL_AUDIT.md` | `128e83eca0f5855b678cea52afbf12240697a868` | 570 | Historical device audit |
+| `FRIDAY_COMPLETE_FORENSIC_FAILURE_AUDIT.md` | `cd54d46e984909bb7a28ac92d68a54fb27e9fe3d` | 340 | Historical forensic failure register |
+| `docs/CHATGPT_PLAN_SEAT.md` | `3af1e9a99a4ad092c0224291ceca3e8f5ce81665` | 41 | ChatGPT authentication, inference/privacy and Builder integration contract |
+| `docs/FRIDAY_ANDROID_CAPABILITY_TRUTH_AUDIT.md` | `0af606ff6e7e21aabb4081bf9ea7bd3071cbf41e` | 180 | Android capability truth and production-path audit |
+| `docs/FRIDAY_ANDROID_SCREEN_ACCEPTANCE_MATRIX.md` | `ee2a43c8ff9f9226f04f6b7b7caaab6c953a671e` | 60 | Production-route vs supporting-test acceptance levels |
+| `docs/FRIDAY_ARCHITECTURE_TRUTH_AUDIT.md` | `9756f3009b28b641afd6fab0c5647b6a6980adf2` | 90 | Historical architecture mismatch and anti-oversell audit |
+| `docs/FRIDAY_HUMAN_INDIVIDUAL_RESEARCH.md` | `a8c061b7ae4f082168680e19cbe213d2bce5e101` | 340 | Memory, conversation, development, social understanding and embodiment research |
+| `docs/FRIDAY_LAYA_AND_ARCHITECTURE_RESEARCH_AUDIT.md` | `94f3d7e746716e5e1a08fe771db2c303842704f9` | 231 | Laya/typed decision research, capability composition, cognition and portability |
+| `docs/FRIDAY_SELF_GOVERNANCE_AND_REPOSITORY_TRUTH.md` | `(tree-discovered; fetch pending)` | — | Self-governance and source-of-truth contract |
+| `docs/FRIDAY_SENTINEL_CONTINUOUS_RELIABILITY_AUDIT.md` | `(tree-discovered; fetch pending)` | — | Continuous reliability and recovery audit |
+| `docs/FRIDAY_VISION_CONTRACT.md` | `(tree-discovered; fetch pending)` | — | Vision contract |
+| `docs/PHYSICAL_DEVICE_ACCEPTANCE_AND_SLEEP_WORKFLOW.md` | `(tree-discovered; fetch pending)` | — | Physical acceptance and sleep/reliability workflow |
+| `docs/PREDICTIVE_COGNITION_JEPA_VIDEO_AND_MODEL_STRATEGY.md` | `(tree-discovered; fetch pending)` | — | Predictive cognition and model strategy |
+| `docs/architecture/REMOTE_ADB_CLAUDE_INTEGRATION.md` | `453cc1969f0834eaff3d17e4132cde80adfbc19a` | 115 | Claude/tablet ownership, trust, token/payload bounds and execution evidence |
+| `docs/architecture/REMOTE_TABLET_ADB_DECISION.md` | `a48afb306b6efdf0fe0445fce394ce99801977a3` | 143 | Tablet transport and security decision; includes supersession history |
+| `docs/architecture/REMOTE_TABLET_AGENT_RUNTIME_PLAN.md` | `2a85d8220aef8cead7dcb129c33e54f50cba40e1` | 214 | Tablet agent accuracy, compact context, batch contract and token budget |
+| `docs/architecture/REMOTE_UI_PERCEPTION_ACCURACY.md` | `4ed27a1f5f40be0b999b96d11eb5a28661c2d190` | 76 | Remote UI perception accuracy contract |
+| `docs/architecture/UNIVERSAL_CHAT_VOICE_TABLET_CONTROL.md` | `8374c3fb6ec085e9b37e67833212fba2d01ae781` | 150 | Provider-neutral chat/voice/tablet control contract and acceptance gates |
+| `docs/superpowers/plans/2026-12-01-friday-mcp-capability-contract.md` | `c2c82f42ae1160c8ecf6d1cdb34fd8d195e8b808` | 83 | MCP capability manifest and typed invocation plan |
+| `docs/superpowers/plans/2026-12-10-friday-december-completion.md` | `5e028168ecc8b3e0609e6a6b16c3b0d236e87cc6` | 146 | December completion plan; reconcile tasks and completion record against current plan |
+
+### Important new conclusion
+
+The filename inventory reveals a dedicated end-of-year execution report, and a brain-specific controlling outcome brief. The brain brief sets an explicit implementation order: first real neural response, Cortex, memory, nervous system, sleep and learning. This should be reconciled as a focused acceptance sequence under the canonical delivery plan, not treated as a competing global roadmap.
+
+The tablet architecture is also more mature than a simple ADB button panel: the repository has dedicated contracts for remote tablet agent runtime, UI perception accuracy, universal chat/voice/tablet control, and Claude integration with token/payload bounds. Those must be read together before proposing any new UI or execution layer.
+
+### Revised coverage status
+
+- Recursive Git tree: **examined, complete (1,659 paths, not truncated)**.
+- Candidate filename inventory: **109 matched paths**.
+- Governing docs fetched in full: **3**.
+- High-value supporting documents fetched in full across both passes: **at least 30** (including end-of-year, brain, tablet, MCP, Android and architecture sources).
+- All 109 candidate documents read in full: **not yet**.
+- All 251 documentation/configuration-like files read: **not yet**.
+- Exact objective ledger path: **still not identified**; the canonical plan itself contains a large delivery-objective register and references supporting ledgers. Search the full tree for ledger/task state and inspect actual objective store implementation separately.
+- All repository documents outside the 109 filename matches: **not examined**.
+- Other connected sources outside GitHub: **not exhaustively examined**.
+
+### Next pass priority
+
+Read all remaining 109 candidates in bounded batches, then scan the remaining 142 documentation/configuration files for embedded objectives, specs and owner instructions. Inspect all relevant objective/ledger implementation files and CI evidence separately. Do not change the canonical delivery plan until the complete inventory is classified.
