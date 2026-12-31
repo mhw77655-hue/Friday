@@ -225,3 +225,10 @@ Additional important findings from the text-file sweep:
 - `GitHub_File_Deletion.txt` / `GitHub_File_Deletion__1_.txt` is referenced by historical architecture documents but was not found in the live 2,037-path GitHub tree or the enumerated Project Library names/search. Treat the source archive as NOT LOCATED, not as read.
 - `FRIDAY_ULTIMATE_MASTER_PROMPT.txt` appears as a Project Library record, but both Files read and materialization failed to provide content/raw bytes in this session. It is NOT READ.
 - The complete 265-record Project Library is not yet read file-by-file; several very large historical audits and prompt archives remain partial/unavailable.
+
+
+## 14. Complete branch pagination correction
+
+GitHub branch pagination was continued through page 8. Pages 1–7 each returned 100 branches; page 8 returned 7; page 9 returned 0. **Total branches: 707.** The earlier "at least 400" wording is superseded by this complete count.
+
+All 707 branch names were enumerated. The branch tips/diffs of all 707 branches were not read or reconciled. This remains a significant stale-branch and duplicated-work audit item.
