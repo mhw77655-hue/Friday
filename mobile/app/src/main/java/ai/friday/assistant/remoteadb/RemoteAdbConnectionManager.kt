@@ -123,7 +123,7 @@ internal class RemoteAdbConnectionManager(context: Context) {
 
     /**
      * Complete the first transport connection after PAKE succeeds. adbd verifies
-     * Friday's persistent client key during mutual TLS. Restrict the destination
+     * Friday's persistent client key during the TLS handshake. Restrict the destination
      * to the PAKE-discovered private host and current connect port.
      */
     private suspend fun connectAfterPairingLocked(
