@@ -180,3 +180,20 @@ The repository's Fastlane contract expects a typed `friday_tablet_control` inter
 - Android perception/action via ADB, Shizuku, Accessibility/UI hierarchy, screenshot, typed gestures and postcondition receipts, each with independent permission and hardware acceptance.
 - Sleep/dream is bounded consolidation/replay while charging and idle, not an immortal process or unverified model training.
 
+
+
+## 12. Correction — historical objective ledger discovered
+
+A further full-tree pass found the root file `Repository_status_update__1_.txt` (1,282 lines; heading `FRIDAY — DELIVERY OBJECTIVE LEDGER`). This corrects the earlier wording that no static objective-ledger document had been found.
+
+Its status is **HISTORICAL / NOT CURRENT AUTHORITY**:
+- It contains a historical seven-objective delivery ledger and a later 14-gate checklist.
+- It records a stale source baseline at `f08ba4c`, a phone report for Friday 1.0.1475 / versionCode 2475, Qwen3 0.6B present but not loaded, four LOW_MEMORY process exits, and voice service readiness without a successful voice-turn record.
+- It explicitly records a previous owner-directed critical-path change that made OmniRoute non-blocking, followed by a voice-first repair task. The owner's later 2026-12-31 instruction to use OmniRoute through Termux is newer and must be treated as the current direction for the external reasoning resource.
+- It says the then-current objective assessment queue had not yet been decomposed into a trustworthy completed ledger.
+
+Therefore:
+- `Repository_status_update__1_.txt` is a valuable historical objective ledger and owner-decision record; it must be reconciled, not blindly treated as current.
+- `ObjectiveExecutionLedgerStore` remains the canonical runtime/task authority named by the current delivery plan.
+- The exact production implementation and current database state of `ObjectiveExecutionLedgerStore` still have NOT been traced.
+- The old `.ralph/FRIDAY_COVERAGE_LEDGER.md` on `audit/friday-full-coverage-20261221` remains a separate 2026-12-21 audit ledger, not the live objective store.
