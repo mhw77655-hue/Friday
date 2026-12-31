@@ -202,3 +202,99 @@ Fresh mainline source files fetched:
 4. Trace registered production capabilities from `AndroidPlatformPorts.registerCapabilities` through CapabilityFabric into actual invocations from plans/turns.
 5. Trace voice input/output as one complete accepted turn; do not infer voice success from service/library presence.
 6. Inspect the full objective plan sync/import and Worker scheduling/recovery graph; ensure WorkManager and the ledger do not become a duplicate authority.
+
+
+## 15. Connected-source and full repository reconciliation — 2027-01-01
+
+### Authority records read and reconciled
+
+- `.ralph/VISION.md` — owner vision, 223 lines; read. Latest owner corrections distinguish the same continuing Friday from replaceable models/tools, require human-side network independence, preserve non-human visual identity, prohibit a separate desktop shell, and define the Unified Process Algorithm as a shared adaptive execution mechanism, not a fixed cognitive pipeline.
+- `.ralph/OWNER_WORDS.md` — 334 lines; read. Curated source excerpts with provenance, explicitly subordinate to latest authenticated owner instruction. Latest recorded sections include Friday-owned OmniRoute (Dec 13), Claude as first-class client (Dec 21), and human-world/machine-world definition and collaboration split (Dec 23).
+- `AGENTS.md` — 49 lines; read. Repository execution index subordinate to owner vision/plan.
+- `governance/repository_truth.json` — 96 lines; read. Explicitly registers VISION, OWNER_WORDS and FRIDAY_DELIVERY_PLAN as authority; says other files are non-authoritative by default; forbids inferring capability from source/test/manifest and requires production-composition/device evidence; prescribes isolated candidate-first self-modification.
+- `.ralph/FRIDAY_BUILD_PLAN.md` — 17 lines; read. Superseded pointer; not a second plan.
+- `.ralph/CONTINUOUS_COMPLETION_DIRECTIVE.md` — 39 lines; retrieved and headings reviewed; full semantic review still pending.
+- `docs/FRIDAY_VISION_CONTRACT.md` — 118 lines; read.
+- `docs/FRIDAY_EXECUTION_AND_EVOLUTION_GOVERNANCE.md` — 297 lines; retrieved and structurally reviewed; full semantic review pending.
+- `docs/FRIDAY_SELF_GOVERNANCE_AND_REPOSITORY_TRUTH.md` — 98 lines; retrieved and structurally reviewed.
+- `docs/FRIDAY_SENTINEL_CONTINUOUS_RELIABILITY_AUDIT.md` — 121 lines; retrieved and structurally reviewed.
+- `docs/FRIDAY_ANDROID_CAPABILITY_TRUTH_AUDIT.md` — 180 lines; retrieved and structurally reviewed.
+- `docs/FRIDAY_ANDROID_SCREEN_ACCEPTANCE_MATRIX.md` — 60 lines; retrieved and structurally reviewed.
+- `docs/PHYSICAL_DEVICE_ACCEPTANCE_AND_SLEEP_WORKFLOW.md` — 98 lines; retrieved and structurally reviewed.
+
+### Reconciliation proposals reviewed
+
+PR #605 (draft, open) contains:
+- `docs/audit/2026-12-27-PLAN_SOURCE_INVENTORY.md` — 98 candidate paths, with explicit warning that listing does not equal semantic examination.
+- `docs/audit/2026-12-27-RECONCILED_PROGRAMME.md` — a proposed 10-track programme including a VisionQuest Council objective.
+- `docs/audit/2026-12-27-DECISION_REGISTER.md` — retains owner decisions and rejects multiple unsupported assistant assumptions.
+- `docs/audit/2026-12-27-RECONCILIATION_COVERAGE.md` — explicitly partial coverage, with many not-examined categories.
+
+PR #583 (draft, open) is a substantial earlier partial audit. It records a 2026-12-25 physical snapshot and extensive historical evidence. Its phone data (1.0.1590 / 2590 / HEURISTIC, no neural model, Builder blocked, tablet not physically accepted) is historical relative to the current date; it must not be repeated as current phone telemetry. Its structural findings remain useful leads. It explicitly said it had not reviewed all closed PRs, all historical issue threads, all artifacts, complete source/test reachability, or physical tablet acceptance.
+
+PR #646 (open) updates the canonical plan with 2026-12-28 merged work and live phone evidence. It is a source/CI reconciliation candidate, not physical acceptance. The current main plan still needs a new post-2026-12-31 checkpoint after the source/CI/connection audit is complete.
+
+### Owner requirements and decisions preserved
+
+The canonical product is one continuously developing digital individual; the human-world and machine-world aspects are inseparable. Human-side identity, memory, ordinary interaction and continuity remain network-independent. Models, algorithms, providers, tools, code, external AIs and devices are replaceable resources. The protected floor covers owner authority, privacy, permissions, secrets, signing, provenance, continuity, recovery and rollback.
+
+The Dec 28 owner clarification requires learning across the whole system, not a fixed gateway: observe outcomes, understand only with evidence, consolidate useful experience into existing memory/lesson stores, propose small improvements, challenge them against immutable regression and held-out tasks, adopt or reject with rollback, and transfer only where generalization is demonstrated. Implementation must extend ExperienceRecord, memory consolidation/provenance, #616, REA, TurnTrace, ModelManager/OmniRoute and the objective ledger; no parallel cognitive core, learning database, trace recorder, scheduler or provider router.
+
+PR #605 proposes adding VisionQuest Council as an explicit objective. The decision register correctly distinguishes this as a proposal/current-task addition requiring actual supported participants, durable attributed deliberation and zero-cost provider access. PR #595 task-mailbox/cooperation and PR #596 manual consumer-chat relay are not a functioning multi-provider council. The Council must not assume private consumer sessions can be summoned, read or scraped. Friday remains the gateway to shared approved Obsidian content; no Notion or other hosted knowledge hub becomes a second source of truth.
+
+The proposed business track is a Friday capability, not a separate product. Research, client ledger, website artifacts, preview, proposal/quotation, owner-approved publishing and consent-bound follow-up/payment-status tracking must not claim messages, publishing, charges or cash unless an actual provider result proves delivery/payment.
+
+### Current GitHub reality (fresh query)
+
+- Main SHA: `db133f600ff80a4d539409d7423698fe7d66eaae`.
+- Latest main commit: `fix(adb): align wireless pairing with AOSP host authentication`.
+- Repository size: 233,344 KB; no repository license declared in GitHub metadata.
+- Recursive tree: 2,037 entries, not truncated.
+- Plan/spec/roadmap candidate filter: 51 paths (including mirrors and historical vault material); 23 GitHub Actions workflow definitions.
+- Branches: 708 names, cursor pagination exhausted.
+- Pull requests: 45 open, 579 closed (GitHub search total counts). The earlier first-page listing of 100 closed PRs was not the complete closed set.
+- Issues: 64 open, 12 closed (GitHub search total counts).
+- Releases: 89; newest published release remains `friday-v1.0.1178` from 2026-12-07. It must not be described as containing current main.
+- Actions runs: 14,829 total; latest 100 page sampled. Artifacts: 12,696 total; latest 100 metadata page sampled. Artifact ZIP contents were not exhaustively downloaded/read.
+- Latest mainline build run `53004501454` and signed-release run `53006936830` succeeded for current SHA (from current Actions history). The signed candidate artifact is not proof of publication or physical installation.
+- Main includes PR #698 AOSP Wireless Debugging host-auth correction, PR #699 OmniRoute boot resume, PR #700 on-demand OmniRoute startup. These are merged source changes; physical phone/tablet behavior remains unverified.
+
+### Current connected services
+
+- Friday Android bridge and inspection snapshot tools: both fail with `NOT_FOUND` because the tunnel client has not been seen for 300 seconds. No fresh installed version/source, model runtime, voice state or device state can be asserted.
+- Friday Live Control v2 tools: fail with HTTP 404 from Railway. This matches Railway's own current environment status, which reports service `friday-live-control-v2` offline and no active deployments. Railway configuration still points to GitHub main, domain `friday-inspection-production.up.railway.app`, port 8080, with a 500 MB `friday-inspection-state` volume. Latest deployment is FAILED (2026-11-28). A separate 500 MB `friday-omniroute-data` volume is unattached; do not delete without checking retention/owner intent.
+- Railway account exposes one project, `Friday Live Inspection`; no active deployment. This is a failed transport dependency, not evidence that local phone→tablet ADB itself is broken.
+- Supabase exposes project `friday-auth` (ACTIVE_HEALTHY, eu-central-1) and unrelated `venture-autopilot`. The Friday project has an Auth user and identity; no Edge Functions were listed. Its auth role is tied to the Live Control MCP gateway configuration. The source/service migration history and current database schema must be checked before any change; do not infer an active endpoint from database health.
+- Notion contains one relevant page: `Friday — Complete Engineering Conversation Log and Oracle-First Architecture`, 1,768 lines / 186,952 characters, fully retrieved. Its evidence convention distinguishes session-verified, previously reported, proposal and open question. It contains strong oracle-first requirements: immutable falsifiable probes, known-bad and known-good references, independent judge outside proposer write scope, capability gaps converted to objectives, stable three-tool describe/invoke/observe contract, deterministic observe→act→verify Android operator, screen graph, A/B candidate slots and bounded procedures. Its last update is 2026-12-06; it is historical decision context, not current status. Notion search for JARVIS returned no results; no additional JARVIS pages are evidenced.
+- Personal Gmail and Calendar connectors are available but were not searched: no evidence indicates they are project source-of-truth systems, and reading unrelated private mail/calendar would be unnecessary.
+- Figma, Descript, vidIQ and other available connectors are installed but no Friday project design/media resource was discovered in this pass; not examined. Their availability alone does not make them project dependencies.
+
+### Important active issue/PR contradictions
+
+- #617 is the integrated release umbrella; it explicitly requires the next coherent signed/installable update and separates source, production wiring, CI, emulator, signed, installed, physical and longitudinal acceptance.
+- #616 is the recursive engineering learning programme. It explicitly requires extension of the existing ObjectiveExecutionWorker, REA, candidate sandbox and ledger, not a parallel Builder/queue/scheduler/memory authority.
+- #668 and #669 remain open P0s: voice/model failures do not yet fully reach the durable REA/repair path, and REA target dispatch remains too narrow for arbitrary APK/voice/model/browser targets.
+- #687 remains open but its QR pairing foundation was merged in #688. Its remaining scope includes physical QR acceptance and differential APK update acceptance; do not treat the issue title as evidence QR UI is still absent.
+- #611 records a stale installed phone that predates tablet command routing. Current main source now contains the handler, but the installed phone cannot be checked because the tunnel is down; keep device acceptance not examined.
+- #609 records a 2026-12-27 resource-admission snapshot and asks for independent review; it is not a current physical RAM sample.
+- #421 is older neural-model provisioning/activation history; its source diagnosis is useful, but its device versions and memory figures are stale. Current model path must be checked against latest main and phone when connection returns.
+- #270 remains the physical voice-turn acceptance contract, especially Egyptian Arabic and code-switching. It correctly separates service readiness from a complete utterance→cognition→audible reply.
+- #385 is the whole-app truth contract: source/package/wired/available/running/healthy/tested/completed are separate states.
+- #695 is a Live Control failure family for a previous ADB pairing candidate; its logs/artifacts were not retained in that issue and require exact Actions run inspection if the failure affects current code.
+
+### Tablet pairing chronology correction
+
+- PR #688 merged AOSP QR payload generation, short-lived secret, mDNS discovery and the QR UI while retaining manual six-digit pairing. This does not prove physical QR pairing.
+- PR #694 later attempted exact DER pinning of the long-lived ADB connect endpoint and corrected separation of PAKE pairing and transport identity.
+- PR #698 is the newest mainline correction: AOSP ADB host authentication is asymmetric in the expected way. Friday presents its persistent PAKE-enrolled client identity; adbd accepts the host certificate. Friday restricts the TLS socket to the PAKE-discovered private host and current Wireless Debugging port, and must not require a separate adbd server-certificate pin. Explicit owner and per-app approval remain.
+- Therefore, the current security contract is not "pin the tablet's server cert"; it is owner-approved PAKE enrollment of Friday's persistent host identity plus private-host/current-port restriction and correct AOSP host authentication. Physical Tab A7 QR/manual pairing, reconnect and action receipts remain unverified.
+
+### Reading/inspection limitations (still explicit)
+
+- All 51 current plan/spec/roadmap candidate paths have been inventoried; a subset have had full semantic reads, while others have only been fetched/headings-reviewed. Historical JARVIS/Companion Core corpus has substantial prior full reads, but not every historical file has been reviewed in this pass.
+- All 708 branch names were enumerated, but branch tips/diffs and all 708 branch histories were not semantically reviewed.
+- All PR counts were enumerated, but all 579 closed PR diffs/reviews/comments were not individually read. Relevant open/current and high-impact PRs were sampled in detail.
+- All issue counts were enumerated, but all historical issue comments/timelines were not exhaustively reviewed. Relevant open objectives and current blockers were read.
+- All 23 workflow definitions were enumerated, but all definitions, every recent run/job/log/duration and all 12,696 artifact contents were not individually inspected.
+- Source inventory, all package/test assertions, dependency licenses/SBOM, and all external repositories/services have not been exhaustively reviewed.
+- Current physical phone/tablet runtime is not examined because the bridge is disconnected and Live Control endpoint is offline.
