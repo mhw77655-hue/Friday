@@ -202,7 +202,7 @@ class OmniRouteCloudProvider(
         if (!runCatching(runtimeReady).getOrDefault(false)) {
             return CloudResult.Failure(
                 id,
-                "Friday's embedded OmniRoute runtime is not healthy. Start it from Friday Settings before requesting external inference.",
+                "Friday could not start or verify its embedded OmniRoute runtime for this request.",
                 false,
                 false
             )
