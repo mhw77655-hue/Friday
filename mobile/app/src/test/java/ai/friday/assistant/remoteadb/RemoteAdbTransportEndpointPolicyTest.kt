@@ -17,8 +17,13 @@ class RemoteAdbTransportEndpointPolicyTest {
         assertFalse(RemoteAdbTransportEndpointPolicy.accepts("192.168.1.42", 37124, 37123, hosts))
     }
 
-    @Test fun rejectsInvalidExpectedPortAndEmptyHost() {
+    @Test fun rejectsLegacyAdbPort5555AndEmptyHost() {
         assertFalse(RemoteAdbTransportEndpointPolicy.accepts("192.168.1.42", 5555, 5555, hosts))
         assertFalse(RemoteAdbTransportEndpointPolicy.accepts("", 37123, 37123, hosts))
+    }
+
+    @Test fun rejectsPortsOutsideTheWirelessDebuggingRange() {
+        assertFalse(RemoteAdbTransportEndpointPolicy.accepts("192.168.1.42", 0, 0, hosts))
+        assertFalse(RemoteAdbTransportEndpointPolicy.accepts("192.168.1.42", 65536, 65536, hosts))
     }
 }
