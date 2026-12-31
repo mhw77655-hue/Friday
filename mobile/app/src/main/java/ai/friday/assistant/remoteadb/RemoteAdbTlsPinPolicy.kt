@@ -34,7 +34,7 @@ internal class RemoteAdbTlsPinPolicy(
 
     /**
      * Called by the TLS trust manager during the first post-PAKE ADB transport TLS handshake.
-     * A new certificate may be observed only for the explicitly approved host.
+     * A new public key may be observed only for the explicitly approved host.
      * If a pin already exists, pairing cannot silently rotate it.
      */
     fun observeTransportPeer(
