@@ -99,7 +99,7 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
             const helperPath = require("path").join(process.env.GITHUB_WORKSPACE, ".github/scripts/publish-failure-family.cjs");
-            const { publishFailureFamily } = require(helperPath);
+            const { publishFailureFamily, isEligibleFailedRun } = require(helperPath);
             const owner = context.repo.owner;
             const repo = context.repo.repo;
             const cutoffMs = Date.now() - 72 * 60 * 60 * 1000;
