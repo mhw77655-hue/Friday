@@ -39,7 +39,7 @@ import javax.net.ssl.X509ExtendedTrustManager
 
 /**
  * ADB's self-signed TLS certificate is not trusted through the public CA store.
- * Long-lived connect transports require an exact pinned certificate. The
+ * Long-lived connect transports require an exact pinned adbd public key. The
  * temporary pairing endpoint uses a distinct PAKE-specific verifier because
  * SPAKE2 authenticates that exchange before the transport pin is enrolled.
  */
@@ -70,7 +70,7 @@ internal object SslUtils {
     fun getPairingSslContext(
         keyPair: AdbKeyPair,
         pairingPeerCertificateVerifier: AdbPairingPeerCertificateVerifier
-    ): SSLContext = createSslContext(HostKeySet.single(keyPair)) { host, port, certificateDer ->
+    ): SSLContext = createSslContext(HostKeySet.single(keyPair)) { host, port, publicKeyDer ->
         pairingPeerCertificateVerifier.verify(host, port, certificateDer)
     }
 
@@ -102,7 +102,7 @@ internal object SslUtils {
     }
 
     private fun getPeerTrustManager(
-        verifier: (host: String, port: Int, certificateDer: ByteArray) -> Boolean
+        verifier: (host: String, port: Int, publicKeyDer: ByteArray) -> Boolean
     ): X509ExtendedTrustManager = object : X509ExtendedTrustManager() {
         override fun checkClientTrusted(
             chain: Array<out X509Certificate>?,
