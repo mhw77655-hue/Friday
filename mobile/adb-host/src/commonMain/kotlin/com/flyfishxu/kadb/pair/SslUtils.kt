@@ -63,8 +63,8 @@ internal object SslUtils {
     fun getSslContext(
         hostKeySet: HostKeySet,
         peerCertificateVerifier: AdbPeerCertificateVerifier
-    ): SSLContext = createSslContext(hostKeySet) { host, port, certificateDer ->
-        peerCertificateVerifier.verify(host, port, certificateDer)
+    ): SSLContext = createSslContext(hostKeySet) { host, port, publicKeyDer ->
+        peerCertificateVerifier.verify(host, port, publicKeyDer)
     }
 
     fun getPairingSslContext(
@@ -76,7 +76,7 @@ internal object SslUtils {
 
     private fun createSslContext(
         hostKeySet: HostKeySet,
-        peerVerifier: (host: String, port: Int, certificateDer: ByteArray) -> Boolean
+        peerVerifier: (host: String, port: Int, publicKeyDer: ByteArray) -> Boolean
     ): SSLContext {
         var sslContext: SSLContext
         var isCustomConscrypt: Boolean
