@@ -397,14 +397,16 @@ object FridayRuntimeController {
 }
 
 /**
- * Resume only owner-enabled persistent services after reboot or package replacement.
- * OmniRoute is started only when Friday has a saved, encrypted inference key;
+ * Resume owner-enabled services after reboot or package replacement.
+ * OmniRoute requires the separate Keep Friday Alive owner setting (Live Control
+ * consent alone is not authorization to keep an external inference service running)
+ * and a saved, encrypted inference key;
  * its service records Android policy failures independently from the core runtime.
  */
 internal fun shouldResumeOmniRouteAfterBoot(
-    persistentRuntimeEnabled: Boolean,
+    ownerKeepAliveEnabled: Boolean,
     omniRouteConfigured: Boolean
-): Boolean = persistentRuntimeEnabled && omniRouteConfigured
+): Boolean = ownerKeepAliveEnabled && omniRouteConfigured
 
 class FridayRuntimeBootReceiver : android.content.BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -415,7 +417,7 @@ class FridayRuntimeBootReceiver : android.content.BroadcastReceiver() {
         if (!persistentRuntimeEnabled) return
 
         if (shouldResumeOmniRouteAfterBoot(
-                persistentRuntimeEnabled = persistentRuntimeEnabled,
+                ownerKeepAliveEnabled = FridayRuntimeController.isEnabled(context),
                 omniRouteConfigured = ai.friday.assistant.cloud.OmniRouteCredentialStore(context).isConfigured()
             )
         ) {
