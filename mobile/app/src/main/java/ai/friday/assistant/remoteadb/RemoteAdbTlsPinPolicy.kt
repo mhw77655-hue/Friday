@@ -5,11 +5,11 @@ import java.util.Locale
 import java.util.UUID
 
 /**
- * Stores and verifies the tablet's ADB TLS peer-certificate pin.
+ * Stores and verifies the tablet's ADB TLS peer public-key pin (X.509 SubjectPublicKeyInfo).
  *
  * Pairing is the only trust-on-first-use path: the caller must have obtained
  * explicit owner approval and the ADB PAKE pairing exchange must complete
- * before [completePairing] persists the observed certificate fingerprint.
+ * before [completePairing] persists the observed public-key fingerprint.
  * Normal connections fail closed when no pin exists.
  */
 internal class RemoteAdbTlsPinPolicy(
@@ -34,19 +34,19 @@ internal class RemoteAdbTlsPinPolicy(
 
     /**
      * Called by the TLS trust manager during the first post-PAKE ADB transport TLS handshake.
-     * A new certificate may be observed only for the explicitly approved host.
+     * A new public key may be observed only for the explicitly approved host.
      * If a pin already exists, pairing cannot silently rotate it.
      */
     fun observeTransportPeer(
         attempt: PairingAttempt,
         peerHost: String,
-        certificateDer: ByteArray
+        publicKeyDer: ByteArray
     ): String = synchronized(lock) {
         val state = requireAttempt(attempt)
         require(normalizeHost(peerHost) == state.expectedHost) {
             "remote_adb_pairing_peer_host_mismatch"
         }
-        val fingerprint = fingerprintSha256(certificateDer)
+        val fingerprint = fingerprintPublicKeySha256(publicKeyDer)
         val existing = store.getFingerprint(state.deviceId)
         if (existing != null && !constantTimeHexEquals(existing, fingerprint)) {
             throw SecurityException("remote_adb_certificate_pin_mismatch")
@@ -92,10 +92,10 @@ internal class RemoteAdbTlsPinPolicy(
         store.getFingerprint(validateDeviceId(deviceId))?.let(PIN_PATTERN::matches) == true
 
     /** Normal ADB transports are never allowed to trust an unpinned peer. */
-    fun verifyPinnedPeer(deviceId: String, certificateDer: ByteArray): Boolean {
+    fun verifyPinnedPeer(deviceId: String, publicKeyDer: ByteArray): Boolean {
         val id = validateDeviceId(deviceId)
         val expected = store.getFingerprint(id) ?: return false
-        val actual = fingerprintSha256(certificateDer)
+        val actual = fingerprintPublicKeySha256(publicKeyDer)
         return constantTimeHexEquals(expected, actual)
     }
 
@@ -122,12 +122,12 @@ internal class RemoteAdbTlsPinPolicy(
     )
 
     companion object {
-        internal fun fingerprintSha256(certificateDer: ByteArray): String {
-            require(certificateDer.isNotEmpty() && certificateDer.size <= MAX_CERTIFICATE_BYTES) {
-                "remote_adb_certificate_size_invalid"
+        internal fun fingerprintPublicKeySha256(publicKeyDer: ByteArray): String {
+            require(publicKeyDer.isNotEmpty() && publicKeyDer.size <= MAX_PUBLIC_KEY_BYTES) {
+                "remote_adb_public_key_size_invalid"
             }
             return MessageDigest.getInstance("SHA-256")
-                .digest(certificateDer)
+                .digest(publicKeyDer)
                 .joinToString("") { "%02x".format(Locale.ROOT, it) }
         }
 
@@ -157,7 +157,7 @@ internal class RemoteAdbTlsPinPolicy(
             return host
         }
 
-        private const val MAX_CERTIFICATE_BYTES = 64 * 1024
+        private const val MAX_PUBLIC_KEY_BYTES = 16 * 1024
         private val PIN_PATTERN = Regex("^[0-9a-f]{64}$")
         private val DEVICE_ID_PATTERN = Regex("^[A-Za-z0-9._:-]{1,64}$")
     }

@@ -106,4 +106,21 @@ class RemoteAdbKeystoreStoresInstrumentedTest {
             store.clearFingerprint()
         }
     }
+
+    @Test
+    fun oldCertificateDerPinNamespaceIsNotReusedAsTheNewPublicKeyPin() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val oldPreferences = context.getSharedPreferences(
+            "friday_remote_adb_transport_pins_v2",
+            Context.MODE_PRIVATE
+        )
+        oldPreferences.edit().putString("encrypted_pins", "old-certificate-der-pin-payload").commit()
+        try {
+            val store = AndroidRemoteAdbCertificatePinStore(context)
+            assertEquals(null, store.getFingerprint("galaxy-tab-a7"))
+            assertEquals("old-certificate-der-pin-payload", oldPreferences.getString("encrypted_pins", null))
+        } finally {
+            oldPreferences.edit().clear().commit()
+        }
+    }
 }

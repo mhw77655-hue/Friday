@@ -39,7 +39,7 @@ import javax.net.ssl.X509ExtendedTrustManager
 
 /**
  * ADB's self-signed TLS certificate is not trusted through the public CA store.
- * Long-lived connect transports require an exact pinned certificate. The
+ * Long-lived connect transports require an exact pinned adbd public key. The
  * temporary pairing endpoint uses a distinct PAKE-specific verifier because
  * SPAKE2 authenticates that exchange before the transport pin is enrolled.
  */
@@ -63,20 +63,20 @@ internal object SslUtils {
     fun getSslContext(
         hostKeySet: HostKeySet,
         peerCertificateVerifier: AdbPeerCertificateVerifier
-    ): SSLContext = createSslContext(hostKeySet) { host, port, certificateDer ->
-        peerCertificateVerifier.verify(host, port, certificateDer)
+    ): SSLContext = createSslContext(hostKeySet) { host, port, publicKeyDer ->
+        peerCertificateVerifier.verify(host, port, publicKeyDer)
     }
 
     fun getPairingSslContext(
         keyPair: AdbKeyPair,
         pairingPeerCertificateVerifier: AdbPairingPeerCertificateVerifier
-    ): SSLContext = createSslContext(HostKeySet.single(keyPair)) { host, port, certificateDer ->
-        pairingPeerCertificateVerifier.verify(host, port, certificateDer)
+    ): SSLContext = createSslContext(HostKeySet.single(keyPair)) { host, port, publicKeyDer ->
+        pairingPeerCertificateVerifier.verify(host, port, publicKeyDer)
     }
 
     private fun createSslContext(
         hostKeySet: HostKeySet,
-        peerVerifier: (host: String, port: Int, certificateDer: ByteArray) -> Boolean
+        peerVerifier: (host: String, port: Int, publicKeyDer: ByteArray) -> Boolean
     ): SSLContext {
         var sslContext: SSLContext
         var isCustomConscrypt: Boolean
@@ -102,7 +102,7 @@ internal object SslUtils {
     }
 
     private fun getPeerTrustManager(
-        verifier: (host: String, port: Int, certificateDer: ByteArray) -> Boolean
+        verifier: (host: String, port: Int, publicKeyDer: ByteArray) -> Boolean
     ): X509ExtendedTrustManager = object : X509ExtendedTrustManager() {
         override fun checkClientTrusted(
             chain: Array<out X509Certificate>?,
@@ -158,19 +158,26 @@ internal object SslUtils {
         authType: String?,
         host: String,
         port: Int,
-        verifier: (host: String, port: Int, certificateDer: ByteArray) -> Boolean
+        verifier: (host: String, port: Int, publicKeyDer: ByteArray) -> Boolean
     ) {
         if (authType.isNullOrBlank() || port !in 1..65535) {
             throw CertificateException("adb_tls_peer_identity_invalid")
         }
         val leaf = chain?.firstOrNull() ?: throw CertificateException("adb_tls_peer_certificate_missing")
-        val encoded = try {
-            leaf.encoded
+        // AOSP adbd creates a new X.509 wrapper for each TLS handshake from
+        // its process-wide RSA key. Certificate DER changes, while the
+        // SubjectPublicKeyInfo remains the stable device identity. Pinning
+        // leaf.encoded causes false mismatches on ordinary reconnects.
+        val publicKeyDer = try {
+            leaf.publicKey.encoded
         } catch (failure: Throwable) {
-            throw CertificateException("adb_tls_peer_certificate_encoding_failed", failure)
+            throw CertificateException("adb_tls_peer_public_key_encoding_failed", failure)
+        }
+        if (publicKeyDer.isEmpty()) {
+            throw CertificateException("adb_tls_peer_public_key_missing")
         }
         val accepted = try {
-            verifier(host, port, encoded)
+            verifier(host, port, publicKeyDer)
         } catch (failure: Throwable) {
             throw CertificateException("adb_tls_peer_verification_failed", failure)
         }
