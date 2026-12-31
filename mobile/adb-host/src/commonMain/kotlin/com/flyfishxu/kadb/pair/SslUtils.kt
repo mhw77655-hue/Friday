@@ -164,13 +164,20 @@ internal object SslUtils {
             throw CertificateException("adb_tls_peer_identity_invalid")
         }
         val leaf = chain?.firstOrNull() ?: throw CertificateException("adb_tls_peer_certificate_missing")
-        val encoded = try {
-            leaf.encoded
+        // AOSP adbd creates a new X.509 wrapper for each TLS handshake from
+        // its process-wide RSA key. Certificate DER changes, while the
+        // SubjectPublicKeyInfo remains the stable device identity. Pinning
+        // leaf.encoded causes false mismatches on ordinary reconnects.
+        val publicKeyDer = try {
+            leaf.publicKey.encoded
         } catch (failure: Throwable) {
-            throw CertificateException("adb_tls_peer_certificate_encoding_failed", failure)
+            throw CertificateException("adb_tls_peer_public_key_encoding_failed", failure)
+        }
+        if (publicKeyDer.isEmpty()) {
+            throw CertificateException("adb_tls_peer_public_key_missing")
         }
         val accepted = try {
-            verifier(host, port, encoded)
+            verifier(host, port, publicKeyDer)
         } catch (failure: Throwable) {
             throw CertificateException("adb_tls_peer_verification_failed", failure)
         }
