@@ -66,7 +66,7 @@ internal class RemoteAdbConnectionManager(context: Context) {
         val attempt = pinPolicy.beginPairing(DEVICE_ID, host, ownerApproved = true)
         var pairingCommitted = false
         try {
-            // PAKE authenticates the pairing service. Its TLS certificate is
+            // PAKE authenticates the pairing service. Its TLS public key is
             // not reused as the durable pin for the separate ADB connect port.
             val pairingVerifier = AdbPairingPeerCertificateVerifier { peerHost, peerPort, _ ->
                 peerPort == pairingPort && normalizeHost(peerHost) in acceptedHosts
@@ -139,7 +139,7 @@ internal class RemoteAdbConnectionManager(context: Context) {
 
     /**
      * Complete the first transport connection after PAKE succeeds. Pin the
-     * certificate presented by the actual ADB connect endpoint, not the distinct
+     * public key presented by the actual ADB connect endpoint, not the distinct
      * pairing endpoint. Persist it only after transport probes pass.
      */
     private suspend fun connectAfterPairingLocked(
