@@ -396,13 +396,38 @@ object FridayRuntimeController {
     }
 }
 
-/** Restores only the non-microphone core after reboot or package replacement. */
+/**
+ * Resume only owner-enabled persistent services after reboot or package replacement.
+ * OmniRoute is started only when Friday has a saved, encrypted inference key;
+ * its service records Android policy failures independently from the core runtime.
+ */
+internal fun shouldResumeOmniRouteAfterBoot(
+    persistentRuntimeEnabled: Boolean,
+    omniRouteConfigured: Boolean
+): Boolean = persistentRuntimeEnabled && omniRouteConfigured
+
 class FridayRuntimeBootReceiver : android.content.BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED &&
             intent.action != Intent.ACTION_MY_PACKAGE_REPLACED
         ) return
-        if (!FridayRuntimeController.shouldKeepServiceAlive(context)) return
+        val persistentRuntimeEnabled = FridayRuntimeController.shouldKeepServiceAlive(context)
+        if (!persistentRuntimeEnabled) return
+
+        if (shouldResumeOmniRouteAfterBoot(
+                persistentRuntimeEnabled = persistentRuntimeEnabled,
+                omniRouteConfigured = ai.friday.assistant.cloud.OmniRouteCredentialStore(context).isConfigured()
+            )
+        ) {
+            // This is a separately isolated :omniroute process. It owns no
+            // microphone and has its own foreground notification and diagnostics.
+            if (!OmniRouteRuntimeService.start(context)) {
+                Log.w(
+                    "FridayRuntime",
+                    "OmniRoute boot resume was blocked: ${OmniRouteRuntimeService.lastError(context) ?: "Android did not start the service."}"
+                )
+            }
+        }
 
         try {
             FridayRuntimeController.startCore(context)
