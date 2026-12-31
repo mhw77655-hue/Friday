@@ -42,7 +42,8 @@ internal class RemoteAdbConnectionManager(context: Context) {
     private val appContext = context.applicationContext
     private val scopePreferences = appContext.getSharedPreferences("friday_remote_adb_scope", Context.MODE_PRIVATE)
     private val hostIdentityPolicy = RemoteAdbHostIdentityPolicy(AndroidRemoteAdbHostIdentityStore(appContext))
-    private val pinPolicy = RemoteAdbTlsPinPolicy(AndroidRemoteAdbCertificatePinStore(appContext))
+    // Legacy pins are retained only so an explicit owner reset can erase old state.
+    private val legacyPinStore = AndroidRemoteAdbCertificatePinStore(appContext)
     private val connectionMutex = Mutex()
     @Volatile private var transport: RemoteAdbKadbTransport? = null
     @Volatile private var batchExecutor: RemoteAdbBatchExecutor? = null
@@ -63,27 +64,18 @@ internal class RemoteAdbConnectionManager(context: Context) {
 
         configureHostIdentity()
         val hostIdentityFingerprint = currentHostPublicKeyFingerprint()
-        val attempt = pinPolicy.beginPairing(DEVICE_ID, host, ownerApproved = true)
-        var pairingCommitted = false
-        try {
-            // PAKE authenticates the pairing service. Its TLS public key is
-            // not reused as the durable pin for the separate ADB connect port.
-            val pairingVerifier = AdbPairingPeerCertificateVerifier { peerHost, peerPort, _ ->
-                peerPort == pairingPort && normalizeHost(peerHost) in acceptedHosts
-            }
-            withContext(Dispatchers.IO) {
-                Kadb.pair(
-                    host, pairingPort, pairingCode, pairingVerifier,
-                    connectTimeoutMs = CONNECT_TIMEOUT_MS,
-                    socketTimeoutMs = SOCKET_TIMEOUT_MS
-                )
-            }
-            connectAfterPairingLocked(host, connectPort, acceptedHosts, attempt, hostIdentityFingerprint)
-                .also { pairingCommitted = true }
-        } catch (failure: Throwable) {
-            if (!pairingCommitted) runCatching { pinPolicy.abortPairing(attempt) }
-            throw failure
+        // Six-digit PAKE enrolls Friday's persistent host key on adbd.
+        val pairingVerifier = AdbPairingPeerCertificateVerifier { peerHost, peerPort, _ ->
+            peerPort == pairingPort && normalizeHost(peerHost) in acceptedHosts
         }
+        withContext(Dispatchers.IO) {
+            Kadb.pair(
+                host, pairingPort, pairingCode, pairingVerifier,
+                connectTimeoutMs = CONNECT_TIMEOUT_MS,
+                socketTimeoutMs = SOCKET_TIMEOUT_MS
+            )
+        }
+        connectAfterPairingLocked(host, connectPort, acceptedHosts, hostIdentityFingerprint)
     }
 
     suspend fun pairAndConnectQr(host: String, pairingPort: Int, connectPort: Int, pairingSecret: String, ownerApproved: Boolean): RemoteAdbConnectionStatus = connectionMutex.withLock {
@@ -94,32 +86,24 @@ internal class RemoteAdbConnectionManager(context: Context) {
         disconnectLocked()
         configureHostIdentity()
         val hostIdentityFingerprint = currentHostPublicKeyFingerprint()
-        val attempt = pinPolicy.beginPairing(DEVICE_ID, host, ownerApproved = true)
-        var pairingCommitted = false
-        try {
-            // PAKE authenticates the pairing service. Its TLS certificate is
-            // not reused as the durable pin for the separate ADB connect port.
-            val verifier = AdbPairingPeerCertificateVerifier { peerHost, peerPort, _ ->
-                peerPort == pairingPort && normalizeHost(peerHost) in acceptedHosts
-            }
-            withContext(Dispatchers.IO) {
-                Kadb.pair(
-                    host, pairingPort, pairingSecret, verifier,
-                    connectTimeoutMs = CONNECT_TIMEOUT_MS,
-                    socketTimeoutMs = SOCKET_TIMEOUT_MS
-                )
-            }
-            connectAfterPairingLocked(host, connectPort, acceptedHosts, attempt, hostIdentityFingerprint)
-                .also { pairingCommitted = true }
-        } catch (failure: Throwable) {
-            if (!pairingCommitted) runCatching { pinPolicy.abortPairing(attempt) }
-            throw failure
+        // QR PAKE enrolls the same persistent Friday host key as manual pairing.
+        val verifier = AdbPairingPeerCertificateVerifier { peerHost, peerPort, _ ->
+            peerPort == pairingPort && normalizeHost(peerHost) in acceptedHosts
         }
+        withContext(Dispatchers.IO) {
+            Kadb.pair(
+                host, pairingPort, pairingSecret, verifier,
+                connectTimeoutMs = CONNECT_TIMEOUT_MS,
+                socketTimeoutMs = SOCKET_TIMEOUT_MS
+            )
+        }
+        connectAfterPairingLocked(host, connectPort, acceptedHosts, hostIdentityFingerprint)
     }
 
     /**
-     * Reconnect only when both Friday's persistent host key identity and the
-     * tablet's ADB transport TLS public-key pin match the owner-approved pairing.
+     * Reconnect with Friday's persistent host key enrolled by owner-approved PAKE.
+     * AOSP adbd authenticates the client certificate; the ADB host accepts the
+     * server certificate, so Friday must not pin the tablet's ephemeral TLS key.
      */
     suspend fun connectPaired(
         host: String,
@@ -138,26 +122,23 @@ internal class RemoteAdbConnectionManager(context: Context) {
     }
 
     /**
-     * Complete the first transport connection after PAKE succeeds. Pin the
-     * public key presented by the actual ADB connect endpoint, not the distinct
-     * pairing endpoint. Persist it only after transport probes pass.
+     * Complete the first transport connection after PAKE succeeds. adbd verifies
+     * Friday's persistent client key during the TLS handshake. Restrict the destination
+     * to the PAKE-discovered private host and current connect port.
      */
     private suspend fun connectAfterPairingLocked(
         host: String,
         connectPort: Int,
         acceptedHosts: Set<String>,
-        attempt: PairingAttempt,
         hostIdentityFingerprint: String
     ): RemoteAdbConnectionStatus {
-        val verifier = AdbPeerCertificateVerifier { peerHost, peerPort, publicKeyDer ->
-            if (peerPort != connectPort || normalizeHost(peerHost) !in acceptedHosts) {
-                false
-            } else {
-                runCatching {
-                    pinPolicy.observeTransportPeer(attempt, host, publicKeyDer)
-                    true
-                }.getOrDefault(false)
-            }
+        val verifier = AdbPeerCertificateVerifier { peerHost, peerPort, _ ->
+            RemoteAdbTransportEndpointPolicy.accepts(
+                peerHost = peerHost,
+                peerPort = peerPort,
+                expectedPort = connectPort,
+                acceptedHosts = acceptedHosts
+            )
         }
         val adb = withContext(Dispatchers.IO) {
             Kadb.create(
@@ -179,12 +160,11 @@ internal class RemoteAdbConnectionManager(context: Context) {
                 parseScreenSize(sizeOutput.allOutput)
             }
             val connected = RemoteAdbKadbTransport(adb, dimensions.first, dimensions.second)
-            // Commit both identities only after PAKE and the actual transport probes pass.
-            pinPolicy.completePairing(attempt)
+            // Record Friday's enrolled host identity only after transport probes pass.
             hostIdentityPolicy.markPaired(hostIdentityFingerprint, ownerApproved = true)
             transport = connected
             batchExecutor = RemoteAdbBatchExecutor(connected, approvedPackages())
-            return RemoteAdbConnectionStatus(true, certificatePinned = true, hostIdentityPaired = true,
+            return RemoteAdbConnectionStatus(true, hostIdentityPaired = true,
                 screenWidth = dimensions.first, screenHeight = dimensions.second)
         } catch (failure: Throwable) {
             withContext(Dispatchers.IO) { adb.close() }
@@ -201,13 +181,13 @@ internal class RemoteAdbConnectionManager(context: Context) {
         require(hostIdentityPolicy.isPaired(hostIdentityFingerprint)) {
             "remote_adb_host_identity_changed_pair_again"
         }
-        require(pinPolicy.hasPin(DEVICE_ID)) {
-            "remote_adb_certificate_pin_missing_pair_first"
-        }
-        val connectionVerifier = AdbPeerCertificateVerifier { peerHost, peerPort, publicKeyDer ->
-            peerPort == connectPort &&
-                normalizeHost(peerHost) in acceptedHosts &&
-                pinPolicy.verifyPinnedPeer(DEVICE_ID, publicKeyDer)
+        val connectionVerifier = AdbPeerCertificateVerifier { peerHost, peerPort, _ ->
+            RemoteAdbTransportEndpointPolicy.accepts(
+                peerHost = peerHost,
+                peerPort = peerPort,
+                expectedPort = connectPort,
+                acceptedHosts = acceptedHosts
+            )
         }
         val adb = withContext(Dispatchers.IO) {
             Kadb.create(
@@ -231,7 +211,7 @@ internal class RemoteAdbConnectionManager(context: Context) {
             val connected = RemoteAdbKadbTransport(adb, dimensions.first, dimensions.second)
             transport = connected
             batchExecutor = RemoteAdbBatchExecutor(connected, approvedPackages())
-            return RemoteAdbConnectionStatus(true, certificatePinned = true, hostIdentityPaired = true,
+            return RemoteAdbConnectionStatus(true, hostIdentityPaired = true,
                 screenWidth = dimensions.first, screenHeight = dimensions.second)
         } catch (failure: Throwable) {
             withContext(Dispatchers.IO) { adb.close() }
@@ -313,7 +293,6 @@ internal class RemoteAdbConnectionManager(context: Context) {
         val current = transport
         return RemoteAdbConnectionStatus(
             connected = current != null,
-            certificatePinned = pinPolicy.hasPin(DEVICE_ID),
             hostIdentityPaired = hostIdentityPolicy.isPaired(),
             screenWidth = current?.screenWidth,
             screenHeight = current?.screenHeight
@@ -322,7 +301,8 @@ internal class RemoteAdbConnectionManager(context: Context) {
 
     suspend fun forgetPairedHostIdentity(ownerApproved: Boolean) = connectionMutex.withLock {
         disconnectLocked()
-        pinPolicy.revokePin(DEVICE_ID, ownerApproved)
+        require(ownerApproved) { "remote_adb_pairing_owner_approval_required" }
+        legacyPinStore.removeFingerprint(DEVICE_ID)
         hostIdentityPolicy.forget(ownerApproved)
         Unit
     }

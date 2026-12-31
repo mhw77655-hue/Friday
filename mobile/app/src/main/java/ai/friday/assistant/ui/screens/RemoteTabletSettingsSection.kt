@@ -63,7 +63,6 @@ internal fun RemoteTabletSettingsSection(context: Context) {
     var busy by remember { mutableStateOf(false) }
     var connected by remember { mutableStateOf(false) }
     var hostIdentityPaired by remember { mutableStateOf(false) }
-    var certificatePinned by remember { mutableStateOf(false) }
     var displaySize by remember { mutableStateOf("") }
     var approvedPackages by remember { mutableStateOf(manager.approvedPackages().sorted()) }
     var installedPackages by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -71,14 +70,13 @@ internal fun RemoteTabletSettingsSection(context: Context) {
     var currentPackage by remember { mutableStateOf("") }
     var packageToApprove by remember { mutableStateOf("") }
     var scopeOwnerApproved by remember { mutableStateOf(false) }
-    var statusText by remember { mutableStateOf("Not connected. Pair once to pin the tablet's ADB transport certificate and enroll Friday's host key.") }
+    var statusText by remember { mutableStateOf("Not connected. Pair once to enroll Friday's persistent ADB host key on the tablet.") }
     var showRevokeConfirmation by remember { mutableStateOf(false) }
 
     suspend fun refreshStatus() {
         val status = withContext(Dispatchers.IO) { manager.status() }
         connected = status.connected
         hostIdentityPaired = status.hostIdentityPaired
-        certificatePinned = status.certificatePinned
         approvedPackages = manager.approvedPackages().sorted()
         if (!status.connected) {
             installedPackages = emptyList()
@@ -93,10 +91,10 @@ internal fun RemoteTabletSettingsSection(context: Context) {
 
     LaunchedEffect(manager) {
         refreshStatus()
-        if (hostIdentityPaired && certificatePinned && !connected) {
-            statusText = "Tablet paired · disconnected. Friday will verify the saved ADB transport certificate and host key."
-        } else if (connected && hostIdentityPaired && certificatePinned) {
-            statusText = "Tablet connected. The ADB transport certificate is pinned and Friday's host key is enrolled."
+        if (hostIdentityPaired && !connected) {
+            statusText = "Tablet paired · disconnected. Friday will authenticate using its enrolled ADB host key."
+        } else if (connected && hostIdentityPaired) {
+            statusText = "Tablet connected. The tablet accepted Friday's enrolled ADB host key."
         }
     }
 
@@ -111,7 +109,7 @@ internal fun RemoteTabletSettingsSection(context: Context) {
 
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Control your Galaxy Tab A7 from Friday through Android Wireless Debugging. Pairing and ADB host-key enrollment happen only here, after your physical approval.")
-        Text("Security model: owner-approved PAKE authenticates the pairing exchange. Afterward Friday pins the exact TLS certificate from the separate ADB connect endpoint, only after transport probes pass. The tablet also authenticates Friday's persistent Keystore-backed host key. The pairing endpoint certificate is never reused as the transport pin; rotating a saved pin requires explicit owner-approved re-pairing.")
+        Text("Security model: owner-approved PAKE enrolls Friday's persistent Keystore-backed ADB client key on the tablet. During the ADB TLS handshake, adbd authenticates Friday's client certificate. AOSP ADB hosts accept the server certificate without verifying it, so Friday cannot cryptographically authenticate the tablet by server certificate. Friday restricts the socket to the PAKE-discovered private address and current wireless-debugging port. Pair only on a trusted LAN.")
         Text("QR pairing: Friday displays a temporary QR code. On the Galaxy Tab A7 open Developer options → Wireless debugging → Pair device with QR code and scan it. Keep both devices on the same Wi-Fi. Manual six-digit pairing remains available below.")
         Button(onClick = { ownerApproved = false; qrPayload = AdbQrPairingPayload.create() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Pair with QR code") }
         qrPayload?.let { payload ->
@@ -151,7 +149,7 @@ internal fun RemoteTabletSettingsSection(context: Context) {
                                 endpointStore.save(endpoint.first, connectEndpoint.second)
                                 qrPayload = null
                                 refreshStatus()
-                                statusText = "QR pairing succeeded; Friday's ADB host key is enrolled and the TLS transport is verified."
+                                statusText = "QR pairing succeeded; Friday's ADB host key was accepted by adbd during the TLS handshake."
                             } catch (error: Exception) {
                                 statusText = "QR pairing failed: ${error.message?.take(140) ?: error.javaClass.simpleName}"
                             } finally {
@@ -207,7 +205,7 @@ internal fun RemoteTabletSettingsSection(context: Context) {
                 onClick = {
                     scope.launch {
                         busy = true
-                        statusText = "Pairing through PAKE, then pinning the actual ADB transport certificate…"
+                        statusText = "Pairing through PAKE, then authenticating Friday's persistent ADB host key…"
                         try {
                             manager.pairAndConnect(
                                 host = host.trim(),
@@ -218,7 +216,7 @@ internal fun RemoteTabletSettingsSection(context: Context) {
                             )
                             endpointStore.save(host.trim(), port!!)
                             refreshStatus()
-                            statusText = "Paired and connected. Friday pinned the ADB transport certificate and enrolled its persistent host key."
+                            statusText = "Paired and connected. Friday enrolled its persistent host key; adbd authenticated it during TLS."
                         } catch (error: Exception) {
                             refreshStatus()
                             statusText = "Pairing failed: ${error.message?.take(140) ?: error.javaClass.simpleName}"
@@ -235,12 +233,12 @@ internal fun RemoteTabletSettingsSection(context: Context) {
                 onClick = {
                     scope.launch {
                         busy = true
-                        statusText = "Checking the saved ADB transport certificate and host identity…"
+                        statusText = "Checking Friday's saved ADB host identity and ADB transport…"
                         try {
                             manager.connectPaired(host.trim(), port!!, ownerApproved = true)
                             endpointStore.save(host.trim(), port!!)
                             refreshStatus()
-                            statusText = "Reconnected. The saved transport certificate and Friday host identity both matched."
+                            statusText = "Reconnected. The tablet accepted Friday's enrolled host key."
                         } catch (error: Exception) {
                             refreshStatus()
                             statusText = "Reconnect failed: ${error.message?.take(140) ?: error.javaClass.simpleName}"
@@ -249,7 +247,7 @@ internal fun RemoteTabletSettingsSection(context: Context) {
                         }
                     }
                 },
-                enabled = canConnect && hostIdentityPaired && certificatePinned && !connected,
+                enabled = canConnect && hostIdentityPaired && !connected,
                 modifier = Modifier.weight(1f)
             ) { Text("Reconnect") }
         }
@@ -261,7 +259,7 @@ internal fun RemoteTabletSettingsSection(context: Context) {
                         try {
                             manager.disconnect()
                             refreshStatus()
-                            statusText = "Disconnected. Friday's pinned transport certificate and host identity are retained."
+                            statusText = "Disconnected. Friday's enrolled ADB host identity is retained."
                         } catch (error: Exception) {
                             statusText = "Disconnect failed: ${error.message?.take(120) ?: error.javaClass.simpleName}"
                         } finally {
@@ -273,7 +271,7 @@ internal fun RemoteTabletSettingsSection(context: Context) {
             ) { Text("Disconnect") }
             TextButton(
                 onClick = { showRevokeConfirmation = true },
-                enabled = (hostIdentityPaired || certificatePinned) && !busy
+                enabled = hostIdentityPaired && !busy
             ) { Text("Forget saved ADB pairing") }
         }
         Text(statusText)
@@ -427,7 +425,7 @@ internal fun RemoteTabletSettingsSection(context: Context) {
             AlertDialog(
                 onDismissRequest = { showRevokeConfirmation = false },
                 title = { Text("Forget tablet pairing?") },
-                text = { Text("Friday will disconnect and forget both the saved ADB transport certificate pin and host identity. A fresh owner-approved PAKE pairing is required. This does not change the tablet's Wireless Debugging settings.") },
+                text = { Text("Friday will disconnect, erase any legacy transport pin, and forget its saved host identity. A fresh owner-approved PAKE pairing is required. This does not change the tablet's Wireless Debugging settings.") },
                 confirmButton = {
                     Button(onClick = {
                         showRevokeConfirmation = false
@@ -436,7 +434,7 @@ internal fun RemoteTabletSettingsSection(context: Context) {
                             try {
                                 manager.forgetPairedHostIdentity(ownerApproved = true)
                                 refreshStatus()
-                                statusText = "Saved ADB transport certificate pin and host identity forgotten. Pair again before reconnecting."
+                                statusText = "Saved ADB host identity forgotten. Pair again before reconnecting."
                             } catch (error: Exception) {
                                 statusText = "Pairing reset failed: ${error.message?.take(120) ?: error.javaClass.simpleName}"
                             } finally {
