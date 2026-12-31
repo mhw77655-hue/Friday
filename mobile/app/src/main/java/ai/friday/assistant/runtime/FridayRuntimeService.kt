@@ -416,9 +416,12 @@ class FridayRuntimeBootReceiver : android.content.BroadcastReceiver() {
         val persistentRuntimeEnabled = FridayRuntimeController.shouldKeepServiceAlive(context)
         if (!persistentRuntimeEnabled) return
 
+        val omniRouteConfigured = runCatching {
+            ai.friday.assistant.cloud.OmniRouteCredentialStore(context).isConfigured()
+        }.getOrDefault(false)
         if (shouldResumeOmniRouteAfterBoot(
                 ownerKeepAliveEnabled = FridayRuntimeController.isEnabled(context),
-                omniRouteConfigured = ai.friday.assistant.cloud.OmniRouteCredentialStore(context).isConfigured()
+                omniRouteConfigured = omniRouteConfigured
             )
         ) {
             // This is a separately isolated :omniroute process. It owns no
