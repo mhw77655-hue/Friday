@@ -252,3 +252,8 @@ Historical Library material read in this pass includes the JARVIS algorithm/tool
 - All open PR/issue comments and all historical closed PR discussions have not been exhaustively read.
 
 Do not describe the inventory or reading phase as complete until those remaining items are either read or explicitly classified as irrelevant/stale with a reason. No product source, canonical plan or main branch was changed by this addendum.
+
+
+### Coverage ledger update
+
+The audit branch's latest coverage ledger is `.ralph/FRIDAY_COVERAGE_LEDGER_2027-01-01.md`. It has since been expanded to include the historical text objective ledger, all 202 GitHub Markdown/text/RST files fetched and structurally scanned, exact canonical/packaged plan hash parity, 707-branch pagination, the merged #698/#699/#700 changes, current CI and signed artifact evidence, and explicit remaining gaps. Latest verified ledger commit: `0288a2145231a00e511ae57d05208ff7f02538df`.
