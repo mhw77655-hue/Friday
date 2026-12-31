@@ -214,3 +214,14 @@ test("malformed workflow run records are rejected without dereferencing conclusi
   assert.equal(result.status, "skipped_invalid_run");
   assert.equal(state.created.length, 0);
 });
+
+
+test("scheduled reconciliation imports the failed-run eligibility guard it invokes", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const workflow = fs.readFileSync(path.join(__dirname, "../workflows/agent-repair-loop.yml"), "utf8");
+  const scheduledJob = workflow.split("  reconcile-missed-failure-cases:", 2)[1];
+  assert.ok(scheduledJob, "scheduled reconciliation job must exist");
+  assert.match(scheduledJob, /const \\{ publishFailureFamily, isEligibleFailedRun \\} = require\\(helperPath\\);/);
+  assert.match(scheduledJob, /if \\(\\!isEligibleFailedRun\\(run\\)\\) continue;/);
+});
