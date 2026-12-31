@@ -151,3 +151,32 @@ No source document or algorithm catalogue proves the production app's developmen
 - Full Builder → REA → regression-first repair → independent verification → signed update → install/postcondition loop.
 
 **Audit rule:** no item is PASS from a plan, code path, green CI, emulator, signed artifact or user-interface label alone. Keep source, CI, emulator, signed release, installation and physical/longitudinal acceptance as separate evidence classes.
+
+
+## 11. Additional architecture, algorithm and tool documents read in the expanded pass
+
+- `docs/FRIDAY_SYMBIOTIC_INTELLIGENCE.md` — proposal subordinate to the canonical plan. Describes one continuing individual, replaceable instruments, capability construction, adaptive body/resource fabric, learning without self-corruption and owner-controlled autonomy.
+- `docs/FRIDAY_SEED_DESIGN_HYPOTHESIS.md` — explicitly a revisable hypothesis, not final architecture. Distinguishes model-independent seed/continuity from optional model capabilities; ONA/OpenNARS and MeTTa/Hyperon are research candidates, not production requirements.
+- `docs/FRIDAY_IN_APP_ENGINEERING_AGENT.md` — implementation contract only; it explicitly says a full Codex/app-server engineering runtime is not yet shipped. Existing typed command bridge is not an unrestricted shell.
+- `docs/FRIDAY_REPOSITORY_DEVELOPMENT.md` — repository-native development contract; canonical main is product line, with isolated reviewable changes and evidence gates. The audit branch remains a reporting exception required by the owner audit directive.
+- `docs/engineering/PROJECT_FASTLANE.md` — specifies provider-neutral compact read-only batches and a typed `friday_tablet_control` command surface (status/open/tap/type/scroll/swipe/back/cancel), with app scopes, confirmations and postconditions. This is a command/tool surface, not a promise that the tablet settings screen contains those buttons.
+- `docs/FRIDAY_AUTONOMOUS_ENGINEERING_PROGRESS.md` — historical progress record; its 2026-12-early phone state is not current. It explicitly distinguishes source, CI, installed app and physical evidence.
+- `docs/FRIDAY_ANDROID_CAPABILITY_TRUTH_AUDIT.md`, `docs/FRIDAY_ANDROID_SCREEN_ACCEPTANCE_MATRIX.md`, `DEVICE_CAPABILITIES.md`, `DEVICE_EVIDENCE_LOG.md`, `RUNTIME_AND_PROCESS_MAP.md`, `KNOWN_FAILURES.md`, `UNVERIFIED_CAPABILITIES.md`, `USER_WORKFLOWS.md`, `APPLICATION_MAP.md`, `SCREEN_AND_SETTINGS_CATALOG.md`, and `INTEGRATION_CONFIGURATION.md` were inspected. Most are dated 2026-12-12 and describe an older installed build/revision; they are historical baseline evidence, not current phone truth.
+- `docs/FRIDAY_CONTINUOUS_PRESENCE_AND_SELF_DEVELOPMENT.md`, `docs/FRIDAY_ADAPTIVE_MODEL_EXECUTION_FABRIC.md`, `docs/FRIDAY_UNIVERSAL_ADAPTIVE_FABRIC.md`, `docs/FRIDAY_HUMAN_INDIVIDUAL_RESEARCH.md`, `docs/FRIDAY_REA_SYSTEM_ARCHITECTURE.md`, `docs/FRIDAY_LOCAL_STATION_AND_CLOUD_DEVELOPMENT_ARCHITECTURE.md`, `docs/FRIDAY_HOST_ADAPTATION_CONTROL_PLANE.md`, `docs/FRIDAY_EXECUTION_AND_EVOLUTION_GOVERNANCE.md`, `docs/FRIDAY_SELF_GOVERNANCE_AND_REPOSITORY_TRUTH.md`, `docs/FRIDAY_AUTONOMOUS_ENGINEERING_PROGRESS.md`, `docs/FRIDAY_AGENT_TASK_RELAY.md`, `docs/FRIDAY_PRIVATE_CHATGPT_TASK_WORKER.md`, and `docs/FRIDAY_MCP_TASK_INGRESS.md` were fetched and structurally examined. Some very large documents were summarized by sections/decision-bearing lines rather than reproduced verbatim in the ledger.
+
+### Tool-surface finding
+
+The repository's Fastlane contract expects a typed `friday_tablet_control` interface for ChatGPT/Claude. The available connected Friday tools were inspected, but calls to the live Live Control v2 service returned HTTP 404 and the direct bridge health check said the client had not been seen for 300 seconds. Therefore the planned remote command interface is not currently reachable through this ChatGPT connection. This is separate from the owner's local phone-to-Tab A7 ADB pairing and installed-app enumeration, which the owner reports are working.
+
+### Algorithm and mechanism families recovered
+
+- Unified Process Algorithm (UPA) + the production CapabilityFabric as the existing execution authority; do not activate a second GlobalNervousSystem/MicroSystemRegistry as a competing production router.
+- REA evidence acquisition → Friday reasoning/capability gap → isolated Builder/Fabricator candidate → regression-first tests → independent verifier → owner-gated promotion/rollback.
+- Need / Affordance / Resource Field / Outcome / Continuity contracts; adaptive, replaceable capability selection.
+- Working, episodic, semantic and procedural memory with provenance, confidence, decay, supersession, contradiction handling and retrieval.
+- Reflexion-style episodic learning, reusable versioned skills, held-out evaluation, causal learning and rollback; no claim of foundation-model weight training.
+- NAE/resource-aware admission and scheduling across CPU/GPU/NPU, RAM, storage, battery, thermal state, network, privacy, latency and cost.
+- Streaming/paging/prefetch/caching/context compression and model routing as measured techniques, not guaranteed wins; Q8_0 demand paging remains blocked by PR #523's accounting restriction.
+- Android perception/action via ADB, Shizuku, Accessibility/UI hierarchy, screenshot, typed gestures and postcondition receipts, each with independent permission and hardware acceptance.
+- Sleep/dream is bounded consolidation/replay while charging and idle, not an immortal process or unverified model training.
+
