@@ -196,3 +196,15 @@ Additional documents fetched from live main and read:
 
 ## Reading status and remaining gaps
 This pass read the documents listed above. It did not complete every line of all 109 filename candidates in one continuous pass: the connector output cap truncated the very large archived plan and Claude history in earlier batches. Still not fully read: complete archived pre-reform plan, complete Plan_Claude_Android_App___1_.txt, forensic JSON files, remaining 142 documentation/configuration files outside the filename filter, all 20 design-system token files, and complete vault architecture/milestone/design corpus. The complete recursive tree is established; the complete full-text read is not.
+
+## 2027-01-01 live inventory correction
+
+The original catalogue was an initial plan list, not a complete repository/connection inventory. The live recursive tree on 2027-01-01 contains 2,037 paths and 202 Markdown/text/RST files; the previous 1,659-path / 251-doc count is stale or based on a different scope. A filename heuristic matched 41 plan/spec/audit candidates but missed additional plan-like documents, so 41 is not the final plan count.
+
+The expanded, evidence-labelled coverage record is now maintained at:
+
+[`.ralph/FRIDAY_COVERAGE_LEDGER_2027-01-01.md`](FRIDAY_COVERAGE_LEDGER_2027-01-01.md)
+
+Latest audit-branch commit: `94690737ae72156ca7c0325a9736225b468ec1ed` (initial ledger), followed by `76cfe84652ec20d42e0657dd9ecbf56667ad0794` (expanded architecture/tool findings).
+
+The ledger explicitly records what was read, what was only structurally examined, what remains unexamined, the current main SHA, live GitHub counts, Notion/Library coverage, the unavailable Friday Live Control bridge, the Qwen-versus-OmniRoute/Termux reconciliation, the physical tablet acceptance gap, and PR #523's hard no-merge restriction. It does not claim the complete 202-file/265-item corpus or all branches/PRs/artifacts have been read.
