@@ -14,7 +14,7 @@ The current zero-cost local path is:
 4. The local objective ledger records the task and action evidence. The tablet connection is optional; Friday's core conversation, local state and queued work must continue when it is unavailable.
 5. The new `remote_tablet_packages` action returns a bounded, sorted list of third-party package identifiers only. It requires both the engineering-control grant and the dedicated tablet grant. It does not read app data, enumerate system packages, export APKs or grant app permissions.
 
-The tablet is not a second Friday installation. Its role is the physical hands and eyes. Wireless Debugging is a one-time owner-approved pairing ceremony; the app cannot bypass Android's pairing code or certificate trust.
+The tablet is not a second Friday installation. Its role is the physical hands and eyes. Wireless Debugging is a one-time owner-approved pairing ceremony; the app cannot bypass Android's pairing ceremony or host-key authentication.
 
 ## External-agent handoff when the live server is unavailable
 
@@ -35,7 +35,7 @@ Under the zero-budget/no-vendor-hosting constraint, GitHub is an optional outbou
 ## Security boundaries
 
 - Wireless Debugging pairing requires the owner and a short-lived pairing code.
-- Owner-approved PAKE enrolls Friday's persistent client certificate in adbd; the tablet authenticates that host certificate during ADB mutual TLS.
+- Owner-approved PAKE enrolls Friday's persistent client certificate in adbd; the tablet authenticates that host certificate during the ADB TLS handshake.
 - Friday restricts the connection to the PAKE-discovered private-LAN address and current wireless-debugging port. The AOSP ADB host accepts the adbd server certificate by protocol design, so there is no separate server-certificate pin to mismatch.
 - Legacy ADB TCP port 5555 is rejected; only the current Wireless Debugging TLS connect port is accepted.
 - Tablet actions are typed and allowlisted. Raw shell, arbitrary paths, arbitrary code execution, permission bypass and unrelated-app control are not exposed.
@@ -45,7 +45,7 @@ Under the zero-budget/no-vendor-hosting constraint, GitHub is an optional outbou
 
 ## Acceptance still required
 
-1. Pair the actual Galaxy Tab A7 from Friday's owner-only settings UI and verify certificate-pinned reconnect after process restart.
+1. Pair the actual Galaxy Tab A7 from Friday's owner-only settings UI and verify authenticated reconnect after process restart.
 2. Verify live tablet status, third-party package inventory, owner-selected app launch, screenshot/UI hierarchy, tap/type/scroll and postcondition receipts.
 3. Verify package scope, revocation, blocked system surfaces, disconnection, timeout and unknown-outcome recovery.
 4. Extend the selected-package path to APK/split extraction with signer/version/hash provenance and dispatch into universal REA without exporting private artifacts to a public repository.
