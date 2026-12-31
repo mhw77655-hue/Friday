@@ -8,7 +8,7 @@ class OmniRouteBootRecoveryPolicyTest {
     @Test
     fun `configured OmniRoute resumes when Friday persistent runtime is enabled`() {
         assertTrue(shouldResumeOmniRouteAfterBoot(
-            persistentRuntimeEnabled = true,
+            ownerKeepAliveEnabled = true,
             omniRouteConfigured = true
         ))
     }
@@ -16,7 +16,7 @@ class OmniRouteBootRecoveryPolicyTest {
     @Test
     fun `OmniRoute does not resume when persistent runtime is disabled`() {
         assertFalse(shouldResumeOmniRouteAfterBoot(
-            persistentRuntimeEnabled = false,
+            ownerKeepAliveEnabled = false,
             omniRouteConfigured = true
         ))
     }
@@ -24,7 +24,7 @@ class OmniRouteBootRecoveryPolicyTest {
     @Test
     fun `unconfigured OmniRoute does not start during boot`() {
         assertFalse(shouldResumeOmniRouteAfterBoot(
-            persistentRuntimeEnabled = true,
+            ownerKeepAliveEnabled = true,
             omniRouteConfigured = false
         ))
     }
