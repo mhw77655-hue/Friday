@@ -197,3 +197,31 @@ Therefore:
 - `ObjectiveExecutionLedgerStore` remains the canonical runtime/task authority named by the current delivery plan.
 - The exact production implementation and current database state of `ObjectiveExecutionLedgerStore` still have NOT been traced.
 - The old `.ralph/FRIDAY_COVERAGE_LEDGER.md` on `audit/friday-full-coverage-20261221` remains a separate 2026-12-21 audit ledger, not the live objective store.
+
+
+## 13. Complete GitHub text-file retrieval sweep
+
+The recursive tree's full set of **202 Markdown/text/RST files** was fetched from current `main` in bounded batches and structurally scanned for headings, status claims, owner corrections, objective/ledger references, model/provider decisions, tablet/Builder/REA work and 24/7/background constraints. This is a content-retrieval sweep, not a claim that every line of all 202 files received full human semantic review. The core current plan/spec corpus and the large historical algorithm/architecture sources listed above received deeper section-by-section review; some legacy design-system, audit and milestone files were classified as archival or supporting evidence.
+
+Exact parity was verified:
+- `.ralph/FRIDAY_DELIVERY_PLAN.md` and `mobile/app/src/main/assets/friday/FRIDAY_DELIVERY_PLAN.md` have identical blob SHA `d2a776801e96811100d18510cefb36a7c671b5a7` (5,820 lines / 831,554 characters).
+- `.ralph/FRIDAY_BRAIN_OUTCOME_BRIEF.md` and `mobile/app/src/main/assets/friday/FRIDAY_BRAIN_OUTCOME_BRIEF.md` have identical blob SHA `da1fea2d9c506e4cd3c44e3067e508360ed2a110` (62 lines / 5,637 characters).
+- The packaged delivery plan is therefore not a divergent second roadmap; it is an exact copy of the canonical plan at this commit.
+
+Additional important findings from the text-file sweep:
+- `services/friday-live-control-v2/README.md` confirms the Node/MCP service and Android client exist in source, but the Railway production service is offline because its trial expired; no replacement public MCP endpoint has passed deployment and physical acceptance.
+- `docs/FRIDAY_LIVE_CONTROL_BRIDGE_V2.md` confirms typed tablet actions are intended to run on the phone through `RemoteAdbBatchExecutor`; the relay provides public reachability and command routing, not Friday's brain or Android execution runtime.
+- `docs/FRIDAY_ADAPTIVE_MODEL_EXECUTION_FABRIC.md` says the production local inference path still has fixed candidate lists and a heuristic cloud-provider mapping; full adaptive execution and device validation remain outstanding.
+- `docs/FRIDAY_IN_APP_ENGINEERING_AGENT.md` explicitly says arbitrary Android source rebuild, autonomous native APK replacement and full in-app Codex/app-server agent runtime are not shipped.
+- `docs/OBJECTIVE_1_FOUNDATION_ACCEPTANCE.md` is an older acceptance record that says Termux is not a production dependency and should be removed after Friday owns the runtime. This aligns with the current embedded OmniRoute source, which builds its own Node runtime in the `:omniroute` Android process without Termux, shell, Docker or an external server. The owner's current use of OmniRoute through Termux is therefore an optional external/provider arrangement, not a requirement to bundle Termux into Friday.
+- `docs/architecture/REMOTE_TABLET_AGENT_RUNTIME_PLAN.md` and `docs/architecture/UNIVERSAL_CHAT_VOICE_TABLET_CONTROL.md` both say the tablet implementation is integrated in PRs #597/#607 while physical Galaxy Tab A7 acceptance remains pending.
+- `docs/testing/REMOTE_TABLET_PHYSICAL_ACCEPTANCE.md` is a prepared runbook, explicitly not evidence of a physical tablet action succeeding.
+- `vault/README.md` and `vault/RESEARCH_CORPUS_RULES.md` explicitly classify the old Jarvis vault as historical, read-only-by-default, non-authoritative donor material. It must not be treated as the active Friday architecture.
+- `vault/JARVIS_BUILDING_SYSTEM.md` (4,232 lines) was read in chunks. Its durable ideas—one authority per responsibility, disposable candidate environments, provenance, resource governance, bounded workers, evidence-based promotion and no direct live mutation—are preserved in the current Friday governance. Its old JARVIS runtime and subsystem layout are not copied wholesale.
+- The old design-system and JARVIS milestone reports describe a different historical product stage. They may donate visual or algorithmic mechanisms only after current-source wiring and acceptance checks.
+
+### Source files still unavailable
+
+- `GitHub_File_Deletion.txt` / `GitHub_File_Deletion__1_.txt` is referenced by historical architecture documents but was not found in the live 2,037-path GitHub tree or the enumerated Project Library names/search. Treat the source archive as NOT LOCATED, not as read.
+- `FRIDAY_ULTIMATE_MASTER_PROMPT.txt` appears as a Project Library record, but both Files read and materialization failed to provide content/raw bytes in this session. It is NOT READ.
+- The complete 265-record Project Library is not yet read file-by-file; several very large historical audits and prompt archives remain partial/unavailable.
