@@ -36,7 +36,7 @@ Under the zero-budget/no-vendor-hosting constraint, GitHub is an optional outbou
 
 - Wireless Debugging pairing requires the owner and a short-lived pairing code.
 - Owner-approved PAKE enrolls Friday's persistent client certificate in adbd; the tablet authenticates that host certificate during the ADB TLS handshake.
-- Friday restricts the connection to the PAKE-discovered private-LAN address and current wireless-debugging port. The AOSP ADB host accepts the adbd server certificate by protocol design, so there is no separate server-certificate pin to mismatch.
+- Friday restricts the connection to the PAKE-discovered private-LAN address and current wireless-debugging port. The AOSP ADB host accepts the adbd server certificate without verifying it, so the host cannot cryptographically authenticate the tablet's server identity through this protocol. This is an AOSP protocol limitation, not a disabled Friday security check; use a trusted LAN and keep owner approval.
 - Legacy ADB TCP port 5555 is rejected; only the current Wireless Debugging TLS connect port is accepted.
 - Tablet actions are typed and allowlisted. Raw shell, arbitrary paths, arbitrary code execution, permission bypass and unrelated-app control are not exposed.
 - Package inventory is third-party-only, bounded to 500 identifiers/128 KiB, rejects malformed/duplicate package names and is separately authorized.
