@@ -381,3 +381,50 @@ Main build run `53004501454` for `db133f600ff80a4d539409d7423698fe7d66eaae` comp
 Signed-release run `53006936830` completed SUCCESS (about 9m34s) for the same source. Permanent signing secrets were present; production APK built; APK signature and metadata verified; source freshness passed; an optional BSDIFF delta was generated; the signed APK was preserved as an Actions artifact. **Release publication was explicitly skipped** by policy, and no physical installation is proven.
 
 This is stronger than a simple green build: the exact run did execute JVM and disposable emulator/instrumentation tests. It remains CI/emulator evidence only. No physical phone or tablet state was captured in this run; the device-evidence upload step was skipped.
+
+
+## 18. Other connected GitHub repositories — donor/dependency classification
+
+Fresh repository inventory for owner `mhw77655-hue` returned eight repositories:
+
+| Repository | Size / files inspected | Relationship to Friday |
+|---|---:|---|
+| `Friday` (public) | 233,344 KB; 2,037 tree paths | Sole canonical product/source of truth. |
+| `JARVIS` (private) | 52 tree paths, 33 files | Separate early Android/Python scaffold. Not Friday's current codebase or runtime. |
+| `Tva-system` (private) | 415 tree paths, 384 files: 329 Python, 16 JSON, 6 HTML, 5 shell, etc. | Separate autonomous digital-product/commerce automation project on Termux/proot; no Friday dependency. Possible algorithm donor only after evidence/test/portability review. |
+| `jarvis-search` (private) | 3 files | SearXNG JSON endpoint explicitly for TVA JARVIS research; not Friday's search dependency. |
+| `Nexus` (public) | 1 README | No implementation beyond title; no dependency. |
+| `venture-autopilot` (private) | 36 paths, 24 files | Explicitly separate project; its README says Friday source/raw material must not be placed there. No Friday dependency. |
+| `radd` (private) | 0 files | Empty repository; not examined beyond metadata. |
+| `leads` (private) | 0 files | Empty repository; not examined beyond metadata. |
+
+### JARVIS repository — current reality, not old roadmap claims
+
+- Its July 25 Phase 0 report records that the expected `wipe_and_setup.sh` did not exist; it accidentally committed a malformed filename containing a shell command fragment.
+- The current `core/jarvis_core.py` is a minimal rule-based classifier/echo through a decision gate and execution layer; its own help says nothing else is wired.
+- The decision gate auto-approves Tier 1 and blocks Tier 2 pending a human confirmation path that the report says is not wired.
+- The Android `JarvisEngine.kt` explicitly disables KWS/Vosk/TTS after repeated native mutex crashes. `JarvisMic` only captures microphone amplitude; the old Vosk/TTS bridges are not a functioning voice pipeline.
+- The repository's manifest/tier policy and immutable approval boundary are useful design donors, but Friday already has a richer production policy/typed command/candidate-sandbox system. Do not transplant the old scaffold or treat it as a working second brain.
+
+### TVA JARVIS / Tva-system — algorithm donor review
+
+- `TVA_MASTER.md` (June 16, 2026) describes a different goal: autonomously find problems, create digital products and publish/sell them, with a pipeline→PROBE→NEXUS architecture, SQLite and multiple external API keys. `AGENTS.md` describes Samsung Tab A7 + Termux/proot Ubuntu and a seven-organ commerce pipeline. This is not Friday's identity/cognitive roadmap and conflicts with Friday's zero-cost/no-vendor-account/on-device constraints.
+- The repository's own `data/audit_report.md` classifies 13 modules WRONG, 15 DEAD, 5 UNCLEAR and 124 CORRECT by its own structural audit. That is not a test result or proof the 124 modules work. Only one obvious Python test file was found in the 384-file tree.
+- Selected modules were read: `belief_system.py` reduces beliefs to a few hard-coded booleans; `uncertainty_quantifier.py` derives confidence from cycle count and a hand-built success-rate heuristic; `contradiction_resolver.py` does not resolve conflicting beliefs and only returns “manual review needed”; `causal_graph.py` buckets market scores/prices and stores win/loss counts in a hard-coded Termux path; `meta_learner.py` gates learning on simple satisfaction/confidence thresholds. These are not mature cognitive algorithms and should not be copied as Friday's reasoning/learning engine.
+- `jarvis_brain/brain.py` calls Cerebras' hosted API directly with key rotation, regex-parsed tool tags and follow-up LLM calls. It does not satisfy Friday's local-first, typed capability, provider-neutral and no-paid-API requirements.
+- `core/doctor.py` claims to auto-heal dunder corruption but its replacement pairs are identical strings (no repair); it expects `CEREBRAS_API_KEY` while the brain reads `CEREBRAS_KEY1..6`; it has broad exception swallowing and can create its own DB. `core/jarvis.py` has a preflight reference in the shown run-cycle code that is not locally defined. Treat these as failure examples, not reusable implementation.
+- A tracked `.env` file exists in this private repository (size 334 bytes). It was deliberately NOT opened. `data/full_dump.txt` (1.3 MB), `data/jarvis.log`, `server.log`, and `jarvis-search/settings.yml` were also not opened because they may contain secrets, private records or operational data. Their presence is a separate repository hygiene/security review item; no credential contents are reproduced.
+- Useful donor ideas are limited to: event provenance, explicit action approval, small task contracts, outcome-based strategy evaluation, and the human/machine separation in the identity narrative. Friday's existing code and tests must beat any donor before adaptation.
+
+### Venture Autopilot and its Supabase project
+
+- `venture-autopilot/README.md` explicitly states it is a separate operating system and that Friday is separate. It reports deterministic task runner only, not a complete autonomous agent.
+- `STATE.md` has an effective 2026-12-02 owner authorization hold, synthetic-only data rule, and prohibits Gmail/Notion/prospect activity for that project. Its historical outreach figures are repository-reported and not independently verified. This project was not acted on; Gmail/Notion were not accessed for it.
+- Its Supabase project is `venture-autopilot` (`hehfqqkzdfbfztjqnzad`), distinct from Friday's `friday-auth` project. Do not confuse the two Supabase projects or use the Venture database as Friday's knowledge store.
+- The private repository's own security and authorization hold is preserved. No Friday source, raw material, or project data should be moved there.
+
+### Connected services that are not Friday dependencies
+
+- `jarvis-search` is explicitly described as a private SearXNG JSON API for TVA JARVIS only, with no rate limiter and a single trusted caller. Friday's own search/capability architecture must not depend on it without a new owner-approved design.
+- `Nexus`, `radd`, and `leads` contain no demonstrated Friday implementation.
+- The connected `venture-autopilot` Supabase project is separate. The Friday Live Control service's `friday-auth` Supabase project is the only evidenced Supabase integration associated with Friday, and it currently has no Edge Functions listed.
