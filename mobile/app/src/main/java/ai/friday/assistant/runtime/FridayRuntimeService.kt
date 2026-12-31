@@ -396,13 +396,43 @@ object FridayRuntimeController {
     }
 }
 
-/** Restores only the non-microphone core after reboot or package replacement. */
+/**
+ * Resume owner-enabled services after reboot or package replacement.
+ * OmniRoute requires the separate Keep Friday Alive owner setting (Live Control
+ * consent alone is not authorization to keep an external inference service running)
+ * and a saved, encrypted inference key;
+ * its service records Android policy failures independently from the core runtime.
+ */
+internal fun shouldResumeOmniRouteAfterBoot(
+    ownerKeepAliveEnabled: Boolean,
+    omniRouteConfigured: Boolean
+): Boolean = ownerKeepAliveEnabled && omniRouteConfigured
+
 class FridayRuntimeBootReceiver : android.content.BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED &&
             intent.action != Intent.ACTION_MY_PACKAGE_REPLACED
         ) return
-        if (!FridayRuntimeController.shouldKeepServiceAlive(context)) return
+        val persistentRuntimeEnabled = FridayRuntimeController.shouldKeepServiceAlive(context)
+        if (!persistentRuntimeEnabled) return
+
+        val omniRouteConfigured = runCatching {
+            ai.friday.assistant.cloud.OmniRouteCredentialStore(context).isConfigured()
+        }.getOrDefault(false)
+        if (shouldResumeOmniRouteAfterBoot(
+                ownerKeepAliveEnabled = FridayRuntimeController.isEnabled(context),
+                omniRouteConfigured = omniRouteConfigured
+            )
+        ) {
+            // This is a separately isolated :omniroute process. It owns no
+            // microphone and has its own foreground notification and diagnostics.
+            if (!OmniRouteRuntimeService.start(context)) {
+                Log.w(
+                    "FridayRuntime",
+                    "OmniRoute boot resume was blocked: ${OmniRouteRuntimeService.lastError(context) ?: "Android did not start the service."}"
+                )
+            }
+        }
 
         try {
             FridayRuntimeController.startCore(context)

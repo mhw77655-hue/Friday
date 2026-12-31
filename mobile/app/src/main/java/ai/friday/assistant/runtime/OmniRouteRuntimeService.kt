@@ -334,7 +334,10 @@ class OmniRouteRuntimeService : Service() {
             while (SystemClock.elapsedRealtime() < deadline) {
                 val state = runCatching { JSONObject(stateFile.readText()).optString("state") }
                     .getOrDefault("unknown")
-                if (state == "running") return true
+                // A persisted "running" marker can outlive a killed :omniroute
+                // process. Require a live loopback health response before
+                // allowing Settings or a model request to trust the runtime.
+                if (state == "running" && isOmniRouteReadyState(state, isReady(app))) return true
                 if (state == "error") return false
                 // startForegroundService is asynchronous. Ignore a stale stopped
                 // marker briefly while Android creates the isolated service process.
@@ -383,6 +386,7 @@ class OmniRouteRuntimeService : Service() {
         fun managementPassword(context: Context): String =
             OmniRouteRuntimeSecrets.environment(context.applicationContext).getValue("INITIAL_PASSWORD")
 
+
         fun stop(context: Context) {
             runCatching {
                 context.applicationContext.startService(
@@ -393,6 +397,10 @@ class OmniRouteRuntimeService : Service() {
         }
     }
 }
+
+/** A persisted service marker is trusted only alongside a live health probe. */
+internal fun isOmniRouteReadyState(state: String, endpointHealthy: Boolean): Boolean =
+    state == "running" && endpointHealthy
 
 /** Keystore-encrypted, stable first-run secrets shared by Friday's two app processes. */
 private object OmniRouteRuntimeSecrets {
