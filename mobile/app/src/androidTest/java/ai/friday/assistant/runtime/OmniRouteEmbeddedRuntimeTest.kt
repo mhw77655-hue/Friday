@@ -19,11 +19,9 @@ class OmniRouteEmbeddedRuntimeTest {
     fun embeddedOmniRouteStartsFromFridayAssetsAndServesOnlyItsLocalEndpoint() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         try {
-            assertTrue(
-                "Friday should start its bundled OmniRoute service",
-                OmniRouteRuntimeService.start(context)
-            )
-            val runtimeReady = OmniRouteRuntimeService.awaitReady(context, 180_000L)
+            // Exercise the production on-demand path: no prior Settings start
+            // or manually launched service is allowed to make this test pass.
+            val runtimeReady = OmniRouteRuntimeService.ensureStarted(context, 180_000L)
             assertTrue(
                 "The embedded Node/OmniRoute server should become healthy. Runtime error: ${OmniRouteRuntimeService.lastError(context)}",
                 runtimeReady
