@@ -387,10 +387,6 @@ class OmniRouteRuntimeService : Service() {
             OmniRouteRuntimeSecrets.environment(context.applicationContext).getValue("INITIAL_PASSWORD")
 
 
-/** A persisted service marker is trusted only alongside a live health probe. */
-internal fun isOmniRouteReadyState(state: String, endpointHealthy: Boolean): Boolean =
-    state == "running" && endpointHealthy
-
         fun stop(context: Context) {
             runCatching {
                 context.applicationContext.startService(
@@ -401,6 +397,10 @@ internal fun isOmniRouteReadyState(state: String, endpointHealthy: Boolean): Boo
         }
     }
 }
+
+/** A persisted service marker is trusted only alongside a live health probe. */
+internal fun isOmniRouteReadyState(state: String, endpointHealthy: Boolean): Boolean =
+    state == "running" && endpointHealthy
 
 /** Keystore-encrypted, stable first-run secrets shared by Friday's two app processes. */
 private object OmniRouteRuntimeSecrets {
