@@ -169,3 +169,36 @@ Exact mainline source paths and blob SHAs were fetched:
 - The tablet source path is connected end-to-end at code level: local pairing UI → `RemoteAdbConnectionManager` → `RemoteAdbBatchExecutor`; authorized command ingress → `FridayEngineeringCommandBridge` → `RemoteTabletOperations` → same runtime. Physical Tab A7 tap/type/swipe/scroll and recovery remain unverified.
 - The current public/live cloud relay remains separately unavailable per the Bridge V2 spec. A source-implemented command ingress does not prove a live remote MCP endpoint can reach the sleeping/NATed phone.
 - The source trace has not yet inspected the complete model backend/inference path, all registered production capabilities, the objective plan importer/sync worker, the exact Friday UI-to-UPA entry route, or the complete command-bridge authentication/permission gates. Those remain open audit items.
+
+
+## 14. Second production-source trace — brain, memory and organism
+
+Fresh mainline source files fetched:
+
+- `model/ModelManager.kt` SHA `b94903347479300e184a7fbb110778bc0add3be8` (1,623 lines).
+- `model/ProcessIsolatedModelBackend.kt` SHA `9ce80c7373f3c3dbfdb55b238cf23a3d576cf66f` (400 lines).
+- `model/InAppLlamaModelBackend.kt` SHA `1d7b8fc8a7c56561265c1d3268eaa96f5726800a` (239 lines).
+- `model/adapters/LocalInferenceEngine.kt` SHA `f808f52e26fc24ca01d85127e951720586b0d702` (541 lines).
+- `memory/BlendedMemoryRetriever.kt` SHA `985280ab33cd3f1809a74438c55a030e27bd48cd` (524 lines).
+- `cognitive/memory/MemoryConsolidator.kt` SHA `5478c1d1831bb88cfa992b99c7ba577e7a2932bb` (514 lines).
+- `nervous/GlobalNervousSystem.kt` SHA `530a83c984e2d562b6512c6542754dbdd9a3528e` (83 lines).
+- `prediction/ExpectationStateEngine.kt` SHA `083553ca6daf30fabff1799b2703b9251b1d5273` (212 lines).
+- `prediction/JsonFileExpectationStore.kt` SHA `3af335cc6f7a9278ad017053bd9a7504d1284bbc` (117 lines).
+
+### What the source proves so far
+
+- `ModelManager` explicitly documents itself as the single load/unload authority for the offline human-runtime model lifecycle. It has a HEURISTIC adapter and a NONE mapping, but its code comments explicitly distinguish heuristic fallback from a loaded neural model. The production turn assembly records a neural model ID only when status starts with `ok (offline)`; do not equate a heuristic response with neural inference.
+- The isolated `:inference` backend implements streaming, embeddings and runtime diagnostics through a Messenger-bound service. The in-process llama backend also exists, but the current canonical plan says the production Android path uses `ProcessIsolatedModelBackend`; verify exact runtime configuration and worker manifest/service before making device claims.
+- The canonical turn assembly creates the graph-backed memory retriever and shared embedding provider. The retriever supports blended semantic/lexical/graph retrieval; MemoryConsolidator evaluates experience candidates, conflict and promotion, and persistence. Existence of these mechanisms does not yet prove every turn is retrieving/injecting memory or that experience changes future behaviour.
+- `GlobalNervousSystem` and the genome/micro-system coordinator exist as source, but the current controlling checkpoint explicitly says they are not the active production router. The live production process fabric is `UnifiedProcessAlgorithm` together with `CapabilityFabric`, shared memory/continuity and the failure/immune path. Do not wire a second router beside it.
+- `ExpectationStateEngine` and `JsonFileExpectationStore` exist, but the 2026-12-29 controlling checkpoint explicitly identifies their production turn/process integration and held-out calibration as the next organism-development slice. This remains an identified integration gap, not an accepted predictive capability.
+- The model-execution-fabric specification and source are not yet sufficient to claim full adaptive workload compilation, multi-runtime portfolio, asset acquisition, or model-independent continuation. These require separate contracts and measurements.
+
+### High-priority source-verification questions
+
+1. Trace the complete user input entry point through `FridayEngine`, `UnifiedProcessAlgorithm`, `CognitiveEngine`, `ModelManager`, the isolated inference service and the response/voice output. Establish whether every normal turn takes the neural path, and what exact conditions can return heuristic output.
+2. Trace graph-store persistence, embedding model selection, retrieval injection in every turn, episodic/semantic separation, explicit correction precedence, consolidation schedule and restart recovery.
+3. Inspect manifest/service declaration, process name, foreground/service lifecycle, model asset resolver, admission/reserve calculations, exact Qwen asset acceptance and runtime memory telemetry.
+4. Trace registered production capabilities from `AndroidPlatformPorts.registerCapabilities` through CapabilityFabric into actual invocations from plans/turns.
+5. Trace voice input/output as one complete accepted turn; do not infer voice success from service/library presence.
+6. Inspect the full objective plan sync/import and Worker scheduling/recovery graph; ensure WorkManager and the ledger do not become a duplicate authority.
