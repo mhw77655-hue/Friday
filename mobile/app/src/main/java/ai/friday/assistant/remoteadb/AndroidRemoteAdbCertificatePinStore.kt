@@ -11,7 +11,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/** Private app storage for ADB peer-certificate pins, encrypted by Android Keystore. */
+/** Private app storage for ADB peer public-key pins, encrypted by Android Keystore. */
 internal class AndroidRemoteAdbCertificatePinStore(context: Context) :
     RemoteAdbCertificatePinStore {
     private val preferences = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -110,15 +110,15 @@ internal class AndroidRemoteAdbCertificatePinStore(context: Context) :
 
     internal companion object {
         val lock = Any()
-        const val PREFS_NAME = "friday_remote_adb_transport_pins_v2"
+        const val PREFS_NAME = "friday_remote_adb_transport_pins_v3"
         const val PAYLOAD_KEY = "encrypted_pins"
-        const val KEY_ALIAS = "friday.remote-adb-transport-certificate-pins.v2"
+        const val KEY_ALIAS = "friday.remote-adb-transport-public-key-pins.v3"
         const val ANDROID_KEY_STORE = "AndroidKeyStore"
         const val TRANSFORMATION = "AES/GCM/NoPadding"
         const val IV_BYTES = 12
         const val TAG_BITS = 128
         const val TAG_BYTES = TAG_BITS / 8
-        val AAD = "Friday.RemoteAdb.TransportCertificatePins.v2".toByteArray(Charsets.UTF_8)
+        val AAD = "Friday.RemoteAdb.TransportPublicKeyPins.v3".toByteArray(Charsets.UTF_8)
         val PIN_PATTERN = Regex("^[0-9a-f]{64}$")
         val DEVICE_ID_PATTERN = Regex("^[A-Za-z0-9._:-]{1,64}$")
     }
