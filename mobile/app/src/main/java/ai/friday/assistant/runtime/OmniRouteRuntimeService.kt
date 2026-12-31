@@ -334,7 +334,10 @@ class OmniRouteRuntimeService : Service() {
             while (SystemClock.elapsedRealtime() < deadline) {
                 val state = runCatching { JSONObject(stateFile.readText()).optString("state") }
                     .getOrDefault("unknown")
-                if (state == "running") return true
+                // A persisted "running" marker can outlive a killed :omniroute
+                // process. Require a live loopback health response before
+                // allowing Settings or a model request to trust the runtime.
+                if (state == "running" && isReady(app)) return true
                 if (state == "error") return false
                 // startForegroundService is asynchronous. Ignore a stale stopped
                 // marker briefly while Android creates the isolated service process.
