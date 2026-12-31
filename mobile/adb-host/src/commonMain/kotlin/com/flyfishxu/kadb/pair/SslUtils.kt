@@ -71,7 +71,7 @@ internal object SslUtils {
         keyPair: AdbKeyPair,
         pairingPeerCertificateVerifier: AdbPairingPeerCertificateVerifier
     ): SSLContext = createSslContext(HostKeySet.single(keyPair)) { host, port, publicKeyDer ->
-        pairingPeerCertificateVerifier.verify(host, port, certificateDer)
+        pairingPeerCertificateVerifier.verify(host, port, publicKeyDer)
     }
 
     private fun createSslContext(
@@ -158,7 +158,7 @@ internal object SslUtils {
         authType: String?,
         host: String,
         port: Int,
-        verifier: (host: String, port: Int, certificateDer: ByteArray) -> Boolean
+        verifier: (host: String, port: Int, publicKeyDer: ByteArray) -> Boolean
     ) {
         if (authType.isNullOrBlank() || port !in 1..65535) {
             throw CertificateException("adb_tls_peer_identity_invalid")
