@@ -232,3 +232,17 @@ Additional important findings from the text-file sweep:
 GitHub branch pagination was continued through page 8. Pages 1–7 each returned 100 branches; page 8 returned 7; page 9 returned 0. **Total branches: 707.** The earlier "at least 400" wording is superseded by this complete count.
 
 All 707 branch names were enumerated. The branch tips/diffs of all 707 branches were not read or reconciled. This remains a significant stale-branch and duplicated-work audit item.
+
+
+## 15. Latest merged tablet/OmniRoute changes and signed artifact
+
+Verified against live GitHub PR/commit/workflow APIs:
+- PR #699 `feat(runtime): resume configured embedded OmniRoute after reboot` is merged at `8f4c2dc38b656f19487b81d75d29afb24dba76db`.
+- PR #700 `fix(runtime): start embedded OmniRoute on demand` is merged at `2ed7f00eafa244490f5c78dd4f930eafd7350a9f`.
+- PR #698 `fix(adb): align wireless pairing with AOSP host authentication` is merged at current main `db133f600ff80a4d539409d7423698fe7d66eaae`.
+- Mainline `build` workflow run `53004501454` completed successfully for that exact main SHA.
+- Signed-release run `53006936830` completed successfully for the same SHA and produced non-expired artifact `friday-signed-release-1671`, artifact ID `18346613502`, 222,525,421 bytes.
+
+The signed artifact and passing CI prove a signed build was produced from the merged source. They do not prove that the Galaxy Tab A7 accepts a physical tap/type/swipe workflow or that Friday's long-running phone processes survive OEM/thermal/battery conditions.
+
+PR #523 remains open and untouched. No PR was merged by this audit.
