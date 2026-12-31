@@ -117,4 +117,28 @@ class RemoteAdbTlsPinPolicyTest {
         assertFalse(policy.verifyPinnedPeer("galaxy-tab-a7", pairingEndpointCertificate))
     }
 
+
+    @Test fun reissuedTlsCertificateWithSameAdbdPublicKeyKeepsThePinValid() {
+        val store = MemoryPinStore()
+        val policy = RemoteAdbTlsPinPolicy(store)
+        val keyPair = java.security.KeyPairGenerator.getInstance("RSA").apply {
+            initialize(2048)
+        }.generateKeyPair()
+        val stableSubjectPublicKeyInfo = keyPair.public.encoded
+
+        val firstPairing = policy.beginPairing("galaxy-tab-a7", "tablet.local", ownerApproved = true)
+        policy.observeTransportPeer(firstPairing, "tablet.local", stableSubjectPublicKeyInfo)
+        policy.completePairing(firstPairing)
+
+        // AOSP can issue a new self-signed X.509 wrapper around the same
+        // process-wide adbd RSA key on a later TLS handshake. Certificate
+        // metadata changes, but the public-key identity does not.
+        assertTrue(policy.verifyPinnedPeer("galaxy-tab-a7", keyPair.public.encoded.copyOf()))
+
+        val rotatedKey = java.security.KeyPairGenerator.getInstance("RSA").apply {
+            initialize(2048)
+        }.generateKeyPair()
+        assertFalse(policy.verifyPinnedPeer("galaxy-tab-a7", rotatedKey.public.encoded))
+    }
+
 }
