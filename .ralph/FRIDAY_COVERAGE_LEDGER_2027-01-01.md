@@ -1,0 +1,153 @@
+# Friday full-project coverage ledger — 2027-01-01
+
+**Branch:** `audit/plan-consolidation-2027-01-01`  
+**Scope:** live repository, current plans/specifications, connected project notes, prior architecture/algorithm material, connected Friday tools, and known physical-device evidence.  
+**Status:** PARTIAL AUDIT — this is a coverage record, not a completion claim. No changes were made to `main`.
+
+## 1. Live repository snapshot
+
+Snapshot taken 2027-01-01 from GitHub's live API.
+
+| Surface | Observed | Coverage / limitation |
+|---|---:|---|
+| Default branch | `main` at `db133f600ff80a4d539409d7423698fe7d66eaae` | FOUND |
+| Recursive Git tree | 2,037 paths | Enumerated; not every source file audited |
+| Markdown/text/RST files | 202 | Enumerated; not all read |
+| Plan/spec/audit filename heuristic | 41 matches | Heuristic only; misses plan-like names such as `FRIDAY_ADAPTIVE_MODEL_EXECUTION_FABRIC.md` and end-of-year reports |
+| Branches | At least 400 across first four 100-item pages | NOT EXHAUSTIVELY PAGINATED |
+| Open PRs | 45 | Enumerated; not every PR diff/review thread read |
+| Open non-PR issues | 56 | Enumerated; relevant issues read selectively |
+| GitHub Releases | 89 | Metadata enumerated; latest listed release tag was `friday-v1.0.1178` (2026-12-07) |
+| Actions artifacts | 12,708 total | First 100 metadata records inspected only |
+| Workflows/runs | Not exhaustively enumerated | NOT EXAMINED |
+| Mainline source tree | 2,037 paths | Full component-by-component reachability audit NOT EXAMINED |
+
+**Correction to earlier audit claims:** the earlier 1,659-path / 251-doc inventory is stale or used a different snapshot/scope. The live recursive tree now returns 2,037 paths and 202 Markdown/text/RST files. The 41 filename matches are not a complete plan count.
+
+## 2. Governing authority — examined
+
+| Source | State | Finding |
+|---|---|---|
+| `.ralph/FRIDAY_DELIVERY_PLAN.md` | EXAMINED in bounded chunks; 5,820 lines | Sole active delivery plan; revision 2026-12-28; current blob SHA `d2a776801e96811100d18510cefb36a7c671b5a7` |
+| `.ralph/VISION.md` | EXAMINED | Product destination and owner intent |
+| `.ralph/OWNER_WORDS.md` | EXAMINED | Owner-authored corrections and precedence |
+| `.ralph/FRIDAY_BUILD_PLAN.md` | EXAMINED | Explicitly a superseded pointer; do not execute its old phases |
+| `.ralph/CONTINUOUS_COMPLETION_DIRECTIVE.md` | EXAMINED | Voice-first, then neural inference, then continuity/memory, Android understanding/control, adaptive resource management, Builder and recovery |
+| `.ralph/DEPENDENCY_SOVEREIGNTY.md` | EXAMINED | Replace unavailable vendors by capability, not by another paid dependency; phone is body/control centre, tablet is hands/eyes; CI runners are disposable |
+| `.ralph/FRIDAY_BRAIN_OUTCOME_BRIEF.md` | EXAMINED | 2026-12-18 brief specifies Qwen3 0.6B Stage 1 and a strict physical acceptance gate |
+| `docs/FRIDAY_VISION_CONTRACT.md` | EXAMINED | Implementation constraints subordinate to the vision and owner corrections |
+| `docs/FRIDAY_EXECUTION_AND_EVOLUTION_GOVERNANCE.md` | EXAMINED | Candidate isolation, evidence, independent verification, owner-controlled promotion |
+
+### Authority and conflict notes
+
+1. `.ralph/FRIDAY_DELIVERY_PLAN.md` is the only active delivery route. `.ralph/FRIDAY_BUILD_PLAN.md` is a superseded pointer.
+2. The canonical plan says Termux is optional and external only: not bundled, not a Friday APK dependency, and not required for Friday's core. The owner's later 2026-12-31 conversation instruction says they intend to use OmniRoute through Termux and do not currently want a local model treated as present. Treat Termux as an optional external OmniRoute host if that is the chosen operating arrangement; do not bundle it or silently treat the 2026-12-18 Qwen brief as proof that Qwen is installed/accepted. The precise near-term brain execution sequence still needs an explicit canonical-plan reconciliation.
+3. The Qwen brief's Stage 1 gate is not met by model files, CI, emulator tests or an available provider. It requires a real physical-phone neural response and memory/restart tests. PR #523's Q8_0 accounting remains prohibited from merge.
+4. The owner's product definition is one continuing digital individual. Models, algorithms, tools, providers, devices and hosts are replaceable capabilities, not identity. Preserve local continuity offline; remote intelligence expands machine-side capability only.
+
+## 3. End-of-year outcome material — examined
+
+- The end-of-year programme is represented by the current canonical delivery plan, not by a separate active roadmap.
+- `2026-12-12-end-of-year-delivery.md` and `Friday-End-of-Year-Delivery-Report.md` are identical (same blob SHA `af3863b5726c322125179a4f9f39ef2fefe28fad`) and are a historical 2026-12-12 execution report, not the current plan.
+- `docs/superpowers/plans/2026-12-10-friday-december-completion.md` was examined. It records brain, Builder, memory and integration goals but must be reconciled against the later canonical plan and owner corrections.
+- The 2026-12-28 canonical plan correction requires one evolving individual, one task/evidence authority, and a continuous observe → understand → remember → improve → challenge → adopt/reject → transfer loop. It explicitly rejects a fixed gateway/router as Friday's identity.
+
+## 4. Tablet and device-control material — examined
+
+| Source | State | Finding |
+|---|---|---|
+| `docs/architecture/REMOTE_TABLET_AGENT_RUNTIME_PLAN.md` | EXAMINED | Claude/reasoning client plus Friday's secure perception/execution boundary; compact context, bounded action batches and verification |
+| `docs/architecture/UNIVERSAL_CHAT_VOICE_TABLET_CONTROL.md` | EXAMINED | Natural-language/voice route into typed tablet actions |
+| `docs/architecture/REMOTE_ADB_CLAUDE_INTEGRATION.md` | EXAMINED | Typed action integration |
+| `docs/architecture/REMOTE_TABLET_ADB_DECISION.md` | EXAMINED | ADB transport decision |
+| `docs/architecture/REMOTE_UI_PERCEPTION_ACCURACY.md` | EXAMINED | UI observation/accuracy limits |
+| `docs/PHYSICAL_DEVICE_ACCEPTANCE_AND_SLEEP_WORKFLOW.md` | EXAMINED | Physical acceptance and lifecycle gates |
+| `docs/SHIZUKU_DEVICE_AGENCY.md` | EXAMINED | Shizuku is a distinct capability fabric, not merely a model-memory governor |
+| User's current tablet test report | EXAMINED in conversation | Pairing works; installed-app list works; Chrome is approved; no actual tap/type/swipe/scroll action has yet been confirmed in this conversation |
+
+**Tablet status:** the source plan describes a typed batch executor for tap, text, swipe, scroll and postcondition receipts. The user's current app screen exposes pairing, inspection and app-scope approval, not a visible general-purpose control console. Source/CI implementation is not proof that the action path is reachable from the installed production entry point or works on the physical Tab A7. Physical action acceptance remains NOT VERIFIED.
+
+The old issue #611 records an installed 1.0.1590 build missing the remote-tablet command handler on 2026-12-27. That evidence is historical and may have been superseded by the user's later install/test; current installed version/source SHA is NOT VERIFIED because the connected live bridge is unavailable.
+
+## 5. Brain, memory, learning and resource fabric — examined
+
+- `docs/FRIDAY_ADAPTIVE_MODEL_EXECUTION_FABRIC.md`: adaptive model/runtime execution, measured resource negotiation and replaceable selection policy.
+- `docs/FRIDAY_UNIVERSAL_ADAPTIVE_FABRIC.md`: cross-domain capability/resource adaptation.
+- `docs/FRIDAY_HUMAN_INDIVIDUAL_RESEARCH.md`: individuality, continuity and developmental learning research.
+- `docs/FRIDAY_CONTINUOUS_PRESENCE_AND_SELF_DEVELOPMENT.md`: continuity and self-development.
+- `docs/FRIDAY_REA_SYSTEM_ARCHITECTURE.md`: REA investigates; Friday reasons; Builder constructs; independent verification gates promotion.
+- `docs/FRIDAY_LOCAL_STATION_AND_CLOUD_DEVELOPMENT_ARCHITECTURE.md`: durable task state belongs to Friday; cloud/CI workers are replaceable.
+- `docs/FRIDAY_HOST_ADAPTATION_CONTROL_PLANE.md`: host/resource adaptation.
+- `docs/FRIDAY_PREDICTIVE_COGNITION_JEPA_VIDEO_AND_MODEL_STRATEGY.md` (where present under the repository's actual path): predictive cognition/model research; experimental proposals require validation.
+- `docs/FRIDAY_AUTONOMOUS_ENGINEERING_PROGRESS.md`: historical 2026-12-early progress; not current live truth.
+- Open issue #616: recursive engineering learning/self-development remains open.
+- Open issues #668/#669: voice/model failure evidence and generalized REA dispatch remain open.
+
+No source document or algorithm catalogue proves the production app's developmental learning acceptance. Required evidence includes verified experience, persistence/restart, held-out later behaviour, baseline comparison and rollback.
+
+## 6. Builder, REA, task authority and 24/7 operation — examined
+
+- `docs/FRIDAY_EXECUTION_AND_EVOLUTION_GOVERNANCE.md`, `docs/FRIDAY_SELF_GOVERNANCE_AND_REPOSITORY_TRUTH.md`, `docs/FRIDAY_AUTONOMOUS_ENGINEERING_PROGRESS.md`, `docs/FRIDAY_AGENT_TASK_RELAY.md`, `docs/FRIDAY_PRIVATE_CHATGPT_TASK_WORKER.md`, `docs/FRIDAY_MCP_TASK_INGRESS.md`, and issue #616 were examined.
+- The canonical task authority is the existing `ObjectiveExecutionLedgerStore`; do not add a second task queue, scheduler, Builder or memory authority.
+- Continuous operation means durable event intake, periodic reconciliation, idempotent task records, checkpoints, restart recovery, bounded concurrency, backoff, per-candidate retry caps and circuit breakers—not an immortal Android process.
+- Android cannot be made immune to force-stop, package removal, power loss, OEM process killing or missing network ingress by code alone. The phone should host local continuity and owner control; external workers/relays are optional and replaceable.
+- REA must produce provenance-bearing evidence packets; it does not reason or mutate production. Builder constructs in isolated exact-SHA workspaces; an independent verifier gates integration.
+- Open issue #617 is the integrated-update umbrella and remains open. It explicitly lists phone/voice, tablet, AI council, Builder/REA, continuous supervisor, learning, business and release acceptance as incomplete until demonstrated.
+
+## 7. Live GitHub work and protected items
+
+- Open PRs: 45.
+- Open non-PR issues: 56.
+- Open PR #523 is explicitly marked **DO NOT MERGE**. Its body says Q8_0 memory accounting remains unresolved; latest source head has no observed exact-head CI run. It must remain untouched until independently corrected and verified.
+- Relevant open issues examined: #617 (integrated update umbrella), #616 (recursive learning), #611 (historical installed-handler mismatch), #615 (installed phone missing 14 GitHub operations), #609 (model resource admission), #668/#669 (voice/model failure evidence and REA dispatch), #687 (QR pairing/differential update acceptance), #695 (Live Control v2 failure family), #396 (persistent engineering workspace).
+- Open PRs #691/#690 are differential APK update candidates; #646/#605/#583 are plan reconciliation candidates; #640/#619 are runtime-toggle diagnostics; #581 is stacked on a stale/closed gateway branch. These were inventoried but not all diffs/review threads were read.
+- 89 GitHub releases are listed; latest release metadata returned `friday-v1.0.1178` published 2026-12-07. Later signed APKs exist as Actions artifacts, not necessarily GitHub Releases.
+- Actions reports 12,708 artifacts. Only the first 100 artifact metadata records were inspected. Full artifact/download/hash inventory is NOT EXAMINED.
+- Four 100-branch pages were enumerated (at least 400 branches). Further pages and every branch's commit/diff are NOT EXAMINED.
+- All 56 open issues were listed, but all issue bodies/comments and closed issue history were NOT EXAMINED.
+
+## 8. Connected tools, services and notes
+
+### Friday MCP tools
+- Friday tool declarations include read-only bridge health/status/capability operations and typed Live Control operations such as UI snapshot/action, task submit, device report and GitHub status.
+- Current tool calls failed: Friday Live Control v2 returned HTTP 404 from the Railway-hosted endpoint; the direct Friday bridge health check reported the client had not been seen for 300 seconds. This is a cloud ChatGPT-to-phone bridge outage, not evidence that the user's local phone-to-tablet ADB pairing is broken.
+- The repository's dependency-sovereignty plan says Railway trial/agent limits made the hosted relay unavailable; a Friday-owned replacement has not passed private/live reconnect and physical acceptance.
+
+### Notion
+- Notion Memory returned: **No memories have been saved yet.**
+- Search found one Friday project page: `Friday — Complete Engineering Conversation Log and Oracle-First Architecture` (page ID `429133f3-c0b5-81a2-b50c-ffbc6757b425`). It is 186,952 characters / 1,768 lines and its recorded history ends 2026-12-06. It was fetched and structurally reviewed. It is historical context, not the current authority.
+- Other Notion results are Business Operating HQ / business workflow records; no separate Friday/Jarvis plan corpus was found by search.
+- The canonical plan explicitly says not to introduce Notion or another hosted knowledge hub as a second source of truth.
+
+### Project Library
+- Root Library enumeration returned 265 records (files/folders).
+- Fully read major historical sources: `FRIDAY_PROJECT_MASTER_INVENTORY.md` (2,730 lines), `JARVIS_ALGORITHM_AND_TOOL_ATLAS_HANDOFF.md` (1,958 lines), `JARVIS_PROJECT_SOURCE_OF_TRUTH.md` (2,801 lines), `USER_ONLY_READ_AUDIT.md` (19,995 lines), `JARVIS_HUMAN_CORE_SPEC.md` (1,007 lines), and `JARVIS_MASTER_ROADMAP_v5.md` (2,249 lines).
+- Other Library documents were sampled or partially read, including the cognitive-spine audit, master-architecture audit, complete project report, Builder guide, identity/voice specifications, organism blueprints and milestone reports. The complete 265-item Library has NOT been read file-by-file.
+- The older Jarvis material is historical design evidence. It must not override the current Friday vision, canonical plan or later owner corrections.
+
+## 9. Material unresolved conflicts and decisions
+
+1. **Qwen vs OmniRoute/Termux:** the 2026-12-18 brain brief makes Qwen3 0.6B the Stage 1 critical path. The owner's later 2026-12-31 instruction says they intend to use OmniRoute through Termux and there is no local model currently. Treat the latter as the current operating instruction; preserve the offline/local continuity objective, but do not force-load Qwen or claim it is present. Canonical plan/brief reconciliation remains required.
+2. **Tablet controls:** a typed batch executor is specified/source-implemented, but the visible tablet settings screen lacks action controls and physical action acceptance is missing. Need trace actual production entry path before adding UI or duplicating the executor.
+3. **24/7:** no Android app can guarantee an immortal process. Build resilient durable continuity, restart recovery, foreground-service compliance and independent workers; state OS/physical limits explicitly.
+4. **Cloud bridge:** Railway-hosted Friday Live Control is unavailable; do not treat a healthy source build or local ADB pairing as proof that ChatGPT can reach the phone.
+5. **Objective ledger:** current plan names `ObjectiveExecutionLedgerStore` as the single runtime authority. A separate 517-line `.ralph/FRIDAY_COVERAGE_LEDGER.md` exists on `audit/friday-full-coverage-20261221`; it is dated 2026-12-21 and is a historical audit ledger, not proof of the current mainline objective store. The exact current source/database implementation has not been traced.
+6. **End-of-year report:** the 2026-12-12 report is historical and contains older device/build facts. Do not use its 2026-12-12 installed state as current.
+
+## 10. Not examined / next audit gates
+
+- All 202 Markdown/text/RST files line-by-line.
+- All plan-like documents missed by filename heuristics; complete plan/spec catalog still requires a path-by-path classification.
+- All 265 Library records and their full contents; some very large files (including the 1.6 MB audit corpus and legacy prompt pack) are not fully read.
+- Full branch pagination beyond the first four pages, every branch diff and branch protection/rules.
+- All 45 open PRs' full diffs, reviews, comments, checks and artifacts; all closed PRs and comments.
+- All 56 open issues' full comments and all closed issues.
+- Every workflow definition, recent run, skipped step, duration, flake and artifact. Only a partial recent artifact page was inspected.
+- Complete objective/task database state and production reachability of `ObjectiveExecutionLedgerStore`.
+- Complete source/module/dependency/license/test inventory.
+- Current installed phone version/source SHA and current Friday process/resource state; the live bridge is unavailable.
+- Physical Tab A7 screenshots/actions, action success/latency, reconnect/recovery and battery/RAM/thermal soak.
+- Full 24/7 endurance/reboot/force-stop/OEM process tests.
+- Full Builder → REA → regression-first repair → independent verification → signed update → install/postcondition loop.
+
+**Audit rule:** no item is PASS from a plan, code path, green CI, emulator, signed artifact or user-interface label alone. Keep source, CI, emulator, signed release, installation and physical/longitudinal acceptance as separate evidence classes.
