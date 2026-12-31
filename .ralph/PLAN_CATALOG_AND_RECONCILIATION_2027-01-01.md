@@ -208,3 +208,47 @@ The expanded, evidence-labelled coverage record is now maintained at:
 Latest audit-branch commit: `94690737ae72156ca7c0325a9736225b468ec1ed` (initial ledger), followed by `76cfe84652ec20d42e0657dd9ecbf56667ad0794` (expanded architecture/tool findings).
 
 The ledger explicitly records what was read, what was only structurally examined, what remains unexamined, the current main SHA, live GitHub counts, Notion/Library coverage, the unavailable Friday Live Control bridge, the Qwen-versus-OmniRoute/Termux reconciliation, the physical tablet acceptance gap, and PR #523's hard no-merge restriction. It does not claim the complete 202-file/265-item corpus or all branches/PRs/artifacts have been read.
+
+
+## Live-source correction and deeper reading — 2027-01-01 00:56–01:xx +0200
+
+This addendum supersedes earlier inventory counts in this catalogue where they differ. It does not claim exhaustive reading.
+
+### Re-verified live repository state
+
+- Current `main` commit: `db133f600ff80a4d539409d7423698fe7d66eaae`.
+- Recursive Git tree: 1,659 paths / blobs counted by the current tree query.
+- Documentation/configuration candidates: 252.
+- Filename-filtered plan/spec/objective/architecture candidates: 113 (the earlier 109 count was stale).
+- `.ralph/FRIDAY_DELIVERY_PLAN.md`: 832,949 bytes, 5,820 lines (the earlier 831,554-byte figure was stale).
+- Branches enumerated through pagination: 707.
+- Open PR search returned 45; open issue search returned 64.
+- Personal Library inventory: 265 items, 110 document-like files, 73 filename-filtered Friday/JARVIS/algorithm/plan/architecture candidates.
+- Connected Notion exposes one relevant long engineering-history page; its fetched text is 186,952 characters / 1,768 lines and was read in chunks. It ends in early December 2026 and is historical, not current authority.
+
+### Additional sources read in this pass
+
+Read in full or in the relevant complete chunks: current owner words, brain outcome brief, year-end delivery report, December completion plan, tablet agent runtime plan, universal chat/voice/tablet control spec, execution/evolution governance, local-station/cloud-development architecture, host-adaptation control plane, adaptive model execution fabric, universal adaptive fabric, REA architecture, human-individual research, seed-design hypothesis, repository-truth governance, Sentinel reliability audit, physical-device acceptance/sleep workflow, RAM/process lifecycle audit, runtime/process map, Shizuku device-agency spec, remote-tablet ADB decision and physical acceptance specs, Objective 1 adversarial plan, and the branch reconciliation programme and coverage ledger.
+
+Historical Library material read in this pass includes the JARVIS algorithm/tool atlas (998 lines), JARVIS fundamental-loop milestone (172 lines), JARVIS OS Blueprint v7 (448 lines), the October 2026 Claude engineering history (2,127 lines), the Friday project master inventory export, and relevant excerpts from older JARVIS human-core/identity audits. These are historical donor evidence, not active Friday authority.
+
+### Material discrepancies and verified findings
+
+1. **Owner direction supersedes the older Qwen requirement.** The Dec-18 brain brief requires a packaged Qwen3 0.6B local model. The owner's later explicit direction is that Friday should use OmniRoute through Termux and should not require a bundled local model. Treat the local model requirement as superseded for current implementation. Preserve model-independent identity, continuity, memory, permissions, resource policy and offline degraded operation. Do not silently substitute the embedded Node runtime for a Termux-hosted OmniRoute connection.
+2. **Embedded OmniRoute is currently in main.** Main contains a separate `:omniroute` Android process, bundled Node runtime and boot/on-demand startup. PR #699/#700 are merged. This is a potentially stale architecture relative to the later Termux instruction and needs an explicit owner-direction reconciliation before further runtime work. PR #561 is an older candidate to remove embedded runtime; its Dec-28 owner comment predates the later Termux instruction.
+3. **Tablet pairing is owner-physically tested to a limited level.** The owner reports successful connection, foreground-app inspection and installed-app enumeration on the Galaxy Tab A7. This proves more than emulator-only pairing, but does not prove screenshot/tap/type/swipe/Back or a multi-step task on the physical tablet.
+4. **Tablet settings UI is an authorization/inspection screen, not a control console.** The production typed executor and Live Control MCP route exist. The local voice code has tablet command parsing/orchestration tests, but the traced production voice path does not call that orchestrator; `FridayAccessibilityService` rejects tablet commands as unavailable, and the phone voice composition files inspected do not wire `RemoteTabletOperations`. PR #607's claim of local voice control therefore requires a fresh production-call-graph proof. Do not add a second executor; wire the existing authorized executor through the real local voice/capability path.
+5. **Potential background-work retry defect.** `ApplicationSelfStudyWorker` runs on a 30-minute WorkManager schedule and returns `Result.retry()` when a bounded self-study slice returns false. The design docs say resource-gated skipped work is not a failure. This can trigger repeated backoff retries and should be tested; it is a candidate explanation for excess background activity, not yet a proven cause of the owner's reported 24/7 behaviour. The objective worker is scheduled at six-hour intervals with bounded follow-up polling; the owner-enabled foreground service is a separate Android lifecycle mechanism.
+6. **PR #523 remains explicitly DO NOT MERGE.** It is still an open draft, diverged from main, and its memory-accounting under-count is unresolved. Its Q8_0 work is not a priority over current owner requirements.
+7. **Authority remains unchanged.** Latest owner instruction > VISION > OWNER_WORDS > canonical delivery plan > AGENTS. Historical JARVIS plans, branch-specific proposals and audit reports remain advisory unless explicitly reconciled.
+
+### Reading coverage — honest boundary
+
+- The governing documents and high-value current architecture documents above were read.
+- The canonical 5,820-line delivery plan was indexed and substantial sections read, including its opening objectives, architecture/brain sections and latest end sections; **not every line of the full plan has yet been read**.
+- The 113 filename-filtered GitHub candidates were identified; **not all 113 have been read in full**.
+- The 707 branches were enumerated; **not every branch tree/diff was inspected**.
+- The 73 relevant Library candidates were identified; **not all have been read**. Old duplicate JARVIS roadmaps, giant archive exports, PDFs and the 1.6 MB user-only audit are not yet fully examined.
+- All open PR/issue comments and all historical closed PR discussions have not been exhaustively read.
+
+Do not describe the inventory or reading phase as complete until those remaining items are either read or explicitly classified as irrelevant/stale with a reason. No product source, canonical plan or main branch was changed by this addendum.
