@@ -109,7 +109,7 @@ internal fun RemoteTabletSettingsSection(context: Context) {
 
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Control your Galaxy Tab A7 from Friday through Android Wireless Debugging. Pairing and ADB host-key enrollment happen only here, after your physical approval.")
-        Text("Security model: owner-approved PAKE enrolls Friday's persistent Keystore-backed ADB host key on the tablet. During the ADB TLS handshake, adbd authenticates Friday's client certificate. AOSP ADB hosts accept the server certificate; Friday instead restricts the socket to the PAKE-discovered private address and current wireless-debugging port.")
+        Text("Security model: owner-approved PAKE enrolls Friday's persistent Keystore-backed ADB client key on the tablet. During the ADB TLS handshake, adbd authenticates Friday's client certificate. AOSP ADB hosts accept the server certificate without verifying it, so Friday cannot cryptographically authenticate the tablet by server certificate. Friday restricts the socket to the PAKE-discovered private address and current wireless-debugging port. Pair only on a trusted LAN.")
         Text("QR pairing: Friday displays a temporary QR code. On the Galaxy Tab A7 open Developer options → Wireless debugging → Pair device with QR code and scan it. Keep both devices on the same Wi-Fi. Manual six-digit pairing remains available below.")
         Button(onClick = { ownerApproved = false; qrPayload = AdbQrPairingPayload.create() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Pair with QR code") }
         qrPayload?.let { payload ->
