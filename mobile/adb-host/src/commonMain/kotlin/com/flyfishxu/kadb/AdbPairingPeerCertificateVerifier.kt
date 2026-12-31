@@ -11,5 +11,5 @@ package com.flyfishxu.kadb
  * certificate as the ADB transport pin.
  */
 fun interface AdbPairingPeerCertificateVerifier {
-    fun verify(host: String, port: Int, certificateDer: ByteArray): Boolean
+    fun verify(host: String, port: Int, publicKeyDer: ByteArray): Boolean
 }
