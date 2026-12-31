@@ -164,7 +164,7 @@ internal class RemoteAdbConnectionManager(context: Context) {
             hostIdentityPolicy.markPaired(hostIdentityFingerprint, ownerApproved = true)
             transport = connected
             batchExecutor = RemoteAdbBatchExecutor(connected, approvedPackages())
-            return RemoteAdbConnectionStatus(true, certificatePinned = true, hostIdentityPaired = true,
+            return RemoteAdbConnectionStatus(true, hostIdentityPaired = true,
                 screenWidth = dimensions.first, screenHeight = dimensions.second)
         } catch (failure: Throwable) {
             withContext(Dispatchers.IO) { adb.close() }
@@ -211,7 +211,7 @@ internal class RemoteAdbConnectionManager(context: Context) {
             val connected = RemoteAdbKadbTransport(adb, dimensions.first, dimensions.second)
             transport = connected
             batchExecutor = RemoteAdbBatchExecutor(connected, approvedPackages())
-            return RemoteAdbConnectionStatus(true, certificatePinned = true, hostIdentityPaired = true,
+            return RemoteAdbConnectionStatus(true, hostIdentityPaired = true,
                 screenWidth = dimensions.first, screenHeight = dimensions.second)
         } catch (failure: Throwable) {
             withContext(Dispatchers.IO) { adb.close() }
