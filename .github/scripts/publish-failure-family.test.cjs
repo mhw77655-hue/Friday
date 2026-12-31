@@ -222,6 +222,6 @@ test("scheduled reconciliation imports the failed-run eligibility guard it invok
   const workflow = fs.readFileSync(path.join(__dirname, "../workflows/agent-repair-loop.yml"), "utf8");
   const scheduledJob = workflow.split("  reconcile-missed-failure-cases:", 2)[1];
   assert.ok(scheduledJob, "scheduled reconciliation job must exist");
-  assert.match(scheduledJob, /const \\{ publishFailureFamily, isEligibleFailedRun \\} = require\\(helperPath\\);/);
-  assert.match(scheduledJob, /if \\(\\!isEligibleFailedRun\\(run\\)\\) continue;/);
+  assert.ok(scheduledJob.includes("const { publishFailureFamily, isEligibleFailedRun } = require(helperPath);"));
+  assert.ok(scheduledJob.includes("if (!isEligibleFailedRun(run)) continue;"));
 });
