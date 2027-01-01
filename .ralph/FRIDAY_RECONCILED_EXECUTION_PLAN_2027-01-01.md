@@ -42,7 +42,7 @@ Friday is complete only when a real owner interaction can be understood, answere
 | Local brain | Process-isolated AArch64 backend and model admission exist; resident worker requires an already verified local Qwen asset | First real neural response not physically proven |
 | OmniRoute | Embedded runtime/provider exists and is kept separate from human ModelManager | Successful in-app provider request not verified |
 | Memory | Graph/lexical retrieval, active-model point embeddings, consolidation and continuity mechanisms are wired | Durable longitudinal behavior/ablation not accepted |
-| Voice | Supervised `:voice` process, offline Arabic/English ASR and TTS exist | Complete physical Egyptian Arabic turn not accepted |
+| Voice | Supervised `:voice` process, offline Arabic/English ASR and TTS exist; VoiceOrganismHost reports generic synthesis/recognition/fallback/process-death failures to main FailureSurface | Complete physical Egyptian Arabic turn not accepted; provider/model-specific VoiceFailureController and VoiceModelManager reports still terminate in Log.w inside :voice |
 | Tablet | QR/manual pairing UI and typed ADB executor exist; command bridge uses same runtime | Not registered as local conversational capability; physical actions not accepted |
 | REA/Builder | Durable objective worker, candidate executor, GitHub PR/CI/sandbox and second-pass review exist | One complete real repair cycle not accepted; target adapters narrow |
 | Immune/recovery | FailureSurface, RecoveryController, ImmuneSystem, CrashJournal exist in main app process | No independent immune process/recovery anchor |
@@ -103,7 +103,7 @@ The work is arranged by dependency and risk. Independent tracks may proceed in p
 2. Route final recognized utterances into the same CognitiveEngine/ModelManager path used by text. Preserve one turn, one memory authority and one output.
 3. Physically validate Egyptian Arabic, English, code-switching, noisy room, interruption/barge-in, audio focus, permission denial, screen-off/Doze, thermal and long-session behavior.
 4. Validate TTS output, pronunciation/vocabulary corrections, latency and cancellation. Distinguish system TTS fallback from the primary engine in telemetry.
-5. Replace VoiceFailureController's log-only callback with a bounded structured failure report crossing the :voice IPC boundary into the shared FailureSurface and existing ObjectiveExecutionLedgerStore/REA child-task flow. Never upload audio/transcript by default.
+5. Unify failure reporting across the existing :voice IPC boundary: VoiceOrganismHost already reports generic synthesis/recognition/fallback/process-death failures to the main FailureSurface; transport the richer VoiceFailureController/VoiceModelManager classifications (provider/model ID, operation, attempt, recoverability, bounded error code) through the host without double-reporting. Feed eligible repeated/systemic failures into the existing ObjectiveExecutionLedgerStore/REA child-task flow. Never upload audio/transcript by default.
 6. Keep VoiceTurnLifecycle content-free and privacy-preserving.
 
 **Acceptance:** a real microphone utterance is recognized, cognitively processed by the same local brain, spoken audibly, interrupted correctly, and recorded as one complete turn. A WAV artifact or service-ready flag is not acceptance.
@@ -213,7 +213,7 @@ These are subordinate to the same Friday identity, capability and evidence archi
 - Current signed candidate is not installed or physically accepted.
 - Local Qwen neural response is not verified.
 - Embedded OmniRoute successful request is not verified.
-- Voice complete physical turn is not accepted; voice failures are still log-only.
+- Voice complete physical turn is not accepted; generic host-level failure reports reach FailureSurface, but provider/model-specific VoiceFailureController and VoiceModelManager reports remain log-only.
 - Tablet is not a local CapabilityFabric capability and has not been physically action-tested.
 - Public Live Control relay is offline.
 - REA target coverage is narrow; Builder has not completed a real repair cycle.
