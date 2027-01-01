@@ -163,7 +163,7 @@ fun SettingsScreen(
     var omniRouteConnected by remember { mutableStateOf(omniRouteStore.isConfigured()) }
     var omniRouteBusy by remember { mutableStateOf(false) }
     var omniRouteTesting by remember { mutableStateOf(false) }
-    var omniRouteStatus by remember { mutableStateOf(if (omniRouteStore.isConfigured()) "Friday's inference key is encrypted locally. Sign in to manage subscription providers." else "Builder is waiting for Friday’s embedded OmniRoute runtime.") }
+    var omniRouteStatus by remember { mutableStateOf(if (omniRouteStore.isConfigured()) "A stored external inference key is disabled by Friday's local-only policy; remove it to clear." else "Local OmniRoute runtime is not started; local ModelManager adapter pending.") }
     var omniRouteExpanded by remember { mutableStateOf(true) }
 
     DisposableEffect(omniRouteManager) {
@@ -181,48 +181,19 @@ fun SettingsScreen(
     }
 
     suspend fun finishOmniRouteSignIn() {
-        if (!omniRouteConnected) {
-            val provisioned = withContext(Dispatchers.IO) {
-                omniRouteManager.createBuilderInferenceKey()
-            }
-            if (provisioned.isFailure) {
-                omniRouteStatus = provisioned.exceptionOrNull()?.message ?: "Friday's inference key could not be created."
-                omniRouteManager.clearSession()
-                return
-            }
-            val generated = provisioned.getOrThrow()
-            val saved = withContext(Dispatchers.IO) {
-                runCatching { omniRouteStore.save(OmniRouteCredentialStore.DEFAULT_BASE_URL, generated.secret, generated.id) }
-            }
-            if (saved.isFailure) {
-                withContext(Dispatchers.IO) {
-                    omniRouteManager.revokeBuilderInferenceKey(generated.id)
-                    omniRouteManager.clearSession()
-                }
-                omniRouteStatus = saved.exceptionOrNull()?.message ?: "Friday's inference key could not be stored securely."
-                return
-            }
-            omniRouteConnected = true
-            withContext(Dispatchers.IO) {
-                runCatching {
-                    ai.friday.assistant.bootstrap.plan.ObjectiveExecutionWorker.wakeAfterResourceChange(context)
-                }
-            }
-        }
-        val cookies = withContext(Dispatchers.IO) { omniRouteManager.webViewCookies() }
-        if (cookies.none { it.startsWith("auth_token=") }) {
-            omniRouteStatus = "OmniRoute signed in, but its dashboard session could not be transferred into Friday's secure setup view."
-            omniRouteManager.clearSession()
-            return
-        }
-        omniRouteDashboardCookies = cookies
-        omniRouteProviderSetupOpen = true
-        omniRouteStatus = "Friday is signed in to OmniRoute. Connect an eligible subscription provider in the embedded setup below, then test the subscription route."
+        // Local management login verifies the embedded runtime only. Never
+        // provision an external subscription inference key under Friday's
+        // zero-vendor-account, on-device-only policy.
+        omniRouteManager.clearSession()
+        omniRouteDashboardCookies = emptyList()
+        omniRouteProviderSetupOpen = false
+        omniRouteConnected = omniRouteStore.isConfigured()
+        omniRouteStatus = "Friday's embedded OmniRoute runtime is healthy and loopback-only. External providers are disabled by policy; the local ModelManager adapter is not yet connected."
     }
     val anthropicKeyStore = remember(context) { AnthropicApiKeyStore(context) }
     val anthropicPrefs = remember(context) { context.getSharedPreferences("friday_anthropic_secure", Context.MODE_PRIVATE) }
     var anthropicKey by remember { mutableStateOf("") }
-    var anthropicConfigured by remember { mutableStateOf(anthropicKeyStore.readApiKey() != null) }
+    var anthropicConfigured by remember { mutableStateOf(ai.friday.assistant.cloud.ExternalProviderPolicy.ALLOW_VENDOR_ACCOUNTS && anthropicKeyStore.readApiKey() != null) }
     var anthropicModel by remember { mutableStateOf(anthropicPrefs.getString("model_id", "claude-sonnet-5")?.takeUnless { it == "claude-opus-5-5" } ?: "claude-sonnet-5") }
     var anthropicStatus by remember { mutableStateOf("Claude API is not connected.") }
     var anthropicBusy by remember { mutableStateOf(false) }
@@ -281,10 +252,10 @@ fun SettingsScreen(
     LaunchedEffect(resumeSignal) {
         val settingsSnapshot = withContext(Dispatchers.IO) {
             SettingsSnapshot(
-                chatGptConnected = chatGptAuth.isConnected(),
-                chatGptSignedIn = chatGptAuth.isSignedIn(),
-                chatGptBackgroundConsent = chatGptConsentStore.isEnabled(),
-                chatGptAccountLabel = chatGptAuth.accountLabel(),
+                chatGptConnected = ai.friday.assistant.cloud.ExternalProviderPolicy.ALLOW_VENDOR_ACCOUNTS && chatGptAuth.isConnected(),
+                chatGptSignedIn = ai.friday.assistant.cloud.ExternalProviderPolicy.ALLOW_VENDOR_ACCOUNTS && chatGptAuth.isSignedIn(),
+                chatGptBackgroundConsent = ai.friday.assistant.cloud.ExternalProviderPolicy.ALLOW_VENDOR_ACCOUNTS && chatGptConsentStore.isEnabled(),
+                chatGptAccountLabel = if (ai.friday.assistant.cloud.ExternalProviderPolicy.ALLOW_VENDOR_ACCOUNTS) chatGptAuth.accountLabel() else "",
                 updateStatus = updateStateStore.lastStatus(),
                 stagedUpdate = updateStateStore.loadStaged(),
                 // Settings must never wait on the journal's disk executor just to paint a count.
@@ -772,6 +743,7 @@ fun SettingsScreen(
         ) {
             RemoteTabletSettingsSection(context)
         }
+        if (ai.friday.assistant.cloud.ExternalProviderPolicy.ALLOW_VENDOR_ACCOUNTS) {
         SettingsGroup("OpenAI external reasoning", when {
             chatGptConnected -> "Resource enabled · " + chatGptAccountLabel
             chatGptSignedIn -> "Signed in · external reasoning not enabled · " + chatGptAccountLabel
@@ -915,12 +887,18 @@ fun SettingsScreen(
             ) { Text("Disconnect ChatGPT") }
         }
         Text(text = chatGptStatus, style = FridayType.Technical, modifier = Modifier.padding(bottom = 16.dp))
-
+        } else {
+            SettingsGroup("External model providers", "Disabled by Friday's zero-vendor-account, on-device-only policy", true, {}) {
+                Text(
+                    text = "ChatGPT, Claude and subscription-backed cloud inference are disabled. Friday must use her on-device ModelManager. No vendor account or paid API fallback is permitted.",
+                    style = FridayType.Label
+                )
+            }
         }
-        SettingsGroup("Friday Builder — OmniRoute", if (omniRouteConnected) "Inference key stored securely · subscription provider setup" else "Not configured · sign in inside Friday", omniRouteExpanded, { omniRouteExpanded = !omniRouteExpanded }) {
+        SettingsGroup("Friday Builder — OmniRoute", if (omniRouteStore.isConfigured()) "Stored external key disabled by policy" else "Local runtime only · ModelManager adapter pending", omniRouteExpanded, { omniRouteExpanded = !omniRouteExpanded }) {
         SectionLabel("OMNIROUTE — MACHINE-SIDE BUILDER")
         Text(
-            text = "OmniRoute must run inside Friday. This connection accepts only Friday's local loopback endpoint; no remote gateway or hosted OmniRoute server is supported. Friday creates and protects its management credential with Android Keystore, then stores an inference-only key restricted to auto/subscription. Provider sign-in stays inside Friday. No local-model, free/keyless, or paid API fallback is enabled.",
+            text = "OmniRoute runs inside Friday and is restricted to its local loopback endpoint. Friday's current policy forbids vendor accounts, subscription providers and paid cloud APIs. The runtime can be started and health-checked locally, but Friday's on-device ModelManager is not yet connected as a local OmniRoute provider. Do not sign in to an external provider.",
             style = FridayType.Label,
             modifier = Modifier.padding(bottom = 8.dp)
         )
@@ -968,7 +946,7 @@ fun SettingsScreen(
                     }
                 },
                 modifier = Modifier.fillMaxWidth()
-            ) { Text(if (omniRouteBusy) "Starting embedded OmniRoute…" else if (omniRouteConnected) "Start Friday’s OmniRoute and manage providers" else "Install and start OmniRoute inside Friday") }
+            ) { Text(if (omniRouteBusy) "Starting embedded OmniRoute…" else "Start local OmniRoute runtime") }
         } else {
             OutlinedTextField(
                 value = omniRouteMfaCode,
@@ -1005,71 +983,22 @@ fun SettingsScreen(
                 modifier = Modifier.fillMaxWidth()
             ) { Text(if (omniRouteBusy) "Verifying…" else "Verify and continue") }
         }
-        if (omniRouteDashboardCookies.isNotEmpty() && !omniRouteProviderSetupOpen) {
-            TextButton(
-                enabled = !omniRouteBusy && !omniRouteTesting,
-                onClick = { omniRouteProviderSetupOpen = true }
-            ) { Text("Continue subscription provider setup inside Friday") }
-        }
-        if (omniRouteProviderSetupOpen) {
-            Text(
-                text = "Sign in to an eligible provider using the embedded OmniRoute page. This browser view is contained in Friday; the management session remains in memory only and is cleared after a successful route test.",
-                style = FridayType.Label,
-                modifier = Modifier.padding(vertical = 8.dp)
-            )
-            AndroidView(
-                factory = { viewContext ->
-                    OmniRouteEmbeddedBrowser(
-                        context = viewContext,
-                        baseUrl = OmniRouteCredentialStore.DEFAULT_BASE_URL,
-                        cookies = omniRouteDashboardCookies
-                    ).also { omniRouteWebViewContainer = it }
-                },
-                modifier = Modifier.fillMaxWidth().height(520.dp)
-            )
-            TextButton(
-                enabled = !omniRouteTesting,
-                onClick = {
-                    omniRouteProviderSetupOpen = false
-                    omniRouteWebViewContainer = null
-                }
-            ) { Text("Hide provider setup") }
-        }
         Text(
-            text = "The inference credential is separate from the management session. Friday protects the inference key and runtime secrets with separate Android Keystore-backed encryption; the live management session remains in memory only. The Builder sends engineering tasks to OmniRoute's auto/subscription route and refuses payment-required responses.",
+            text = "External provider setup is disabled. Do not sign in to ChatGPT, Claude or any vendor account. Friday's local ModelManager adapter must be integrated before OmniRoute can serve Builder or research tasks.",
+            style = FridayType.Label,
+            modifier = Modifier.padding(vertical = 8.dp)
+        )
+        Text(
+            text = "Friday does not provision or use an external inference key. The local runtime is available for health checks, but the ModelManager-to-OmniRoute local provider adapter is not implemented yet. Builder and research model tasks remain blocked rather than using a vendor account or paid API.",
             style = FridayType.Label,
             modifier = Modifier.padding(vertical = 8.dp)
         )
         Button(
-            enabled = omniRouteConnected && !omniRouteBusy && !omniRouteTesting,
-            onClick = {
-                omniRouteTesting = true
-                omniRouteStatus = "Testing the subscription-only route with a small request…"
-                scope.launch {
-                    val result = withContext(Dispatchers.IO) {
-                        OmniRouteCloudProvider(omniRouteStore).generate(
-                            "Return exactly this text and nothing else: FRIDAY_OMNIROUTE_CONNECTION_OK"
-                        )
-                    }
-                    omniRouteStatus = when (result) {
-                        is CloudResult.Success -> {
-                            omniRouteProviderSetupOpen = false
-                            omniRouteWebViewContainer = null
-                            omniRouteDashboardCookies = emptyList()
-                            omniRouteManager.clearSession()
-                            CookieManager.getInstance().removeAllCookies {
-                                CookieManager.getInstance().flush()
-                            }
-                            "OmniRoute subscription route verified · ${result.model ?: OmniRouteCloudProvider.SUBSCRIPTION_ONLY_MODEL} · input ${result.usage?.inputTokens ?: 0} tokens · output ${result.usage?.outputTokens ?: 0}. No billed or local-model fallback is enabled."
-                        }
-                        is CloudResult.Failure -> result.reason
-                    }
-                    omniRouteTesting = false
-                }
-            },
+            enabled = false,
+            onClick = {},
             modifier = Modifier.fillMaxWidth()
-        ) { Text(if (omniRouteTesting) "Testing OmniRoute…" else "Test subscription route") }
-        if (omniRouteConnected) {
+        ) { Text("Local ModelManager adapter not yet connected") }
+        if (omniRouteStore.isConfigured()) {
             TextButton(
                 enabled = !omniRouteBusy && !omniRouteTesting,
                 onClick = {
@@ -1124,10 +1053,11 @@ fun SettingsScreen(
                         }
                     }
                 }
-            ) { Text("Revoke and disconnect OmniRoute") }
+            ) { Text("Remove stored external inference key") }
         }
         Text(text = omniRouteStatus, style = FridayType.Technical, modifier = Modifier.padding(bottom = 16.dp))
         }
+        if (ai.friday.assistant.cloud.ExternalProviderPolicy.ALLOW_VENDOR_ACCOUNTS) {
         SettingsGroup("Anthropic external reasoning", if (anthropicConfigured) "API key encrypted · ${anthropicModel}" else "Not connected · optional external reasoning resource", anthropicExpanded, { anthropicExpanded = !anthropicExpanded }) {
         SectionLabel("ANTHROPIC CLAUDE — EXTERNAL REASONING")
         Text(
@@ -1225,6 +1155,7 @@ fun SettingsScreen(
             modifier = Modifier.padding(vertical = 8.dp)
         )
         Text(text = anthropicStatus, style = FridayType.Technical, modifier = Modifier.padding(bottom = 16.dp))
+        }
         }
         SettingsGroup("Voice and device decisions", "Speech status and optional Jev decision support", personalExpanded, { personalExpanded = !personalExpanded }) {
         SectionLabel("VOICE")
