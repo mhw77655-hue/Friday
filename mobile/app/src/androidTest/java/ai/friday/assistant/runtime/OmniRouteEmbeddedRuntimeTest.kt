@@ -12,6 +12,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.json.JSONObject
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -42,6 +43,13 @@ class OmniRouteEmbeddedRuntimeTest {
                 health.disconnect()
             }
             assertTrue(OmniRouteRuntimeService.isReady(context))
+            val runtimeState = JSONObject(
+                File(context.noBackupFilesDir, "omniroute-runtime-state.json").readText()
+            )
+            assertTrue(
+                "The production OmniRoute server must run through Friday's supervised Android Node CLI, not nodejs-mobile JNI.",
+                runtimeState.optString("message").contains("Android Node CLI")
+            )
             assertNodeCliChildProcessesWork(context)
 
             val manager = OmniRouteManagementClient()
