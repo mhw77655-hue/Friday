@@ -278,7 +278,7 @@ class OmniRouteRuntimeService : Service() {
             }
             Thread.sleep(500)
         }
-        if (!stopRequested.get() && readState() != "running") {
+        if (!stopRequested.get() && readState() == "preparing") {
             writeState("error", "Embedded OmniRoute did not become healthy within the startup window.")
         }
     }
