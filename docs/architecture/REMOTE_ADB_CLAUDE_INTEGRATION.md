@@ -1,17 +1,21 @@
 # Claude remote tablet integration
 
-Status: candidate implementation on PR #563; not merged, not released, and not physically verified.
+Status: historical design snapshot (2026-12-25). The provider-neutral tool contract later merged in PR #607; PR #701 adds a local CapabilityFabric adapter. Physical Galaxy Tab A7 acceptance remains pending.
+
+## 2027-01-01 AOSP Wireless Debugging correction — supersedes pinning claims below
+
+The TLS peer-certificate pinning design and acceptance language in this historical document are superseded. Current AOSP Wireless Debugging authenticates Friday's persistent client key on the tablet, but Friday accepts the adbd server certificate without verifying tablet server identity. The current host restricts connections to the PAKE-discovered private host/current Wireless Debugging port and rejects legacy TCP 5555. This is not mutual TLS and not server-certificate pinning. See `docs/FRIDAY_LIVE_CONTROL_BRIDGE_V2.md` and current `RemoteAdbConnectionManager.kt`. Do not use the old pin/mismatch language below as current acceptance criteria.
 
 ## Ownership and trust boundary
 
 - Friday runs on the phone and is the ADB host.
 - The Galaxy Tab A7 remains unmodified.
 - Pairing is performed only in Friday's local owner-facing Remote ADB settings.
-- ADB PAKE pairing must complete before the first peer-certificate fingerprint is committed.
-- The ADB TLS trust manager validates the pinned peer certificate during the TLS handshake.
-- Claude cannot pair a device, provide a pairing code, replace a pin, or revoke a pin.
+- ADB PAKE pairing enrolls Friday's persistent client key on the tablet.
+- The tablet authenticates Friday's client key during ADB TLS; Friday does not authenticate the tablet's server certificate.
+- Claude cannot pair a device, provide a pairing code, replace the enrolled Friday client key, or revoke the owner pairing.
 - Claude's remote-tablet permission is a separate owner grant, default off. It does not inherit the Friday UI, device-inspection, model-control, or general engineering grants.
-- The tablet session must already be connected and pinned before Claude can issue operations.
+- The tablet session must already be owner-paired and connected to the PAKE-discovered private endpoint before Claude can issue operations.
 
 ## Claude command surface
 
@@ -54,9 +58,9 @@ These checks reduce accidental credential disclosure but do not prove that every
 ## Current implementation status
 
 Implemented in this candidate:
-- Kadb host-side ADB pairing and connection with in-handshake certificate pin verification.
-- Android Keystore-backed peer pin storage and host private-key storage.
-- Owner-only pairing and pin revocation UI.
+- Kadb host-side ADB pairing and connection using PAKE-enrolled Friday client-key authentication and private endpoint restrictions.
+- Android Keystore-backed Friday host private-key storage and host identity record.
+- Owner-only pairing and client-key revocation UI; no tablet server-certificate pin is implemented.
 - Typed ADB transport for screenshot, UI hierarchy, open URL, tap, type, swipe and Back.
 - Claude Live Control adapter for remote tablet status and bounded action batches.
 - Separate Claude remote-tablet permission, default off.
@@ -67,7 +71,7 @@ Implemented in this candidate:
 Not yet verified:
 - Latest candidate CI after the current commits.
 - Successful pairing with the actual Galaxy Tab A7.
-- Actual TLS reconnect and certificate mismatch rejection on that tablet.
+- Actual reconnect after process restart and private-endpoint rejection on that tablet; server-certificate mismatch rejection is not implemented by the current AOSP protocol path.
 - Actual Claude MCP call from a connected Claude client.
 - End-to-end website task completion on the tablet.
 - Real-device latency, screenshot payload size and token savings.
@@ -78,8 +82,8 @@ Do not advertise this as working tablet control until all of the following pass:
 
 1. CI passes service tests, JVM tests, Android packaging and instrumentation.
 2. Owner pairing succeeds on the physical Tab A7.
-3. A valid pinned reconnect succeeds.
-4. A wrong or changed certificate fails during TLS handshake.
+3. Reconnect using the enrolled Friday client key and PAKE-discovered private endpoint succeeds.
+4. Unexpected host/port and legacy TCP 5555 fail closed. Tablet server-certificate mismatch is not an implemented gate; if cryptographic tablet-server identity is required, the transport is not accepted.
 5. Claude can read tablet status only with the remote-tablet grant.
 6. Claude can execute a bounded batch only with the remote-tablet grant.
 7. Disabling the grant blocks the next command.
@@ -91,7 +95,7 @@ Do not advertise this as working tablet control until all of the following pass:
 
 ## Production integration update — 2026-12-24
 
-The perception/runtime branch is now stacked on the pinned Kadb transport branch. The integration merge commit includes both owner-only pairing/TLS pinning and the tablet perception/action policy. The existing production Live Control path remains `RemoteAdbClaudeOperations` → `RemoteAdbRuntime` → `RemoteAdbConnectionManager` → `RemoteAdbBatchExecutor` → `RemoteAdbKadbTransport`; the newer transport-independent `RemoteTabletBatchExecutor` remains a policy/test abstraction and is not the production executor. The real transport executor retains fresh SHA-256 hierarchy preconditions, postcondition checks, password protections, stop-on-first-failure and bounded action vocabulary.
+The perception/runtime branch is integrated with owner-only PAKE client-key enrollment and private endpoint restriction. The current AOSP transport does not pin the tablet server certificate. The existing production Live Control path remains `RemoteAdbClaudeOperations` → `RemoteAdbRuntime` → `RemoteAdbConnectionManager` → `RemoteAdbBatchExecutor` → `RemoteAdbKadbTransport`; the newer transport-independent `RemoteTabletBatchExecutor` remains a policy/test abstraction and is not the production executor. The real transport executor retains fresh SHA-256 hierarchy preconditions, postcondition checks, password protections, stop-on-first-failure and bounded action vocabulary.
 
 The Claude response now projects the locally retained bounded hierarchy to actionable/scrollable controls only (`ui_tree_mode=actionable_compact`) instead of serializing every node and every nullable field. Password nodes are excluded. The output reports source-node and omitted-control counts so truncation is explicit. A JVM test compares full-hierarchy JSON against compact output on a 60-node fixture; this is a fixture-level payload test, not a measured provider-token benchmark. Physical Tab A7 latency and token savings remain unmeasured.
 
