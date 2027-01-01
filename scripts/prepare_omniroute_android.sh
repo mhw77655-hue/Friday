@@ -256,13 +256,19 @@ for ABI in arm64-v8a x86_64; do
   chmod 0755 "$NODE_LAUNCHER"
   test -x "$NODE_LAUNCHER"
   LLVM_READelf="$NDK_ROOT/toolchains/llvm/prebuilt/$NDK_HOST_TAG/bin/llvm-readelf"
-  "$LLVM_READelf" -h "$NODE_LAUNCHER" | grep -q "$EXPECTED_MACHINE"
-  "$LLVM_READelf" -h "$NODE_LAUNCHER" | grep -q 'Type:.*DYN'
-  "$LLVM_READelf" -l "$NODE_LAUNCHER" | grep -q '/system/bin/linker64'
-  "$LLVM_READelf" -d "$NODE_LAUNCHER" | grep -q 'RUNPATH.*\[$ORIGIN\]'
-  "$LLVM_READelf" -d "$NODE_LAUNCHER" | grep -q 'libnode.so'
-  "$LLVM_READelf" -d "$NODE_LAUNCHER" | grep -q 'libc++_shared.so'
-  "$NDK_ROOT/toolchains/llvm/prebuilt/$NDK_HOST_TAG/bin/llvm-nm" -D --undefined-only "$NODE_LAUNCHER" | grep -q '_ZN4node5StartEiPPc'
+  # Do not pipe llvm-readelf/llvm-nm directly into grep -q under pipefail:
+  # grep may close early and SIGPIPE the producer, falsely failing a valid ELF.
+  ELF_HEADER="$("$LLVM_READelf" -h "$NODE_LAUNCHER")"
+  ELF_PROGRAM_HEADERS="$("$LLVM_READelf" -l "$NODE_LAUNCHER")"
+  ELF_DYNAMIC="$("$LLVM_READelf" -d "$NODE_LAUNCHER")"
+  ELF_UNDEFINED_SYMBOLS="$("$NDK_ROOT/toolchains/llvm/prebuilt/$NDK_HOST_TAG/bin/llvm-nm" -D --undefined-only "$NODE_LAUNCHER")"
+  grep -q "$EXPECTED_MACHINE" <<<"$ELF_HEADER"
+  grep -q 'Type:.*DYN' <<<"$ELF_HEADER"
+  grep -q '/system/bin/linker64' <<<"$ELF_PROGRAM_HEADERS"
+  grep -q 'RUNPATH.*\[$ORIGIN\]' <<<"$ELF_DYNAMIC"
+  grep -q 'libnode.so' <<<"$ELF_DYNAMIC"
+  grep -q 'libc++_shared.so' <<<"$ELF_DYNAMIC"
+  grep -q '_ZN4node5StartEiPPc' <<<"$ELF_UNDEFINED_SYMBOLS"
 done
 
 # Verify both exact tokenizer encodings resolve from the staged Android runtime.
