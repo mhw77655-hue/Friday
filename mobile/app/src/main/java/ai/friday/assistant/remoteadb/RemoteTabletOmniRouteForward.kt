@@ -6,6 +6,11 @@ import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URL
 
+/** A validated phone-local endpoint for the tablet's independent OmniRoute server. */
+internal interface RemoteTabletOmniRouteEndpoint {
+    val baseUrl: String
+}
+
 /**
  * Temporary access to the Galaxy Tab A7's OWN OmniRoute instance.
  *
@@ -18,8 +23,8 @@ internal class RemoteTabletOmniRouteForward internal constructor(
     val remotePort: Int,
     val localPort: Int,
     private val lease: TcpForwardLease
-) : AutoCloseable {
-    val baseUrl: String = "http://127.0.0.1:$localPort"
+) : AutoCloseable, RemoteTabletOmniRouteEndpoint {
+    override val baseUrl: String = "http://127.0.0.1:$localPort"
 
     init {
         require(deviceId == "galaxy-tab-a7")
