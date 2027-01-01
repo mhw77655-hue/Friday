@@ -5928,3 +5928,34 @@ This programme is complete only when:
 - All accepted changes are reachable from the production entry point and are verified in CI; Android-specific claims additionally require emulator and physical-device evidence as appropriate.
 
 **Owner-facing outcome:** Friday can use the best suitable implementation language and model/runtime for each capability without becoming dependent on any one of them. New languages expand her options; they do not redefine her.
+
+## 48.26 — 2027-01-01 owner correction: phone and tablet OmniRoute are separate device-local runtimes
+
+**Authority:** the owner's explicit 2027-01-01 direction: "OmniRoute on the phone isn't the same as on the tablet; each powers different parts." This later direction supersedes any older wording that would force the tablet to use the phone's OmniRoute instance or prohibit a separate tablet-local OmniRoute gateway. It does not restore the deleted Railway service or change Friday's local neural-brain authority.
+
+### Device ownership and responsibility
+
+- **Phone OmniRoute:** the Friday-owned embedded runtime inside the Friday phone app. It has its own Node process, private data directory, API key, provider configuration, resource budget and lifecycle. It serves phone-specific Builder/engineering/research work.
+- **Tablet OmniRoute:** a distinct runtime installed and run on the Galaxy Tab A7 itself. It has its own process, filesystem/data directory, Node environment, API key, provider configuration, resource budget and lifecycle. It serves the tablet-specific workflows assigned to it.
+- These are two separate device-local services, not one server viewed through two screens. Never substitute the phone instance for the tablet instance, copy credentials between them, share mutable runtime data, or pool their provider quotas.
+- The tablet OmniRoute gateway is an optional machine-side capability for tablet workloads. It is **not** a second Friday cognitive brain and does not make a local neural model mandatory for basic tablet control. Friday's own identity, conversation, memory and model lifecycle remain phone-owned and model-neutral.
+- If the intended device runtime is unavailable, pause that device's task and preserve its checkpoint. Do not silently route it to the other device's OmniRoute instance.
+
+### Connection and security boundary
+
+- Friday may reach the tablet's own OmniRoute API only through an owner-approved ADB TCP forward created from the currently PAKE-enrolled Galaxy Tab A7 connection.
+- The forward listener on the phone must bind to IPv4 loopback only (127.0.0.1) and use a temporary host port. The tablet service port is device configuration (default candidate 20128 until physically confirmed); do not assume the tablet's port from the phone's configuration.
+- Store the tablet's API key separately under a distinct Android Keystore alias and preference namespace. Never reuse the phone's OmniRoute key. Do not persist an ephemeral forwarded port as the tablet's stable endpoint.
+- ADB Wireless Debugging PAKE enrolls Friday's host key on the tablet. Current AOSP adbd does not cryptographically authenticate its server certificate to Friday; the connection remains restricted to the PAKE-discovered private host/current port and must be used only on a trusted private LAN with the tablet physically present. Do not claim mutual TLS or tablet server-certificate pinning.
+- Health probing is reachability evidence only. Tablet model listing and inference must use the tablet's own API key and must fail closed on 401/403. No LAN-wide listener or unauthenticated inference endpoint is permitted.
+
+### Acceptance and current status
+
+1. Prove the phone's embedded OmniRoute starts, stays loopback-only, authenticates its own API requests and retains independent state.
+2. Prove the Galaxy Tab A7's separate OmniRoute process and data directory are running on the tablet.
+3. Prove Friday can create a temporary loopback-only ADB forward to the tablet service, health-check it, authenticate using the tablet-only key, and complete a real tablet-side request.
+4. Prove phone and tablet provider configuration, credentials, quotas, logs and data remain independent; stopping or disconnecting one must not stop or corrupt the other.
+5. Route phone and tablet tasks explicitly to their intended device. No implicit cross-device fallback or quota pooling.
+6. Repeat the tests after reconnect and process restart on the physical phone and physical Tab A7.
+
+**Status on 2027-01-01:** this is an accepted owner architecture decision, not completed hardware acceptance. Draft PR #714 adds loopback forwarding and a separate tablet credential store, but it has no UI/provider registration and has not passed exact-head CI or physical Tab A7 tests. The tablet's installed OmniRoute process, actual listening port and authenticated inference remain NOT VERIFIED. The phone runtime's separate Node/OmniRoute work remains in PR #709 and is also not yet physically accepted.
