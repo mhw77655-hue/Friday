@@ -191,7 +191,8 @@ class OmniRouteRuntimeService : Service() {
     private fun installRuntimeAssets(): File {
         val target = File(noBackupFilesDir, "omniroute-runtime")
         val marker = File(target, ".friday-runtime-version")
-        if (marker.isFile && marker.readText() == RUNTIME_VERSION && File(target, "server.js").isFile) {
+        if (marker.isFile && marker.readText() == RUNTIME_VERSION &&
+            File(target, "server.js").isFile && File(target, "usr/bin/node").isFile) {
             installTerminalNodeCli(target)
             return target
         }
@@ -237,7 +238,9 @@ class OmniRouteRuntimeService : Service() {
 
     private fun installTerminalNodeCli(runtimeDirectory: File) {
         val source = File(runtimeDirectory, "usr/bin/node")
-        check(source.isFile && source.canExecute()) { "Friday's standalone Node executable is unavailable." }
+        check(source.isFile && source.setExecutable(true, true) && source.canExecute()) {
+            "Friday's standalone Node executable is unavailable."
+        }
         val terminalBin = File(noBackupFilesDir, "friday-terminal/usr/bin").apply { mkdirs() }
         val destination = File(terminalBin, "node")
         val checksumFile = File(terminalBin, ".node-cli.sha256")
