@@ -836,6 +836,33 @@ The resource model's 8GB/5.5GB available baseline, 5.5GB budget, 2GB max model, 
 
 The current Friday Brain Outcome Brief supersedes the donor's Qwen3-1.7B target and generic budgets with its pinned Qwen3 0.6B artifact, exact GGUF/ASMBIN verification, 1,536MiB Android reserve, 512MiB worker allowance and physical RMX3472 admission tests. Do not port estimated numbers or call the research algorithms production without current source wiring and measured device evidence.
 
+## 6V. JARVIS engineering handoff — full source read
+
+Source: vault/architecture/JARVIS_ENGINEERING_HANDOFF.md
+Blob SHA: bd1059305d64dbf87932c2e610b2150b0b633528
+Size: 64,433 characters, 785 lines; read in four chunks on 2027-01-01. Snapshot 2026-08-07; JARVIS is a separate donor project, not Friday's runtime.
+
+Key transferable lessons:
+- Separate fast acknowledgement from slow model reasoning; never let long inference block immediate user feedback. Pre-render acknowledgement audio, rate-limit it and surface preload failure.
+- Rule-first intent routing for obvious micro/refusal/continue/tool cases; only invoke the model when ambiguity or complexity warrants it. Refusals are deterministic and not generated.
+- Durable task/session continuity must survive process restart; task memory is separate from personality/identity state and has explicit ownership.
+- One worker thread for thread-bound SQLite; never call a DB-owning HumanCore from arbitrary HTTP handler threads. Distinguish UI/presence event bus from cognitive event stream.
+- A runtime scheduler owns bounded queue, backpressure, timeouts, cancellation, metrics, resource monitoring and health. It executes capabilities but does not own task meaning or identity. Friday already has ObjectiveExecutionLedgerStore/WorkManager/UPA; do not add a second scheduler.
+- Capability registry wraps tools with schema, permission, timeout, retry, health and typed ToolResult. Every failure is represented, not thrown away. Retries must be bounded and only for idempotent/retryable errors.
+- Config-driven model registry should have one endpoint/model authority; the handoff itself admits the frozen body still had two endpoint sources. Friday must keep ModelManager as its one model lifecycle authority.
+- Offline honesty: model-down means explicit unavailable/soft failure; tool failure is reported; unknown battery/state remains unknown; no fabrication.
+- Tool execution, self-modification and privileged writes require an independent human approval gate; an existing but unused DecisionGate is not a working safety boundary.
+- Loopback-only HTTP without auth is acceptable only for strictly private same-process/same-device surfaces; CORS * and unauthenticated POST endpoints still need an explicit threat model.
+- New code should be hermetic with fake model, temporary DB and ephemeral HTTP ports; physical live-model tests are separate acceptance.
+- A "live body" outside Git has no rollback/history and must be mirrored or removed from production authority. Friday's source repository and signed CI artifacts must remain canonical.
+
+Non-transferable/obsolete JARVIS details:
+- The handoff describes a Termux+proot Python web body and a separate, parallel Kotlin Android app; the actual JARVIS live body was outside its Git repo. This is not Friday's Android-only product architecture.
+- JARVIS HumanCore, Cognitive Gateway, JRE Runtime, Reactor state bus, jarvis.db, cognitive.db, llama-server endpoint and 12-state Companion Core must not be imported as a second Friday brain, memory or scheduler.
+- Its Android voice pipeline was disabled and its screen tool used raw Shizuku sh -c; that is not an acceptable Friday production capability.
+- The document's model registry aspirations for GitHub Models/Groq/NVIDIA NIM/HF Space are incompatible with the current zero-vendor inference policy.
+- Its 38 cognitive +45 runtime Python tests (83 total) are JARVIS tests, not Friday tests or Friday Builder evidence.
+
 ## 7. Repository source corpus index
 
 The following 64 Markdown files were discovered from the live recursive main tree using plan/spec/vision/roadmap/objective/handoff/research/decision/delivery/architecture/milestone/outcome/ledger filename matching. Blob SHAs bind the index to this snapshot.
