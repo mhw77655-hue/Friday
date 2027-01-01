@@ -268,13 +268,39 @@ for ABI in arm64-v8a x86_64; do
   chmod 0755 "$NODE_LAUNCHER"
   test -x "$NODE_LAUNCHER"
   LLVM_READelf="$NDK_ROOT/toolchains/llvm/prebuilt/$NDK_HOST_TAG/bin/llvm-readelf"
-  "$LLVM_READelf" -h "$NODE_LAUNCHER" | grep -q "$EXPECTED_MACHINE"
-  "$LLVM_READelf" -h "$NODE_LAUNCHER" | grep -q 'Type:.*DYN'
-  "$LLVM_READelf" -l "$NODE_LAUNCHER" | grep -q '/system/bin/linker64'
-  "$LLVM_READelf" -d "$NODE_LAUNCHER" | grep -q 'RUNPATH.*\[$ORIGIN\]'
-  "$LLVM_READelf" -d "$NODE_LAUNCHER" | grep -q 'libnode.so'
-  "$LLVM_READelf" -d "$NODE_LAUNCHER" | grep -q 'libc++_shared.so'
-  "$NDK_ROOT/toolchains/llvm/prebuilt/$NDK_HOST_TAG/bin/llvm-nm" -D --undefined-only "$NODE_LAUNCHER" | grep -q '_ZN4node5StartEiPPc'
+  # Capture tool output before matching. With set -o pipefail, grep -q can
+  # close a producer pipe early and turn a successful match into SIGPIPE.
+  ELF_HEADER="$WORK/$ABI-node-cli-header.txt"
+  ELF_PROGRAM_HEADERS="$WORK/$ABI-node-cli-program-headers.txt"
+  ELF_DYNAMIC="$WORK/$ABI-node-cli-dynamic.txt"
+  ELF_UNDEFINED="$WORK/$ABI-node-cli-undefined.txt"
+  "$LLVM_READelf" -h "$NODE_LAUNCHER" > "$ELF_HEADER"
+  "$LLVM_READelf" -l "$NODE_LAUNCHER" > "$ELF_PROGRAM_HEADERS"
+  "$LLVM_READelf" -d "$NODE_LAUNCHER" > "$ELF_DYNAMIC"
+  "$NDK_ROOT/toolchains/llvm/prebuilt/$NDK_HOST_TAG/bin/llvm-nm" -D --undefined-only "$NODE_LAUNCHER" > "$ELF_UNDEFINED"
+  if ! grep -q "$EXPECTED_MACHINE" "$ELF_HEADER"; then
+    cat "$ELF_HEADER"
+    echo "::error::Node CLI ELF machine does not match $ABI."
+    exit 1
+  fi
+  if ! grep -q 'Type:.*DYN' "$ELF_HEADER"; then
+    cat "$ELF_HEADER"
+    echo "::error::Node CLI is not a position-independent executable."
+    exit 1
+  fi
+  if ! grep -q '/system/bin/linker64' "$ELF_PROGRAM_HEADERS"; then
+    cat "$ELF_PROGRAM_HEADERS"
+    echo "::error::Node CLI does not declare Android's 64-bit dynamic linker."
+    exit 1
+  fi
+  if ! grep -q 'RUNPATH.*\[$ORIGIN\]' "$ELF_DYNAMIC"; then
+    cat "$ELF_DYNAMIC"
+    echo "::error::Node CLI RUNPATH is not restricted to its packaged native libraries."
+    exit 1
+  fi
+  grep -q 'libnode.so' "$ELF_DYNAMIC"
+  grep -q 'libc++_shared.so' "$ELF_DYNAMIC"
+  grep -q '_ZN4node5StartEiPPc' "$ELF_UNDEFINED"
 done
 
 # Verify both exact tokenizer encodings resolve from the staged Android runtime.
