@@ -509,6 +509,9 @@ internal class ManagedTerminalProcess(
 ) : AutoCloseable {
     private val finished = AtomicBoolean(false)
 
+    val isAlive: Boolean
+        get() = process.isAlive
+
     fun awaitExit(): TerminalExecutionResult {
         var exitCode: Int? = null
         while (process.isAlive) {
