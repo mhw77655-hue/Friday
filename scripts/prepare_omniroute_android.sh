@@ -133,13 +133,12 @@ if [[ -f node_modules/esbuild/install.js ]]; then
 fi
 
 echo "[Friday OmniRoute] Building the standalone Next.js server with Android-safe profile"
+# Upstream's backend-only build stubs dashboard UI pages while retaining every
+# App Router route.ts API handler. Friday's native settings UI manages this server.
+# Keep the security-minimal aliases as well as backend-only page stubbing.
 FRIDAY_ANDROID_EMBEDDED=1 \
-# Upstream's reviewed backend-only build stubs dashboard UI pages while retaining
-# every App Router route.ts API handler. Friday's native settings UI manages the
-# embedded local server; do not ship the 126-page web dashboard in the base APK.
 OMNIROUTE_BUILD_BACKEND_ONLY=1 \
 OMNIROUTE_DISABLE_BACKGROUND_SERVICES=true \
-# Keep the security-minimal aliases in addition to backend-only page stubbing.
 OMNIROUTE_BUILD_PROFILE=minimal \
 OMNIROUTE_MITM_STUB=1 \
 OMNIROUTE_BETTER_SQLITE3_STUB=1 \
