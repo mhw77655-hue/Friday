@@ -219,6 +219,28 @@ if [[ -n "$HOST_ELF_FILES" ]]; then
 fi
 test -s "$STAGING/server.js"
 
+# The Android SDK archive ships libnode.so and headers, not a CLI executable.
+# Build a tiny node::Start wrapper against that exact pinned library so Friday's
+# private terminal can run real Node child_process APIs without another Node build.
+NODE_CLI="$STAGING/usr/bin/node"
+mkdir -p "$(dirname "$NODE_CLI")"
+NODE_CXX="$NDK_ROOT/toolchains/llvm/prebuilt/$NDK_HOST_TAG/bin/aarch64-linux-android24-clang++"
+if [[ ! -x "$NODE_CXX" ]]; then
+  echo "::error::Pinned Android NDK clang++ is unavailable for the Node CLI wrapper."
+  exit 1
+fi
+"$NODE_CXX" \
+  "$ROOT/mobile/app/src/main/cpp/node_cli.cpp" \
+  -I "$ROOT/mobile/app/src/main/cpp/node-include" \
+  -L "$ROOT/mobile/app/src/main/jniLibs/arm64-v8a" \
+  -lnode \
+  -Wl,-z,max-page-size=16384 \
+  -o "$NODE_CLI"
+chmod 0755 "$NODE_CLI"
+test -x "$NODE_CLI"
+"$NDK_ROOT/toolchains/llvm/prebuilt/$NDK_HOST_TAG/bin/llvm-readelf" -h "$NODE_CLI" | grep -q "AArch64"
+"$NDK_ROOT/toolchains/llvm/prebuilt/$NDK_HOST_TAG/bin/llvm-readelf" -d "$NODE_CLI" | grep -q "libnode.so"
+
 # Verify both exact tokenizer encodings resolve from the staged Android runtime.
 # The source uses createRequire(import.meta.url), so a missing optional package
 # silently degrades token accounting to a linear estimate; fail the build instead.
