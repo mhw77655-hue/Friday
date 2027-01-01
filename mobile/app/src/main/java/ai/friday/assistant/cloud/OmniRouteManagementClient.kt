@@ -8,7 +8,6 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -19,15 +18,13 @@ sealed class OmniRouteManagementLoginResult {
     data class Failed(val message: String) : OmniRouteManagementLoginResult()
 }
 
-data class OmniRouteProvisionedKey(val id: String, val secret: String)
-
 /**
- * Short-lived, in-memory management session used only to provision Friday's
- * inference-only key and let the owner connect a subscription provider in the
- * embedded Friday setup view. The management password is never persisted;
- * session cookies stay in memory for the active setup flow and are cleared on
- * exit. The generated inference key is stored separately by the
- * Android Keystore-backed OmniRouteCredentialStore.
+ * Short-lived local management session used only to inspect the embedded
+ * runtime and revoke a legacy inference key during migration/cleanup.
+ *
+ * This client cannot provision inference keys, connect providers, or export
+ * management cookies to a WebView. The management password is never persisted;
+ * session cookies remain in memory and are cleared when the setup view exits.
  */
 class OmniRouteManagementClient(
     private val baseHttp: OkHttpClient = OkHttpClient.Builder()
@@ -101,60 +98,6 @@ class OmniRouteManagementClient(
     }
 
     @Synchronized
-    fun createBuilderInferenceKey(): Result<OmniRouteProvisionedKey> {
-        if (!authenticated) return Result.failure(IllegalStateException("Sign in to OmniRoute first."))
-        return runCatching {
-            val csrfResponse = request("/api/auth/csrf", "GET")
-                ?: error("OmniRoute security check could not reach the server.")
-            check(csrfResponse.code in 200..299) { "OmniRoute rejected the management session (HTTP ${csrfResponse.code})." }
-            val csrf = parseJson(csrfResponse.body)?.optString("token").orEmpty()
-            check(csrf.isNotBlank()) { "OmniRoute did not issue a security token for this session." }
-
-            val payload = JSONObject()
-                .put("name", "Friday Android Builder")
-                .put("modelAccessMode", "restricted")
-                .put("allowedModels", JSONArray().put(OmniRouteCloudProvider.SUBSCRIPTION_ONLY_MODEL))
-                .put("noLog", true)
-                .put("scopes", JSONArray())
-            val created = request("/api/keys", "POST", payload, csrf)
-                ?: error("OmniRoute key creation could not reach the server.")
-            check(created.code == 201) {
-                when (created.code) {
-                    401, 403 -> "OmniRoute refused key creation for this management session."
-                    else -> "OmniRoute could not create Friday's inference key (HTTP ${created.code})."
-                }
-            }
-            val json = parseJson(created.body) ?: error("OmniRoute returned an invalid API-key response.")
-            val secret = json.optString("key").trim()
-            val id = json.optString("id").trim()
-            check(secret.length in 20..512 && id.matches(Regex("[A-Za-z0-9_-]{1,128}"))) {
-                "OmniRoute did not return a valid one-time inference key."
-            }
-
-            // Never persist a key unless the server confirms the exact
-            // subscription-only ACL and no-log setting Friday requested.
-            val allowedModels = json.optJSONArray("allowedModels")
-            val policyMatches =
-                json.optString("modelAccessMode") == "restricted" &&
-                allowedModels != null &&
-                allowedModels.length() == 1 &&
-                allowedModels.optString(0) == OmniRouteCloudProvider.SUBSCRIPTION_ONLY_MODEL &&
-                json.optBoolean("noLog")
-            if (!policyMatches) {
-                val revoked = revokeBuilderInferenceKey(id)
-                error(
-                    if (revoked) {
-                        "OmniRoute did not confirm Friday's subscription-only, no-log key policy; the unexpected key was revoked."
-                    } else {
-                        "OmniRoute did not confirm Friday's subscription-only, no-log key policy; revoke the unexpected key from the local management panel before continuing."
-                    }
-                )
-            }
-            OmniRouteProvisionedKey(id, secret)
-        }
-    }
-
-    @Synchronized
     fun isAuthenticated(): Boolean = authenticated
 
     @Synchronized
@@ -166,22 +109,6 @@ class OmniRouteManagementClient(
         if (csrf.isBlank()) return false
         val response = request("/api/keys/$id", "DELETE", csrf = csrf) ?: return false
         return response.code in 200..299 || response.code == 404
-    }
-
-    /** Cookie attributes are retained for a same-origin embedded WebView only. */
-    @Synchronized
-    fun webViewCookies(): List<String> {
-        val origin = baseUrl ?: return emptyList()
-        val url = runCatching { origin.toHttpUrl() }.getOrNull() ?: return emptyList()
-        return cookieJar?.loadForRequest(url).orEmpty().map { cookie ->
-            buildString {
-                append(cookie.name).append('=').append(cookie.value)
-                append("; Path=").append(cookie.path)
-                if (cookie.secure) append("; Secure")
-                if (cookie.httpOnly) append("; HttpOnly")
-                append("; SameSite=Lax")
-            }
-        }
     }
 
     @Synchronized
