@@ -9,7 +9,7 @@ package ai.friday.assistant.cloud
  * research can execute model-backed tasks on-device.
  */
 internal object ExternalProviderPolicy {
-    const val ALLOW_VENDOR_ACCOUNTS: Boolean = false
+    const val ALLOW_EXTERNAL_MODEL_PROVIDERS: Boolean = false
     const val DISABLED_REASON: String =
         "External model providers are disabled by Friday's zero-vendor-account, on-device-only policy."
 }
