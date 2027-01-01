@@ -26,23 +26,24 @@ class FridayTerminalEnvironmentInstrumentedTest {
             "i=0; while [ \$i -lt 10000 ]; do printf 1234567890; i=\$((i+1)); done; wait"
         var session: ManagedTerminalProcess? = null
         try {
-            session = terminal.startManaged(
+            val managed = terminal.startManaged(
                 command = listOf("/system/bin/sh", "-c", script),
                 workingDirectory = runtime,
                 maxOutputBytes = 128
             )
+            session = managed
             val deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5)
             while (!pidFile.isFile && System.nanoTime() < deadline) Thread.sleep(10)
             assertTrue("Managed child process did not start.", pidFile.isFile)
-            assertTrue("Managed process exited when its bounded log buffer filled.", session.isAlive)
+            assertTrue("Managed process exited when its bounded log buffer filled.", managed.isAlive)
             Thread.sleep(200)
-            assertTrue("Managed process must remain alive while draining excess output.", session.isAlive)
+            assertTrue("Managed process must remain alive while draining excess output.", managed.isAlive)
         } finally {
             session?.close()
+            root.deleteRecursively()
         }
         Thread.sleep(1_300)
         assertFalse("Managed terminal left a background child alive after close.", markerFile.exists())
-        root.deleteRecursively()
     }
 
     @Test
