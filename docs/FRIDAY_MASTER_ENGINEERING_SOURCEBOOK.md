@@ -927,6 +927,40 @@ This design implements ChatGPT-plan OAuth as an external inference Seat, not as 
 
 Reusable security ideas only if policy ever changes: explicit independent identity/use/background grants; scope check before token access/network; public-data-only classification; encrypted rotating credentials; strict issuer/audience/nonce/expiry verification; stream completion before accepting output; external output always untrusted; honest rate limits and no hidden paid fallback.
 
+## 6Z. JARVIS Human Core specification — full source read
+
+Source: vault/architecture/JARVIS_HUMAN_CORE_SPEC.md
+Blob SHA: 1c8159d734528e1be0eb5d129f340208f356b264
+Size: 107,757 characters, 1,008 lines; read in four chunks on 2027-01-01. This is a detailed JARVIS subsystem specification, not a Friday architecture mandate.
+
+### Valuable algorithms and distinctions to preserve as candidates
+
+- **Bounded exponential decay:** fast state moves toward a baseline as baseline + (old − baseline) × decay_factor^elapsed_units. One shared, parameterized decay implementation is preferable to unrelated ad-hoc decay curves.
+- **Evidence-weighted learning with shrinking learning rate:** slow traits update by learning_rate × (observation − current) × confidence; learning rate decreases with accumulated evidence so early observations move faster and later changes stabilize. Every update needs provenance and a bounded range.
+- **Two-key veto:** a veto/soften requires both a triggering state and a loggable reason. No silent action/response veto.
+- **Separate timescales and stores:** immutable-by-default identity/values; slow evolving character/preferences; fast ephemeral affect; durable relationship history; world facts stored separately. Explicit user preferences apply immediately, inferred preferences update cautiously.
+- **World memory vs relationship memory discriminator:** would the fact still be true if Friday and the owner had never met? If yes, world memory; if it describes their interaction/bond, relationship memory. Never duplicate world memory in a second subsystem.
+- **Confidence-aware perception:** affect or social-state estimates are structured hypotheses with confidence and explicit UNKNOWN/insufficient-data; heuristic signals can bound a model classifier; low confidence must not force a guess.
+- **Baseline deviation:** compare a user's current communication signals to their own running mean/spread, not a universal norm; return insufficient-data for new/uncertain baselines.
+- **Trust vs familiarity:** knowing someone and trusting a specific recommendation/action are different axes. Trust-damaging evidence may outweigh positive evidence, but this is a research candidate requiring anti-manipulation review; do not use relationship scores to bypass permissions or safety.
+- **Saturating accumulation:** bond/history depth plateaus instead of growing without bound; long absence may apply bounded decay, but history loss must be disclosed rather than fabricated.
+- **Explicit preference precedence:** explicit current preference > inferred preference > default style. Style transformation must preserve facts; a separate verifier checks authenticity and boundaries.
+- **Honest presence:** if background execution evidence is unavailable, default to away/no background activity. Never claim continuous attention or thinking without a recorded running task.
+- **Proactive behavior gate:** evidence, relationship context, permission, presence and per-class cooldown/frequency caps; default to not eligible when uncertain. No intrusive background messaging.
+- **Cross-device conflict strategies:** immutable audited records require explicit reconciliation; slow scalars can confidence-weight merge; fast ephemeral state can use timestamp LWW; append logs union+dedup; explicit preferences use latest timestamp. These are candidate sync strategies, not proof Friday currently syncs.
+- **Durability tiers:** identity/authorization roots highest, durable relationship/preferences high, learned summaries moderate, mood/presence/cache ephemeral. Data loss must be explicit and recoverable where required.
+- **Authenticity regression:** tests should tempt fabricated memory, relationship depth, background activity and capability claims, and compare them to durable evidence. Long-horizon simulation should test bounded, explainable adaptation after restart.
+
+### Explicit non-transfer / conflicts with Friday Vision
+
+- The document defines a fixed Human Core hierarchy, sole module ownership, a mandatory Perception → Reasoning → Expression → Integration pipeline and one Human Core State Bus. Friday Vision rejects fixed cognitive ownership and mandatory cognitive pipelines. These may be studied as implementation patterns only; do not create a second Friday brain, bus or pipeline.
+- The JARVIS Identity Kernel is nearly immutable and conversationally unwritable. Friday must preserve owner control and legitimate identity development; use protected-floor integrity and explicit revision audit, not an unchangeable identity.
+- Mood is a functional state estimate, not proof of subjective feelings. Friday must not claim feelings or consciousness based on these data structures.
+- Internal Dialogue is a private generated narrative in this donor spec. Do not create or expose raw chain-of-thought. Friday may retain concise, factual, provenance-backed state summaries and self-review evidence only.
+- The spec uses Turso/libSQL and optional external model calls (HF Space, GitHub Models, Groq, NVIDIA NIM). These are not Friday dependencies under current local-only policy. All continuity required by Friday must work offline.
+- Its relationship trust/bond scoring and proactive behavior can be manipulative if treated as engagement optimization. Do not use them to maximize interaction, simulate attachment or bypass owner permission. Only adopt measurable, owner-beneficial, opt-in behavior with transparent controls.
+- The spec is not code or production proof. Its own acceptance criteria require every store, module, sync rule and long-horizon test to exist; none of that is established for Friday by reading this document.
+
 ## 7. Repository source corpus index
 
 The following 64 Markdown files were discovered from the live recursive main tree using plan/spec/vision/roadmap/objective/handoff/research/decision/delivery/architecture/milestone/outcome/ledger filename matching. Blob SHAs bind the index to this snapshot.
