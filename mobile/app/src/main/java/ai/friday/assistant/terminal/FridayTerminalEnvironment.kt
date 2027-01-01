@@ -176,6 +176,152 @@ internal class FridayTerminalEnvironment(
         }
     }
 
+    /**
+     * Starts a long-running process inside Friday's private terminal process
+     * group. Unlike execute(), output is bounded but continuously drained and
+     * truncation never kills a healthy server process.
+     *
+     * Trusted app services may use an app-private working directory (for
+     * example, the separately installed OmniRoute runtime); user commands
+     * continue to be restricted to workspaceDirectory through execute().
+     */
+    internal fun startManaged(
+        command: List<String>,
+        workingDirectory: File,
+        environment: Map<String, String> = emptyMap(),
+        maxOutputBytes: Int = DEFAULT_OUTPUT_BYTES
+    ): ManagedTerminalProcess {
+        require(command.isNotEmpty() && command.size <= 64) { "Managed process command is invalid." }
+        require(command.all { it.isNotBlank() && it.length <= MAX_SCRIPT_CHARS && !it.contains('\u0000') }) {
+            "Managed process argument is invalid."
+        }
+        require(maxOutputBytes in 1..MAX_OUTPUT_BYTES) { "Managed process output limit is invalid." }
+
+        val directory = resolveAppPrivateWorkingDirectory(workingDirectory)
+        val processEnvironment = buildTrustedEnvironment(environment)
+        val processGroupFile = temporaryFile("managed-pgid")
+        val exitCodeFile = temporaryFile("managed-exit")
+        val script = command.joinToString(" ") { shellQuote(it) }
+        require(script.length <= MAX_SCRIPT_CHARS) { "Managed process command is too long." }
+        val dollar = 36.toChar()
+        val wrapper = """
+            printf '%s' "$dollar$dollar" > "${dollar}FRIDAY_TERMINAL_PGID_FILE" || exit 125
+            "${dollar}FRIDAY_TERMINAL_SHELL" -c "${dollar}1"
+            status="${dollar}?"
+            printf '%s' "${dollar}status" > "${dollar}FRIDAY_TERMINAL_EXIT_FILE" || exit 125
+            while :; do "${dollar}FRIDAY_TERMINAL_SLEEP" 60; done
+        """.trimIndent()
+
+        val process = try {
+            ProcessBuilder(
+                setsidExecutable.absolutePath,
+                shellExecutable.absolutePath,
+                "-c",
+                wrapper,
+                "friday-managed-process",
+                script
+            ).directory(directory).redirectErrorStream(true).apply {
+                environment().clear()
+                environment().putAll(processEnvironment)
+                environment()["FRIDAY_TERMINAL_PGID_FILE"] = processGroupFile.absolutePath
+                environment()["FRIDAY_TERMINAL_EXIT_FILE"] = exitCodeFile.absolutePath
+                environment()["FRIDAY_TERMINAL_SHELL"] = shellExecutable.absolutePath
+                environment()["FRIDAY_TERMINAL_SLEEP"] = sleepExecutable.absolutePath
+            }.start()
+        } catch (failure: Exception) {
+            processGroupFile.delete()
+            exitCodeFile.delete()
+            throw IllegalStateException("Friday could not start the managed process.", failure)
+        }
+
+        var processGroupId: Int? = null
+        try {
+            processGroupId = awaitProcessGroupId(process, processGroupFile)
+            val captured = ByteArrayOutputStream(minOf(maxOutputBytes, 8 * 1024))
+            val outputTruncated = AtomicBoolean(false)
+            val reader = Thread({
+                drainOutputBounded(process.inputStream, captured, maxOutputBytes, outputTruncated)
+            }, "FridayManagedProcessOutput").apply {
+                isDaemon = true
+                start()
+            }
+            return ManagedTerminalProcess(
+                process = process,
+                processGroupId = processGroupId,
+                processGroupFile = processGroupFile,
+                exitCodeFile = exitCodeFile,
+                capturedOutput = captured,
+                outputTruncated = outputTruncated,
+                reader = reader,
+                terminateGroup = ::terminateGroup,
+                readExitCode = ::readExitCode
+            )
+        } catch (failure: Exception) {
+            processGroupId?.let { terminateGroup(it, process) }
+            if (process.isAlive) process.destroyForcibly()
+            processGroupFile.delete()
+            exitCodeFile.delete()
+            throw failure
+        }
+    }
+
+    private fun resolveAppPrivateWorkingDirectory(directory: File): File {
+        val appDataRoot = rootDirectory.parentFile?.canonicalFile
+            ?: throw IllegalStateException("Friday app-private data root is unavailable.")
+        val resolved = directory.canonicalFile
+        require(resolved.toPath().startsWith(appDataRoot.toPath())) {
+            "Managed process working directory must remain inside Friday's app-private data."
+        }
+        require(resolved.isDirectory) { "Managed process working directory does not exist." }
+        return resolved
+    }
+
+    private fun buildTrustedEnvironment(overrides: Map<String, String>): Map<String, String> {
+        require(overrides.size <= MAX_ENVIRONMENT_ENTRIES) { "Too many managed process environment variables." }
+        val forbidden = setOf("ANDROID_ROOT", "ANDROID_DATA", "CLASSPATH", "BOOTCLASSPATH", "LD_PRELOAD")
+        val result = buildEnvironment(emptyMap()).toMutableMap()
+        overrides.forEach { (key, value) ->
+            require(ENVIRONMENT_KEY.matches(key) && key !in forbidden) {
+                "Managed process environment variable name is not permitted."
+            }
+            require(value.length <= MAX_ENVIRONMENT_VALUE_CHARS && !value.contains('\u0000')) {
+                "Managed process environment variable value is invalid."
+            }
+            result[key] = value
+        }
+        return result
+    }
+
+    private fun shellQuote(value: String): String =
+        "'" + value.replace("'", "'\\''") + "'"
+
+    private fun drainOutputBounded(
+        input: InputStream,
+        destination: ByteArrayOutputStream,
+        limit: Int,
+        truncated: AtomicBoolean
+    ) {
+        val buffer = ByteArray(8 * 1024)
+        var stored = 0
+        try {
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                val remaining = limit - stored
+                if (remaining > 0) {
+                    val accepted = minOf(count, remaining)
+                    destination.write(buffer, 0, accepted)
+                    stored += accepted
+                }
+                if (count > remaining) truncated.set(true)
+                // Continue draining after the capture limit. A noisy server
+                // must not block on a full pipe or be killed for log volume.
+            }
+        } catch (_: java.io.IOException) {
+            // The process may close its pipe while being cancelled or terminated.
+        }
+    }
+
     private fun awaitProcessGroupId(process: Process, file: File): Int {
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(PROCESS_START_TIMEOUT_SECONDS)
         while (System.nanoTime() < deadline) {
