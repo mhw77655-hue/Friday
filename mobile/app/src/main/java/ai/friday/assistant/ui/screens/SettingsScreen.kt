@@ -73,7 +73,6 @@ import ai.friday.assistant.cloud.AnthropicMessagesProvider
 import ai.friday.assistant.cloud.CloudResult
 import ai.friday.assistant.cloud.OmniRouteCloudProvider
 import ai.friday.assistant.cloud.OmniRouteManagementClient
-import ai.friday.assistant.ui.components.OmniRouteEmbeddedBrowser
 import ai.friday.assistant.cloud.OmniRouteManagementLoginResult
 import ai.friday.assistant.cloud.OmniRouteCredentialStore
 import ai.friday.assistant.update.FridayPackageInstaller
@@ -157,12 +156,7 @@ fun SettingsScreen(
     val omniRouteManager = remember(context) { OmniRouteManagementClient() }
     var omniRouteMfaCode by remember { mutableStateOf("") }
     var omniRouteMfaRequired by remember { mutableStateOf(false) }
-    var omniRouteDashboardCookies by remember { mutableStateOf(emptyList<String>()) }
-    var omniRouteProviderSetupOpen by remember { mutableStateOf(false) }
-    var omniRouteWebViewContainer by remember { mutableStateOf<OmniRouteEmbeddedBrowser?>(null) }
-    var omniRouteConnected by remember { mutableStateOf(omniRouteStore.isConfigured()) }
     var omniRouteBusy by remember { mutableStateOf(false) }
-    var omniRouteTesting by remember { mutableStateOf(false) }
     var omniRouteStatus by remember { mutableStateOf(if (omniRouteStore.isConfigured()) "A stored external inference key is disabled by Friday's local-only policy; remove it to clear." else "Local OmniRoute runtime is not started; local ModelManager adapter pending.") }
     var omniRouteExpanded by remember { mutableStateOf(true) }
 
@@ -175,19 +169,11 @@ fun SettingsScreen(
         }
     }
 
-    DisposableEffect(omniRouteWebViewContainer) {
-        val browser = omniRouteWebViewContainer
-        onDispose { browser?.dispose() }
-    }
-
     suspend fun finishOmniRouteSignIn() {
         // Local management login verifies the embedded runtime only. Never
         // provision an external subscription inference key under Friday's
         // zero-vendor-account, on-device-only policy.
         omniRouteManager.clearSession()
-        omniRouteDashboardCookies = emptyList()
-        omniRouteProviderSetupOpen = false
-        omniRouteConnected = omniRouteStore.isConfigured()
         omniRouteStatus = "Friday's embedded OmniRoute runtime is healthy and loopback-only. External providers are disabled by policy; the local ModelManager adapter is not yet connected."
     }
     val anthropicKeyStore = remember(context) { AnthropicApiKeyStore(context) }
@@ -909,7 +895,6 @@ fun SettingsScreen(
         )
         if (!omniRouteMfaRequired) {
             Button(
-                enabled = !omniRouteBusy && !omniRouteTesting,
                 onClick = {
                     omniRouteBusy = true
                     omniRouteStatus = "Starting Friday’s embedded OmniRoute runtime…"
@@ -1000,7 +985,6 @@ fun SettingsScreen(
         ) { Text("Local ModelManager adapter not yet connected") }
         if (omniRouteStore.isConfigured()) {
             TextButton(
-                enabled = !omniRouteBusy && !omniRouteTesting,
                 onClick = {
                     val keyId = omniRouteStore.readKeyId()
                     if (keyId != null && !omniRouteManager.isAuthenticated()) {
@@ -1022,10 +1006,6 @@ fun SettingsScreen(
                                     runCatching { omniRouteStore.clear() }
                                 }
                                 if (cleared.isSuccess) {
-                                    omniRouteConnected = false
-                                    omniRouteDashboardCookies = emptyList()
-                                    omniRouteProviderSetupOpen = false
-                                    omniRouteWebViewContainer = null
                                     omniRouteManager.clearSession()
                                     OmniRouteRuntimeService.stop(context)
                                     CookieManager.getInstance().removeAllCookies {
