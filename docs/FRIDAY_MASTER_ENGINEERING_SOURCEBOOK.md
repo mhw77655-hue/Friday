@@ -809,6 +809,33 @@ Authority boundary:
 - The spec fixes exactly eight JARVIS states (Idle, Waking, Listening, Thinking, Speaking, Warning, Critical, Sleep), a reactor's layers and specific lighting/sound laws. Friday's own visual bible and current product requirements must be checked before importing these. The Friday Vision only establishes non-human identity and continuity; it does not automatically adopt JARVIS's exact state taxonomy, palette, or "never fully dark" rule.
 - The JARVIS spec's "always visibly alive" requirement may conflict with Android background/Doze/battery constraints. Do not force a 24/7 animation or bypass lifecycle controls; render only while the app/surface is allowed to run and preserve shared identity state durably.
 
+## 6U. JARVIS Phase 1 algorithm research and resource model — full source read
+
+| Source | Blob SHA | Size | Read |
+|---|---|---:|---|
+| vault/architecture/JARVIS_PHASE1_RESEARCH.md | 56ecd9eeb9f648c57815acc829245383e6bb33a4 | 29,817 chars / 722 lines | Full, two chunks |
+| vault/architecture/JARVIS_PHASE1_RESOURCE_MODEL.md | 1a25e0b0da77560b26dc5477dcc28227c8d6881d | 22,931 chars / 587 lines | Full, two chunks |
+
+### Algorithm and optimization catalogue
+
+1. **Local inference:** llama.cpp/GGUF parsing; Q4_K_M/Q5_K_M/Q8_0 block quantization; KV-cache rotation/prefix sharing; optional flash attention; RoPE/ALiBi; grammar-constrained sampling; sliding context; batched/speculative decoding; mmap + madvise; CPU/GPU model splitting; thread affinity; dynamic per-layer quantization. CPU is the reference/default; Vulkan is only enabled after exact-device benchmark showing >1.5x benefit and acceptable thermal stability. Memory bandwidth, KV cache and first-token latency are primary bottlenecks; GPU marketing is not evidence.
+2. **VAD:** Silero ONNX LSTM, 512-sample frames at 16kHz, carried 2x128 hidden state, speech probability, adaptive noise-floor threshold, environment profiles, hangover and pre-speech padding. VAD gates expensive STT; uncertain probabilities extend observation rather than forcing a binary decision.
+3. **STT arbitration:** Vosk wake/command → Sherpa Zipformer → offline Whisper, with platform recognition only when truly local/available and policy-permitted. Escalate on calibrated low confidence, language mismatch, timeout/error or domain difficulty. Confidence scales differ across recognizers and must be calibrated; do not run all recognizers concurrently by default. Fast LID in the first 1–2 seconds can route Arabic/code-switching.
+4. **TTS:** Piper VITS/ONNX with eSpeak phonemization, per-language voice routing, sentence-level streaming, synthesize sentence N+1 while N plays, common-phrase cache, immediate interrupt/queue clear, vocabulary phoneme overrides. Arabic requires normalization/diacritization. System TTS is only an actually-local fallback under offline policy.
+5. **Compute policy:** MICRO/NORMAL/COMPLEX/SYSTEM budgets (<50/128/512/variable tokens in the historical proposal). Patterns for obvious stop/yes/no/cancel; classifier/heuristic for ambiguous complexity. This is a resource-admission policy, not a permanent cognitive taxonomy or mandatory semantic pipeline.
+6. **Context budget:** always include identity/system contract and current input; prioritize recent turns, retrieve memories by relevance/recency/type/importance, include profile/preferences, lower-priority system state, reserve output tokens; hard cap. Sliding window + hierarchical summaries + retrieval + compression. Summarization is expensive and requires a working local model.
+7. **Hybrid memory retrieval:** lexical inverted index → semantic embedding candidates → associative graph/tag/entity/temporal expansion → score fusion/rank/confidence → dedup → context compression. MinHash/SimHash for near duplicates; multilingual/Arabic embeddings must be evaluated. Metrics include retrieval latency and precision@K.
+8. **Memory promotion:** IGNORE, SHORT-TERM, SESSION, EPISODIC, SEMANTIC, USER-PREFERENCE, VOCABULARY, IDENTITY. Signals include explicit teaching, recurrence, correction, task relevance, contradiction, future usefulness and emotional salience; promotions need provenance and audit trail.
+9. **Resource Governor:** concurrent architecture, selective computation. Historical 7 states: NORMAL, LOW_RAM, HIGH_RAM_PRESSURE, THERMAL_PRESSURE, BATTERY_PRESSURE, BACKGROUND, RECOVERY. Per-capability budgets include RAM, CPU, startup, thermal, battery, latency, quality and priority. Use hysteresis (5% RAM margin), 10s minimum dwell, emergency overrides only for true critical pressure. Constrained-state action order: stop optional work → reduce context/tokens → unload dormant models → stop prewarm → downgrade fallbacks → throttle visuals. Recovery is lazy; do not eagerly reload everything.
+10. **Predictive prewarming:** speech-end can warm the LLM, generation-start can preload TTS, measured presence/foreground can warm critical paths; budget speculative work (historical proposal: max 10% RAM/5% CPU) and auto-cancel under pressure. Prewarm prepares only; it never executes a user action.
+11. **Capability registry:** declarative capability metadata includes dependencies, model, RAM/CPU/startup/thermal/battery, latency, language, quality, measured confidence, lifecycle state, health, fallback and recovery strategy. Registry is an index, not another executor/brain.
+
+### Measurement and status caveats
+
+The resource model's 8GB/5.5GB available baseline, 5.5GB budget, 2GB max model, per-capability RAM/CPU, idle-unload timers and latency targets are estimates from an August 2026 generic device profile. They are not Friday handset measurements. The benchmark report remains a template; all physical results were TBD. Its required measurements include cold/warm load, first token, tokens/s, peak/average RAM, CPU, thermal, cancellation, STT latency/WER proxy, TTS first-audio/interruption, VAD false positives/negatives, memory precision@5, persistence, visual frame-time p99, cold/warm app start, background recovery and low-battery/thermal degradation.
+
+The current Friday Brain Outcome Brief supersedes the donor's Qwen3-1.7B target and generic budgets with its pinned Qwen3 0.6B artifact, exact GGUF/ASMBIN verification, 1,536MiB Android reserve, 512MiB worker allowance and physical RMX3472 admission tests. Do not port estimated numbers or call the research algorithms production without current source wiring and measured device evidence.
+
 ## 7. Repository source corpus index
 
 The following 64 Markdown files were discovered from the live recursive main tree using plan/spec/vision/roadmap/objective/handoff/research/decision/delivery/architecture/milestone/outcome/ledger filename matching. Blob SHAs bind the index to this snapshot.
