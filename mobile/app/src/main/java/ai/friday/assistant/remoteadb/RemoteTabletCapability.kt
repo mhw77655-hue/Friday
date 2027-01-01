@@ -260,9 +260,9 @@ internal class RemoteTabletCapability(
 
     private fun parseSteps(raw: String): List<RemoteAdbStep>? = runCatching {
         val array = JSONArray(raw)
-        require(array.length() in 1..RemoteAdbBatchExecutor.MAX_STEPS)
+        require(array.length() in 1..REMOTE_ADB_MAX_BATCH_STEPS)
         (0 until array.length()).map { index ->
-            RemoteAdbClaudeOperations.parseStep(array.getJSONObject(index))
+            RemoteTabletOperations.parseStep(array.getJSONObject(index))
         }
     }.getOrNull()
 
