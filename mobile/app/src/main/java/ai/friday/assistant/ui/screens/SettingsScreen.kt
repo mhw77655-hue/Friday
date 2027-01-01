@@ -169,11 +169,10 @@ fun SettingsScreen(
         }
     }
 
-    suspend fun finishOmniRouteSignIn() {
+    suspend fun finishOmniRouteRuntimeCheck() {
         // Local management login verifies the embedded runtime only. Never
         // provision an external subscription inference key under Friday's
         // zero-vendor-account, on-device-only policy.
-        omniRouteManager.clearSession()
         omniRouteStatus = "Friday's embedded OmniRoute runtime is healthy and loopback-only. External providers are disabled by policy; the local ModelManager adapter is not yet connected."
     }
     val anthropicKeyStore = remember(context) { AnthropicApiKeyStore(context) }
@@ -920,7 +919,7 @@ fun SettingsScreen(
                             omniRouteManager.login(OmniRouteCredentialStore.DEFAULT_BASE_URL, password)
                         }
                         when (login) {
-                            OmniRouteManagementLoginResult.Authenticated -> finishOmniRouteSignIn()
+                            OmniRouteManagementLoginResult.Authenticated -> finishOmniRouteRuntimeCheck()
                             OmniRouteManagementLoginResult.MfaRequired -> {
                                 omniRouteMfaRequired = true
                                 omniRouteStatus = "OmniRoute requires two-factor verification. Enter the current code to continue."
@@ -953,7 +952,7 @@ fun SettingsScreen(
                             OmniRouteManagementLoginResult.Authenticated -> {
                                 omniRouteMfaRequired = false
                                 omniRouteMfaCode = ""
-                                finishOmniRouteSignIn()
+                                finishOmniRouteRuntimeCheck()
                             }
                             OmniRouteManagementLoginResult.MfaRequired -> omniRouteStatus = "OmniRoute still requires two-factor verification."
                             is OmniRouteManagementLoginResult.Failed -> {
@@ -1012,7 +1011,7 @@ fun SettingsScreen(
                                         CookieManager.getInstance().flush()
                                     }
                                     omniRouteStatus = if (keyId == null) {
-                                        "Legacy local credential removed. Its remote key was not managed by Friday and must be revoked in the embedded OmniRoute dashboard."
+                                        "Legacy external credential removed locally; Friday could not verify remote revocation. Do not use the old key. Remote revocation remains unverified."
                                     } else {
                                         "Friday revoked the remote inference key and removed its local Android Keystore credential."
                                     }
