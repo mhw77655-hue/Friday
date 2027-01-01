@@ -107,8 +107,10 @@ internal class FridayTerminalEnvironment(
             throw IllegalStateException("Friday could not start the isolated terminal process.", failure)
         }
 
+        var activeProcessGroupId: Int? = null
         try {
             val processGroupId = awaitProcessGroupId(process, processGroupFile)
+            activeProcessGroupId = processGroupId
             val captured = ByteArrayOutputStream(minOf(maxOutputBytes, 8 * 1024))
             val outputLimitExceeded = AtomicBoolean(false)
             val reader = Thread({
@@ -165,6 +167,7 @@ internal class FridayTerminalEnvironment(
                 outputLimitExceeded = outputLimitExceeded.get()
             )
         } finally {
+            activeProcessGroupId?.let { terminateGroup(it, process) }
             if (process.isAlive) process.destroyForcibly()
             processGroupFile.delete()
             exitCodeFile.delete()
