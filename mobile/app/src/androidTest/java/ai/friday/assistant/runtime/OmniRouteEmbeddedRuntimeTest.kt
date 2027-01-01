@@ -159,9 +159,9 @@ class OmniRouteEmbeddedRuntimeTest {
             main().catch(error => { console.error(error); process.exitCode = 1; });
         """.trimIndent()
         assertTrue("The shell-quoted Node smoke script must not contain a single quote.", !script.contains("'"))
-        val command = "node -e '$script' '\${forkChild.absolutePath}'"
+        val command = "node -e '$script' '${forkChild.absolutePath}'"
         val result = terminal.execute(command, timeoutMs = 30_000L, maxOutputBytes = 32 * 1024)
-        assertTrue("Standalone Node child_process smoke failed: \${result.output}", result.succeeded)
-        assertTrue("Node child_process smoke did not reach its success marker: \${result.output}", result.output.contains("FRIDAY_NODE_CHILD_PROCESS_OK"))
+        assertTrue("Standalone Node child_process smoke failed: ${result.output}", result.succeeded)
+        assertTrue("Node child_process smoke did not reach its success marker: ${result.output}", result.output.contains("FRIDAY_NODE_CHILD_PROCESS_OK"))
     }
 }
