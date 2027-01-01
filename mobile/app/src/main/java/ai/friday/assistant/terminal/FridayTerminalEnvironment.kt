@@ -78,11 +78,11 @@ internal class FridayTerminalEnvironment(
         val exitCodeFile = temporaryFile("terminal-exit")
         val dollar = 36.toChar()
         val wrapper = """
-            printf '%s' "$dollar$dollar" > "$dollar"FRIDAY_TERMINAL_PGID_FILE || exit 125
-            "$dollar"FRIDAY_TERMINAL_SHELL -c "$dollar"1
-            status="$dollar"?
-            printf '%s' "$dollar"status > "$dollar"FRIDAY_TERMINAL_EXIT_FILE || exit 125
-            while :; do "$dollar"FRIDAY_TERMINAL_SLEEP 60; done
+            printf '%s' "$dollar$dollar" > "${dollar}FRIDAY_TERMINAL_PGID_FILE" || exit 125
+            "${dollar}FRIDAY_TERMINAL_SHELL" -c "${dollar}1"
+            status="${dollar}?"
+            printf '%s' "${dollar}status" > "${dollar}FRIDAY_TERMINAL_EXIT_FILE" || exit 125
+            while :; do "${dollar}FRIDAY_TERMINAL_SLEEP" 60; done
         """.trimIndent()
 
         val process = try {
