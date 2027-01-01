@@ -270,7 +270,7 @@ class OmniRouteRuntimeService : Service() {
                 val status = connection.responseCode
                 connection.disconnect()
                 if (status in 200..399) {
-                    writeState("running", "Embedded OmniRoute is healthy on Friday's private loopback interface.")
+                    writeState("running", "Android Node CLI is serving embedded OmniRoute on Friday's private loopback interface.")
                     return
                 }
             } catch (_: Exception) {
