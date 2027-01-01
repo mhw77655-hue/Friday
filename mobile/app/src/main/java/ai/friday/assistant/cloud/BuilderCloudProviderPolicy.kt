@@ -4,7 +4,7 @@ import android.content.Context
 import ai.friday.assistant.aiworkforce.table.ChatGPTPlanBackgroundConsentStore
 
 /**
- * Builder's machine-side reasoning pool is deliberately narrower than Friday's
+ * Builder's machine-side reasoning resource selection is deliberately narrower than Friday's
  * general external-provider surface. It admits only the owner's existing
  * subscription resources:
  *
