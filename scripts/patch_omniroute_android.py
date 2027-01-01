@@ -17,8 +17,8 @@ def replace_once(path: str, old: str, new: str) -> None:
     target.write_text(source.replace(old, new, 1), encoding="utf-8")
 
 
-# Friday uses Node's built-in SQLite driver. The desktop better-sqlite3 health
-# probe forks a process, which is not available in the embedded Android runtime.
+# Friday uses Node's built-in SQLite driver. Keep its database health probe in-process
+# to avoid a throwaway worker and preserve one supervised Android runtime.
 replace_once(
     "src/lib/db/adapters/driverFactory.ts",
     'const openSyncDriver = createSyncDriverFactory(requireSqliteDriver, createBetterSqliteProbe({}));',
@@ -183,74 +183,18 @@ replace_once(
 ''',
 )
 
-# nodejs-mobile intentionally does not ship node:child_process or cluster.
-# Rewrite every application-runtime import to a fail-closed shim so the Next.js
-# server can load its normal routing modules without attempting an OS subprocess.
-mobile_shim = ROOT / "src/lib/mobile/childProcessUnavailable.ts"
-mobile_shim.parent.mkdir(parents=True, exist_ok=True)
-mobile_shim.write_text(
-    '''import type { ChildProcess as NodeChildProcess } from "node:child_process";
-
-export type ChildProcess = NodeChildProcess;
-type UnsupportedCall = (...args: any[]) => any;
-
-function unavailable(api: string): never {
-  throw new Error(`OmniRoute ${api} is unavailable in Friday's embedded Android runtime.`);
-}
-
-export const spawn: UnsupportedCall = (..._args) => unavailable("child_process.spawn");
-export const fork: UnsupportedCall = (..._args) => unavailable("child_process.fork");
-export const exec: UnsupportedCall = (..._args) => unavailable("child_process.exec");
-export const execFile: UnsupportedCall = (..._args) => unavailable("child_process.execFile");
-export const execSync: UnsupportedCall = (..._args) => unavailable("child_process.execSync");
-export const execFileSync: UnsupportedCall = (..._args) => unavailable("child_process.execFileSync");
-export const spawnSync: UnsupportedCall = (..._args) => unavailable("child_process.spawnSync");
-export default { spawn, fork, exec, execFile, execSync, execFileSync, spawnSync };
-''',
-    encoding="utf-8",
-)
-
-import re
+# Friday now launches the server with the Android-native Node CLI linked to
+# the pinned libnode.so. Native node:child_process APIs are available and must
+# remain untouched; never rewrite them to a fail-closed shim.
+# Fail if an old shim reference reappears in the upstream source.
 for source_root in (ROOT / "src", ROOT / "open-sse"):
     for source_file in source_root.rglob("*"):
-        if source_file == mobile_shim or source_file.suffix not in {".ts", ".tsx", ".js", ".mjs"}:
+        if source_file.suffix not in {".ts", ".tsx", ".js", ".mjs"}:
             continue
         source = source_file.read_text(encoding="utf-8")
-        patched = re.sub(
-            r"""from\s+(["'])(?:node:)?child_process\1""",
-            'from "@/lib/mobile/childProcessUnavailable"',
-            source,
-        )
-        if patched != source:
-            source_file.write_text(patched, encoding="utf-8")
+        if "childProcessUnavailable" in source:
+            raise SystemExit(
+                f"Legacy child_process shim reference remains in {source_file.relative_to(ROOT)}"
+            )
 
-# These two optional sandbox adapters used createRequire() to load the absent
-# built-in module, bypassing the static-import rewrite above.
-for relative in (
-    "src/lib/skills/sandbox.ts",
-    "src/lib/skills/agentSandboxProvider.ts",
-    "src/lib/skills/containerProvider.ts",
-):
-    target = ROOT / relative
-    source = target.read_text(encoding="utf-8")
-    source = source.replace('import { createRequire } from "module";\n', "")
-    source = source.replace('const require = createRequire(import.meta.url);\nconst childProcess = require("child_process") as typeof import("child_process");',
-                            'import * as childProcess from "@/lib/mobile/childProcessUnavailable";')
-    if 'require("child_process")' in source:
-        raise SystemExit(f"Unpatched child_process dynamic require remains in {relative}")
-    target.write_text(source, encoding="utf-8")
-
-# Fail the build if any application-runtime module still tries to load the
-# unavailable child_process builtin dynamically. This catches new upstream
-# modules that were not included in the mobile compatibility profile.
-for source_root in (ROOT / "src", ROOT / "open-sse"):
-    for source_file in source_root.rglob("*"):
-        if source_file == mobile_shim or source_file.suffix not in {".ts", ".tsx", ".js", ".mjs"}:
-            continue
-        source = source_file.read_text(encoding="utf-8")
-        if re.search(r"""require\(\s*["'](?:node:)?child_process["']\s*\)""", source):
-            raise SystemExit(f"Unpatched dynamic child_process require remains in {source_file.relative_to(ROOT)}")
-        if re.search(r"""from\s*["'](?:node:)?child_process["']""", source):
-            raise SystemExit(f"Unpatched child_process import remains in {source_file.relative_to(ROOT)}")
-
-print("OmniRoute Android mobile profile patches applied and audited.")
+print("OmniRoute Android profile patches applied; native Node child_process imports remain intact.")
