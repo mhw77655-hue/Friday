@@ -144,7 +144,7 @@ This is the first extracted technical index. The full reading must expand each i
 **Title:** Friday — Complete Engineering Conversation Log and Oracle-First Architecture  
 **URL:** https://app.notion.com/p/429133f3c0b581a2b50cffbc6757b425  
 **Recorded size:** 1,768 lines (full record must be fetched/read in chunks).  
-**Last known update:** 2026-12-06.
+**Last edited:** 2026-12-05T23:19:08.971Z (exact Notion metadata).
 
 Initial extracted direction: oracle-first engineering, preserve Friday's local identity and model authority, use external intelligence as a replaceable resource, and keep execution, permissions, memory and continuity inside Friday. This is not a complete extraction; the autonomous sourcebook task must read the entire record and link each owner decision to the corresponding GitHub source.
 
