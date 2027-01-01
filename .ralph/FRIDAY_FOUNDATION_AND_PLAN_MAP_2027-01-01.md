@@ -515,3 +515,55 @@ PR #605 and issue #617 propose/record a VisionQuest or AI-council capability inv
 - Current ObjectiveExecutionWorker polls candidate CI, dispatches isolated sandbox verification, validates exact expected/checked-out candidate SHA and REA provenance, and requests second-pass review. This is stronger than the old dead-code Builder, but the candidate's independent REA provenance and exact CI/test profile must be checked per task; the workflow must not be treated as a generic verifier for every target type.
 - The correct next integration slice is: typed, versioned REA target descriptor/adapters → shared ledger child task → bounded evidence packet → FailureSurface linkage for voice/model faults → Builder candidate task → exact-SHA CI + isolated sandbox + independent review → owner-gated promotion. No parallel queue, failure store or self-repair authority.
 
+
+## 22. Exact signed APK and upstream REA artifact inspection — 2026-12-31
+
+The signed-release artifact from run 53006936830 was downloaded and inspected locally. Its metadata and actual APK were cross-checked:
+
+- Source SHA: db133f600ff80a4d539409d7423698fe7d66eaae.
+- Application ID: ai.friday.assistant.
+- Version name: 1.0.3261.
+- VersionCode: 4261.
+- APK SHA-256: cf085520be6318f8b03ddb3fc4979f1617346e2094ced359e2b247e62cb2ab88.
+- APK compressed size: 225,256,203 bytes (about 214.8 MiB).
+- APK expanded entries: 338,393,444 bytes (about 322.7 MiB).
+- Signing certificate SHA-256: fd84811f911585d8152dc2bfff700d8fce36d5a07df392be89f91d5646a6d1b8.
+- Same-signature in-place update; delta from base versionCode 4258 is 5,061,385 bytes.
+- This artifact is signed and retained, not published or physically installed.
+
+### APK size attribution (measured from ZIP central directory)
+
+| Component | Compressed APK contribution | Expanded contribution |
+|---|---:|---:|
+| Embedded OmniRoute standalone runtime ZIP | 160.44 MB | 160.44 MB |
+| Android Node libnode.so | 33.86 MB | 94.83 MB |
+| DEX | 15.10 MB | 41.86 MB |
+| ONNX Runtime | 9.48 MB | 25.92 MB |
+| Sherpa voice native libraries | 3.83 MB | 9.37 MB |
+| Resources | 1.18 MB | 1.99 MB |
+| Other native libraries | 0.82 MB | 2.55 MB |
+| Friday plan assets | 0.28 MB | 0.84 MB |
+| Other entries | 0.21 MB | 0.60 MB |
+
+The OmniRoute archive plus libnode contribute about 194.3 MB of the 225.2 MB APK (roughly 86%). The archive expands to 508.6 MB and contains 13,385 files. The manifest pins OmniRoute release/v3.8.56 at commit 1644dcc888f310047d4938f003ea535579475485, Node Android SDK v24.22.1-0, wreq-js 3.2.0 and js-tiktoken 1.0.21; it extracts into Friday's private noBackupFilesDir and binds only to 127.0.0.1:20128.
+
+The packaging script already prunes some upstream desktop/native payloads, docs, source maps, ONNX/Transformers packages, and build-host binaries. However the remaining runtime still contains 13,385 files / 508.6 MB expanded, including Next standalone server/UI chunks, a broad node_modules tree, Playwright, jsdom, TypeScript, sql.js, tokenizers, Monaco-related assets and other feature modules. Their necessity must be established by route/dependency reachability and integration tests, not by filename alone.
+
+**High-leverage size option:** keep Friday's local brain, voice, tablet and identity core installable independently; move the machine-side OmniRoute runtime bundle to a pinned, SHA-verified, resumable optional first-use component hosted as a free public GitHub release asset. Initially keep libnode in the APK if dynamic native loading from app-private storage is not yet proven. This could reduce the base APK by approximately 160 MB compressed while preserving the optional capability. A further split of libnode could reduce it more, but requires a separate tested Android native-library loading design. No size reduction is claimed until measured on a rebuilt APK and physical device.
+
+### Actual upstream REA run
+
+- REA run 53008357317 completed SUCCESS on 2026-12-31 against the exact signed release run 53006936830 and the same main SHA.
+- The real upstream rea-agents package v7.2.0 and pinned JADX headless MCP 0.8.0 were used. The workflow inspected the signed Friday APK plus pinned Shizuku 13.6.0, Termux 0.118.3 arm64 and Termux:Boot 0.8.1 APKs.
+- It produced 21 class inspections, 45 method inspections, 5 reference inspections and an uploaded 702,212-byte evidence artifact (SHA-256 d314b3e599e1ca33e1b25e44213a76343b7b315fbaa8812a2774d9a1d597b8ec).
+- JADX was configured and available; REA doctor reported environment_healthy=false because optional Ghidra, IDA and Hopper providers were not configured. This did not block the selected JADX APK analysis.
+- The artifact's own limitations are explicit: static APK analysis only; no attached handset/ADB; no Shizuku server, Termux background, process death or force-stop experiment; no cross-app private data access. Therefore this is strong exact-artifact source/decompilation evidence, not runtime or device acceptance.
+- The REA summary records five missing requested class/method targets, including the older diagnostics.FridayInspectionRelayClient/Store names. These are not by themselves proof the current livecontrol implementation is absent; compare them with the current livecontrol package before classifying dead code.
+
+### Candidate sandbox and SelfRepairLoop distinction
+
+- The shipped APK's CloudVmSandboxExecutor.stressTest was inspected by REA. Its exact decompiled body returns a failed StressResult with reason "cloud VM sandbox is not implemented" and "failing closed". This confirms the old issue #175 report for that class.
+- This does not mean the current ObjectiveExecutionWorker's separate GitHub-hosted candidate-sandbox workflow is a stub. That production worker dispatches .github/workflows/candidate-sandbox.yml against an exact candidate SHA, downloads and validates the machine-readable result, checks optional REA provenance, then records the result in the shared ledger.
+- The hosted candidate sandbox currently has two fixed profiles: android-debug runs lintDebug + assembleDebug; android-instrumented additionally runs a disposable emulator instrumentation suite only when original failed CI evidence specifically identifies an instrumentation/emulator lane. JVM/build/lint/unknown failures select android-debug. The sandbox does not rerun JVM tests; those are covered by the original PR CI pipeline.
+- The standalone SelfRepairLoop class is present in the APK but is not constructed by FridayEngine; it is not the active Builder repair path. The live candidate path is ObjectiveExecutionWorker + ObjectiveBuilderCandidateExecutor + GitHub CI + candidate-sandbox workflow + second-pass external model review + owner-controlled promotion. The CloudVmSandboxExecutor stub must not be used as evidence that this separate hosted workflow is broken, but the unused SelfRepairLoop must not be advertised as production self-repair either.
+
