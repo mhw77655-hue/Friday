@@ -10,7 +10,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.os.Build
 import android.provider.Settings
-import android.webkit.CookieManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
@@ -161,12 +160,7 @@ fun SettingsScreen(
     var omniRouteExpanded by remember { mutableStateOf(true) }
 
     DisposableEffect(omniRouteManager) {
-        onDispose {
-            omniRouteManager.clearSession()
-            CookieManager.getInstance().removeAllCookies {
-                CookieManager.getInstance().flush()
-            }
-        }
+        onDispose { omniRouteManager.clearSession() }
     }
 
     suspend fun finishOmniRouteRuntimeCheck() {
@@ -987,7 +981,7 @@ fun SettingsScreen(
                 onClick = {
                     val keyId = omniRouteStore.readKeyId()
                     if (keyId != null && !omniRouteManager.isAuthenticated()) {
-                        omniRouteStatus = "Sign in to OmniRoute above first. Friday must revoke its remote inference key before disconnecting."
+                        omniRouteStatus = "Start the local OmniRoute runtime above first. Friday must revoke the stored inference key before clearing its local credential."
                     } else {
                         omniRouteBusy = true
                         scope.launch {
@@ -1007,9 +1001,6 @@ fun SettingsScreen(
                                 if (cleared.isSuccess) {
                                     omniRouteManager.clearSession()
                                     OmniRouteRuntimeService.stop(context)
-                                    CookieManager.getInstance().removeAllCookies {
-                                        CookieManager.getInstance().flush()
-                                    }
                                     omniRouteStatus = if (keyId == null) {
                                         "Legacy external credential removed locally; Friday could not verify remote revocation. Do not use the old key. Remote revocation remains unverified."
                                     } else {
