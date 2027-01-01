@@ -286,7 +286,7 @@ class AndroidPlatformPorts(
         ))
     }
 
-    /** Friday's machine-side Builder uses the same embedded, subscription-only OmniRoute runtime. */
+    /** Builder model resources are policy-gated; currently no vendor provider is registered. */
     override fun builderCloudProviders(): List<ai.friday.assistant.cloud.NoAdditionalPaymentCloudProvider> =
         ai.friday.assistant.cloud.BuilderCloudProviderPolicy.configuredProviders(context)
 
