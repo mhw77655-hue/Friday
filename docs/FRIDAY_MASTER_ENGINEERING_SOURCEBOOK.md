@@ -863,6 +863,26 @@ Non-transferable/obsolete JARVIS details:
 - The document's model registry aspirations for GitHub Models/Groq/NVIDIA NIM/HF Space are incompatible with the current zero-vendor inference policy.
 - Its 38 cognitive +45 runtime Python tests (83 total) are JARVIS tests, not Friday tests or Friday Builder evidence.
 
+## 6W. Full-inspection objective and superseded build-plan pointer — full source read
+
+### Claude full-inspection objective
+
+Source: .ralph/CLAUDE_FULL_INSPECTION_OBJECTIVE.md
+Blob SHA: bc1107918389b4142b5bc93e5070194a8d7a27e3
+Size: 5,571 chars, 45 lines; read in full on 2027-01-01.
+
+This is the explicit owner objective for an evidence-based inspection surface: identity/version/revision/manifest/grants; paginated phone read surfaces; every repository object/comment/review/release/workflow/job/log/artifact/commit; every source directory/module/native/build/manifest/permission/resource/dependency/plan/spec/objective/ledger/doc/test; assertion quality and production reachability; cross-check installed revision vs main and CI SHA vs tested source. It requires page-aware reads, bounded line ranges, read-only operations behind existing grants, secret redaction, no shell/arbitrary file access/signing privileges, and an honest found/examined/not-examined ledger.
+
+Acceptance includes live credential permission checks (401/403/404/rate limits), all page families, full CI, signed in-place update without data loss, installed skill reload, and exact reasons for inaccessible surfaces. It explicitly says GitHub artifact ZIP contents cannot be inspected through the current surface; metadata alone is not artifact-content examination. The former Railway deployment-success criterion is now blocked by the live Railway service being offline; do not claim it passed. The current dedicated audit branch audit/friday-sourcebook-20270101 replaces the historical audit/friday-full-coverage-20261221 branch.
+
+### Friday build-plan pointer
+
+Source: .ralph/FRIDAY_BUILD_PLAN.md
+Blob SHA: 9b75c0ccf6738078bacb5723c34a804a9d4d71d3
+Size: 1,522 chars, 17 lines; read in full.
+
+This is deliberately a superseded pointer. The only active delivery route is .ralph/FRIDAY_DELIVERY_PLAN.md; current owner instruction, VISION, OWNER_WORDS and FRIDAY_VISION_CONTRACT govern. Do not revive old stage lists, dates, branch names, PR numbers or assistant-authored roadmaps. The current user's sequencing instruction for this pass is sourcebook first, plan arrangement only after reading.
+
 ## 7. Repository source corpus index
 
 The following 64 Markdown files were discovered from the live recursive main tree using plan/spec/vision/roadmap/objective/handoff/research/decision/delivery/architecture/milestone/outcome/ledger filename matching. Blob SHAs bind the index to this snapshot.
