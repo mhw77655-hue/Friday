@@ -428,7 +428,9 @@ These six tablet/remote-control sources were read in full on 2027-01-01. They ar
 
 ### Current tablet implementation slice
 
-PR #701 adds a native local capability adapter for status, third-party package inventory and bounded batch actions to Friday's production CapabilityFabric. It reuses the phone-owned ADB runtime and typed production executor, preserves owner package allowlists, password protections, bounded batches and postcondition checks, and deliberately omits screenshot-byte export. Its relevant JVM shard passed; broader CI/instrumentation and physical Tab A7 acceptance remain outstanding. This is not yet an installable signed release or verified tablet control.
+Current RemoteTabletSettingsSection.kt already implements both QR and manual PAKE pairing: temporary two-minute QR secret, mDNS discovery of _adb-tls-pairing._tcp and _adb-tls-connect._tcp services, explicit physical owner approval, manual six-digit code, host/port validation (no legacy TCP 5555), reconnect and owner-controlled forget/reset. The UI accurately states that the tablet authenticates Friday's persistent client key and Friday does not verify the tablet server certificate. This is source-level UI evidence, not proof of a successful physical pairing.
+
+PR #701 adds a native local capability adapter for status, third-party package inventory and bounded batch actions to Friday's production CapabilityFabric. It reuses the phone-owned ADB runtime and typed production executor, preserves owner package allowlists, password protections, 12-step/20,000-char per-step/24,000-char per-batch bounds and postcondition checks, and deliberately omits screenshot-byte export. Earlier full CI passed; after the security-doc correction, latest CI run 53075028465 has all six JVM shards, source audit, debug APK and disposable Android instrumentation passed; only test-APK packaging remained in progress at the last check. Physical Tab A7 acceptance remains outstanding. This is not yet an installable signed release or verified tablet control.
 
 ## 6I. 2027-01-01 implementation and CI evidence
 
