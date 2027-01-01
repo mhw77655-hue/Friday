@@ -3,6 +3,7 @@ package ai.friday.assistant.terminal
 import android.content.Context
 import android.system.Os
 import android.system.OsConstants
+import android.util.Log
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
@@ -278,21 +279,26 @@ internal class FridayTerminalEnvironment(
     private fun installNativeNodeLauncher(context: Context) {
         val source = File(context.applicationInfo.nativeLibraryDir, "libdshnode.so")
         val destination = File(binDirectory, "node")
-        if (!source.isFile) {
+        if (!source.isFile || !source.canExecute()) {
             runCatching { Os.remove(destination.absolutePath) }
             return
         }
-        check(source.canExecute()) { "Friday's native Node launcher is not executable." }
         val currentTarget = runCatching { Os.readlink(destination.absolutePath) }.getOrNull()
         if (currentTarget != source.absolutePath) {
             runCatching { Os.remove(destination.absolutePath) }
-            check(runCatching { Os.symlink(source.absolutePath, destination.absolutePath) }.isSuccess) {
-                "Friday could not link its native Node launcher into the private terminal."
+            val linked = runCatching {
+                Os.symlink(source.absolutePath, destination.absolutePath)
+            }.isSuccess
+            if (!linked) {
+                Log.w("FridayTerminal", "Native Node launcher could not be linked into the private terminal.")
+                return
             }
         }
-        check(destination.isFile && destination.canExecute() &&
-            destination.canonicalFile == source.canonicalFile) {
-            "Friday's terminal Node link does not resolve to the packaged native launcher."
+        if (!destination.isFile || !destination.canExecute() ||
+            destination.canonicalFile != source.canonicalFile
+        ) {
+            runCatching { Os.remove(destination.absolutePath) }
+            Log.w("FridayTerminal", "Native Node launcher link did not resolve to the packaged executable.")
         }
     }
 
