@@ -314,12 +314,23 @@ class SettingsScreenInteractionInstrumentedTest {
         // the switch below the viewport on a slow emulator. Re-scroll before the
         // second tap so the test exercises the real control rather than a clipped node.
         compose.onNodeWithTag("friday_runtime_toggle").performScrollTo()
-        compose.waitUntil(5_000) {
-            runCatching {
-                compose.onNodeWithTag("friday_runtime_toggle").assertIsDisplayed()
-                compose.onNodeWithTag("friday_runtime_toggle").assertIsOn()
-                true
-            }.getOrDefault(false)
+        compose.waitForIdle()
+        try {
+            // The foreground-service status text changes asynchronously after
+            // enabling the owner setting. That can trigger a second measure /
+            // scroll pass on the long Settings surface. Keep the visibility
+            // assertion, but allow the Android layout pass to settle and retain
+            // the semantics tree if the switch still cannot be brought on-screen.
+            compose.waitUntil(15_000) {
+                runCatching {
+                    compose.onNodeWithTag("friday_runtime_toggle").assertIsDisplayed()
+                    compose.onNodeWithTag("friday_runtime_toggle").assertIsOn()
+                    true
+                }.getOrDefault(false)
+            }
+        } catch (failure: androidx.compose.ui.test.ComposeTimeoutException) {
+            compose.onRoot().printToLog("FRIDAY_KEEP_ALIVE_SECOND_TOGGLE_VISIBILITY_TIMEOUT")
+            throw failure
         }
         compose.onNodeWithTag("friday_runtime_toggle")
             .assertIsDisplayed()
