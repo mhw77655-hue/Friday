@@ -304,6 +304,7 @@ object FridayRuntimeController {
     fun enable(context: Context): Boolean {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putBoolean(KEY_ENABLED, true).remove(KEY_START_FAILURE).apply()
+        refreshBuilderCadence(context)
         return if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
             PackageManager.PERMISSION_GRANTED
         ) {
@@ -357,12 +358,21 @@ object FridayRuntimeController {
     fun disable(context: Context) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putBoolean(KEY_ENABLED, false).apply()
+        refreshBuilderCadence(context)
         if (isExternalConnectionEnabled(context)) {
             // Keep the owner-enabled Live Control host, but downgrade it
             // to the microphone-free core after Keep Friday Alive is disabled.
             startCore(context)
         } else {
             stopIfNoPersistentOwner(context)
+        }
+    }
+
+    private fun refreshBuilderCadence(context: Context) {
+        runCatching {
+            ai.friday.assistant.bootstrap.plan.ObjectiveExecutionWorker.enqueue(context.applicationContext)
+        }.onFailure {
+            Log.w("FridayRuntime", "Builder reconciliation cadence could not be refreshed.", it)
         }
     }
 

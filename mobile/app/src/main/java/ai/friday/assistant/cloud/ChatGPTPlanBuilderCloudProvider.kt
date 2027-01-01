@@ -74,8 +74,11 @@ internal class ChatGPTPlanBuilderCloudProvider(
                         rateLimited = false,
                         fallbackAllowed = false
                     )
-                } else if (result.rateLimited) result.copy(fallbackAllowed = true)
-                else result.copy(fallbackAllowed = false)
+                } else {
+                    // A rate limit pauses this task. Do not spend another
+                    // provider's separate subscription quota as an automatic fallback.
+                    result.copy(fallbackAllowed = false)
+                }
             }
         }
     }

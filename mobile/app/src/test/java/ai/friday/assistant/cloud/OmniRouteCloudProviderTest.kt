@@ -77,15 +77,8 @@ class OmniRouteCloudProviderTest {
 
 
     @Test
-    fun `ChatGPT plan quota lazily starts OmniRoute only when failover selects it`() {
+    fun `ChatGPT plan quota pauses the task without consuming OmniRoute subscription quota`() {
         val server = MockWebServer()
-        server.enqueue(
-            MockResponse()
-                .setHeader("Content-Type", "application/json")
-                .setBody(
-                    """{"id":"omni_fallback","model":"subscription-model","choices":[{"message":{"content":"fallback candidate"}}]}"""
-                )
-        )
         server.start()
         try {
             var runtimeStarts = 0
@@ -110,15 +103,14 @@ class OmniRouteCloudProviderTest {
 
             val result = router.generate("Build one public candidate.", "friday_builder")
 
-            assertTrue(result is CloudResult.Success)
-            assertEquals(omniRoute.id, (result as CloudResult.Success).providerId)
-            assertEquals(1, runtimeStarts)
-            assertEquals("/v1/chat/completions", server.takeRequest().path)
+            assertTrue(result is CloudResult.Failure)
+            assertTrue((result as CloudResult.Failure).rateLimited)
+            assertEquals(0, runtimeStarts)
+            assertEquals(0, server.requestCount)
         } finally {
             server.shutdown()
         }
     }
-
     @Test
     fun `missing credentials do not advertise the provider or make a request`() {
         val server = MockWebServer()

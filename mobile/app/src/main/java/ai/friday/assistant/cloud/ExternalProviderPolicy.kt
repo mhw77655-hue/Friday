@@ -1,15 +1,14 @@
 package ai.friday.assistant.cloud
 
 /**
- * Current Friday delivery policy: no vendor accounts, paid APIs or hosted model
- * providers. External adapters remain in source for isolated tests and future
- * owner-approved policy changes, but production composition must not register them.
- *
- * A local ModelManager adapter is required before Builder and machine-side
- * research can execute model-backed tasks on-device.
+ * Friday's general external-model surface remains disabled by default.
+ * The Builder's narrowly scoped subscription resource selection is governed
+ * separately by BuilderCloudProviderPolicy and requires its own explicit
+ * provider authorization. This gate does not grant background consent, enable
+ * arbitrary API-key providers, or permit paid fallback.
  */
 internal object ExternalProviderPolicy {
     const val ALLOW_EXTERNAL_MODEL_PROVIDERS: Boolean = false
     const val DISABLED_REASON: String =
-        "External model providers are disabled by Friday's zero-vendor-account, on-device-only policy."
+        "General external model providers are disabled; Builder has a separate explicit subscription-only gate."
 }

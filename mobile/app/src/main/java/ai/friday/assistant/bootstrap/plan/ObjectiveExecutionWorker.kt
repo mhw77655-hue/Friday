@@ -457,13 +457,22 @@ class ObjectiveExecutionWorker(
         private const val UNIQUE_FOLLOWUP_PREFIX = "friday-objective-decompose-after-"
         internal const val UNIQUE_FOLLOWUP_TAG = "friday-objective-decomposition"
 
+        internal fun periodicIntervalMinutes(ownerKeepAliveEnabled: Boolean): Long =
+            if (ownerKeepAliveEnabled) 15L else 6L * 60L
+
         fun enqueue(context: Context) {
             val manager = WorkManager.getInstance(context)
             val constraints = cloudNetworkConstraints()
             val initial = initialRequest(constraints)
             enqueueUniqueWorkReplacingBlocked(manager, UNIQUE_INITIAL_WORK, initial)
+            // The owner-enabled persistent runtime gets the tightest periodic
+            // reconciliation cadence Android WorkManager supports. Without that
+            // explicit keep-alive grant, retain the battery-friendly six-hour cadence.
+            val intervalMinutes = periodicIntervalMinutes(
+                ai.friday.assistant.runtime.FridayRuntimeController.isEnabled(context)
+            )
             val periodic = PeriodicWorkRequestBuilder<ObjectiveExecutionWorker>(
-                6, TimeUnit.HOURS
+                intervalMinutes, TimeUnit.MINUTES
             ).setConstraints(constraints).addTag(UNIQUE_PERIODIC_WORK).build()
             manager.enqueueUniquePeriodicWork(
                 UNIQUE_PERIODIC_WORK,
