@@ -751,6 +751,45 @@ The 2026-08-05 audit rated rev 1 at 7.0/10 PASS WITH ISSUES. It found the implem
 - A fixed presentation state machine can be useful for UI, but it must not become a mandatory cognitive pipeline or permanent owner of emotion/reasoning/action; Friday Vision forbids that.
 - Treat the audit's threading, clock, TTS pre-roll, lifecycle, leak, frame-cap and audio-focus ideas as hypotheses to map to Friday's actual production code and benchmark—not as already implemented Friday capabilities.
 
+## 6S. JARVIS fundamental loop and Phase 1 research records — full source read
+
+| Source | Blob SHA | Size | Read |
+|---|---|---:|---|
+| vault/architecture/JARVIS_FUNDAMENTAL_LOOP_MILESTONE.md | f997099ba1a18dfd3b9f3654c345213d0e4a9cc3 | 9,000 chars | Full |
+| vault/architecture/JARVIS_PHASE1_MILESTONE.md | 1ba8a7c5a7dcdd016fdb118a9a1727ef529dc607 | 10,658 chars | Full |
+| vault/architecture/JARVIS_PHASE1_IMPLEMENTATION_SUMMARY.md | 1c732d9545fcc1929349a0fba0e5dd4a216aa8d0 | 11,638 chars | Full |
+| vault/architecture/JARVIS_PHASE1_ASSET_INVENTORY.md | 9615fcbff187272f83bde8b0c79e2357b50a2e8a | 13,042 chars | Full |
+| vault/architecture/JARVIS_PHASE1_CAPABILITY_MATRIX.md | 0214d255a3134bdd418ac8c357eb94a6a16352ff | 16,773 chars | Full |
+| vault/architecture/JARVIS_PHASE1_BENCHMARK_REPORT.md | 7826f7c02e5e6b674bfbfb4441e5a5e60ca22573 | 16,107 chars | Full |
+| vault/architecture/JARVIS_INTEGRITY_AUDIT.md | 212bc6f96e819e0463d9b528796c5db146edecf4 | 24,455 chars | Full, two chunks |
+
+### Fundamental-loop algorithms and their actual evidence
+
+The Aug 2026 milestone describes a one-directional evolutionary loop: capability-gap detection → universal research (source fact → abstraction → hypothesis → verified) → declarative design/genome → three candidate synthesis strategies (deterministic, cached, heuristic) sharing one generated test suite → disposable mutant habitat → build/test/failure-test → resource benchmark/score → regression gate → archive → atomic promotion/rollback → nervous-system registration. It includes ResourceGovernor admission, watchdog interruption, lifecycle-enforced disposable environments, port-to-port organism composition, deterministic arbitration (priority → confidence → freshness), predictive prewarming (prepare, never execute), durable archive and rollback.
+
+**Critical qualification:** its 423/423 tests and full debug APK were JVM/build evidence only. No LLM was in the loop; the behavior catalog contained only five seeded behaviors; the test called ToolBuilder directly, not a real user request through the production body; the report explicitly says the next step—connect real capability gaps from BodyCoordinator and expand the mechanism catalog—was not done. This is not proof of a working Friday self-evolving Builder or 24/7 autonomy. The JARVIS GlobalNervousSystem and BodyCoordinator are donor code, not Friday's production routers.
+
+### Phase 1 model/voice/memory mechanisms and stale assumptions
+
+The Aug 9–10 inventory/implementation/milestone documents describe a proposed Qwen3-1.7B Q4_K_M local inference engine, Silero VAD, Vosk wake/command, Sherpa Zipformer/Whisper escalation, platform Arabic STT, Piper Arabic/English TTS, AdaptiveContextBuilder, MemoryPromotion, CapabilityRegistry/Arbitrator, InferencePolicyLayer, ResourceGovernor and predictive prewarming.
+
+Transferable ideas:
+- VAD gate before STT; confidence-based escalation rather than running every recognizer concurrently.
+- MICRO/NORMAL/COMPLEX/SYSTEM compute tiers and adaptive context/token budgets.
+- Context scoring by priority, recency, semantic relevance and importance; compress only when over budget.
+- Memory promotion tiers IGNORE → SHORT_TERM → SESSION → EPISODIC → SEMANTIC → USER_PREFERENCE → VOCABULARY → IDENTITY, with recurrence, importance, specificity, confidence, contradiction and future-use criteria.
+- Capability metadata for RAM/CPU/startup/thermal/battery/latency/language/quality/confidence/state/health/fallback/recovery; lifecycle DORMANT→LOADING→LOADED→ACTIVE→IDLE→SUSPENDED→UNLOADING.
+- Lazy model loading, explicit unload/reload, streaming cancellation, TTS registry and per-engine fallback.
+- Environment-specific VAD thresholds (quiet/normal/noisy/vehicle/outdoor/custom), predictive warm only from measured access patterns.
+
+**Do not reuse its numbers as measurements.** The matrix explicitly says values are estimates. The benchmark report is a template with all result cells TBD; its 15 physical scenarios and median/P90/P99, CPU/PSS, thermal, GC, battery and audio-quality metrics are useful acceptance methodology, not results. Its proposed self-hosted Pixel 8 runner is not available evidence and is not the owner's phone.
+
+Historical mismatches: the asset inventory recommends Qwen3-1.7B (1.28 GB) while the current Brain Outcome Brief pins Qwen3 0.6B and exact GGUF/ASMBIN hashes; current brain brief controls. The old platform Arabic STT fallback can be network-dependent; current Friday human-side inference must remain offline. The old documents report local model, VAD, Zipformer, Piper and many integrations as code-complete or inferred while also listing native build, assets, wiring and device benchmarks as pending. Treat every such status as historical and revalidate Friday's current production path.
+
+### Integrity-audit technique worth retaining
+
+The Aug 7 JARVIS integrity audit distinguishes alive, partial, dead and unreachable capabilities; traces input→execution→output; detects direct-route bypasses, duplicate session/reflection systems, dead registrations, timeout mismatch, heartbeat starvation, retry loops and dead UI/data. It is a useful audit method, not evidence about Friday. Apply the method to Friday's actual production entry path and durable ledger; do not import its seven JARVIS defects as Friday bugs.
+
 ## 7. Repository source corpus index
 
 The following 64 Markdown files were discovered from the live recursive main tree using plan/spec/vision/roadmap/objective/handoff/research/decision/delivery/architecture/milestone/outcome/ledger filename matching. Blob SHAs bind the index to this snapshot.
