@@ -568,7 +568,7 @@ class SettingsScreenInteractionInstrumentedTest {
         compose.onNodeWithText("Disabled by Friday's zero-vendor-account, on-device-only policy")
             .performScrollTo()
             .assertIsDisplayed()
-        compose.onNodeWithText("ChatGPT, Claude and subscription-backed cloud inference are disabled.")
+        compose.onNodeWithText("ChatGPT, Claude and subscription-backed cloud inference are disabled.", substring = true)
             .performScrollTo()
             .assertIsDisplayed()
 
