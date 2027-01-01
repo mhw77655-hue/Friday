@@ -6,7 +6,7 @@ import org.junit.Test
 class BuilderCloudProviderPolicyTest {
     private class Credentials : OmniRouteCredentialSource {
         override fun readBaseUrl(): String = OmniRouteCredentialStore.DEFAULT_BASE_URL
-        override fun readApiKey(): String? = "stored-but-disabled"
+        override fun readApiKey(): String? = "stored-but-configured-key"
     }
 
     private class FakeProvider : CloudProvider {
@@ -16,21 +16,54 @@ class BuilderCloudProviderPolicyTest {
     }
 
     @Test
-    fun productionPolicyBlocksOmniRouteEvenWhenCredentialsExist() {
-        assertFalse(ExternalProviderPolicy.ALLOW_EXTERNAL_MODEL_PROVIDERS)
+    fun configuredOmniRouteCredentialRegistersOnlySubscriptionAdapter() {
         val providers = BuilderCloudProviderPolicy.configuredProviders(Credentials())
-        assertTrue(providers.isEmpty())
+
+        assertEquals(1, providers.size)
+        assertEquals("omniroute-subscription-builder", providers.single().id)
+        assertTrue(providers.single().isAvailable)
     }
 
     @Test
-    fun productionPolicyBlocksChatGptAndOmniRouteEvenWhenOwnerGatesAreEnabled() {
+    fun chatGptRequiresBothExplicitBackgroundConsentAndPlanUsageScope() {
         val omniRoute = OmniRouteCloudProvider(Credentials())
+        val providers = BuilderCloudProviderPolicy.composeProviders(
+            chatGptProvider = FakeProvider(),
+            backgroundConsentEnabled = { false },
+            planUsageAuthorized = { true },
+            subscriptionProvider = omniRoute
+        )
+
+        assertEquals(
+            listOf("openai-chatgpt-plan", "omniroute-subscription-builder"),
+            providers.map { it.id }
+        )
+        assertFalse(providers.first().isAvailable)
+        assertTrue(providers.last().isAvailable)
+    }
+
+    @Test
+    fun chatGptIsAdmittedOnlyWhenBothOwnerGatesPass() {
         val providers = BuilderCloudProviderPolicy.composeProviders(
             chatGptProvider = FakeProvider(),
             backgroundConsentEnabled = { true },
             planUsageAuthorized = { true },
-            subscriptionProvider = omniRoute
+            subscriptionProvider = OmniRouteCloudProvider(Credentials())
         )
-        assertTrue(providers.isEmpty())
+
+        assertTrue(providers.first().isAvailable)
+        assertTrue(providers.last().isAvailable)
+    }
+
+    @Test
+    fun chatGptRemainsUnavailableWithoutPlanUsageScopeEvenWithBackgroundConsent() {
+        val providers = BuilderCloudProviderPolicy.composeProviders(
+            chatGptProvider = FakeProvider(),
+            backgroundConsentEnabled = { true },
+            planUsageAuthorized = { false },
+            subscriptionProvider = OmniRouteCloudProvider(Credentials())
+        )
+
+        assertFalse(providers.first().isAvailable)
     }
 }
