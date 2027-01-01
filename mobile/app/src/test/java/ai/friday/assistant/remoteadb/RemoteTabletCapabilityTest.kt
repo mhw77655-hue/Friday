@@ -3,7 +3,6 @@ package ai.friday.assistant.remoteadb
 import ai.friday.assistant.cognitive.capability.RiskLevel
 import ai.friday.assistant.cognitive.execution.ActionRequest
 import kotlinx.coroutines.runBlocking
-import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -43,6 +42,7 @@ class RemoteTabletCapabilityTest {
         var executeCalls = 0
 
         override fun status(): RemoteAdbConnectionStatus = currentStatus
+        override fun approvedPackages(): Set<String> = setOf(RemoteAdbAppScopePolicy.DEFAULT_PACKAGE)
         override suspend fun listInstalledPackages(): List<String> = packages
         override suspend fun executeBatch(steps: List<RemoteAdbStep>): RemoteAdbBatchResult {
             executeCalls++
@@ -73,7 +73,7 @@ class RemoteTabletCapabilityTest {
     }
 
     @Test
-    fun disconnectedTabletFailsClosedBeforePackageOrBatchAccess() = runBlocking {
+    fun disconnectedTabletReturnsStatusButBlocksPackageAndBatchAccess() = runBlocking {
         val backend = FakeBackend().apply {
             currentStatus = currentStatus.copy(connected = false, hostIdentityPaired = false)
         }
@@ -85,7 +85,8 @@ class RemoteTabletCapabilityTest {
             request("remote_tablet.batch", mapOf("arg:steps" to """[{"kind":"snapshot"}]"""))
         )
 
-        assertFalse(status.success)
+        assertTrue(status.success)
+        assertEquals("false", status.output["connected"])
         assertFalse(packages.success)
         assertFalse(batch.success)
         assertEquals(0, backend.executeCalls)
