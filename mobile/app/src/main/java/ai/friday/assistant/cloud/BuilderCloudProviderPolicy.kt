@@ -10,6 +10,7 @@ import ai.friday.assistant.aiworkforce.table.ChatGPTPlanBackgroundConsentStore
  */
 internal object BuilderCloudProviderPolicy {
     fun configuredProviders(context: Context): List<NoAdditionalPaymentCloudProvider> {
+        if (!ExternalProviderPolicy.ALLOW_VENDOR_ACCOUNTS) return emptyList()
         val app = context.applicationContext
         val chatGpt = ChatGPTPlanCloudProvider(app)
         val backgroundConsent = ChatGPTPlanBackgroundConsentStore(app)
@@ -33,18 +34,21 @@ internal object BuilderCloudProviderPolicy {
         backgroundConsentEnabled: () -> Boolean,
         planUsageAuthorized: () -> Boolean,
         subscriptionProvider: NoAdditionalPaymentCloudProvider
-    ): List<NoAdditionalPaymentCloudProvider> = listOf(
+    ): List<NoAdditionalPaymentCloudProvider> {
+        if (!ExternalProviderPolicy.ALLOW_VENDOR_ACCOUNTS) return emptyList()
+        return listOf(
         ChatGPTPlanBuilderCloudProvider(
             delegate = chatGptProvider,
             backgroundConsentEnabled = backgroundConsentEnabled,
             planUsageAuthorized = planUsageAuthorized
         ),
         subscriptionProvider
-    )
+        )
+    }
 
-    /** Existing credential seam retained for tests of the subscription-only route. */
+    /** Existing credential seam is policy-gated exactly like production. */
     internal fun configuredProviders(
         credentials: OmniRouteCredentialSource
     ): List<NoAdditionalPaymentCloudProvider> =
-        listOf(OmniRouteCloudProvider(credentials))
+        if (ExternalProviderPolicy.ALLOW_VENDOR_ACCOUNTS) listOf(OmniRouteCloudProvider(credentials)) else emptyList()
 }
