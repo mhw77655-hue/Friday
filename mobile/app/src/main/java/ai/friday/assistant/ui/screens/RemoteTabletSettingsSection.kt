@@ -360,10 +360,10 @@ internal fun RemoteTabletSettingsSection(context: Context) {
                 }
             },
             enabled = connected && hostIdentityPaired && tabletOmniRouteOwnerApproved &&
-                !tabletOmniRouteBusy && tabletOmniRoutePortValue in 1024..65535 &&
-                tabletOmniRouteKeyValid,
+                !tabletOmniRouteBusy && tabletOmniRoutePortValue != null &&
+                tabletOmniRoutePortValue in 1024..65535 && tabletOmniRouteKeyValid,
             modifier = Modifier.fillMaxWidth()
-        ) { Text(if (tabletOmniRouteBusy) "Connecting…" else "Connect & test tablet OmniRoute") }
+        ) { Text(if (tabletOmniRouteBusy) "Connecting…" else "Connect & verify tablet API key") }
         if (tabletOmniRouteForward != null) {
             Text("Temporary phone-local endpoint: ${tabletOmniRouteForward?.baseUrl}")
             TextButton(onClick = {
