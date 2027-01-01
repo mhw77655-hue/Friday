@@ -883,6 +883,38 @@ Size: 1,522 chars, 17 lines; read in full.
 
 This is deliberately a superseded pointer. The only active delivery route is .ralph/FRIDAY_DELIVERY_PLAN.md; current owner instruction, VISION, OWNER_WORDS and FRIDAY_VISION_CONTRACT govern. Do not revive old stage lists, dates, branch names, PR numbers or assistant-authored roadmaps. The current user's sequencing instruction for this pass is sourcebook first, plan arrangement only after reading.
 
+## 6X. Historical JARVIS milestone reports — full source set read
+
+All 11 indexed milestone reports below were read in full on 2027-01-01. They are separate JARVIS prototypes/milestones, not Friday production evidence.
+
+| Source | Blob SHA |
+|---|---|
+| vault/agent-logs/BODY_FAILURE_SURFACE_MILESTONE_REPORT.md | cc851001441bbb5dd362228b62cfa9e08b65cde5 |
+| vault/agent-logs/BODY_GENOME_EVOLUTION_MILESTONE1_REPORT.md | 4724e84735d795ebc62af4d5a5b36b672d460367 |
+| vault/agent-logs/BODY_NERVOUS_SYSTEM_MILESTONE1_REPORT.md | dd623748ca09b9fa314fb84b918bb21f01f32c6d |
+| vault/agent-logs/CONSCIOUSNESS_GATEWAY_MILESTONE1_REPORT.md | c5ec0800a2244c2df98f00627fc316321a20f776 |
+| vault/agent-logs/JARVIS_OS_MILESTONE1_REPORT.md | 8992d67871175bbf526825d2ce906754072ab81f |
+| vault/agent-logs/JRE_MILESTONE1_REPORT.md | d565f6d81f6b915ec9e2d5083cf378dfdf1d3573 |
+| vault/agent-logs/WEB_FIRST_SHELL_MILESTONE1_REPORT.md | b9e79aa1afdd52d309627c1d3611470e1e61ef48 |
+| vault/agent-logs/WEB_FIRST_SHELL_MILESTONE2_REPORT.md | 78fc28a4694378dd0af4a41d83fbc1f62cf08b29 |
+| vault/architecture/MILESTONE_REPORT_cognitive_continuity.md | d9cd84f96e12d0f7b15635d58425a75adc585287 |
+| vault/architecture/MILESTONE_REPORT_execution.md | e5db18c1ae7629ec5654abce998cc39f7bb1e3db |
+| vault/architecture/MILESTONE_REPORT_immune_resilience.md | 7d8333725bb3cadcfa577b64462b0992ac727a3c |
+
+### Reusable mechanisms and evidence boundaries
+
+- Failure Surface: health states, heartbeat, watchdog, fault classification, circuit breakers, recovery proposals and failure ledger. The milestone's state and health data are in-memory and its recovery code runs in the same process; it cannot recover a dead Friday Core. It is not an independent immune supervisor.
+- Genome Evolution: versioned declarative capability specifications, bounded mutation/candidate generation, test-before-promote, regression gate, rollback and provenance. The milestone's candidate synthesis is deterministic/template-driven, not a real model-backed self-repair cycle.
+- Nervous System: central coordination, resource-aware admission, capability arbitration, bounded task queues, lifecycle and predictive prewarming. This is JARVIS architecture; Friday must reuse FridayEngine/UPA/CapabilityFabric/ResourceGovernor rather than add a parallel router.
+- Consciousness Gateway: separates HumanCore from an external intelligence/tool interface. Its external provider path is incompatible with current local-only inference policy; the typed capability boundary is the transferable part.
+- JARVIS OS/JRE: layered perception/cognition/execution/memory/security/evolution and a runtime/task/plugin manager. The milestone tests were JVM/build tests and did not establish an Android OS, process isolation, production plugin execution or Friday integration. Friday Vision also rejects fixed permanent cognitive ownership.
+- Web-first shell milestones: local browser shell, loopback service, WebSocket/SSE and visual reactor; useful for single state authority, explicit lifecycle and honest status, but not Friday's Android app shell.
+- Cognitive continuity: durable state/event history and recovery are useful, but the report's tests do not prove causal developmental learning. Experience must change future held-out behaviour after restart, with replay-blocked and mechanism-off controls.
+- Execution milestone: typed action, policy gate, deadlines, cancellation, retries, result evidence and recovery are reusable. Its own limitations deferred production synthesis, real test/benchmark execution, environment backends and Android registration; it was not a complete Builder.
+- Immune resilience: fault classification, escalation, health snapshots and recovery strategies are useful, but process-local monitoring shares the main app's failure domain. Friday's independent recovery objective remains open.
+
+All test counts in these milestone reports (including 164, 369, 423 and individual 22/23-test milestones) belong to JARVIS modules and must never be counted as Friday tests, Builder acceptance or phone verification. The vault corpus rules govern donor reuse: provenance/license/limitations, Friday-native integration, production entry-point reachability and relevant-host evidence are mandatory.
+
 ## 7. Repository source corpus index
 
 The following 64 Markdown files were discovered from the live recursive main tree using plan/spec/vision/roadmap/objective/handoff/research/decision/delivery/architecture/milestone/outcome/ledger filename matching. Blob SHAs bind the index to this snapshot.
