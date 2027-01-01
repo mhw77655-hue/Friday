@@ -279,6 +279,7 @@ internal class FridayTerminalEnvironment(
         private const val MAX_SCRIPT_CHARS = 64 * 1024
         private const val MAX_ENVIRONMENT_ENTRIES = 32
         private const val MAX_ENVIRONMENT_VALUE_CHARS = 4 * 1024
+        private val ENVIRONMENT_KEY = Regex("[A-Za-z_][A-Za-z0-9_]*")
         private const val PROCESS_START_TIMEOUT_SECONDS = 5L
         private const val POLL_INTERVAL_MS = 10L
         private const val READER_JOIN_TIMEOUT_MS = 2_000L
