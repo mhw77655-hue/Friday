@@ -430,6 +430,23 @@ These six tablet/remote-control sources were read in full on 2027-01-01. They ar
 
 PR #701 adds a native local capability adapter for status, third-party package inventory and bounded batch actions to Friday's production CapabilityFabric. It reuses the phone-owned ADB runtime and typed production executor, preserves owner package allowlists, password protections, bounded batches and postcondition checks, and deliberately omits screenshot-byte export. Its relevant JVM shard passed; broader CI/instrumentation and physical Tab A7 acceptance remain outstanding. This is not yet an installable signed release or verified tablet control.
 
+## 6I. 2027-01-01 implementation and CI evidence
+
+All PRs below are still drafts; none is merged or released.
+
+| PR | Purpose | Exact evidence | Current status |
+|---|---|---|---|
+| #701 | Register typed tablet status/package/batch capability in Friday CapabilityFabric; reuse existing ADB manager/executor | Full CI run `53072868471` passed on head `b3706afe16d172a644633a11f4f83bdc8d453a2d`: six JVM shards, source audit, embedded runtime preparation, debug APK, disposable Android instrumentation and test APK packaging all succeeded. | A follow-up docs/KDoc correction removes false tablet-server-certificate pin claims; latest head `efc8021b438348791bb3c1526653391a52956f2a`, fresh full CI run `53075028465` in progress. Physical Tab A7 acceptance not done. |
+| #702 | Make empty OmniRoute provider-pool error safe/actionable | Full CI run `53073250842` passed on head `24b708dc874d30a8facaba682070e8a04729a25d`: six JVM shards, source audit, runtime preparation, debug APK, disposable Android instrumentation and test APK packaging all succeeded. | Draft. It explains that external subscription providers are disabled and local ModelManager adapter is missing. No local inference acceptance. |
+| #703 | Enforce local-only model-provider policy | First run `53074036815` failed compilation due a missing brace in the OpenAI Settings conditional; exact brace repaired. Latest run `53074328374` on head `45ca9a25ec0da88bcbafb37781ec710a7c015af8`: all six JVM shards and aggregate evidence passed. | Source audit, debug APK and disposable Android instrumentation still in progress. Draft. |
+
+### Runtime and device boundary
+
+- PR #702's emulator test observed embedded OmniRoute 3.8.56 runtime health: `GET /v1/models` returned HTTP 200 with an empty catalogue; `POST /v1/chat/completions` to `auto/subscription` returned HTTP 404 `model_not_found` / `no_executable_targets`. This proves the runtime endpoint is alive in that emulator test, not that inference works.
+- PR #703 is the required production gate against vendor model providers. The local ModelManager-to-OmniRoute adapter is not implemented.
+- PR #701 has CI/emulator evidence only. The live Friday Live Control bridge was unavailable (Railway endpoint 404 / tunnel client unseen), so no current physical phone or Galaxy Tab A7 telemetry was available.
+- No signed production APK/versionCode has been produced by these PRs. Debug/test APK artifacts are not release-signing evidence and no physical installation is claimed.
+
 ## 7. Repository source corpus index
 
 The following 64 Markdown files were discovered from the live recursive main tree using plan/spec/vision/roadmap/objective/handoff/research/decision/delivery/architecture/milestone/outcome/ledger filename matching. Blob SHAs bind the index to this snapshot.
