@@ -1,7 +1,5 @@
 package ai.friday.assistant.remoteadb
 
-internal const val REMOTE_ADB_MAX_BATCH_STEPS = 12
-
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
@@ -11,6 +9,7 @@ import kotlinx.coroutines.withTimeout
 import java.net.URI
 import java.util.Base64
 
+internal 
 /** Remote-control clients can request only these semantic actions; there is deliberately no shell step. */
 internal sealed interface RemoteAdbStep {
     data object Snapshot : RemoteAdbStep
@@ -596,7 +595,7 @@ internal class RemoteAdbBatchExecutor(
     }
 
     private fun validateBatch(steps: List<RemoteAdbStep>) {
-        require(steps.isNotEmpty() && steps.size <= MAX_STEPS) { "remote_adb_batch_size_invalid" }
+        require(steps.isNotEmpty() && steps.size <= REMOTE_ADB_MAX_BATCH_STEPS) { "remote_adb_batch_size_invalid" }
         var totalText = 0
         steps.forEach { step ->
             when (step) {
@@ -713,3 +712,5 @@ internal class RemoteAdbBatchExecutor(
         )
     }
 }
+
+internal const val REMOTE_ADB_MAX_BATCH_STEPS = 12
