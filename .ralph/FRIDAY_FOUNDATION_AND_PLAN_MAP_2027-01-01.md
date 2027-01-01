@@ -682,3 +682,21 @@ All 23 current .github/workflows/*.yml definitions were fetched and reviewed. Th
 5. Preserve the candidate-sandbox distinction: build/lint profile does not run unit tests; main CI owns unit tests, and instrumented profile is separate.
 6. Review third-party action pins and licenses across all workflows; the current review enumerated actions but did not perform a complete supply-chain/SBOM audit.
 
+
+## 26. Critical integration gap: tablet is not a local conversational capability
+
+A fresh full read of AndroidPlatformPorts.kt (SHA 1c2e4a878f9d49f15b7f87eaf64b1b51e06c030e) shows its production registerCapabilities() registers device health, system probe, media, app launch, package inventory and AppOps audit. It does **not** register RemoteTabletOperations, RemoteAdbBatchExecutor or a remote-tablet capability in the CapabilityFabric.
+
+The current tablet path is:
+- Local owner settings → RemoteAdbRuntime → RemoteAdbConnectionManager → RemoteAdbBatchExecutor.
+- External authorized command bridge → FridayEngineeringCommandBridge → RemoteTabletOperations → the same RemoteAdbRuntime.
+
+There is no demonstrated path from the normal Friday text/voice turn through CognitiveEngine/CapabilityFabric to those tablet operations. Since the external Live Control relay is offline, the only production-facing route currently evidenced is unavailable. Therefore:
+- Pairing UI present ≠ Friday can control the tablet from her own conversation.
+- Command bridge source present ≠ an active reachable MCP client can issue commands.
+- The local executor source being integrated ≠ tablet actions are a callable Friday capability.
+
+**Required repair:** add a RemoteTabletCapability adapter to the existing CapabilityFabric using the same RemoteAdbRuntime and RemoteAdbBatchExecutor. Preserve the existing typed action schema, owner-approved app scopes, fresh observation, password protections, postconditions and receipts. Do not create a second ADB manager or executor. Then invoke it through the real cognitive decision/permission path and physically verify the Galaxy Tab A7. The cloud/MCP bridge can remain a separate client of the same contract when reachable; it must not be the only way Friday herself can act.
+
+This is a high-leverage integration repair and should precede UI polish or adding more tablet settings.
+
