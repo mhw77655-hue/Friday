@@ -219,27 +219,39 @@ if [[ -n "$HOST_ELF_FILES" ]]; then
 fi
 test -s "$STAGING/server.js"
 
-# The Android SDK archive ships libnode.so and headers, not a CLI executable.
-# Build a tiny node::Start wrapper against that exact pinned library so Friday's
-# private terminal can run real Node child_process APIs without another Node build.
-NODE_CLI="$STAGING/usr/bin/node"
-mkdir -p "$(dirname "$NODE_CLI")"
-NODE_CXX="$NDK_ROOT/toolchains/llvm/prebuilt/$NDK_HOST_TAG/bin/aarch64-linux-android24-clang++"
-if [[ ! -x "$NODE_CXX" ]]; then
-  echo "::error::Pinned Android NDK clang++ is unavailable for the Node CLI wrapper."
-  exit 1
-fi
-"$NODE_CXX" \
-  "$ROOT/mobile/app/src/main/cpp/node_cli.cpp" \
-  -I "$ROOT/mobile/app/src/main/cpp/node-include" \
-  -L "$ROOT/mobile/app/src/main/jniLibs/arm64-v8a" \
-  -lnode \
-  -Wl,-z,max-page-size=16384 \
-  -o "$NODE_CLI"
-chmod 0755 "$NODE_CLI"
-test -x "$NODE_CLI"
-"$NDK_ROOT/toolchains/llvm/prebuilt/$NDK_HOST_TAG/bin/llvm-readelf" -h "$NODE_CLI" | grep -q "AArch64"
-"$NDK_ROOT/toolchains/llvm/prebuilt/$NDK_HOST_TAG/bin/llvm-readelf" -d "$NODE_CLI" | grep -q "libnode.so"
+# The Android SDK archive ships libnode.so and headers, not CLI executables.
+# Build tiny node::Start wrappers against each exact pinned ABI library so the
+# same private terminal works on ARM64 phones and x86_64 CI/emulator hosts.
+for ABI in arm64-v8a x86_64; do
+  case "$ABI" in
+    arm64-v8a)
+      NDK_TRIPLE="aarch64-linux-android"
+      EXPECTED_MACHINE="AArch64"
+      ;;
+    x86_64)
+      NDK_TRIPLE="x86_64-linux-android"
+      EXPECTED_MACHINE="X86-64"
+      ;;
+  esac
+  NODE_CLI="$STAGING/usr/bin/$ABI/node"
+  NODE_CXX="$NDK_ROOT/toolchains/llvm/prebuilt/$NDK_HOST_TAG/bin/${NDK_TRIPLE}24-clang++"
+  if [[ ! -x "$NODE_CXX" ]]; then
+    echo "::error::Pinned Android NDK clang++ is unavailable for $ABI Node CLI."
+    exit 1
+  fi
+  mkdir -p "$(dirname "$NODE_CLI")"
+  "$NODE_CXX" \
+    "$ROOT/mobile/app/src/main/cpp/node_cli.cpp" \
+    -I "$ROOT/mobile/app/src/main/cpp/node-include" \
+    -L "$ROOT/mobile/app/src/main/jniLibs/$ABI" \
+    -lnode \
+    -Wl,-z,max-page-size=16384 \
+    -o "$NODE_CLI"
+  chmod 0755 "$NODE_CLI"
+  test -x "$NODE_CLI"
+  "$NDK_ROOT/toolchains/llvm/prebuilt/$NDK_HOST_TAG/bin/llvm-readelf" -h "$NODE_CLI" | grep -q "$EXPECTED_MACHINE"
+  "$NDK_ROOT/toolchains/llvm/prebuilt/$NDK_HOST_TAG/bin/llvm-readelf" -d "$NODE_CLI" | grep -q "libnode.so"
+done
 
 # Verify both exact tokenizer encodings resolve from the staged Android runtime.
 # The source uses createRequire(import.meta.url), so a missing optional package
@@ -271,7 +283,7 @@ cat > "$STAGING/friday-runtime-manifest.json" <<EOF
   "tokenizer": "js-tiktoken@1.0.21",
   "data_dir": "Friday noBackupFilesDir",
   "bind": "127.0.0.1:20128",
-  "node_cli": "usr/bin/node",
+  "node_cli": "usr/bin/{arm64-v8a,x86_64}/node",
   "runtime_mode": "embedded-jni+standalone-cli"
 }
 EOF
