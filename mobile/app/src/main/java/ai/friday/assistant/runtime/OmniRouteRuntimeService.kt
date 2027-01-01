@@ -248,7 +248,16 @@ class OmniRouteRuntimeService : Service() {
             check(temporary.setExecutable(true, true) && temporary.canExecute()) {
                 "Friday could not prepare its private terminal Node executable."
             }
-            check(temporary.renameTo(destination)) { "Friday could not install its private terminal Node executable." }
+            if (destination.exists()) {
+                check(destination.delete()) { "Friday could not replace its previous terminal Node executable." }
+            }
+            if (!temporary.renameTo(destination)) {
+                temporary.copyTo(destination, overwrite = true)
+                temporary.delete()
+            }
+            check(destination.setExecutable(true, true) && destination.canExecute()) {
+                "Friday's installed terminal Node executable is not runnable."
+            }
             checksumFile.writeText(sourceDigest)
         }
         check(destination.canExecute()) { "Friday's terminal Node executable is not executable." }
