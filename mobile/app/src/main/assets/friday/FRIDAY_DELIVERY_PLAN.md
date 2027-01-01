@@ -5959,3 +5959,27 @@ This programme is complete only when:
 6. Repeat the tests after reconnect and process restart on the physical phone and physical Tab A7.
 
 **Status on 2027-01-01:** this is an accepted owner architecture decision, not completed hardware acceptance. Draft PR #714 adds loopback forwarding, a separate tablet credential store and a settings UI for the tablet-only API key/port plus authenticated /v1/models verification. It does not send a generation request or register a tablet provider/task route. Exact-head CI and physical Tab A7 acceptance remain pending; the tablet's installed OmniRoute process, actual port and authenticated inference remain NOT VERIFIED. The phone runtime's separate Node/OmniRoute work remains in PR #709 and is also not yet physically accepted.
+
+## 48.27 — 2027-01-01 owner correction: verify the existing persistent Builder; do not replace it
+
+**Authority:** the owner's explicit direction: the Builder is intended to run 24/7; the immediate job is to prove the existing system, not build a second scheduler or ask Friday's broken local brain to repair itself.
+
+### Existing production mechanism
+
+- The in-app Builder's persistent queue and WorkManager reconciliation are the system under test. Do not create a parallel scheduler, second objective ledger or duplicate execution authority.
+- Current production source: ObjectiveExecutionWorker.enqueue() schedules unique periodic work at 15-minute intervals while FridayRuntimeController.isEnabled(context) (owner keep-alive) is true, and at six-hour intervals otherwise. State transitions also enqueue one-time follow-up work.
+- WorkManager persists scheduled work and resumes it subject to Android's execution policy, battery optimization, network constraints, app force-stop and user restrictions. "24/7" means durable, resumable, checkpointed work that keeps its place and continues when Android permits; it does not mean uninterrupted CPU execution or an exact 15-minute wake-up guarantee.
+- BuilderExecutionHeartbeatStore records worker starts, finishes, durations and interruptions. Heartbeat is evidence of worker execution only; it is not proof of successful task synthesis, code changes, repair or delivery.
+- The GitHub-hosted OpenCode Builder workflow is a separate mechanism and is currently disabled by its workflow guard. Do not confuse that disabled workflow with the in-app Builder.
+
+### Required proof before calling Builder 24/7 accepted
+
+1. On the physical phone, prove owner keep-alive is enabled and the unique periodic work is actually enqueued with the 15-minute interval.
+2. Capture successive worker start/finish timestamps, execution durations, interruptions, retry/backoff and next scheduled work from WorkManager and BuilderExecutionHeartbeatStore.
+3. Enqueue a real, bounded task with one explicit objective and acceptance criteria. Prove the worker selects one authorized subscription resource for that task, with no quota pooling or automatic paid fallback.
+4. Prove a complete task cycle: task admitted, plan created, branch/PR created, CI built, independent AI review completed, result verified, ledger updated and checkpoint durable.
+5. Interrupt the app process and reboot the phone; prove the task resumes from its last durable checkpoint. Test force-stop separately and record Android's actual restrictions; do not claim automatic restart after force-stop.
+6. Inject three consecutive failed attempts and prove the task stops and reports the exact failing stage/error rather than looping indefinitely.
+7. Verify no duplicate task execution, concurrent conflicting writers, lost checkpoints or hidden provider fallback.
+
+**Status on 2027-01-01:** source-level scheduling is confirmed. The in-app Builder has not yet been proven through live physical-phone telemetry and a complete repair cycle in this audit. The Live Control bridge is not currently providing fresh device telemetry. Do not mark the Builder disabled or complete; continue with physical evidence when the phone is observable.
