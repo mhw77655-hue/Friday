@@ -277,7 +277,7 @@ class AndroidPlatformPorts(
     }
 
     override fun cloudProviders(): List<CloudProvider> {
-        if (!ai.friday.assistant.cloud.ExternalProviderPolicy.ALLOW_VENDOR_ACCOUNTS) return emptyList()
+        if (!ai.friday.assistant.cloud.ExternalProviderPolicy.ALLOW_EXTERNAL_MODEL_PROVIDERS) return emptyList()
         return listOf(ai.friday.assistant.cloud.OmniRouteCloudProvider(
             ai.friday.assistant.cloud.OmniRouteCredentialStore(context),
             runtimeReady = {
