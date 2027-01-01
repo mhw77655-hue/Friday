@@ -222,70 +222,35 @@ class OmniRouteRuntimeService : Service() {
             }
         }
         check(File(staging, "server.js").isFile) { "OmniRoute runtime archive has no standalone server entry." }
-        val stagedNode = runtimeNodeForDevice(staging)
-        check(stagedNode.isFile && stagedNode.length() > 0L) {
-            "Friday's standalone Android Node executable is missing from the runtime archive."
-        }
-        check(stagedNode.setExecutable(true, true) && stagedNode.canExecute()) {
-            "Friday could not mark its private Node executable as runnable."
-        }
         File(staging, ".friday-runtime-version").writeText(RUNTIME_VERSION)
         target.deleteRecursively()
         check(staging.renameTo(target)) { "Could not install OmniRoute into Friday's private storage." }
-        installTerminalNodeCli(target)
+        installTerminalNodeCli()
         return target
     }
 
-    private fun runtimeNodeForDevice(runtimeDirectory: File): File {
-        val abi = Build.SUPPORTED_ABIS.firstOrNull { it == "arm64-v8a" || it == "x86_64" }
-            ?: error("Friday's standalone Node runtime does not support this device ABI.")
-        return File(runtimeDirectory, "usr/bin/$abi/node")
-    }
-
-    private fun installTerminalNodeCli(runtimeDirectory: File) {
-        val source = runtimeNodeForDevice(runtimeDirectory)
-        check(source.isFile && source.setExecutable(true, true) && source.canExecute()) {
-            "Friday's standalone Node executable is unavailable."
+    private fun installTerminalNodeCli() {
+        // Android's executable-code policy requires this PIE launcher to live
+        // in nativeLibraryDir, where PackageManager extracts APK .so entries.
+        // The terminal gets a private PATH symlink, not a copied ELF in files/.
+        val source = File(applicationInfo.nativeLibraryDir, "libdshnode.so")
+        check(source.isFile && source.canExecute()) {
+            "Friday's Android Node launcher is missing from nativeLibraryDir."
         }
         val terminalBin = File(noBackupFilesDir, "friday-terminal/usr/bin").apply { mkdirs() }
         val destination = File(terminalBin, "node")
-        val checksumFile = File(terminalBin, ".node-cli.sha256")
-        val sourceDigest = sha256(source)
-        if (!destination.isFile || checksumFile.readTextOrNull() != sourceDigest) {
-            val temporary = File(terminalBin, "node.tmp")
-            source.copyTo(temporary, overwrite = true)
-            check(temporary.setExecutable(true, true) && temporary.canExecute()) {
-                "Friday could not prepare its private terminal Node executable."
-            }
-            if (destination.exists()) {
-                check(destination.delete()) { "Friday could not replace its previous terminal Node executable." }
-            }
-            if (!temporary.renameTo(destination)) {
-                temporary.copyTo(destination, overwrite = true)
-                temporary.delete()
-            }
-            check(destination.setExecutable(true, true) && destination.canExecute()) {
-                "Friday's installed terminal Node executable is not runnable."
-            }
-            checksumFile.writeText(sourceDigest)
-        }
-        check(destination.canExecute()) { "Friday's terminal Node executable is not executable." }
-    }
-
-    private fun sha256(file: File): String {
-        val digest = java.security.MessageDigest.getInstance("SHA-256")
-        file.inputStream().buffered().use { input ->
-            val buffer = ByteArray(64 * 1024)
-            while (true) {
-                val count = input.read(buffer)
-                if (count < 0) break
-                digest.update(buffer, 0, count)
+        val currentTarget = runCatching { Os.readlink(destination.absolutePath) }.getOrNull()
+        if (currentTarget != source.absolutePath) {
+            runCatching { Os.remove(destination.absolutePath) }
+            check(runCatching { Os.symlink(source.absolutePath, destination.absolutePath) }.isSuccess) {
+                "Friday could not link its native Node launcher into the private terminal."
             }
         }
-        return digest.digest().joinToString("") { "%02x".format(it) }
+        check(destination.isFile && destination.canExecute() &&
+            destination.canonicalFile == source.canonicalFile) {
+            "Friday's private terminal Node link does not resolve to the packaged native launcher."
+        }
     }
-
-    private fun File.readTextOrNull(): String? = runCatching { readText() }.getOrNull()
 
     private fun awaitHttpReady() {
         val deadline = SystemClock.elapsedRealtime() + STARTUP_TIMEOUT_MS
@@ -365,7 +330,7 @@ class OmniRouteRuntimeService : Service() {
         private const val STARTUP_TIMEOUT_MS = 180_000L
         private const val SERVICE_START_GRACE_MS = 10_000L
         private const val RUNTIME_ASSET = "omniroute-runtime.zip"
-        private const val RUNTIME_VERSION = "omniroute-3.8.56-1644dcc-node-24.22.1-0-mobile-5-node-cli-multiabi"
+        private const val RUNTIME_VERSION = "omniroute-3.8.56-1644dcc-node-24.22.1-0-mobile-6-native-cli"
         private const val ACTION_STOP = "ai.friday.assistant.runtime.action.STOP_OMNIROUTE"
 
         fun start(context: Context): Boolean {
