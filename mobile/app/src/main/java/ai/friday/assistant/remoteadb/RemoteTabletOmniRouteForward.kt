@@ -15,6 +15,7 @@ import java.net.URL
  */
 internal class RemoteTabletOmniRouteForward internal constructor(
     val deviceId: String,
+    val remotePort: Int,
     val localPort: Int,
     private val lease: TcpForwardLease
 ) : AutoCloseable {
@@ -22,6 +23,7 @@ internal class RemoteTabletOmniRouteForward internal constructor(
 
     init {
         require(deviceId == "galaxy-tab-a7")
+        require(remotePort in 1024..65535)
         require(localPort in 1..65535)
         require(lease.localAddress.hostAddress == "127.0.0.1")
         require(lease.localAddress.isLoopbackAddress)
