@@ -1,6 +1,22 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+CURRENT_STAGE="initialization"
+friday_on_error() {
+  local status="$1"
+  local line="$2"
+  local command="$3"
+  trap - ERR
+  echo "::error::Friday OmniRoute runtime preparation failed: stage=$CURRENT_STAGE line=$line exit=$status command=$command"
+  echo "[Friday OmniRoute] Disk and inode diagnostics at failure:"
+  df -h "$ROOT" 2>&1 || true
+  df -i "$ROOT" 2>&1 || true
+  echo "[Friday OmniRoute] Runtime output diagnostics:"
+  ls -lh "$OUT" "$ROOT/mobile/app/src/main/assets/omniroute-runtime.zip" 2>&1 || true
+  exit "$status"
+}
+trap 'friday_on_error "$?" "$LINENO" "$BASH_COMMAND"' ERR
+
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WORK="${RUNNER_TEMP:-$ROOT/.build}/friday-omniroute-android"
 SDK_ARCHIVE="$WORK/nodejs-mobile-android.zip"
@@ -32,6 +48,7 @@ mkdir -p "$SDK_DIR" "$STAGING" \
   "$ROOT/mobile/app/src/main/jniLibs/x86_64" \
   "$ROOT/mobile/app/src/main/assets"
 
+CURRENT_STAGE="download-and-verify-node-sdk"
 echo "[Friday OmniRoute] Downloading pinned Android Node.js $NODE_TAG SDK"
 curl --fail --location --retry 3 --retry-all-errors "$NODE_URL" --output "$SDK_ARCHIVE"
 echo "$NODE_SHA256  $SDK_ARCHIVE" | sha256sum --check
@@ -53,6 +70,7 @@ if [[ ! -s "$NDK_ROOT/source.properties" ]]; then
   exit 1
 fi
 NDK_HOST_TAG="linux-x86_64"
+CURRENT_STAGE="package-node-runtime-libraries"
 for ABI in arm64-v8a x86_64; do
   NODE_LIB="$(find "$SDK_DIR" -type f -path "*/$ABI/libnode.so" -print -quit)"
   if [[ -z "$NODE_LIB" ]]; then
@@ -224,6 +242,7 @@ test -s "$STAGING/server.js"
 # extracts it beside libnode.so in nativeLibraryDir, then Friday symlinks it into
 # its private terminal PATH.
 for ABI in arm64-v8a x86_64; do
+  CURRENT_STAGE="build-node-cli-$ABI"
   case "$ABI" in
     arm64-v8a)
       NDK_TRIPLE="aarch64-linux-android"
@@ -293,6 +312,7 @@ cat > "$STAGING/friday-runtime-manifest.json" <<EOF
 }
 EOF
 
+CURRENT_STAGE="compress-omniroute-runtime"
 rm -f "$ROOT/mobile/app/src/main/assets/omniroute-runtime.zip"
 (
   cd "$STAGING"
@@ -301,6 +321,7 @@ rm -f "$ROOT/mobile/app/src/main/assets/omniroute-runtime.zip"
 )
 
 cd "$ROOT"
+CURRENT_STAGE="package-runtime-artifact"
 rm -f "$OUT"
 zip -q -0 -r "$OUT" \
   mobile/app/src/main/jniLibs/arm64-v8a \
