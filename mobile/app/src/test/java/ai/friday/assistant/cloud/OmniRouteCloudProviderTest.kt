@@ -172,8 +172,9 @@ class OmniRouteCloudProviderTest {
             ).generate("Task")
             assertTrue(result is CloudResult.Failure)
             result as CloudResult.Failure
-            assertTrue(result.reason.contains("No eligible subscription provider is connected"))
-            assertTrue(result.reason.contains("embedded provider setup"))
+            assertTrue(result.reason.contains("No local provider is configured"))
+            assertTrue(result.reason.contains("zero-vendor-account policy"))
+            assertTrue(result.reason.contains("local ModelManager is not yet connected"))
             assertFalse(result.reason.contains("private upstream diagnostic"))
             assertFalse(result.fallbackAllowed)
         } finally {
