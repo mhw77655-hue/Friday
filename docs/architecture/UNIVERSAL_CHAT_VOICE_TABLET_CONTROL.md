@@ -1,6 +1,8 @@
 # Universal chat-and-voice tablet control
 
 **Status:** provider-neutral implementation merged in PR #607; physical Galaxy Tab A7 acceptance remains outstanding.
+
+**2027-01-01 AOSP correction:** this document's historical TLS-pinning statements are superseded. The current AOSP Wireless Debugging transport authenticates Friday's PAKE-enrolled client key on the tablet but does not authenticate the tablet's adbd server certificate to Friday. Friday restricts the PAKE-discovered private host/current TLS port. This is not mutual TLS or tablet server-certificate pinning; see `docs/FRIDAY_LIVE_CONTROL_BRIDGE_V2.md`.
 **Owner outcome:** the Galaxy Tab A7 is a general-purpose, owner-authorized remote device that can be operated through natural-language chat or voice commands. It is not limited to Business Workspace or website automation.
 
 ## Product behaviour
@@ -35,7 +37,7 @@ Supported typed steps include fresh UI snapshot/screenshot, launch of an owner-a
 
 `friday_engineering_batch` is a separate fastlane for up to eight allowlisted **read-only** engineering inspections. It rejects mutations and is not a tablet-action bypass.
 
-The Android app still owns pairing, TLS pinning, per-provider grants, and per-app scopes. Those are local owner actions, not remotely granted by a model. ChatGPT and Claude have independent default-off tablet grants but share the same executor and policy. Local Friday voice uses the same typed action path.
+The Android app still owns PAKE pairing, Friday client-key enrollment, private-endpoint policy, per-provider grants, and per-app scopes. Those are local owner actions, not remotely granted by a model. ChatGPT and Claude have independent default-off tablet grants but share the same executor and policy. Local Friday voice uses the same typed action path.
 
 There is no separate remote `tablet.cancel` MCP action in the current contract. The local Friday voice command `tablet cancel` / `الغاء التابلت` cancels an active local batch out-of-band, without waiting for the voice command mutex. Do not claim remote cancellation parity beyond the implemented tool contract.
 
@@ -70,8 +72,8 @@ Unsupported Android surfaces must return an explicit capability error. Do not pr
 
 ## Security and owner control
 
-- Pairing and TLS certificate enrollment happen locally with explicit owner confirmation.
-- Reconnect uses the previously pinned certificate; no silent trust-on-first-use after enrollment.
+- Pairing and Friday client-key enrollment happen locally with explicit owner confirmation.
+- Reconnect uses the previously enrolled Friday client key and PAKE-discovered private endpoint; no silent host-key rotation. The tablet server certificate is not pinned by the current AOSP protocol.
 - Per-app grants are local, explicit, revocable, and default-deny.
 - Sensitive fields are classified and redacted before data leaves the phone.
 - Password, OTP, payment, banking, credential, private messaging, destructive, publishing and purchase flows require explicit owner confirmation or are blocked according to policy.
@@ -94,8 +96,8 @@ Unsupported Android surfaces must return an explicit capability error. Do not pr
 - Fuzz malformed JSON, oversized payloads, Unicode text and malicious labels.
 
 ### Physical Galaxy Tab A7
-- Pair and reconnect with pinned TLS identity.
-- Wrong-certificate rejection during handshake.
+- Pair and reconnect with owner-approved PAKE and private-endpoint restrictions.
+- Reject unexpected host/port and legacy TCP 5555; tablet server-certificate mismatch rejection is not implemented by this AOSP transport.
 - Owner grants/revokes app scope.
 - Chat-driven and voice-driven app launch, observation, tap, text, swipe, scroll and back.
 - User interrupts voice task; execution stops safely.
@@ -112,7 +114,7 @@ The signed APK is produced by GitHub CI with versionCode and source SHA. Hardwar
 PR #607 is merged into main and supplies the provider-neutral runtime foundation:
 
 - `friday_tablet_control` is registered for both ChatGPT and Claude; PR #607's MCP integration tests verify that both clients receive the shared tool and same typed command contract.
-- The Android path uses the existing secure ADB host, TLS-pinned pairing, owner-controlled grants, per-app scope checks and bounded typed batch executor.
+- The Android path uses the existing ADB host, PAKE-enrolled Friday client key, private-endpoint restriction, owner-controlled grants, per-app scope checks and bounded typed batch executor; it does not pin the tablet server certificate.
 - `RemoteAdbClaudeOperations` remains the Android adapter's historical class name. It is invoked through the shared provider-neutral `ui.act` operation; the name does **not** mean the tablet capability is Claude-only.
 - Project Fastlane adds progressive tool discovery (`friday_tool_search`) and bounded read-only batch inspection (`friday_engineering_batch`).
 - Friday voice includes deterministic English and Arabic tablet commands. Consequential voice taps and voice text entry require confirmation; local cancellation is out-of-band.
@@ -122,7 +124,7 @@ PR #607 is merged into main and supplies the provider-neutral runtime foundation
 
 The actual Galaxy Tab A7 has not been paired or exercised in this environment. The following remain unverified on hardware:
 
-- pairing and reconnect with pinned TLS identity, including wrong-certificate rejection;
+- pairing and reconnect with PAKE-enrolled Friday client key and private-endpoint checks (not tablet server-certificate pinning);
 - owner grant/revoke for ChatGPT, Claude and local voice;
 - app launch, snapshot/screenshot, tap, focused text entry, swipe, scroll and back on at least three ordinary approved apps;
 - English and Arabic voice recognition, confirmation, interruption and cancellation;
@@ -135,7 +137,7 @@ The enrolled phone is still on an older installed source revision, so repository
 
 1. Keep the merged PR #607 provider-neutral MCP contract, shared typed executor, actor grants and fastlane as the single implementation; do not create a second tablet executor.
 2. Ship the integrated signed phone update through GitHub CI and verify the installed source revision and Live Control manifest against main.
-3. Pair the physical Galaxy Tab A7 with pinned TLS identity and verify wrong-certificate rejection.
+3. Pair the physical Galaxy Tab A7 with owner-approved PAKE, then verify reconnect and rejection of unexpected host/port.
 4. Exercise the complete action set and voice/cancellation flows on Chrome plus at least two additional ordinary owner-approved apps.
 5. Record the specified 30-sample p50/p95 and reliability/resource measurements.
 6. Fix every physical failure, rerun regression CI and repeat the failed hardware cases before marking tablet acceptance complete.
