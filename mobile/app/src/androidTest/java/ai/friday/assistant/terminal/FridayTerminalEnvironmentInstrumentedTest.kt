@@ -36,7 +36,7 @@ class FridayTerminalEnvironmentInstrumentedTest {
             assertEquals(null, timedOut.exitCode)
 
             val noisy = terminal.execute(
-                "i=0; while [ \"$i\" -lt 10000 ]; do printf 1234567890; i=$((i+1)); done",
+                "i=0; while [ \"\\$i\" -lt 10000 ]; do printf 1234567890; i=$((i+1)); done",
                 maxOutputBytes = 128
             )
             assertTrue(noisy.outputLimitExceeded)
