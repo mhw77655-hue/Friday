@@ -11,7 +11,7 @@ import ai.friday.assistant.aiworkforce.table.ChatGPTPlanBackgroundConsentStore
  */
 internal object BuilderCloudProviderPolicy {
     fun configuredProviders(context: Context): List<NoAdditionalPaymentCloudProvider> {
-        if (!ExternalProviderPolicy.ALLOW_VENDOR_ACCOUNTS) return emptyList()
+        if (!ExternalProviderPolicy.ALLOW_EXTERNAL_MODEL_PROVIDERS) return emptyList()
         val app = context.applicationContext
         val chatGpt = ChatGPTPlanCloudProvider(app)
         val backgroundConsent = ChatGPTPlanBackgroundConsentStore(app)
@@ -36,7 +36,7 @@ internal object BuilderCloudProviderPolicy {
         planUsageAuthorized: () -> Boolean,
         subscriptionProvider: NoAdditionalPaymentCloudProvider
     ): List<NoAdditionalPaymentCloudProvider> {
-        if (!ExternalProviderPolicy.ALLOW_VENDOR_ACCOUNTS) return emptyList()
+        if (!ExternalProviderPolicy.ALLOW_EXTERNAL_MODEL_PROVIDERS) return emptyList()
         return listOf(
         ChatGPTPlanBuilderCloudProvider(
             delegate = chatGptProvider,
@@ -51,5 +51,5 @@ internal object BuilderCloudProviderPolicy {
     internal fun configuredProviders(
         credentials: OmniRouteCredentialSource
     ): List<NoAdditionalPaymentCloudProvider> =
-        if (ExternalProviderPolicy.ALLOW_VENDOR_ACCOUNTS) listOf(OmniRouteCloudProvider(credentials)) else emptyList()
+        if (ExternalProviderPolicy.ALLOW_EXTERNAL_MODEL_PROVIDERS) listOf(OmniRouteCloudProvider(credentials)) else emptyList()
 }
