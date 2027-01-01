@@ -1,7 +1,7 @@
 package ai.friday.assistant.terminal
 
 import android.content.Context
-import android.os.Process as AndroidProcess
+import android.system.Os
 import android.system.OsConstants
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -295,7 +295,7 @@ internal fun interface TerminalProcessGroupSignaler {
 
 private object AndroidTerminalProcessGroupSignaler : TerminalProcessGroupSignaler {
     override fun kill(processGroupId: Int) {
-        AndroidProcess.sendSignal(-processGroupId, OsConstants.SIGKILL)
+        Os.kill(-processGroupId, OsConstants.SIGKILL)
     }
 }
 
