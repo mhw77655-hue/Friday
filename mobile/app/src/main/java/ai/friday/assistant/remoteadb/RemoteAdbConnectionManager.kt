@@ -250,6 +250,27 @@ internal class RemoteAdbConnectionManager(context: Context) : RemoteTabletBacken
     }
 
     /**
+     * Open a temporary loopback-only forward to the tablet's independent
+     * OmniRoute server. This never reuses the phone's embedded OmniRoute URL,
+     * credentials or data directory.
+     */
+    suspend fun openTabletOmniRouteForward(ownerApproved: Boolean): RemoteTabletOmniRouteForward =
+        connectionMutex.withLock {
+            require(ownerApproved) { "remote_tablet_omniroute_forward_owner_approval_required" }
+            require(hostIdentityPolicy.isPaired()) { "remote_adb_host_identity_not_paired" }
+            val current = transport ?: throw IllegalStateException("remote_adb_device_not_connected")
+            val lease = withContext(Dispatchers.IO) {
+                current.openLoopbackForward(TABLET_OMNIROUTE_PORT)
+            }
+            try {
+                RemoteTabletOmniRouteForward(DEVICE_ID, lease.localPort, lease)
+            } catch (failure: Throwable) {
+                lease.close()
+                throw failure
+            }
+        }
+
+    /**
      * Fresh, bounded observation for the local capability postcondition.
      * Unlike the external inspection bridge, this never returns screenshots or raw UI text.
      */
@@ -370,6 +391,7 @@ internal class RemoteAdbConnectionManager(context: Context) : RemoteTabletBacken
         const val DEVICE_ID = "galaxy-tab-a7"
         const val READY_MARKER = "friday_adb_ready"
         const val LEGACY_ADB_PORT = 5555
+        const val TABLET_OMNIROUTE_PORT = 20128
         const val CONNECT_TIMEOUT_MS = 10_000
         const val SOCKET_TIMEOUT_MS = 15_000
         val PAIRING_CODE_PATTERN = Regex("^\\d{6}$")
