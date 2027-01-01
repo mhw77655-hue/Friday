@@ -37,6 +37,12 @@ class ObjectiveExecutionWorker(
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val store = ObjectiveExecutionLedgerStore(applicationContext)
+        val heartbeat = BuilderExecutionHeartbeatStore(applicationContext)
+        val heartbeatStarted = runCatching {
+            heartbeat.recordStarted(runAttemptCount)
+        }.onFailure {
+            android.util.Log.w(TAG, "Builder execution heartbeat could not be persisted.", it)
+        }.isSuccess
         try {
             if (!hasVerifiedCanonicalPlan(applicationContext)) {
                 // The plan sync worker owns import and remote refresh. Never
@@ -399,6 +405,11 @@ class ObjectiveExecutionWorker(
         } catch (failure: Exception) {
             android.util.Log.e(TAG, "Objective execution planning failed", failure)
             Result.failure()
+        } finally {
+            if (heartbeatStarted) {
+                runCatching { heartbeat.recordFinished() }
+                    .onFailure { android.util.Log.w(TAG, "Builder execution heartbeat completion could not be persisted.", it) }
+            }
         }
     }
 

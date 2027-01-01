@@ -9,6 +9,7 @@ import ai.friday.assistant.claude.ClaudeGitHubOperations
 import ai.friday.assistant.claude.SharedObsidianVaultOperations
 import ai.friday.assistant.remoteadb.RemoteTabletOperations
 import ai.friday.assistant.diagnostics.ProcessExitDiagnostics
+import ai.friday.assistant.bootstrap.plan.BuilderExecutionHeartbeatStore
 import ai.friday.assistant.bootstrap.plan.ObjectiveExecutionLedgerStore
 import ai.friday.assistant.bootstrap.plan.ObjectiveExecutionWorker
 import ai.friday.assistant.bootstrap.plan.ObjectiveCloudDecompositionWorker
@@ -662,6 +663,15 @@ internal object FridayEngineeringCommandBridge {
             followUpWorkStates = followUpStates.orEmpty()
         )
         readiness.put("cloud_decomposition_work_items", cloudDecompositionItems)
+        val heartbeat = runCatching {
+            BuilderExecutionHeartbeatStore(context).snapshot()
+        }.getOrNull()
+        readiness.put("worker_heartbeat_available", heartbeat != null)
+        readiness.put("worker_heartbeat", heartbeat ?: JSONObject.NULL)
+        readiness.put(
+            "worker_heartbeat_semantics",
+            "last ObjectiveExecutionWorker entry/exit evidence; not proof of uninterrupted process uptime or successful task completion"
+        )
         readiness.put(
             "work_status_available",
             initialStates != null && periodicStates != null && cloudDecompositionStates != null && followUpStates != null
