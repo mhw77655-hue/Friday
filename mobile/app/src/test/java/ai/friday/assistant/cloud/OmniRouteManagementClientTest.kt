@@ -2,6 +2,7 @@ package ai.friday.assistant.cloud
 
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -54,4 +55,39 @@ class OmniRouteManagementClientTest {
             server.shutdown()
         }
     }
+    @Test
+    fun mfaCompletesLocalManagementSessionWithoutProvisioningAProviderKey() {
+        val server = MockWebServer()
+        server.enqueue(
+            MockResponse()
+                .addHeader("Set-Cookie", "omniroute_mfa_pending=pending-fixture; Path=/; HttpOnly")
+                .setHeader("Content-Type", "application/json")
+                .setBody("""{"success":false,"mfaRequired":true}""")
+        )
+        server.enqueue(
+            MockResponse()
+                .addHeader("Set-Cookie", "auth_token=session-fixture; Path=/; HttpOnly")
+                .addHeader("Set-Cookie", "omniroute_mfa_pending=; Max-Age=0; Path=/; HttpOnly")
+                .setHeader("Content-Type", "application/json")
+                .setBody("""{"success":true,"method":"totp"}""")
+        )
+        server.start()
+        try {
+            val client = OmniRouteManagementClient()
+            assertTrue(client.login(server.url("/").toString(), "fixture") is OmniRouteManagementLoginResult.MfaRequired)
+            assertTrue(client.completeMfa("123456") is OmniRouteManagementLoginResult.Authenticated)
+            assertTrue(client.isAuthenticated())
+            assertEquals("/api/auth/login", server.takeRequest().path)
+            val verify = server.takeRequest()
+            assertEquals("/api/auth/mfa/verify", verify.path)
+            assertTrue(verify.getHeader("Cookie").orEmpty().contains("omniroute_mfa_pending=pending-fixture"))
+            assertEquals("123456", JSONObject(verify.body.readUtf8()).getString("code"))
+            client.clearSession()
+            assertFalse(client.isAuthenticated())
+            assertEquals(2, server.requestCount)
+        } finally {
+            server.shutdown()
+        }
+    }
+
 }
