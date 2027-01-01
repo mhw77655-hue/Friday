@@ -651,3 +651,34 @@ The current docs/source prove typed Shizuku operations: identity, diagnostics, s
 
 This ordering respects the canonical delivery objectives while preserving the owner requirement that continuity, REA assimilation and memory work can proceed in parallel where dependencies allow.
 
+
+## 25. GitHub Actions workflow review — all 23 current definitions
+
+All 23 current .github/workflows/*.yml definitions were fetched and reviewed. The main patterns are:
+
+- **build.yml:** primary CI; JVM shards, static audits, Android build/lint, emulator/instrumentation, source and package evidence. The workflow_dispatch test option defaults false, but the exact 2026-12-31 main run 53004501454 did execute all six JVM shards and the disposable Android test lane.
+- **release.yml:** exact-CI-SHA signed candidate build after successful main CI; requires five permanent signing secrets, verifies APK signature/metadata, plan/brief parity and source freshness; publication defaults false. Current main's signed artifact was preserved, not published.
+- **candidate-sandbox.yml:** reusable exact-SHA GitHub-hosted disposable runner with fixed android-debug and android-instrumented profiles; no production signing secrets. Separate contract workflows independently verify build-only, instrumented and exact-candidate REA evidence.
+- **rea-investigation.yml / rea-neomas-investigation.yml:** actual upstream pinned REA Android and website investigations. Static APK analysis is not device runtime proof.
+- **agent-repair-loop.yml:** creates deduplicated quiet failure-family issues from failed/timed-out/startup-failed workflows and reconciles missed failures every six hours. It does not query owner presence or auto-merge/release.
+- **workflow-lint.yml / failure-family-tests.yml / rea-runner-contract.yml / rea-assimilation-contract.yml / formal.yml:** enforce workflow syntax, deterministic failure-family helpers, REA runner compatibility, assimilation packet contracts and Lean 4 formal build. Formal workflow sets test=false and lint=false; it proves compilation/axiom audit, not theorem test execution or runtime correctness.
+- **friday-live-control-v2.yml:** service-side test/build/deploy workflow, but the actual Railway environment is currently offline.
+- **opencode-builder.yml:** intentionally hard-disabled under zero-cost policy; GitHub Actions is not an AI inference endpoint.
+- **device-report.yml:** accepts owner-authored bounded device report envelopes and archives the sanitized JSON as a short-lived artifact. It is public GitHub; do not upload private device state or raw personal data.
+- **analyze-device-logs.yml:** only activates on log.zip changes or manual dispatch, applies bounded archive parsing and redaction. log.zip is not in current main, so it currently has no input archive.
+- **extract-1463-forensic-report.yml:** one-time historical report extractor; its source ZIP is absent from current main.
+- **inspect-uploaded-screenshots.yml:** references four old screenshot ZIP archives that issue #76 removed from main. The workflow is stale; manual dispatch will fail because inputs are absent.
+- **friday-identity-migration.yml:** dormant one-time migration workflow with contents:write/actions:write and direct push to main. Its trigger file .friday-identity-migration.trigger and script scripts/perform_friday_identity_migration.py are both absent from current main. It cannot currently complete, but its broad write path is an unnecessary latent risk; remove or hard-disable it after confirming no migration is pending.
+- **extract-arabic-textbook.yml:** currently triggers on every push to main and runs heavy OCR across 100+ pages. PR #580 correctly adds path filters but remains open. This unrelated workflow wastes free Actions minutes on Friday changes; merge a narrow exact-head verified filter or disable once the exam artifact is no longer needed.
+- **apply-owner-patch.yml:** fixed typed patch input, path/size/secret constraints and isolated candidate branch; it opens a PR and does not push the patch directly to main.
+- **candidate-sandbox contract workflows:** explicit evidence contracts test that build-only profile skips instrumentation and unit reruns, instrumented profile requires KVM/emulator/JUnit, and REA assimilation remains non-executable until review.
+
+### Workflow-level risks and cleanup candidates
+
+1. Remove/disable the stale identity-migration workflow with direct main write permission and absent trigger/script.
+2. Retire the stale screenshot/1463 forensic extractors whose source archives were removed.
+3. Path-filter or disable the unrelated textbook OCR workflow to protect zero-cost CI capacity.
+4. Keep the formal contract workflow's claim bounded to Lean build/axiom audit; if proofs are relied on as release gates, add explicit theorem/test targets rather than treating build success as test success.
+5. Preserve the candidate-sandbox distinction: build/lint profile does not run unit tests; main CI owns unit tests, and instrumented profile is separate.
+6. Review third-party action pins and licenses across all workflows; the current review enumerated actions but did not perform a complete supply-chain/SBOM audit.
+
