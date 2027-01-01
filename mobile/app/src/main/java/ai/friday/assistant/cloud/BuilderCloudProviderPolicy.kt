@@ -4,14 +4,19 @@ import android.content.Context
 import ai.friday.assistant.aiworkforce.table.ChatGPTPlanBackgroundConsentStore
 
 /**
- * Production Builder provider selection is governed by ExternalProviderPolicy.
- * The current owner constraint is local-only and forbids vendor accounts/cloud
- * APIs; this composition remains dormant until a local ModelManager adapter
- * replaces external providers.
+ * Builder's machine-side reasoning pool is deliberately narrower than Friday's
+ * general external-provider surface. It admits only the owner's existing
+ * subscription resources:
+ *
+ * - ChatGPT plan: direct plan-usage scope AND explicit background consent.
+ * - OmniRoute: a user-configured local loopback credential AND the
+ *   auto/subscription route, with no billed fallback.
+ *
+ * Public-task projection and durable one-shot authorization are enforced by
+ * BuilderCloudTaskWorker. This does not enable arbitrary API-key providers.
  */
 internal object BuilderCloudProviderPolicy {
     fun configuredProviders(context: Context): List<NoAdditionalPaymentCloudProvider> {
-        if (!ExternalProviderPolicy.ALLOW_EXTERNAL_MODEL_PROVIDERS) return emptyList()
         val app = context.applicationContext
         val chatGpt = ChatGPTPlanCloudProvider(app)
         val backgroundConsent = ChatGPTPlanBackgroundConsentStore(app)
@@ -29,27 +34,27 @@ internal object BuilderCloudProviderPolicy {
         )
     }
 
-    /** Pure composition seam keeps the owner-consent and provider-order policy testable. */
+    /**
+     * Provider registration is not provider authorization. The ChatGPT adapter
+     * remains unavailable until both owner gates pass; OmniRoute remains
+     * unavailable until its encrypted local credential is configured.
+     */
     internal fun composeProviders(
         chatGptProvider: CloudProvider,
         backgroundConsentEnabled: () -> Boolean,
         planUsageAuthorized: () -> Boolean,
         subscriptionProvider: NoAdditionalPaymentCloudProvider
-    ): List<NoAdditionalPaymentCloudProvider> {
-        if (!ExternalProviderPolicy.ALLOW_EXTERNAL_MODEL_PROVIDERS) return emptyList()
-        return listOf(
+    ): List<NoAdditionalPaymentCloudProvider> = listOf(
         ChatGPTPlanBuilderCloudProvider(
             delegate = chatGptProvider,
             backgroundConsentEnabled = backgroundConsentEnabled,
             planUsageAuthorized = planUsageAuthorized
         ),
         subscriptionProvider
-        )
-    }
+    )
 
-    /** Existing credential seam is policy-gated exactly like production. */
+    /** Test seam for the subscription-only OmniRoute adapter. */
     internal fun configuredProviders(
         credentials: OmniRouteCredentialSource
-    ): List<NoAdditionalPaymentCloudProvider> =
-        if (ExternalProviderPolicy.ALLOW_EXTERNAL_MODEL_PROVIDERS) listOf(OmniRouteCloudProvider(credentials)) else emptyList()
+    ): List<NoAdditionalPaymentCloudProvider> = listOf(OmniRouteCloudProvider(credentials))
 }
