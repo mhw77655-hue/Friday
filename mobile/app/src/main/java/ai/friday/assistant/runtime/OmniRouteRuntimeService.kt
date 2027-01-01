@@ -192,7 +192,7 @@ class OmniRouteRuntimeService : Service() {
         val target = File(noBackupFilesDir, "omniroute-runtime")
         val marker = File(target, ".friday-runtime-version")
         if (marker.isFile && marker.readText() == RUNTIME_VERSION &&
-            File(target, "server.js").isFile && File(target, "usr/bin/node").isFile) {
+            File(target, "server.js").isFile && runtimeNodeForDevice(target).isFile) {
             installTerminalNodeCli(target)
             return target
         }
@@ -222,7 +222,7 @@ class OmniRouteRuntimeService : Service() {
             }
         }
         check(File(staging, "server.js").isFile) { "OmniRoute runtime archive has no standalone server entry." }
-        val stagedNode = File(staging, "usr/bin/node")
+        val stagedNode = runtimeNodeForDevice(staging)
         check(stagedNode.isFile && stagedNode.length() > 0L) {
             "Friday's standalone Android Node executable is missing from the runtime archive."
         }
@@ -236,8 +236,14 @@ class OmniRouteRuntimeService : Service() {
         return target
     }
 
+    private fun runtimeNodeForDevice(runtimeDirectory: File): File {
+        val abi = Build.SUPPORTED_ABIS.firstOrNull { it == "arm64-v8a" || it == "x86_64" }
+            ?: error("Friday's standalone Node runtime does not support this device ABI.")
+        return File(runtimeDirectory, "usr/bin/$abi/node")
+    }
+
     private fun installTerminalNodeCli(runtimeDirectory: File) {
-        val source = File(runtimeDirectory, "usr/bin/node")
+        val source = runtimeNodeForDevice(runtimeDirectory)
         check(source.isFile && source.setExecutable(true, true) && source.canExecute()) {
             "Friday's standalone Node executable is unavailable."
         }
@@ -359,7 +365,7 @@ class OmniRouteRuntimeService : Service() {
         private const val STARTUP_TIMEOUT_MS = 180_000L
         private const val SERVICE_START_GRACE_MS = 10_000L
         private const val RUNTIME_ASSET = "omniroute-runtime.zip"
-        private const val RUNTIME_VERSION = "omniroute-3.8.56-1644dcc-node-24.22.1-0-mobile-4-node-cli"
+        private const val RUNTIME_VERSION = "omniroute-3.8.56-1644dcc-node-24.22.1-0-mobile-5-node-cli-multiabi"
         private const val ACTION_STOP = "ai.friday.assistant.runtime.action.STOP_OMNIROUTE"
 
         fun start(context: Context): Boolean {
