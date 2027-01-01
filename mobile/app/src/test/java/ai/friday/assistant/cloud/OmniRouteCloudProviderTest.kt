@@ -153,6 +153,34 @@ class OmniRouteCloudProviderTest {
         }
     }
 
+
+    @Test
+    fun `empty subscription pool gives actionable guidance without leaking upstream details or allowing fallback`() {
+        val server = MockWebServer()
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(404)
+                .setHeader("Content-Type", "application/json")
+                .setBody(
+                    """{"error":{"message":"private upstream diagnostic","code":"model_not_found"},"diagnostics":{"terminalReason":"no_executable_targets"}}"""
+                )
+        )
+        server.start()
+        try {
+            val result = OmniRouteCloudProvider(
+                Credentials(server.url("/").toString(), "omni-test-api-key-1234567890")
+            ).generate("Task")
+            assertTrue(result is CloudResult.Failure)
+            result as CloudResult.Failure
+            assertTrue(result.reason.contains("No eligible subscription provider is connected"))
+            assertTrue(result.reason.contains("embedded provider setup"))
+            assertFalse(result.reason.contains("private upstream diagnostic"))
+            assertFalse(result.fallbackAllowed)
+        } finally {
+            server.shutdown()
+        }
+    }
+
     @Test
     fun `payment required never falls back to billed model routes`() {
         val server = MockWebServer()
