@@ -314,6 +314,34 @@ The source currently contains conflicting statements about whether Builder is lo
 
 A compliant next implementation must adapt the existing ModelManager as the Builder resource (not create another brain): check a selected local model, acquire/wake the appropriate tier through ModelManager/ResourceGovernor, generate through the process-isolated backend, and return typed success/failure to the existing CloudResourceRouter/Builder contract or replace that misleading abstraction with a local resource interface. It must preserve public/private repository privacy gates, bounded candidate output, immutable acceptance probes, CI/sandbox verification, resumable blocked tasks and human-only promotion. The local model must first produce a real resident response and pass held-out quality/resource tests; source-level adapter wiring alone is not acceptance.
 
+## 6D. Canonical delivery plan — size and reading coverage
+
+**Live source:** `.ralph/FRIDAY_DELIVERY_PLAN.md`  
+**Revision:** 2026-12-28; marked the sole active delivery plan.  
+**Blob SHA:** `d2a776801e96811100d18510cefb36a7c671b5a7`  
+**Size at this fetch:** 831,554 characters, 5,820 lines, 564 Markdown headings.
+
+This plan is far larger than a normal roadmap because it includes the controlling vision, objective programme, cross-objective contracts, chronological delivery log, historical CI/device evidence and later owner corrections. Do not treat every historical status as current. Later owner corrections and the latest live repository/device evidence supersede earlier checkpoints.
+
+### Canonical-plan sections read in full during this pass
+
+- 48.25.36–48.25.40: AntiGem cognition history, OmniRoute Builder migration, queue recovery, diagnostic report ingestion, and the owner correction that OmniRoute setup belongs inside Friday.
+- 48.25.42: embedded OmniRoute architecture, Node Mobile compatibility, local loopback binding, runtime packaging, and its historical acceptance boundary.
+- 48.25.50–48.25.51: Live Control v2 typed operations, Shizuku-owned Accessibility activation, isolated virtual display, per-display input, screenshot provenance and security constraints.
+- 2026-12-24 integrated tablet stack and CI diagnosis; 2026-12-26 secure Galaxy Tab A7 integration (PR #597), including the single production RemoteAdbBatchExecutor path and physical acceptance requirements.
+- 2026-12-28 owner clarification on tablet apps as REA investigation targets and observable teacher traces/task-specific distillation.
+- 2026-12-29 universal REA scope, shared ObjectiveExecutionLedgerStore, concurrent per-task work, dependency self-replacement and evidence packet trust rules.
+
+### Important unresolved historical/current conflicts
+
+- The 2026-12-12/13 plan explicitly directs Builder through OmniRoute `auto/subscription` and owner-authorized vendor provider sign-in; the current 2027-01-01 project constraint forbids vendor model accounts and hosted inference. The current constraint governs. PR #703 blocks the old route; a local ModelManager adapter is required.
+- The plan's 2026-12-13 embedded runtime requirement remains valid: OmniRoute runtime must be Friday-owned, on-device, loopback-only, supervised and independent of Railway/Termux/Docker. Its old external-provider inference route is not valid under the current constraint.
+- The 2026-12-26 tablet stack describes mandatory TLS peer-certificate verification and the sole RemoteAdbBatchExecutor production path. Reconcile this against the exact current-main Kadb verifier and PR #701 wrapper; do not rely on later summaries or the older transport-independent RemoteTablet prototype.
+- The historical plan says a signed candidate is ARM64-only and ~475 MB; that is a 2026-12-13 artifact, not current APK size or current target-device storage truth.
+- Physical tablet acceptance remains distinct from emulator CI: owner pairing, wrong-certificate rejection, reconnect after Friday restart, screenshot correctness, action receipts, unknown-outcome recovery and p50/p95 samples remain required unless newer physical evidence supersedes them.
+
+**Not yet read end-to-end:** the rest of the 831,554-character plan, including Sections 1–48.25.35, 48.25.41, 48.25.43–49, 48.25.52, Sections 49–52 and the remaining 2026-12-27/28/29 appendices. The plan's 564 headings make a single-pass read inappropriate; continue in exact line-bounded chunks and mark each range examined only after reading its full content. All other 63 indexed GitHub source documents also remain not fully read unless explicitly marked otherwise in this sourcebook.
+
 ## 7. Repository source corpus index
 
 The following 64 Markdown files were discovered from the live recursive main tree using plan/spec/vision/roadmap/objective/handoff/research/decision/delivery/architecture/milestone/outcome/ledger filename matching. Blob SHAs bind the index to this snapshot.
