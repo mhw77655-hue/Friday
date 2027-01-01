@@ -336,7 +336,7 @@ internal fun RemoteTabletSettingsSection(context: Context) {
         val tabletOmniRoutePortValue = tabletOmniRoutePort.toIntOrNull()
         val tabletOmniRouteKeyValid = tabletOmniRouteApiKey.trim().length in 20..512 &&
             !tabletOmniRouteApiKey.contains('\n') && !tabletOmniRouteApiKey.contains('\r')
-        val tabletOmniRouteHasKey = tabletOmniRouteKeyValid || tabletOmniRouteKeyStored
+        val tabletOmniRouteHasKey = tabletOmniRouteKeyValid || (tabletOmniRouteApiKey.isBlank() && tabletOmniRouteKeyStored)
         Button(
             onClick = {
                 scope.launch {
@@ -346,9 +346,12 @@ internal fun RemoteTabletSettingsSection(context: Context) {
                         tabletOmniRouteForward?.close()
                         tabletOmniRouteForward = null
                         val targetPort = requireNotNull(tabletOmniRoutePortValue)
-                        val apiKey = tabletOmniRouteApiKey.takeIf { it.isNotBlank() }
-                            ?: tabletOmniRouteCredentials.readApiKey()
-                            ?: error("Enter the tablet's own OmniRoute API key.")
+                        val apiKey = if (tabletOmniRouteApiKey.isBlank()) {
+                            tabletOmniRouteCredentials.readApiKey()
+                                ?: error("Enter the tablet's own OmniRoute API key.")
+                        } else {
+                            tabletOmniRouteApiKey.trim()
+                        }
                         newForward = manager.openTabletOmniRouteForward(
                             ownerApproved = true,
                             targetPort = targetPort
