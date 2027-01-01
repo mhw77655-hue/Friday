@@ -191,9 +191,8 @@ class OmniRouteRuntimeService : Service() {
     private fun installRuntimeAssets(): File {
         val target = File(noBackupFilesDir, "omniroute-runtime")
         val marker = File(target, ".friday-runtime-version")
-        if (marker.isFile && marker.readText() == RUNTIME_VERSION &&
-            File(target, "server.js").isFile && runtimeNodeForDevice(target).isFile) {
-            installTerminalNodeCli(target)
+        if (marker.isFile && marker.readText() == RUNTIME_VERSION && File(target, "server.js").isFile) {
+            installTerminalNodeCli()
             return target
         }
 
