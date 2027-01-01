@@ -44,14 +44,16 @@ internal object BuilderCloudProviderPolicy {
         backgroundConsentEnabled: () -> Boolean,
         planUsageAuthorized: () -> Boolean,
         subscriptionProvider: NoAdditionalPaymentCloudProvider
-    ): List<NoAdditionalPaymentCloudProvider> = listOf(
-        ChatGPTPlanBuilderCloudProvider(
+    ): List<NoAdditionalPaymentCloudProvider> {
+        val chatGpt = ChatGPTPlanBuilderCloudProvider(
             delegate = chatGptProvider,
             backgroundConsentEnabled = backgroundConsentEnabled,
             planUsageAuthorized = planUsageAuthorized
-        ),
-        subscriptionProvider
-    )
+        )
+        // Select exactly one subscription-backed resource for a task. There is
+        // no provider-entitlement pooling or automatic cross-provider failover.
+        return if (chatGpt.isAvailable) listOf(chatGpt) else listOf(subscriptionProvider)
+    }
 
     /** Test seam for the subscription-only OmniRoute adapter. */
     internal fun configuredProviders(
