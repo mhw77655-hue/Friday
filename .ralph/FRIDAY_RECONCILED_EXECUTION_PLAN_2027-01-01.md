@@ -104,9 +104,10 @@ The work is arranged by dependency and risk. Independent tracks may proceed in p
 3. Physically validate Egyptian Arabic, English, code-switching, noisy room, interruption/barge-in, audio focus, permission denial, screen-off/Doze, thermal and long-session behavior.
 4. Validate TTS output, pronunciation/vocabulary corrections, latency and cancellation. Distinguish system TTS fallback from the primary engine in telemetry.
 5. Unify failure reporting across the existing :voice IPC boundary: VoiceOrganismHost already reports generic synthesis/recognition/fallback/process-death failures to the main FailureSurface; transport the richer VoiceFailureController/VoiceModelManager classifications (provider/model ID, operation, attempt, recoverability, bounded error code) through the host without double-reporting. Feed eligible repeated/systemic failures into the existing ObjectiveExecutionLedgerStore/REA child-task flow. Never upload audio/transcript by default.
+6. Establish one content-free voice-turn lifecycle owned by the main process, with a turn ID propagated across capture, VAD, ASR, CognitiveEngine, TTS, interruption and completion. Reconcile the existing VoiceListenTrace, cognitive TurnTraceStore and VoiceTurnLifecycleRecorder; do not create a fourth competing recorder. The current recorder is only an in-memory utility in the inspected source, not an accepted production end-to-end trace.
 6. Keep VoiceTurnLifecycle content-free and privacy-preserving.
 
-**Acceptance:** a real microphone utterance is recognized, cognitively processed by the same local brain, spoken audibly, interrupted correctly, and recorded as one complete turn. A WAV artifact or service-ready flag is not acceptance.
+**Acceptance:** a real microphone utterance is recognized, cognitively processed by the same local brain, spoken audibly, interrupted correctly, and recorded as one correlated content-free turn across processes. Provider/model failure taxonomy reaches FailureSurface and eligible REA tasks without duplicate generic reports. A WAV artifact or service-ready flag is not acceptance.
 
 ### Track D — Tablet control as a native Friday capability (parallel with Track A)
 
