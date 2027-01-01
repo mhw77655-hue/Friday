@@ -1,6 +1,10 @@
 package ai.friday.assistant.remoteadb
 
+import ai.friday.assistant.cognitive.capability.CapabilityFabric
+import ai.friday.assistant.cognitive.capability.CapabilityRegistry
 import ai.friday.assistant.cognitive.capability.RiskLevel
+import ai.friday.assistant.cognitive.immune.ImmuneSystem
+import ai.friday.assistant.failure.FailureSurface
 import ai.friday.assistant.cognitive.execution.ActionRequest
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -59,6 +63,22 @@ class RemoteTabletCapabilityTest {
             action = action,
             context = context
         )
+
+    @Test
+    fun capabilityRegistersAllOperationsInTheSharedFabric() {
+        val failureSurface = FailureSurface()
+        val fabric = CapabilityFabric(ImmuneSystem(failureSurface))
+        val capability = RemoteTabletCapability { FakeBackend() }
+
+        val registered = fabric.register(capability)
+
+        assertTrue(registered is CapabilityRegistry.RegisterResult.Ok)
+        RemoteTabletCapability.OPERATIONS.forEach { operation ->
+            val matches = fabric.registry.lookupByOperation(operation)
+            assertEquals(1, matches.size)
+            assertEquals("android.remote_tablet", matches.single().descriptor.id)
+        }
+    }
 
     @Test
     fun descriptorExposesOnlyTheExistingTypedTabletOperations() {
@@ -136,6 +156,7 @@ class RemoteTabletCapabilityTest {
         assertEquals(1, backend.executeCalls)
         assertEquals(RemoteAdbStep.TapLabel("Settings", "Settings"), backend.executedSteps.single())
         assertNotNull(result.output["receipts_json"])
+        assertTrue(result.output["ui_snapshot_json"].orEmpty().contains("Settings"))
         assertFalse(result.output.values.any { it.contains("must-not-leak") })
         assertTrue(capability.verifyPostcondition(request, result))
     }
@@ -179,6 +200,10 @@ class RemoteTabletCapabilityTest {
             treeSha256 = "tree-1",
             packageName = "com.unauthorized.app"
         )
+        assertFalse(capability.verifyPostcondition(request, result))
+
+        backend.snapshot = backend.snapshot.copy(packageName = RemoteAdbAppScopePolicy.DEFAULT_PACKAGE)
+        backend.currentStatus = backend.currentStatus.copy(deviceId = "different-tablet")
         assertFalse(capability.verifyPostcondition(request, result))
     }
 
