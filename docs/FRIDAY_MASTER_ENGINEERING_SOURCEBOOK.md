@@ -649,6 +649,72 @@ The historical Objective 1 record says the reporting path stores a fine-grained 
 
 **Current policy override:** old Objective 1 language permitting free external Seats, ChatGPT Plan, anonymous hosted inference or paid/consumer providers is superseded by the current zero-vendor-account/on-device-only model-provider policy. PR #703 enforces this; local ModelManager integration is required.
 
+## 6P. December completion, MCP capability contract and resident-memory reclaim — full source read
+
+### Friday MCP capability contract
+
+Source: docs/superpowers/plans/2026-12-01-friday-mcp-capability-contract.md  
+Blob SHA: c2c82f42ae1160c8ecf6d1cdb34fd8d195e8b808; 5,449 chars; read in full.
+
+- Keep a stable small MCP tool surface; capabilities are manifest entries, not a proliferation of top-level tools.
+- Machine-readable, versioned capability manifest includes operation IDs, argument schemas, risk/authorization metadata, exact source revision and deterministic schema self-test vectors.
+- Bind every typed invocation to the exact manifest digest in both Go transport and Android command execution. Android revalidates; Go validation alone is insufficient.
+- Preserve expiry, idempotency, closed argument allowlists, owner engineering-control authorization and legacy compatibility by attaching the current manifest digest.
+- Stale/missing/malformed manifest, changed-content idempotency-key reuse, unknown operation/argument and malformed self-test vectors must fail closed.
+- Hash-chained event ledger/cursor observation and semantic UI snapshot/action/screenshot/postcondition diffs were explicitly deferred follow-on work. Do not claim the MCP contract alone provides them.
+
+### December 2026 Friday completion plan
+
+Source: docs/superpowers/plans/2026-12-10-friday-december-completion.md  
+Blob SHA: 5e028168ecc8b3e0609e6a6b16c3b0d236e87cc6; 11,887 chars; read in full.
+
+The goal is one truthful, voice-first Friday on the owner's Android phone with working offline neural cognition, real Builder execution, durable individuality and adaptive resource-aware intelligence. It treats Friday as one continuing individual; models, decision engines, memory strategies, inference runtimes and execution hosts are replaceable machine-world capabilities, not identities or permanent cognitive owners.
+
+Its six dependency-ordered workstreams are:
+1. Reconcile canonical plan/objective ledger and exact installed/source baseline.
+2. Restore truthful local model state: downloaded, validated, loadable, resident, generating and last-used; inspect ModelManager, InferenceService, ModelTier, native backend and telemetry.
+3. Unblock one real Builder cycle; a scheduled worker, GitHub credential or CI job alone is not execution.
+4. Specify Microbrain X typed decision contracts, state/candidate/decision/outcome, confidence/calibration/abstention and a narrow first domain; no training before legal data, reproducible path and baseline.
+5. Integrate adaptive routing, retrieval-first context, prediction/action/outcome/cost/verification learning, held-out evaluation and rollback.
+6. Complete NAE/resource governance, memory continuity, model swaps, offline use, voice/media provenance and one signed phone update.
+
+The plan explicitly says GitHub Actions is for reproducible builds/signing, not AI execution; no paid spend; no cloud/provider dependence for Friday's identity/offline runtime; HEURISTIC must never be labelled neural; unavailable/stale telemetry is UNKNOWN. It says Builder with credentials but no execution resource remains BLOCKED, not "active". It permits no-additional-payment cloud resources in its historical version, but the current owner constraint is stricter: no vendor model accounts or hosted inference. Its "owner phone is the only product acceptance; no automated test suites/emulators" instruction is also superseded by the current project engineering directive requiring CI/regression tests plus physical acceptance; neither substitutes for the other.
+
+### Resident reclaim raw-memory-pressure plan
+
+Source: docs/superpowers/plans/2026-12-10-resident-reclaim-raw-memory-pressure.md  
+Blob SHA: ca556db8327450dc0bb62e635067aa3cc74de5db; 5,195 chars; read in full.
+
+- Separate raw Android/kernel available RAM from reserve-adjusted admission headroom in ResourceSnapshot.
+- Keep admission policy on reserve-adjusted headroom; resident-model reclaim should use raw host pressure, live Android LOW_MEMORY, severe/stale-aware PSI and recent OOM kills.
+- A stale Shizuku pressure sample must not override Android's live low-memory flag. Missing/stale PSI is not healthy evidence.
+- Preserve the 20-second resident reclaim grace when only adaptive reserve accounting makes effective headroom low; do not bypass the ResourceGovernor or genuine severe pressure.
+- The plan records a phone-only reproduction on Friday 1.0.1286 and a code fix in ResourceSnapshot/NanoSymbioticController/ModelManager. Its exact CI evidence was build/lint/AArch64 worker compilation only; physical Qwen resident/real offline generation and true-pressure reclaim acceptance remained unchecked.
+- Revalidate the current main implementation and actual phone behaviour before claiming this optimization is active/accepted.
+
+## 6Q. Historical JARVIS donor corpus — full source read and authority boundary
+
+### Web-first shell plan
+
+Source: vault/architecture/WEB_FIRST_SHELL_PLAN.md  
+Blob SHA: 0b4197b60999694abbe903da53af879df0349f80; 7,557 chars; read in full.
+
+This August 2026 donor proposed Chrome at 127.0.0.1:8130 as JARVIS's body, with Python web_shell, one HumanCore worker thread, state_server as the single state source, direct STT bridge and Piper speech. It preserved frozen Python cores and a reactor UI; it was a foundation milestone with background STT bridge and SSE/WebSocket deferred. This is not Friday's Android product architecture and conflicts with the current non-human visual shell/Android product constraints. Reuse only proven mechanisms (single state authority, honest status, local loopback, serialized access to thread-bound SQLite); do not port the browser shell or Python process topology.
+
+### Historical research corpus rules
+
+Source: vault/RESEARCH_CORPUS_RULES.md  
+Blob SHA: ad589d7bba9098da194fc5b6cf08f4092363afe3; 2,004 chars; read in full.
+
+The vault is explicitly archival and non-authoritative. Friday's Android app and current canonical plan control. Do not build/install/wire vaulted projects merely because source exists. Preserve provenance/licensing. For every extracted mechanism record algorithm, evidence, license, limitations, Android portability, resource cost and a Friday-native integration proposal. Donor becomes production only after independent implementation/integration, production composition, meaningful tests and relevant-host verification.
+
+### JARVIS Builder Bible
+
+Source: vault/architecture/JARVIS_BUILDER_BIBLE.md  
+Blob SHA: 988e05b44dc3a50eaef676eff1cbd2b69097f8d9; 6,523 chars; read in full.
+
+This Aug 22 JARVIS audit claimed ModelManager live, HumanCore downstream-only, CognitiveEngine/GoalPlanner/DecisionEngine/WorkingMemory coded but uninstantiated, CapabilityFabric coded but not initialized, TaskExecutor capability execution a null stub, and the real loop was user text → ModelManager → llama-server → HumanCore express → output. Its proposed single seam was wiring CognitiveEngine and CapabilityFabric into JarvisEngine/LatencyLayer/BodyCoordinator. This is a historical donor snapshot and must not be mapped directly onto Friday: Friday's current production entry point is FridayEngine/TurnPathAssembly, UPA and CapabilityFabric, and the sourcebook's current live-source traces control. The reusable law is one authority per concern and prove a real production request/capability, not isolated unit tests.
+
 ## 7. Repository source corpus index
 
 The following 64 Markdown files were discovered from the live recursive main tree using plan/spec/vision/roadmap/objective/handoff/research/decision/delivery/architecture/milestone/outcome/ledger filename matching. Blob SHAs bind the index to this snapshot.
