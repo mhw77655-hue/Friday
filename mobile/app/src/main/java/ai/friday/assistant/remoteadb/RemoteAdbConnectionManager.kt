@@ -38,7 +38,7 @@ internal data class RemoteAdbConnectionStatus(
  * Owns the one approved Galaxy Tab session. Pairing is a local owner action;
  * Connected chat and local voice clients can only execute typed batches after owner pairing and per-app approval.
  */
-internal class RemoteAdbConnectionManager(context: Context) {
+internal class RemoteAdbConnectionManager(context: Context) : RemoteTabletBackend {
     private val appContext = context.applicationContext
     private val scopePreferences = appContext.getSharedPreferences("friday_remote_adb_scope", Context.MODE_PRIVATE)
     private val hostIdentityPolicy = RemoteAdbHostIdentityPolicy(AndroidRemoteAdbHostIdentityStore(appContext))
@@ -220,7 +220,7 @@ internal class RemoteAdbConnectionManager(context: Context) {
     }
 
     /** Default scope is Chrome; every other foreground app needs explicit owner approval. */
-    fun approvedPackages(): Set<String> =
+    override fun approvedPackages(): Set<String> =
         scopePreferences.getStringSet(APPROVED_PACKAGES_KEY, setOf(RemoteAdbAppScopePolicy.DEFAULT_PACKAGE))
             ?.toSet()
             .orEmpty()
@@ -249,12 +249,25 @@ internal class RemoteAdbConnectionManager(context: Context) {
         snapshot.packageName.also { RemoteAdbAppScopePolicy.validate(it) }
     }
 
-    suspend fun listInstalledPackages(): List<String> = connectionMutex.withLock {
+    /**
+     * Fresh, bounded observation for the local capability postcondition.
+     * Unlike the external inspection bridge, this never returns screenshots or raw UI text.
+     */
+    override suspend fun observeCurrentUi(): RemoteAdbUiSnapshot = connectionMutex.withLock {
+        val current = transport ?: throw IllegalStateException("remote_adb_device_not_connected")
+        val snapshot = withContext(Dispatchers.IO) { current.snapshot() }
+        require(RemoteAdbAppScopePolicy.isAllowed(snapshot.packageName, approvedPackages())) {
+            "remote_adb_app_not_owner_approved"
+        }
+        snapshot
+    }
+
+    override suspend fun listInstalledPackages(): List<String> = connectionMutex.withLock {
         val current = transport ?: throw IllegalStateException("remote_adb_device_not_connected")
         withContext(Dispatchers.IO) { current.listInstalledPackages() }
     }
 
-    suspend fun executeBatch(steps: List<RemoteAdbStep>): RemoteAdbBatchResult = connectionMutex.withLock {
+    override suspend fun executeBatch(steps: List<RemoteAdbStep>): RemoteAdbBatchResult = connectionMutex.withLock {
         val executor = batchExecutor ?: throw IllegalStateException("remote_adb_device_not_connected")
         coroutineScope {
             val parentJob = currentCoroutineContext()[Job]
@@ -289,7 +302,7 @@ internal class RemoteAdbConnectionManager(context: Context) {
         Unit
     }
 
-    fun status(): RemoteAdbConnectionStatus {
+    override fun status(): RemoteAdbConnectionStatus {
         val current = transport
         return RemoteAdbConnectionStatus(
             connected = current != null,

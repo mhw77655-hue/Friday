@@ -37,7 +37,7 @@ internal object RemoteTabletOperations {
     private suspend fun batch(context: Context, args: JSONObject): JSONObject {
         require(args.length() == 1 && args.has("steps")) { "remote_adb_batch_arguments_invalid" }
         val raw = args.optJSONArray("steps") ?: throw IllegalArgumentException("remote_adb_batch_steps_invalid")
-        require(raw.length() in 1..12) { "remote_adb_batch_size_invalid" }
+        require(raw.length() in 1..REMOTE_ADB_MAX_BATCH_STEPS) { "remote_adb_batch_size_invalid" }
         val steps = (0 until raw.length()).map { parseStep(raw.getJSONObject(it)) }
         val result = RemoteAdbRuntime.get(context).executeBatch(steps)
         val receipts = JSONArray()

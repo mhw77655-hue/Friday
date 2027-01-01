@@ -161,6 +161,15 @@ class AndroidPlatformPorts(
         check(appOpsResult is ai.friday.assistant.cognitive.capability.CapabilityRegistry.RegisterResult.Ok) {
             "Android AppOps audit capability registration failed: $appOpsResult"
         }
+
+        val remoteTabletResult = fabric.register(
+            ai.friday.assistant.remoteadb.RemoteTabletCapability {
+                ai.friday.assistant.remoteadb.RemoteAdbRuntime.get(context)
+            }
+        )
+        check(remoteTabletResult is ai.friday.assistant.cognitive.capability.CapabilityRegistry.RegisterResult.Ok) {
+            "Android remote-tablet capability registration failed: $remoteTabletResult"
+        }
     }
 
     override fun modelScope(): CoroutineScope = backgroundModelScope
