@@ -492,3 +492,59 @@ internal data class TerminalExecutionResult(
         get() = exitCode == 0 && !timedOut && !outputLimitExceeded
 }
 
+/**
+ * Supervised long-running child process. close() terminates the entire process
+ * group, including subprocesses spawned by Node, then reaps the wrapper.
+ */
+internal class ManagedTerminalProcess(
+    private val process: Process,
+    private val processGroupId: Int,
+    private val processGroupFile: File,
+    private val exitCodeFile: File,
+    private val capturedOutput: ByteArrayOutputStream,
+    private val outputTruncated: AtomicBoolean,
+    private val reader: Thread,
+    private val terminateGroup: (Int, Process) -> Unit,
+    private val readExitCode: (File) -> Int?
+) : AutoCloseable {
+    private val finished = AtomicBoolean(false)
+
+    fun awaitExit(): TerminalExecutionResult {
+        var exitCode: Int? = null
+        while (process.isAlive) {
+            exitCode = readExitCode(exitCodeFile)
+            if (exitCode != null) break
+            try {
+                Thread.sleep(10L)
+            } catch (interrupted: InterruptedException) {
+                close()
+                Thread.currentThread().interrupt()
+                throw interrupted
+            }
+        }
+        if (exitCode == null) exitCode = readExitCode(exitCodeFile)
+        finish()
+        return TerminalExecutionResult(
+            output = capturedOutput.toString(Charsets.UTF_8.name()),
+            exitCode = exitCode,
+            timedOut = false,
+            outputLimitExceeded = outputTruncated.get()
+        )
+    }
+
+    override fun close() = finish()
+
+    private fun finish() {
+        if (!finished.compareAndSet(false, true)) return
+        runCatching { terminateGroup(processGroupId, process) }
+        runCatching { process.waitFor(2_000L, TimeUnit.MILLISECONDS) }
+        if (process.isAlive) runCatching { process.destroyForcibly() }
+        runCatching { reader.join(2_000L) }
+        if (reader.isAlive) {
+            runCatching { process.inputStream.close() }
+            reader.interrupt()
+        }
+        processGroupFile.delete()
+        exitCodeFile.delete()
+    }
+}
