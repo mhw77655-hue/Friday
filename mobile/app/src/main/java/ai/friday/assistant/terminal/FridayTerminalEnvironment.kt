@@ -234,9 +234,10 @@ internal class FridayTerminalEnvironment(
             throw IllegalStateException("Friday could not start the managed process.", failure)
         }
 
-        var processGroupId: Int? = null
+        var activeProcessGroupId: Int? = null
         try {
-            processGroupId = awaitProcessGroupId(process, processGroupFile)
+            val processGroupId = awaitProcessGroupId(process, processGroupFile)
+            activeProcessGroupId = processGroupId
             val captured = ByteArrayOutputStream(minOf(maxOutputBytes, 8 * 1024))
             val outputTruncated = AtomicBoolean(false)
             val reader = Thread({
@@ -257,7 +258,7 @@ internal class FridayTerminalEnvironment(
                 readExitCode = ::readExitCode
             )
         } catch (failure: Exception) {
-            processGroupId?.let { terminateGroup(it, process) }
+            activeProcessGroupId?.let { terminateGroup(it, process) }
             if (process.isAlive) process.destroyForcibly()
             processGroupFile.delete()
             exitCodeFile.delete()
