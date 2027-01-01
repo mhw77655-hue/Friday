@@ -10,7 +10,6 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
-import android.os.Process
 import android.os.SystemClock
 import android.util.Base64
 import android.util.Log
@@ -59,11 +58,15 @@ class OmniRouteRuntimeService : Service() {
         if (intent?.action == ACTION_STOP) {
             stopRequested.set(true)
             writeState("stopping", "OmniRoute is stopping.")
-            nodeSession.getAndSet(null)?.close()
+            val session = nodeSession.getAndSet(null)
             stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
-            // This Android process contains only the embedded Node runtime.
-            android.os.Handler(mainLooper).postDelayed({ Process.killProcess(Process.myPid()) }, 150)
+            Thread({
+                runCatching { session?.close() }
+                android.os.Handler(mainLooper).post { stopSelf() }
+            }, "FridayOmniRouteStop").apply {
+                isDaemon = false
+                start()
+            }
             return START_NOT_STICKY
         }
 
@@ -159,7 +162,13 @@ class OmniRouteRuntimeService : Service() {
 
     override fun onDestroy() {
         stopRequested.set(true)
-        nodeSession.getAndSet(null)?.close()
+        val session = nodeSession.getAndSet(null)
+        if (session != null) {
+            Thread({ runCatching { session.close() } }, "FridayOmniRouteCleanup").apply {
+                isDaemon = false
+                start()
+            }
+        }
         // Preserve the actual startup/exit failure for Settings and instrumentation
         // diagnostics instead of overwriting it with a generic stopped state.
         if (readState() != "error") {
@@ -168,9 +177,8 @@ class OmniRouteRuntimeService : Service() {
         nodeExecutor.shutdownNow()
         healthExecutor.shutdownNow()
         super.onDestroy()
-        // node::Start owns a blocking event loop; the dedicated Android process is
-        // the safe shutdown boundary. Friday's main process is never terminated.
-        Process.killProcess(Process.myPid())
+        // The isolated service process exits naturally after the supervised Node
+        // process group and executor threads have been reaped.
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
