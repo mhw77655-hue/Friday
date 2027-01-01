@@ -22,8 +22,8 @@ class FridayTerminalEnvironmentInstrumentedTest {
         val pidFile = File(runtime, "managed-child.pid")
         val escapedMarker = "'" + markerFile.absolutePath.replace("'", "'\\''") + "'"
         val escapedPid = "'" + pidFile.absolutePath.replace("'", "'\\''") + "'"
-        val script = "(sleep 1; printf orphan > $escapedMarker) & echo \\$! > $escapedPid; " +
-            "i=0; while [ \\$i -lt 10000 ]; do printf 1234567890; i=\\$((i+1)); done; wait"
+        val script = "(sleep 1; printf orphan > $escapedMarker) & echo \$! > $escapedPid; " +
+            "i=0; while [ \$i -lt 10000 ]; do printf 1234567890; i=\$((i+1)); done; wait"
         var session: ManagedTerminalProcess? = null
         try {
             session = terminal.startManaged(
