@@ -37,7 +37,7 @@ First test only a benign public page and synthetic text. Do not test login, pass
 7. Clear the pairing code from the UI by completing pairing; do not copy it into logs or issue comments.
 8. Close/reopen Friday and use **Reconnect** with the saved endpoint and enrolled host identity. Expected: connection succeeds without the short-lived pairing code. Reconnect still does not authenticate the tablet's server identity.
 
-If pairing fails, capture only the closed failure code and build/environment metadata. Do not weaken certificate verification or accept a trust-all fallback.
+If pairing fails, capture only the closed failure code and build/environment metadata. Do not weaken the expected host/port checks or introduce a trust-all TLS fallback.
 
 ## Safe action sequence
 
@@ -48,10 +48,10 @@ Use a clean Chrome tab with a benign public page, no account signed in and no pr
 3. **Type:** focus a non-sensitive search/input field and type synthetic text such as `Friday tablet test 4821`. Verify focused input length and a fresh snapshot. Do not type secrets.
 4. **Swipe:** perform one short swipe on a benign page. Verify a changed hierarchy hash or visible postcondition.
 5. **Scroll:** scroll a visible scrollable region by one bounded step. Verify the expected text/viewport change.
-6. **Screenshot:** capture only the benign page after checking that no password field exists. Confirm image MIME, dimensions, payload size and visual correctness.
+6. **Screenshot:** NOT EXPOSED by PR #701's `android.remote_tablet` capability. The underlying ADB transport can capture a bounded screenshot, but the CapabilityFabric adapter deliberately does not export image bytes. Do not count screenshot transfer as passed; it remains a separately gated follow-up requiring explicit privacy controls.
 7. **Failure behavior:** use a stale hierarchy hash for one harmless test action. Expected: rejected before mutation, with a failure receipt. Do not simulate transport loss during a consequential mutation.
-8. **Reconnect:** disconnect and reconnect through the saved pin; repeat snapshot only.
-9. **Revocation:** owner uses Friday's local control to disconnect/revoke the pin; verify status becomes disconnected and reconnection is rejected until a new pairing is performed.
+8. **Reconnect:** disconnect and reconnect through the saved endpoint and enrolled host identity; repeat snapshot only.
+9. **Revocation:** owner uses Friday's local control to disconnect/revoke Friday's enrolled host identity; verify status becomes disconnected and reconnection is rejected until a new pairing is performed.
 
 ## Required evidence
 
