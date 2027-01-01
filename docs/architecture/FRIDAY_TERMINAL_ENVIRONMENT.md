@@ -38,3 +38,16 @@ Do not bundle a full distro or a second Node runtime until the exact OmniRoute s
 6. Physical RMX3472 acceptance records the installed versionCode, source revision, storage/RAM/thermal cost, command results and force-stop/reboot recovery.
 
 A green build or emulator test alone does not satisfy gates 3–6.
+
+## Critical OmniRoute compatibility boundary
+
+This shell host does **not** restore Node's `child_process` API inside the currently embedded nodejs-mobile runtime. Friday's Android packaging script explicitly rewrites every OmniRoute `child_process` import to `childProcessUnavailable.ts`; that shim throws for spawn/exec/fork calls. Starting `/system/bin/sh` from Kotlin is a separate capability and does not change the Node runtime's compiled-in libuv/Node process support.
+
+The upstream Termux Android Node package demonstrates the real compatibility path: build Node itself for Android/Bionic, use a statically linked libuv, cross-compile with the Android toolchain, and apply the Android-specific libuv patches (including removal of unsupported privilege-drop calls and a Termux-private temp directory). This is a full Node toolchain build, not a one-line patch to the current mobile SDK. Before adopting it, pin the exact Termux package commit, Node source version and all build-tool hashes; audit the full dependency/license closure; and build/test arm64-v8a on CI. Do not silently replace the current runtime or claim OmniRoute subprocess compatibility until the resulting Node binary passes real spawn/exec, pipes, signals, cwd, environment, timeout and child-reaping tests on Android.
+
+References:
+- Termux Node build recipe: https://github.com/termux/termux-packages/blob/master/packages/nodejs-lts/build.sh
+- Termux Android libuv process patch: https://github.com/termux/termux-packages/blob/master/packages/nodejs-lts/deps-uv-src-unix-process.c.patch
+- Termux Android libuv temp-directory patch: https://github.com/termux/termux-packages/blob/master/packages/nodejs-lts/deps-uv-src-unix-core.c.patch
+
+The current `FridayTerminalEnvironment` is therefore a useful Friday-owned shell/process-supervision primitive, but **not yet the terminal runtime OmniRoute needs**. The integration gate remains blocked until the Node runtime itself has working subprocess support.
