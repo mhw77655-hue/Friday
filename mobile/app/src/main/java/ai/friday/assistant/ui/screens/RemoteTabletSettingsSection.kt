@@ -85,6 +85,13 @@ internal fun RemoteTabletSettingsSection(context: Context) {
     var tabletOmniRouteForward by remember { mutableStateOf<RemoteTabletOmniRouteForward?>(null) }
     var showRevokeConfirmation by remember { mutableStateOf(false) }
 
+    fun closeTabletOmniRouteForward(reason: String) {
+        runCatching { tabletOmniRouteForward?.close() }
+        tabletOmniRouteForward = null
+        tabletOmniRouteModels = emptyList()
+        tabletOmniRouteStatus = reason
+    }
+
     suspend fun refreshStatus() {
         val status = withContext(Dispatchers.IO) { manager.status() }
         connected = status.connected
@@ -93,10 +100,7 @@ internal fun RemoteTabletSettingsSection(context: Context) {
         if (!status.connected) {
             installedPackages = emptyList()
             inventoryLoaded = false
-            tabletOmniRouteForward?.close()
-            tabletOmniRouteForward = null
-            tabletOmniRouteModels = emptyList()
-            tabletOmniRouteStatus = "Tablet OmniRoute forward closed because the ADB session disconnected."
+            closeTabletOmniRouteForward("Tablet OmniRoute forward closed because the ADB session disconnected.")
         }
         displaySize = if (status.screenWidth != null && status.screenHeight != null) {
             "${status.screenWidth} × ${status.screenHeight}"
@@ -159,6 +163,7 @@ internal fun RemoteTabletSettingsSection(context: Context) {
                                 }
                                 val endpoint = discoverAdbQrPairingService(appContext, payload.serviceName)
                                 val connectEndpoint = discoverAdbQrConnectService(appContext, endpoint.first)
+                                closeTabletOmniRouteForward("Tablet OmniRoute forward closed before QR pairing.")
                                 manager.pairAndConnectQr(endpoint.first, endpoint.second, connectEndpoint.second, payload.secret, true)
                                 connectPort = connectEndpoint.second.toString()
                                 host = endpoint.first
@@ -223,6 +228,7 @@ internal fun RemoteTabletSettingsSection(context: Context) {
                         busy = true
                         statusText = "Pairing through PAKE, then authenticating Friday's persistent ADB host key…"
                         try {
+                            closeTabletOmniRouteForward("Tablet OmniRoute forward closed before manual pairing.")
                             manager.pairAndConnect(
                                 host = host.trim(),
                                 pairingPort = pairPort!!,
@@ -251,6 +257,7 @@ internal fun RemoteTabletSettingsSection(context: Context) {
                         busy = true
                         statusText = "Checking Friday's saved ADB host identity and ADB transport…"
                         try {
+                            closeTabletOmniRouteForward("Tablet OmniRoute forward closed before reconnecting ADB.")
                             manager.connectPaired(host.trim(), port!!, ownerApproved = true)
                             endpointStore.save(host.trim(), port!!)
                             refreshStatus()
@@ -273,6 +280,7 @@ internal fun RemoteTabletSettingsSection(context: Context) {
                     scope.launch {
                         busy = true
                         try {
+                            closeTabletOmniRouteForward("Tablet OmniRoute forward disconnected with the ADB session.")
                             manager.disconnect()
                             refreshStatus()
                             statusText = "Disconnected. Friday's enrolled ADB host identity is retained."
@@ -545,6 +553,7 @@ internal fun RemoteTabletSettingsSection(context: Context) {
                         scope.launch {
                             busy = true
                             try {
+                                closeTabletOmniRouteForward("Tablet OmniRoute forward closed before revoking ADB pairing.")
                                 manager.forgetPairedHostIdentity(ownerApproved = true)
                                 refreshStatus()
                                 statusText = "Saved ADB host identity forgotten. Pair again before reconnecting."
