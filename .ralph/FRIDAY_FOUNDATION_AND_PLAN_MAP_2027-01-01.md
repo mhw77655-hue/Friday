@@ -730,3 +730,13 @@ The source reading and cross-workstream reconciliation have produced the propose
 
 It preserves the canonical seven objectives, brain brief sequence, current production authorities, and all unresolved acceptance gates. It is an audit-branch proposal only; main and the packaged canonical plan were not changed. Its scope/coverage section explicitly distinguishes fully reviewed current authorities from excerpt-reviewed PR/issue metadata and unexamined historical material.
 
+
+
+## 30. Voice failure-path correction from IPC source trace
+
+The earlier shorthand "voice failures are log-only" was too broad and is corrected:
+
+- FridayEngine constructs VoiceOrganismHost in the main process with onFailure = { report -> failureSurface.report(report) }.
+- VoiceOrganismHost reports generic synthesis failure, fallback, recognition failure, bind/death/restart and degraded health events to that callback. This is a real production failure path across the :voice Binder boundary.
+- VoiceService constructs VoiceFailureController { report -> Log.w(TAG, report.message) } and VoiceModelManager(onFailure = { report -> Log.w(TAG, report.message) }). Those richer provider/model-specific FailureReport objects are currently discarded in the voice process; the host independently emits generic reports based on Binder results.
+- Therefore the true gap is loss of provider/model-specific failure taxonomy and duplicate classification, not total absence of failure reporting. The next repair should transport bounded structured classifications through the existing VoiceOrganismHost/IVoiceService contract, deduplicate against the host's generic reports, and preserve the privacy rule that audio/transcript content is not sent to the failure system.
