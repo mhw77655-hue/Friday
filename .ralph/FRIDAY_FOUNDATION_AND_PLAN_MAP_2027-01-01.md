@@ -609,3 +609,45 @@ The packaging script already prunes some upstream desktop/native payloads, docs,
 - Manifest permissions, declared services, Shizuku API presence and capability class existence do not prove the owner's special-access grants or device execution. The physical device inventory is not fresh because the phone bridge is offline.
 - Build the capability inventory from the actual manifest, source, registry, runtime grants and postcondition tests. Preserve contextual permission prompts and owner revoke controls. Do not request all permissions at first launch or load arbitrary DEX/JAR/native code.
 
+
+## 24. Owner outcome issues connected into the canonical objectives
+
+The older open issues are not separate roadmaps. They define acceptance details under the seven canonical objectives:
+
+- **#72 self-healing and signed delivery:** crash/ANR/native/process detection, privacy-filtered durable incident, exact-source root cause, regression-first candidate, full CI/emulator, protected stable signing, phone-side provenance verification, post-install health and rollback. Current Builder remains owner-gated; no autonomous end-to-end repair/install episode has been demonstrated.
+- **#73 private virtual phone twin:** disposable emulator with synthetic/sanitized state capsule, lifecycle/offline/crash/update scenarios, no access to the real phone; actual phone state export remains unimplemented. Current emulator workflow is useful but not a physical clone.
+- **#74 real individual change:** causal evidence from experience to durable state to changed later held-out behavior, with ablation/no-learning control and reversal. No broad learning claim until this passes.
+- **#77 runtime capability acquisition:** signed/provenanced capability packages and declarative workflows, permission/resource contracts, rollback without APK replacement where host primitives exist. Current compiled capability registry is a foundation, not general dynamic acquisition.
+- **#78 Android capability surface:** inventory actual permissions, special access, Shizuku, system APIs, local services and external tools; contextual grant/revoke; no blanket permissions or arbitrary remote code.
+- **#168 Sentinel:** production capability/store inventory, composition-root reachability, test-quality/negative controls, continuity and fault injection; static inventory alone is not runtime proof.
+- **#169 intrinsic immune system:** independent execution/storage/recovery path that can act while Friday Core is dead; one product, no second assistant; Shizuku/ADB first-class and Termux optional/external only if independently justified.
+- **#175 Builder/REA repair:** current source integration is substantial, but one real failed candidate must complete REA → bounded repair → new candidate → exact-SHA independent verification. CloudVmSandboxExecutor remains a fail-closed stub; the actual live Builder uses the separate GitHub Actions sandbox.
+- **#186 ChatGPT ↔ Friday collaboration:** shared task/evidence state, ChatGPT→Friday MCP and Friday→external worker, not agent chat or ChatGPT replacing Friday. Current connected MCP endpoint is offline.
+- **#188 live phone inspection:** read-only, authenticated, explicit, fresh, privacy-minimized inspection. The tool currently cannot connect; do not claim live state.
+- **#189 local-memory/task-scoped cloud bridge:** local memory remains authoritative; provider receives minimal context projection and task contract; no local LLM prerequisite for machine-side cloud work. This is compatible with a later offline local brain.
+- **#190 update without reinstall:** stable kernel plus signed, content-addressed, rollbackable declarative/workflow/capability evolution packages; no arbitrary remote DEX/JAR/native loading. Native capability/manifest changes still require host APK update.
+- **#191 Anthropic Claude worker:** historical provider proposal, not the current selected route. It assumes Anthropic API access/credits and is not free by default. Later owner direction and current source favor the existing OmniRoute subscription-only machine-side provider. Keep provider-neutral task contracts, but do not add a paid Anthropic API dependency without explicit owner approval and verified entitlement.
+- **#192 Continuity-First Task Fabric:** future research, not a Phase 0–2 blocker. Reuse the existing objective/task/evidence ledger and local memory; provider-specific context projections, leases, checkpoints and provenance must not create a second scheduler or memory authority.
+- **#203 individual continuity in parallel:** identity, experience, memory, initiative and learning can progress concurrently with REA assimilation and memory presentation, but converge on the same identity/experience/provenance substrate.
+- **#204 owner-triggered diagnosis:** local bounded privacy-safe stage events, user-triggered preview/approval of one-time diagnostic export, correlation ID and evidence-based repair. No live surveillance or default upload.
+- **#208/#217 Shizuku and Canta-class app management:** current main has verified Shizuku UID/binder, read-only diagnostics, Doze whitelist, launch and package inventory. It does not yet have the complete per-user uninstall/restore/disable/enable capability surface. Implement typed preflight, explicit exact-package/user/action approval, action receipts, fresh package-manager readback, rollback and measured before/after resource impact. Never infer resource use from APK size or package presence.
+- **#217 Canta-class app management:** is a concrete implementation track under #208, not a new independent objective. Package deletion is destructive and always needs explicit owner approval bound to package, user/profile and operation.
+
+### Shizuku production boundary
+
+The current docs/source prove typed Shizuku operations: identity, diagnostics, screen summary, Friday-only Doze whitelist, launch, installed package listing, fixed system Binder reachability and direct IPackageManager metadata query. They do not prove Canta-class uninstall/restore. The Shizuku acceptance runner exists and checks shell/root UID, package Binder, local inventory, Doze add/remove/restore and harmless Settings launch. This is source and emulator-test evidence; actual owner handset acceptance remains unavailable because the phone bridge is disconnected.
+
+### Current plan ordering implied by these issues
+
+- First restore the live installed app and truthful interaction/voice on the owner's phone, while preserving the canonical identity and data.
+- In parallel, complete local brain Stage 1 without weakening NAE memory accounting; use the external subscription-backed OmniRoute path for engineering work, not as a replacement identity.
+- Prove one live REA-assisted candidate repair using the current Builder and isolated GitHub Actions sandbox.
+- Restore live read-only phone inspection/MCP transport and verify real device evidence.
+- Complete tablet QR/manual pairing and typed action postconditions physically.
+- Close voice failure → FailureSurface → REA/ledger linkage and expand REA target adapters.
+- Extend Shizuku from read-only inventory to owner-approved, reversible device management, then Canta-class package operations.
+- Prove the individual learning ablation and update continuity; then expand runtime capability acquisition and the task fabric.
+- Build an independent immune recovery anchor and update-without-reinstall evolution layer only after its failure-domain/security contracts are proven.
+
+This ordering respects the canonical delivery objectives while preserving the owner requirement that continuity, REA assimilation and memory work can proceed in parallel where dependencies allow.
+
