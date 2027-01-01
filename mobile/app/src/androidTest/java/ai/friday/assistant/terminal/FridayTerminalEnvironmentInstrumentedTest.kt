@@ -38,12 +38,14 @@ class FridayTerminalEnvironmentInstrumentedTest {
             assertTrue("Managed process exited when its bounded log buffer filled.", managed.isAlive)
             Thread.sleep(200)
             assertTrue("Managed process must remain alive while draining excess output.", managed.isAlive)
+            managed.close()
+            session = null
+            Thread.sleep(1_300)
+            assertFalse("Managed terminal left a background child alive after close.", markerFile.exists())
         } finally {
             session?.close()
             root.deleteRecursively()
         }
-        Thread.sleep(1_300)
-        assertFalse("Managed terminal left a background child alive after close.", markerFile.exists())
     }
 
     @Test
