@@ -192,6 +192,7 @@ class OmniRouteRuntimeService : Service() {
         val target = File(noBackupFilesDir, "omniroute-runtime")
         val marker = File(target, ".friday-runtime-version")
         if (marker.isFile && marker.readText() == RUNTIME_VERSION && File(target, "server.js").isFile) {
+            installTerminalNodeCli(target)
             return target
         }
 
@@ -220,11 +221,53 @@ class OmniRouteRuntimeService : Service() {
             }
         }
         check(File(staging, "server.js").isFile) { "OmniRoute runtime archive has no standalone server entry." }
+        val stagedNode = File(staging, "usr/bin/node")
+        check(stagedNode.isFile && stagedNode.length() > 0L) {
+            "Friday's standalone Android Node executable is missing from the runtime archive."
+        }
+        check(stagedNode.setExecutable(true, true) && stagedNode.canExecute()) {
+            "Friday could not mark its private Node executable as runnable."
+        }
         File(staging, ".friday-runtime-version").writeText(RUNTIME_VERSION)
         target.deleteRecursively()
         check(staging.renameTo(target)) { "Could not install OmniRoute into Friday's private storage." }
+        installTerminalNodeCli(target)
         return target
     }
+
+    private fun installTerminalNodeCli(runtimeDirectory: File) {
+        val source = File(runtimeDirectory, "usr/bin/node")
+        check(source.isFile && source.canExecute()) { "Friday's standalone Node executable is unavailable." }
+        val terminalBin = File(noBackupFilesDir, "friday-terminal/usr/bin").apply { mkdirs() }
+        val destination = File(terminalBin, "node")
+        val checksumFile = File(terminalBin, ".node-cli.sha256")
+        val sourceDigest = sha256(source)
+        if (!destination.isFile || checksumFile.readTextOrNull() != sourceDigest) {
+            val temporary = File(terminalBin, "node.tmp")
+            source.copyTo(temporary, overwrite = true)
+            check(temporary.setExecutable(true, true) && temporary.canExecute()) {
+                "Friday could not prepare its private terminal Node executable."
+            }
+            check(temporary.renameTo(destination)) { "Friday could not install its private terminal Node executable." }
+            checksumFile.writeText(sourceDigest)
+        }
+        check(destination.canExecute()) { "Friday's terminal Node executable is not executable." }
+    }
+
+    private fun sha256(file: File): String {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        file.inputStream().buffered().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    private fun File.readTextOrNull(): String? = runCatching { readText() }.getOrNull()
 
     private fun awaitHttpReady() {
         val deadline = SystemClock.elapsedRealtime() + STARTUP_TIMEOUT_MS
@@ -304,7 +347,7 @@ class OmniRouteRuntimeService : Service() {
         private const val STARTUP_TIMEOUT_MS = 180_000L
         private const val SERVICE_START_GRACE_MS = 10_000L
         private const val RUNTIME_ASSET = "omniroute-runtime.zip"
-        private const val RUNTIME_VERSION = "omniroute-3.8.56-1644dcc-node-24.22.1-0-mobile-3"
+        private const val RUNTIME_VERSION = "omniroute-3.8.56-1644dcc-node-24.22.1-0-mobile-4-node-cli"
         private const val ACTION_STOP = "ai.friday.assistant.runtime.action.STOP_OMNIROUTE"
 
         fun start(context: Context): Boolean {
