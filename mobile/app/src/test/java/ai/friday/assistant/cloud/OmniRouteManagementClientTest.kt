@@ -41,4 +41,17 @@ class OmniRouteManagementClientTest {
         }
     }
 
+    @Test
+    fun rejectsNonLoopbackManagementEndpointBeforeNetworkAccess() {
+        val server = MockWebServer()
+        server.start()
+        try {
+            val result = OmniRouteManagementClient().login("https://192.0.2.1", "fixture")
+            assertTrue(result is OmniRouteManagementLoginResult.Failed)
+            assertFalse(OmniRouteManagementClient().isAuthenticated())
+            assertEquals(0, server.requestCount)
+        } finally {
+            server.shutdown()
+        }
+    }
 }
