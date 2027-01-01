@@ -44,8 +44,14 @@ internal class RemoteTabletOmniRouteClient(
                 if (!response.isSuccessful) {
                     throw IOException("remote_tablet_omniroute_models_http_${response.code}")
                 }
-                val body = response.body?.string()
+                val responseBody = response.body
                     ?: throw IOException("remote_tablet_omniroute_models_empty_response")
+                val source = responseBody.source()
+                source.request(MAX_RESPONSE_BYTES + 1L)
+                if (source.buffer.size > MAX_RESPONSE_BYTES) {
+                    throw IOException("remote_tablet_omniroute_models_response_too_large")
+                }
+                val body = source.readUtf8()
                 val data = JSONObject(body).optJSONArray("data")
                     ?: throw IOException("remote_tablet_omniroute_models_invalid_response")
                 buildList {
@@ -76,5 +82,6 @@ internal class RemoteTabletOmniRouteClient(
 
     companion object {
         private const val MAX_MODELS = 50
+        private const val MAX_RESPONSE_BYTES = 1_048_576L
     }
 }
