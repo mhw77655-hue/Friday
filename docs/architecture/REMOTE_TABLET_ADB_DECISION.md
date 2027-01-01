@@ -52,7 +52,7 @@ Pairing and ordinary reconnect are separate trust phases.
 - High-impact operations (merge, install, send, pay, delete, permission/security changes) require an owner tap outside the model-generated batch.
 - Do not expose ADB shell to Claude. The transport implementation may use a fixed internal set of ADB service primitives, each constructed from validated typed arguments.
 
-## Current code status
+## Current code status — historical snapshot (2026-12-24)
 
 Implemented in this branch:
 - Pure Kotlin bounded action vocabulary and validation.
@@ -140,3 +140,15 @@ The 2026-12-23/24 transport and implementation-status sections above are histori
 The complete CI run on the previous code revision passed 149 Android instrumentation tests (zero failures, one skipped), six JVM shards, Android Lint and the pinned ARMv8 worker build. The current PR adds a regression-tested privacy fix that writes the temporary UI hierarchy dump under `/data/local/tmp` and removes it even when the dump/cat command fails; that current head is undergoing a fresh CI run.
 
 **Not accepted yet:** no physical Galaxy Tab A7 pairing, real wrong-certificate handshake rejection, reconnect, screenshot, tap/type/swipe/scroll or latency result has been recorded. The debug artifact is not production-signing-compatible. A signed mainline candidate is required before installation over the existing Friday app. The 2026-12-24 statements saying no ADB dependency was integrated or that the Kadb trust-all blocker remained unresolved must not be treated as current status.
+
+
+## 2027-01-01 AOSP Wireless Debugging correction — current transport authority
+
+The 2026-12-26 PR #597 section above incorrectly states that the production transport pins the tablet's ADB server certificate. Main commit `db133f600ff80a4d539409d7423698fe7d66eaae` corrected that design after tracing AOSP Wireless Debugging behavior. The owner-facing current explanation is `docs/FRIDAY_LIVE_CONTROL_BRIDGE_V2.md`; the current implementation is in `RemoteAdbConnectionManager.kt` and `RemoteTabletSettingsSection.kt`.
+
+- Manual six-digit PAKE and QR PAKE enroll Friday's persistent Keystore-backed ADB **client** key on the tablet. The tablet authenticates Friday's client certificate during the ADB TLS handshake.
+- AOSP adbd accepts the host's connection without cryptographically authenticating its own server certificate to Friday. Friday therefore does **not** pin or authenticate the tablet's server certificate. Do not describe this as TLS-pinned or mutual TLS.
+- Friday restricts the ADB connection to the PAKE-discovered private-LAN host and current Wireless Debugging TLS port; legacy TCP 5555 and unexpected endpoints are rejected. The owner must pair on a trusted private LAN with the tablet physically present.
+- The old TLS pinning design and the PR #597 bullet claiming a saved tablet certificate pin are historical proposals/claims and are superseded by this section. If the product threat model requires cryptographic server identity, the current AOSP transport is insufficient and must not be accepted until a different verified protocol is implemented.
+- PR #701 adds `android.remote_tablet` CapabilityFabric adapter on branch `fix/tablet-capability-fabric-20270101`. It exposes status, bounded third-party package inventory and typed action batches. Screenshot bytes are deliberately not exported by that capability; screenshot transfer remains a separate privacy-gated item.
+- Physical Tab A7 pairing, reconnect, app-scope, action receipts and latency remain unverified. On 2027-01-01 the Live Control bridge was unreachable (tunnel client unseen for 300 seconds; Railway endpoint returned 404), so no fresh phone/tablet telemetry was available.
