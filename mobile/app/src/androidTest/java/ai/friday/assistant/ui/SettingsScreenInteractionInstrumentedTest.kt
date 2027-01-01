@@ -264,15 +264,13 @@ class SettingsScreenInteractionInstrumentedTest {
 
         compose.onNodeWithText("Friday runtime and capabilities").performScrollTo().performClick()
         compose.waitForIdle()
-        // The runtime group is a long LazyColumn item. Bring its visible row
-        // into the viewport before querying the switch semantics node; otherwise
-        // Compose may not materialize an offscreen child yet.
-        compose.onNodeWithText("Keep Friday alive").performScrollTo().assertExists()
         compose.waitUntil(5_000) {
             compose.onAllNodesWithTag("friday_runtime_toggle").fetchSemanticsNodes().isNotEmpty()
         }
-        // The owner control is the actual contract: scroll and assert the
-        // interactive switch itself, not just its sibling label.
+        // The label shares a row with the switch and may remain clipped while
+        // Compose is resolving the expanded SettingsGroup. The owner control is
+        // the actual contract: scroll and assert the interactive switch itself.
+        compose.onNodeWithText("Keep Friday alive").assertExists()
         // Scroll the actual interactive node, not just its sibling label. On a
         // long Settings surface, a row can be only partially visible after the
         // preceding expansion/recomposition; Compose may otherwise tap a clipped
@@ -558,41 +556,33 @@ class SettingsScreenInteractionInstrumentedTest {
         compose.onNodeWithText("Remove key").assertHasClickAction()
     }
     @Test
-    fun externalAiProvidersAreNotAdvertisedAsFridayLiveConversationRuntime() {
+    fun externalModelProvidersAreDisabledByTheLocalOnlyPolicy() {
         compose.setContent {
             FridayTheme { SettingsScreen() }
         }
 
-        compose.onNodeWithText("EXTERNAL REASONING — OPENAI CHATGPT PLAN")
+        compose.waitForIdle()
+        compose.onNodeWithText("External model providers")
             .performScrollTo()
             .assertIsDisplayed()
-        // Both external-provider descriptions intentionally repeat this local-first
-        // boundary; assert the two disclosures rather than using an ambiguous
-        // single-node selector.
-        assertTrue(
-            compose.onAllNodesWithText(
-                "ordinary Presence, memory and continuity remain local and network-independent.",
-                substring = true
-            ).fetchSemanticsNodes().size == 2
-        )
-        compose.onNodeWithText("ANTHROPIC CLAUDE — EXTERNAL REASONING")
+        compose.onNodeWithText("Disabled by Friday's zero-vendor-account, on-device-only policy")
             .performScrollTo()
             .assertIsDisplayed()
-        assertTrue(
-            compose.onAllNodesWithText("everyday voice or cognition runtime", substring = true)
-                .fetchSemanticsNodes().size == 2
-        )
+        compose.onNodeWithText("ChatGPT, Claude and subscription-backed cloud inference are disabled.", substring = true)
+            .performScrollTo()
+            .assertIsDisplayed()
 
-        assertTrue(
-            "External providers must not be presented as Friday's everyday voice or cognition runtime.",
-            compose.onAllNodesWithText("live conversation provider", substring = true)
-                .fetchSemanticsNodes().isEmpty()
-        )
-        assertTrue(
-            "External providers must not be presented as the route for ordinary Presence turns.",
-            compose.onAllNodesWithText("normal conversations", substring = true)
-                .fetchSemanticsNodes().isEmpty()
-        )
+        compose.onNodeWithText("EXTERNAL REASONING — OPENAI CHATGPT PLAN")
+            .assertDoesNotExist()
+        compose.onNodeWithText("ANTHROPIC CLAUDE — EXTERNAL REASONING")
+            .assertDoesNotExist()
+        compose.onNodeWithText("Continue subscription provider setup inside Friday")
+            .assertDoesNotExist()
+        compose.onNodeWithText("Test subscription route")
+            .assertDoesNotExist()
+        compose.onNodeWithText("Local ModelManager adapter not yet connected")
+            .performScrollTo()
+            .assertIsDisplayed()
     }
 
 }
