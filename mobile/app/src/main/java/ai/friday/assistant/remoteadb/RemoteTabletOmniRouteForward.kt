@@ -1,6 +1,10 @@
 package ai.friday.assistant.remoteadb
 
 import com.flyfishxu.kadb.forwarding.TcpForwardLease
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
+import java.net.URL
 
 /**
  * Temporary access to the Galaxy Tab A7's OWN OmniRoute instance.
@@ -22,6 +26,25 @@ internal class RemoteTabletOmniRouteForward internal constructor(
         require(lease.localAddress.hostAddress == "127.0.0.1")
         require(lease.localAddress.isLoopbackAddress)
         require(lease.localPort == localPort)
+    }
+
+    /**
+     * Probe the tablet's own unauthenticated health route through this temporary
+     * forward. This is a reachability check only; inference routes still require
+     * the tablet's separate API key.
+     */
+    suspend fun healthStatus(timeoutMs: Int = 3_000): Int = withContext(Dispatchers.IO) {
+        require(timeoutMs in 250..10_000)
+        val connection = URL("$baseUrl/api/health/ping").openConnection() as HttpURLConnection
+        try {
+            connection.requestMethod = "GET"
+            connection.connectTimeout = timeoutMs
+            connection.readTimeout = timeoutMs
+            connection.instanceFollowRedirects = false
+            connection.responseCode
+        } finally {
+            connection.disconnect()
+        }
     }
 
     override fun close() = lease.close()
