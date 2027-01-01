@@ -21,6 +21,8 @@ import com.flyfishxu.kadb.debug.log
 import okio.*
 import java.io.IOException
 import java.io.InterruptedIOException
+import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.SocketException
 import java.util.concurrent.ExecutorService
@@ -33,9 +35,16 @@ internal class TcpForwarder(
     private val kadb: Kadb,
     private val hostPort: Int,
     private val targetPort: Int,
+    private val bindAddress: InetAddress = InetAddress.getByName("0.0.0.0")
 ) : AutoCloseable {
 
-    private var state: State = State.STOPPED
+    val localAddress: InetAddress
+        get() = server?.inetAddress ?: bindAddress
+
+    val localPort: Int
+        get() = server?.localPort ?: hostPort
+
+    @Volatile private var state: State = State.STOPPED
     private var serverThread: Thread? = null
     private var server: ServerSocket? = null
     private var clientExecutor: ExecutorService? = null
@@ -64,7 +73,9 @@ internal class TcpForwarder(
     }
 
     private fun handleForwarding() {
-        val serverRef = ServerSocket(hostPort)
+        val serverRef = ServerSocket()
+        serverRef.reuseAddress = true
+        serverRef.bind(InetSocketAddress(bindAddress, hostPort))
         server = serverRef
 
         moveToState(State.STARTED)
