@@ -264,13 +264,15 @@ class SettingsScreenInteractionInstrumentedTest {
 
         compose.onNodeWithText("Friday runtime and capabilities").performScrollTo().performClick()
         compose.waitForIdle()
+        // The runtime group is a long LazyColumn item. Bring its visible row
+        // into the viewport before querying the switch semantics node; otherwise
+        // Compose may not materialize an offscreen child yet.
+        compose.onNodeWithText("Keep Friday alive").performScrollTo().assertExists()
         compose.waitUntil(5_000) {
             compose.onAllNodesWithTag("friday_runtime_toggle").fetchSemanticsNodes().isNotEmpty()
         }
-        // The label shares a row with the switch and may remain clipped while
-        // Compose is resolving the expanded SettingsGroup. The owner control is
-        // the actual contract: scroll and assert the interactive switch itself.
-        compose.onNodeWithText("Keep Friday alive").assertExists()
+        // The owner control is the actual contract: scroll and assert the
+        // interactive switch itself, not just its sibling label.
         // Scroll the actual interactive node, not just its sibling label. On a
         // long Settings surface, a row can be only partially visible after the
         // preceding expansion/recomposition; Compose may otherwise tap a clipped
