@@ -9,6 +9,7 @@ import com.flyfishxu.kadb.core.AdbConnection
 import com.flyfishxu.kadb.core.AdbProtocol
 import com.flyfishxu.kadb.exception.AdbStreamClosed
 import com.flyfishxu.kadb.forwarding.TcpForwarder
+import com.flyfishxu.kadb.forwarding.TcpForwardLease
 import com.flyfishxu.kadb.pair.PairingConnectionCtx
 import com.flyfishxu.kadb.shell.AdbPtyShellSession
 import com.flyfishxu.kadb.shell.AdbShellResponse
@@ -528,6 +529,24 @@ class Kadb(
         val forwarder = TcpForwarder(this, hostPort, targetPort)
         forwarder.start()
         return forwarder
+    }
+
+    /**
+     * Forward a device-local TCP service to an ephemeral or fixed host port
+     * that is reachable only through IPv4 loopback. This is intended for
+     * private services such as the paired tablet's own OmniRoute instance.
+     */
+    fun tcpForwardLoopback(hostPort: Int, targetPort: Int): TcpForwardLease {
+        require(hostPort in 0..65535) { "local forward port is invalid" }
+        require(targetPort in 1..65535) { "device target port is invalid" }
+        val forwarder = TcpForwarder(
+            this,
+            hostPort,
+            targetPort,
+            InetAddress.getByName("127.0.0.1")
+        )
+        forwarder.start()
+        return TcpForwardLease(forwarder, forwarder.localAddress, forwarder.localPort)
     }
 
     private fun restartAdb(destination: String): String {
