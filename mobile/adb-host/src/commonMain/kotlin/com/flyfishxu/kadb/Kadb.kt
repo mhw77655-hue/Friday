@@ -9,6 +9,7 @@ import com.flyfishxu.kadb.core.AdbConnection
 import com.flyfishxu.kadb.core.AdbProtocol
 import com.flyfishxu.kadb.exception.AdbStreamClosed
 import com.flyfishxu.kadb.forwarding.TcpForwarder
+import com.flyfishxu.kadb.forwarding.TcpForwardLease
 import com.flyfishxu.kadb.pair.PairingConnectionCtx
 import com.flyfishxu.kadb.shell.AdbPtyShellSession
 import com.flyfishxu.kadb.shell.AdbShellResponse
@@ -23,6 +24,7 @@ import okio.*
 import java.io.File
 import java.io.EOFException
 import java.io.IOException
+import java.net.InetAddress
 import kotlin.Throws
 
 @Suppress("unused", "MemberVisibilityCanBePrivate")
@@ -525,9 +527,31 @@ class Kadb(
 
     @Throws(InterruptedException::class)
     fun tcpForward(hostPort: Int, targetPort: Int): AutoCloseable {
-        val forwarder = TcpForwarder(this, hostPort, targetPort)
+        val forwarder = TcpForwarder(
+            this,
+            hostPort,
+            targetPort,
+            InetAddress.getByName("0.0.0.0")
+        )
         forwarder.start()
         return forwarder
+    }
+
+    /**
+     * Forwards a device-local TCP service to a loopback-only host port.
+     * A port of zero asks the OS for an available ephemeral local port.
+     */
+    fun tcpForwardLoopback(hostPort: Int, targetPort: Int): TcpForwardLease {
+        require(hostPort in 0..65535) { "local forward port is invalid" }
+        require(targetPort in 1..65535) { "device target port is invalid" }
+        val forwarder = TcpForwarder(
+            this,
+            hostPort,
+            targetPort,
+            InetAddress.getByName("127.0.0.1")
+        )
+        forwarder.start()
+        return TcpForwardLease(forwarder, forwarder.localAddress, forwarder.localPort)
     }
 
     private fun restartAdb(destination: String): String {
