@@ -17,7 +17,7 @@ The owner explicitly clarified that the phone's OmniRoute and the tablet's OmniR
 - Store the tablet API key under a distinct Android Keystore alias/preferences namespace. Never reuse the phone key, persist an ephemeral forwarded port, pool quotas or silently fall back to the other device's OmniRoute.
 - The current AOSP ADB security limitation remains: PAKE enrolls Friday's host key on the tablet but does not cryptographically authenticate the tablet's server certificate to Friday. Use only a trusted private LAN with the tablet physically present.
 
-**Status:** accepted architecture decision; draft PR #714 adds the loopback forwarding and separate credential-store foundation. The tablet's OmniRoute installation, actual port, health endpoint and authenticated inference are not physically verified. No UI/provider registration or physical acceptance is claimed.
+**Status:** accepted architecture decision; draft PR #714 adds loopback forwarding, a separate credential store and a settings UI for the tablet-only API key/port plus authenticated /v1/models verification. It does not send a generation request or register a tablet provider/task route. Exact-head CI and physical Tab A7 acceptance remain pending; the tablet's installed OmniRoute process, actual port and authenticated inference are not physically verified.
 
 ## 0. 2027-01-01 transport decision correction — supersedes the old TLS-pin requirement
 
