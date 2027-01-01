@@ -4,12 +4,14 @@ import android.content.Context
 import ai.friday.assistant.aiworkforce.table.ChatGPTPlanBackgroundConsentStore
 
 /**
- * Builder inference is routed only through resources that cannot incur a
- * separate API bill. The owner's existing ChatGPT plan is eligible only when
- * direct plan-use OAuth scope AND explicit background consent are both present.
+ * Production Builder provider selection is governed by ExternalProviderPolicy.
+ * The current owner constraint is local-only and forbids vendor accounts/cloud
+ * APIs; this composition remains dormant until a local ModelManager adapter
+ * replaces external providers.
  */
 internal object BuilderCloudProviderPolicy {
     fun configuredProviders(context: Context): List<NoAdditionalPaymentCloudProvider> {
+        if (!ExternalProviderPolicy.ALLOW_EXTERNAL_MODEL_PROVIDERS) return emptyList()
         val app = context.applicationContext
         val chatGpt = ChatGPTPlanCloudProvider(app)
         val backgroundConsent = ChatGPTPlanBackgroundConsentStore(app)
@@ -33,18 +35,21 @@ internal object BuilderCloudProviderPolicy {
         backgroundConsentEnabled: () -> Boolean,
         planUsageAuthorized: () -> Boolean,
         subscriptionProvider: NoAdditionalPaymentCloudProvider
-    ): List<NoAdditionalPaymentCloudProvider> = listOf(
+    ): List<NoAdditionalPaymentCloudProvider> {
+        if (!ExternalProviderPolicy.ALLOW_EXTERNAL_MODEL_PROVIDERS) return emptyList()
+        return listOf(
         ChatGPTPlanBuilderCloudProvider(
             delegate = chatGptProvider,
             backgroundConsentEnabled = backgroundConsentEnabled,
             planUsageAuthorized = planUsageAuthorized
         ),
         subscriptionProvider
-    )
+        )
+    }
 
-    /** Existing credential seam retained for tests of the subscription-only route. */
+    /** Existing credential seam is policy-gated exactly like production. */
     internal fun configuredProviders(
         credentials: OmniRouteCredentialSource
     ): List<NoAdditionalPaymentCloudProvider> =
-        listOf(OmniRouteCloudProvider(credentials))
+        if (ExternalProviderPolicy.ALLOW_EXTERNAL_MODEL_PROVIDERS) listOf(OmniRouteCloudProvider(credentials)) else emptyList()
 }

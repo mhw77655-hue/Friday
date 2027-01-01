@@ -556,41 +556,33 @@ class SettingsScreenInteractionInstrumentedTest {
         compose.onNodeWithText("Remove key").assertHasClickAction()
     }
     @Test
-    fun externalAiProvidersAreNotAdvertisedAsFridayLiveConversationRuntime() {
+    fun externalModelProvidersAreDisabledByTheLocalOnlyPolicy() {
         compose.setContent {
             FridayTheme { SettingsScreen() }
         }
 
-        compose.onNodeWithText("EXTERNAL REASONING — OPENAI CHATGPT PLAN")
+        compose.waitForIdle()
+        compose.onNodeWithText("External model providers")
             .performScrollTo()
             .assertIsDisplayed()
-        // Both external-provider descriptions intentionally repeat this local-first
-        // boundary; assert the two disclosures rather than using an ambiguous
-        // single-node selector.
-        assertTrue(
-            compose.onAllNodesWithText(
-                "ordinary Presence, memory and continuity remain local and network-independent.",
-                substring = true
-            ).fetchSemanticsNodes().size == 2
-        )
-        compose.onNodeWithText("ANTHROPIC CLAUDE — EXTERNAL REASONING")
+        compose.onNodeWithText("Disabled by Friday's zero-vendor-account, on-device-only policy")
             .performScrollTo()
             .assertIsDisplayed()
-        assertTrue(
-            compose.onAllNodesWithText("everyday voice or cognition runtime", substring = true)
-                .fetchSemanticsNodes().size == 2
-        )
+        compose.onNodeWithText("ChatGPT, Claude and subscription-backed cloud inference are disabled.", substring = true)
+            .performScrollTo()
+            .assertIsDisplayed()
 
-        assertTrue(
-            "External providers must not be presented as Friday's everyday voice or cognition runtime.",
-            compose.onAllNodesWithText("live conversation provider", substring = true)
-                .fetchSemanticsNodes().isEmpty()
-        )
-        assertTrue(
-            "External providers must not be presented as the route for ordinary Presence turns.",
-            compose.onAllNodesWithText("normal conversations", substring = true)
-                .fetchSemanticsNodes().isEmpty()
-        )
+        compose.onNodeWithText("EXTERNAL REASONING — OPENAI CHATGPT PLAN")
+            .assertDoesNotExist()
+        compose.onNodeWithText("ANTHROPIC CLAUDE — EXTERNAL REASONING")
+            .assertDoesNotExist()
+        compose.onNodeWithText("Continue subscription provider setup inside Friday")
+            .assertDoesNotExist()
+        compose.onNodeWithText("Test subscription route")
+            .assertDoesNotExist()
+        compose.onNodeWithText("Local ModelManager adapter not yet connected")
+            .performScrollTo()
+            .assertIsDisplayed()
     }
 
 }

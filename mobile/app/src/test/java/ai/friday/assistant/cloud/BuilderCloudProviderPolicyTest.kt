@@ -6,7 +6,7 @@ import org.junit.Test
 class BuilderCloudProviderPolicyTest {
     private class Credentials : OmniRouteCredentialSource {
         override fun readBaseUrl(): String = OmniRouteCredentialStore.DEFAULT_BASE_URL
-        override fun readApiKey(): String? = null
+        override fun readApiKey(): String? = "stored-but-disabled"
     }
 
     private class FakeProvider : CloudProvider {
@@ -16,29 +16,21 @@ class BuilderCloudProviderPolicyTest {
     }
 
     @Test
-    fun registersOnlyTheOmniRouteSubscriptionProviderInTheCredentialTestSeam() {
+    fun productionPolicyBlocksOmniRouteEvenWhenCredentialsExist() {
+        assertFalse(ExternalProviderPolicy.ALLOW_EXTERNAL_MODEL_PROVIDERS)
         val providers = BuilderCloudProviderPolicy.configuredProviders(Credentials())
-        assertEquals(1, providers.size)
-        val provider = providers.single()
-        assertEquals("omniroute-subscription-builder", provider.id)
-        assertTrue(provider is NoAdditionalPaymentCloudProvider)
-        assertEquals("auto/subscription", OmniRouteCloudProvider.SUBSCRIPTION_ONLY_MODEL)
-        assertFalse(provider.isAvailable)
+        assertTrue(providers.isEmpty())
     }
 
     @Test
-    fun productionCompositionAddsChatGptPlanOnlyBehindBothOwnerGates() {
+    fun productionPolicyBlocksChatGptAndOmniRouteEvenWhenOwnerGatesAreEnabled() {
         val omniRoute = OmniRouteCloudProvider(Credentials())
         val providers = BuilderCloudProviderPolicy.composeProviders(
             chatGptProvider = FakeProvider(),
-            backgroundConsentEnabled = { false },
+            backgroundConsentEnabled = { true },
             planUsageAuthorized = { true },
             subscriptionProvider = omniRoute
         )
-
-        assertEquals(listOf("openai-chatgpt-plan", "omniroute-subscription-builder"), providers.map { it.id })
-        assertTrue(providers.all { it is NoAdditionalPaymentCloudProvider })
-        assertFalse(providers.first().isAvailable)
-        assertFalse(providers.last().isAvailable)
+        assertTrue(providers.isEmpty())
     }
 }
