@@ -219,9 +219,10 @@ if [[ -n "$HOST_ELF_FILES" ]]; then
 fi
 test -s "$STAGING/server.js"
 
-# The Android SDK archive ships libnode.so and headers, not CLI executables.
-# Build tiny node::Start wrappers against each exact pinned ABI library so the
-# same private terminal works on ARM64 phones and x86_64 CI/emulator hosts.
+# Android restricts execution of arbitrary ELF files from writable app-data
+# directories. Package the Node CLI as a PIE native library so PackageManager
+# extracts it beside libnode.so in nativeLibraryDir, then Friday symlinks it into
+# its private terminal PATH.
 for ABI in arm64-v8a x86_64; do
   case "$ABI" in
     arm64-v8a)
@@ -233,24 +234,28 @@ for ABI in arm64-v8a x86_64; do
       EXPECTED_MACHINE="X86-64"
       ;;
   esac
-  NODE_CLI="$STAGING/usr/bin/$ABI/node"
+  NODE_LAUNCHER="$ROOT/mobile/app/src/main/jniLibs/$ABI/libdshnode.so"
   NODE_CXX="$NDK_ROOT/toolchains/llvm/prebuilt/$NDK_HOST_TAG/bin/${NDK_TRIPLE}24-clang++"
   if [[ ! -x "$NODE_CXX" ]]; then
-    echo "::error::Pinned Android NDK clang++ is unavailable for $ABI Node CLI."
+    echo "::error::Pinned Android NDK clang++ is unavailable for $ABI Node launcher."
     exit 1
   fi
-  mkdir -p "$(dirname "$NODE_CLI")"
-  "$NODE_CXX" \
-    "$ROOT/mobile/app/src/main/cpp/node_cli.cpp" \
+  "$NODE_CXX" -fPIE -pie -O2 -std=c++20 \
     -I "$ROOT/mobile/app/src/main/cpp/node-include" \
-    -L "$ROOT/mobile/app/src/main/jniLibs/$ABI" \
-    -lnode \
-    -Wl,-z,max-page-size=16384 \
-    -o "$NODE_CLI"
-  chmod 0755 "$NODE_CLI"
-  test -x "$NODE_CLI"
-  "$NDK_ROOT/toolchains/llvm/prebuilt/$NDK_HOST_TAG/bin/llvm-readelf" -h "$NODE_CLI" | grep -q "$EXPECTED_MACHINE"
-  "$NDK_ROOT/toolchains/llvm/prebuilt/$NDK_HOST_TAG/bin/llvm-readelf" -d "$NODE_CLI" | grep -q "libnode.so"
+    "$ROOT/mobile/app/src/main/cpp/node_cli.cpp" \
+    -Wl,--no-undefined -Wl,-z,max-page-size=16384 -Wl,--build-id=sha1 -Wl,-rpath,'$ORIGIN' \
+    -L "$ROOT/mobile/app/src/main/jniLibs/$ABI" -lnode \
+    -o "$NODE_LAUNCHER"
+  chmod 0755 "$NODE_LAUNCHER"
+  test -x "$NODE_LAUNCHER"
+  LLVM_READelf="$NDK_ROOT/toolchains/llvm/prebuilt/$NDK_HOST_TAG/bin/llvm-readelf"
+  "$LLVM_READelf" -h "$NODE_LAUNCHER" | grep -q "$EXPECTED_MACHINE"
+  "$LLVM_READelf" -h "$NODE_LAUNCHER" | grep -q 'Type:.*DYN'
+  "$LLVM_READelf" -l "$NODE_LAUNCHER" | grep -q '/system/bin/linker64'
+  "$LLVM_READelf" -d "$NODE_LAUNCHER" | grep -q 'RUNPATH.*\[$ORIGIN\]'
+  "$LLVM_READelf" -d "$NODE_LAUNCHER" | grep -q 'libnode.so'
+  "$LLVM_READelf" -d "$NODE_LAUNCHER" | grep -q 'libc++_shared.so'
+  "$NDK_ROOT/toolchains/llvm/prebuilt/$NDK_HOST_TAG/bin/llvm-nm" -D --undefined-only "$NODE_LAUNCHER" | grep -q '_ZN4node5StartEiPPc'
 done
 
 # Verify both exact tokenizer encodings resolve from the staged Android runtime.
@@ -283,8 +288,8 @@ cat > "$STAGING/friday-runtime-manifest.json" <<EOF
   "tokenizer": "js-tiktoken@1.0.21",
   "data_dir": "Friday noBackupFilesDir",
   "bind": "127.0.0.1:20128",
-  "node_cli": "usr/bin/{arm64-v8a,x86_64}/node",
-  "runtime_mode": "embedded-jni+standalone-cli"
+  "node_launcher": "nativeLibraryDir/libdshnode.so",
+  "runtime_mode": "embedded-jni+native-library-cli"
 }
 EOF
 
