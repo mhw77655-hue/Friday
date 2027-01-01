@@ -792,6 +792,23 @@ Historical mismatches: the asset inventory recommends Qwen3-1.7B (1.28 GB) while
 
 The Aug 7 JARVIS integrity audit distinguishes alive, partial, dead and unreachable capabilities; traces input→execution→output; detects direct-route bypasses, duplicate session/reflection systems, dead registrations, timeout mismatch, heartbeat starvation, retry loops and dead UI/data. It is a useful audit method, not evidence about Friday. Apply the method to Friday's actual production entry path and durable ledger; do not import its seven JARVIS defects as Friday bugs.
 
+## 6T. JARVIS identity-engine specification — full source read
+
+Source: vault/architecture/JARVIS_IDENTITY_ENGINE_SPEC.md
+Blob SHA: 18f628b3cedb2d2dfb8b0c152a19a57101c2971d
+Size: 22,261 characters, 247 lines; read in full in two chunks on 2027-01-01. This is JARVIS-specific design law, not automatically Friday's visual authority.
+
+Transferable ideas:
+- One identity across phone/tablet: shared state, identical state semantics, visible Waking handoff, no contradictory independent animation loops.
+- Reactor as non-human state renderer: energy/light/rhythm, not a face or mascot; no equalizer overlay, generic spinner, badges, progress percentages, gamification or stock sounds.
+- Voice-reactive visuals should use real audio amplitude and frequency bands, smoothed with inertia; low-frequency energy drives slower outer motion, high-frequency energy drives fine inner detail. Brief speech pauses retain Speaking at reduced amplitude; only explicit end-of-turn changes state.
+- Physical visual continuity: damped transitions, arcs, falloff, energy conservation under degraded states, restrained sound, explicit critical cues only.
+- Environmental cues (charging, low battery, network loss) should reuse existing visual language rather than create ad-hoc badges/icons.
+
+Authority boundary:
+- The spec fixes exactly eight JARVIS states (Idle, Waking, Listening, Thinking, Speaking, Warning, Critical, Sleep), a reactor's layers and specific lighting/sound laws. Friday's own visual bible and current product requirements must be checked before importing these. The Friday Vision only establishes non-human identity and continuity; it does not automatically adopt JARVIS's exact state taxonomy, palette, or "never fully dark" rule.
+- The JARVIS spec's "always visibly alive" requirement may conflict with Android background/Doze/battery constraints. Do not force a 24/7 animation or bypass lifecycle controls; render only while the app/surface is allowed to run and preserve shared identity state durably.
+
 ## 7. Repository source corpus index
 
 The following 64 Markdown files were discovered from the live recursive main tree using plan/spec/vision/roadmap/objective/handoff/research/decision/delivery/architecture/milestone/outcome/ledger filename matching. Blob SHAs bind the index to this snapshot.
