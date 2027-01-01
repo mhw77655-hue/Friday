@@ -97,7 +97,7 @@ class FridayTerminalEnvironmentTest {
         val terminal = environment()
 
         val result = terminal.execute(
-            script = "i=0; while [ \"$i\" -lt 10000 ]; do printf 1234567890; i=$((i+1)); done",
+            script = "i=0; while [ \"\\$i\" -lt 10000 ]; do printf 1234567890; i=$((i+1)); done",
             maxOutputBytes = 128
         )
 
@@ -110,7 +110,7 @@ class FridayTerminalEnvironmentTest {
         val terminal = environment()
 
         val result = terminal.execute(
-            script = "printf '%s|%s|%s' \"$HOME\" \"$PREFIX\" \"$PATH\""
+            script = "printf '%s|%s|%s' \"\\$HOME\" \"\\$PREFIX\" \"\\$PATH\""
         )
 
         assertEquals(
