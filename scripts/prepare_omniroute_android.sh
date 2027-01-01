@@ -234,7 +234,7 @@ for ABI in arm64-v8a x86_64; do
       EXPECTED_MACHINE="X86-64"
       ;;
   esac
-  NODE_LAUNCHER="$ROOT/mobile/app/src/main/jniLibs/$ABI/libdshnode.so"
+  NODE_LAUNCHER="$ROOT/mobile/app/src/main/jniLibs/$ABI/libfridaynode.so"
   NODE_CXX="$NDK_ROOT/toolchains/llvm/prebuilt/$NDK_HOST_TAG/bin/${NDK_TRIPLE}24-clang++"
   if [[ ! -x "$NODE_CXX" ]]; then
     echo "::error::Pinned Android NDK clang++ is unavailable for $ABI Node launcher."
@@ -288,7 +288,7 @@ cat > "$STAGING/friday-runtime-manifest.json" <<EOF
   "tokenizer": "js-tiktoken@1.0.21",
   "data_dir": "Friday noBackupFilesDir",
   "bind": "127.0.0.1:20128",
-  "node_launcher": "nativeLibraryDir/libdshnode.so",
+  "node_launcher": "nativeLibraryDir/libfridaynode.so",
   "runtime_mode": "embedded-jni+native-library-cli"
 }
 EOF
