@@ -1,5 +1,6 @@
 package ai.friday.assistant.remoteadb
 
+import ai.friday.assistant.cognitive.capability.RiskLevel
 import ai.friday.assistant.cognitive.execution.ActionRequest
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
