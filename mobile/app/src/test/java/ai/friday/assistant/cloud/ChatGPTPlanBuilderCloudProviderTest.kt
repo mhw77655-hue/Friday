@@ -94,7 +94,7 @@ class ChatGPTPlanBuilderCloudProviderTest {
     }
 
     @Test
-    fun rateLimitMayFailOverOnlyWithinTheNoAdditionalPaymentBuilderPool() {
+    fun rateLimitPausesTaskWithoutCrossProviderFallback() {
         val delegate = FakeProvider(
             result = CloudResult.Failure("openai-chatgpt-plan", "plan usage limit", true, false)
         )
@@ -102,7 +102,7 @@ class ChatGPTPlanBuilderCloudProviderTest {
 
         val result = provider.generate("public task") as CloudResult.Failure
         assertTrue(result.rateLimited)
-        assertTrue(result.fallbackAllowed)
+        assertFalse(result.fallbackAllowed)
     }
 
     @Test
