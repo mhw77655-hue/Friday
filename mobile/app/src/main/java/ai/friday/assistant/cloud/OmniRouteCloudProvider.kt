@@ -7,6 +7,7 @@ import android.util.Base64
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okio.Buffer
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
@@ -254,9 +255,22 @@ class OmniRouteCloudProvider(
                     )
                 }
                 if (!response.isSuccessful) {
+                    val errorBody = response.body?.source()?.let { source ->
+                        val bounded = Buffer()
+                        source.read(bounded, MAX_ERROR_BODY_CHARS.toLong())
+                        bounded.readUtf8()
+                    }.orEmpty()
+                    val reason = if (
+                        response.code == 404 &&
+                        isEmptySubscriptionPoolResponse(errorBody)
+                    ) {
+                        "No local provider is configured for Friday's embedded OmniRoute. The current adapter targets external subscription-backed providers, which are disabled by the zero-vendor-account policy. Do not sign in to a vendor account or use a paid API fallback. Friday's local ModelManager is not yet connected to OmniRoute; keep this task resumable until an approved local provider adapter exists."
+                    } else {
+                        "OmniRoute returned HTTP ${response.code}."
+                    }
                     return@use CloudResult.Failure(
                         id,
-                        "OmniRoute returned HTTP ${response.code}.",
+                        reason,
                         // A generic provider failover could be billable.
                         // Friday resumes this task instead of changing cost class.
                         rateLimited = false,
@@ -298,6 +312,14 @@ class OmniRouteCloudProvider(
 
     companion object {
         const val SUBSCRIPTION_ONLY_MODEL = "auto/subscription"
+        private const val MAX_ERROR_BODY_CHARS = 8_192
+
+        internal fun isEmptySubscriptionPoolResponse(body: String): Boolean {
+            val json = runCatching { JSONObject(body) }.getOrNull() ?: return false
+            val errorCode = json.optJSONObject("error")?.optString("code")
+            val terminalReason = json.optJSONObject("diagnostics")?.optString("terminalReason")
+            return errorCode == "model_not_found" && terminalReason == "no_executable_targets"
+        }
         private const val MAX_PROMPT_CHARS = 64_000
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8"
         private val SECRET_PATTERN = Regex(
