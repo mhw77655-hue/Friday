@@ -277,7 +277,7 @@ internal class FridayTerminalEnvironment(
     }
 
     private fun installNativeNodeLauncher(context: Context) {
-        val source = File(context.applicationInfo.nativeLibraryDir, "libdshnode.so")
+        val source = File(context.applicationInfo.nativeLibraryDir, "libfridaynode.so")
         val destination = File(binDirectory, "node")
         if (!source.isFile || !source.canExecute()) {
             runCatching { Os.remove(destination.absolutePath) }
