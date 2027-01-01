@@ -9,7 +9,8 @@ import kotlinx.coroutines.withTimeout
 import java.net.URI
 import java.util.Base64
 
-internal 
+internal const val REMOTE_ADB_MAX_BATCH_STEPS = 12
+
 /** Remote-control clients can request only these semantic actions; there is deliberately no shell step. */
 internal sealed interface RemoteAdbStep {
     data object Snapshot : RemoteAdbStep
@@ -712,5 +713,3 @@ internal class RemoteAdbBatchExecutor(
         )
     }
 }
-
-internal const val REMOTE_ADB_MAX_BATCH_STEPS = 12
