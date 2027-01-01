@@ -2,6 +2,8 @@
 
 This document records the source-level patterns studied in itzmejanak/iCode and the independent implementation chosen for Friday. It is a design/implementation record, not a claim that remote control is already connected.
 
+**2027-01-01 AOSP correction:** references below to a pinned ADB transport or certificate pinning are historical and superseded. Current AOSP Wireless Debugging enrolls Friday's client key on the tablet but does not provide server-certificate authentication to Friday. The current host restricts PAKE-discovered private host/current port; no tablet server-certificate pin or mutual TLS is claimed. See `docs/FRIDAY_LIVE_CONTROL_BRIDGE_V2.md`.
+
 ## Patterns worth adapting
 
 iCode's Android phone-control implementation demonstrates useful reliability patterns:
@@ -68,8 +70,8 @@ The preceding 2026-12-24 status is historical and was superseded by the follow-o
 
 `Claude Live Control → RemoteAdbClaudeOperations → RemoteAdbRuntime → RemoteAdbConnectionManager → RemoteAdbBatchExecutor → RemoteAdbKadbTransport`.
 
-The transport acquires UIAutomator XML over pinned ADB, captures bounded JPEG screenshots, and supports typed URL open, tap, semantic `tap_node`, text input, swipe and back. The batch executor serializes commands, requires a fresh tree hash before mutations, checks postconditions, stops on first failure, limits screenshots to one per batch, and blocks screenshot capture if password fields are present or the hierarchy changes during capture. The parser rejects DOCTYPE, bounds node count/fields/dimensions, and redacts editable/password content. Claude receives a compact actionable control projection.
+The transport acquires UIAutomator XML over the PAKE-enrolled ADB connection restricted to the private endpoint, captures bounded JPEG screenshots, and supports typed URL open, tap, semantic `tap_node`, text input, swipe and back. The batch executor serializes commands, requires a fresh tree hash before mutations, checks postconditions, stops on first failure, limits screenshots to one per batch, and blocks screenshot capture if password fields are present or the hierarchy changes during capture. The parser rejects DOCTYPE, bounds node count/fields/dimensions, and redacts editable/password content. Claude receives a compact actionable control projection.
 
 A further integration defect was found: the Android side returned screenshot bytes as Base64 in the JSON receipt, while the MCP server wrapped all results in one text block. The model could not view that as an image. The current branch now emits a native MCP image content block, removes Base64 from the text summary, and validates JPEG MIME type, canonical Base64, dimensions and the 20 KiB cap. Service CI #51747590220 passed 76/76 tests for this transform.
 
-**Evidence boundary:** Android source and CI are not proof of physical operation. The previous exact-head full Android run #51677529776 passed build, lint, JVM and disposable emulator instrumentation; both AArch64 QEMU worker suites passed. No physical Galaxy Tab A7 PAKE pairing, certificate pinning, screenshot render in Claude, or end-to-end Google AI Studio workflow has been performed. The branch remains stacked on PR #563, not main, and must be rebased/reconciled before integration.
+**Evidence boundary:** Android source and CI are not proof of physical operation. The previous exact-head full Android run #51677529776 passed build, lint, JVM and disposable emulator instrumentation; both AArch64 QEMU worker suites passed. No physical Galaxy Tab A7 PAKE pairing/reconnect, screenshot render in Claude, or end-to-end Google AI Studio workflow has been performed. Tablet server-certificate pinning is not part of the current AOSP transport. The branch remains stacked on PR #563, not main, and must be rebased/reconciled before integration.
