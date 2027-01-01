@@ -915,6 +915,18 @@ All 11 indexed milestone reports below were read in full on 2027-01-01. They are
 
 All test counts in these milestone reports (including 164, 369, 423 and individual 22/23-test milestones) belong to JARVIS modules and must never be counted as Friday tests, Builder acceptance or phone verification. The vault corpus rules govern donor reuse: provenance/license/limitations, Friday-native integration, production entry-point reachability and relevant-host evidence are mandatory.
 
+## 6Y. ChatGPT Plan Seat design — full source read, currently prohibited
+
+Source: docs/CHATGPT_PLAN_SEAT.md
+Blob SHA: 3af1e9a99a4ad092c0224291ceca3e8f5ce81665
+Read in full on 2027-01-01.
+
+This design implements ChatGPT-plan OAuth as an external inference Seat, not as a ChatGPT client invoking Friday's tools. It uses SIWC dynamic-agent registration, system-browser loopback callback, state/nonce/PKCE S256, OpenID discovery endpoint-origin validation, JWKS RS256 ID-token verification, direct-plan scope gating, encrypted Android Keystore credential storage, serialized refresh-token rotation, remote revocation, Responses API with store=false/stream=true and response.completed acceptance, PUBLIC + externallyShareable data gate, background consent default-off, no paid API fallback, and external replies as untrusted advisory input. Tests mock token/JWKS, consent, data-class rejection, request flags, stream completion and rate-limit behaviour; real account authorization/model availability remained owner acceptance.
+
+**Current policy:** this is an external vendor inference account and hosted Responses API. It is prohibited by the current zero-vendor-account/on-device-only project constraint. PR #703 is merged and disables the production Seat/provider registration and sign-in UI. Do not reactivate it or use the OAuth credentials. This is distinct from the Vision's optional ChatGPT/Claude external-client concept, where those apps call Friday's typed, permission-controlled capabilities; client use does not make them Friday's inference brain.
+
+Reusable security ideas only if policy ever changes: explicit independent identity/use/background grants; scope check before token access/network; public-data-only classification; encrypted rotating credentials; strict issuer/audience/nonce/expiry verification; stream completion before accepting output; external output always untrusted; honest rate limits and no hidden paid fallback.
+
 ## 7. Repository source corpus index
 
 The following 64 Markdown files were discovered from the live recursive main tree using plan/spec/vision/roadmap/objective/handoff/research/decision/delivery/architecture/milestone/outcome/ledger filename matching. Blob SHAs bind the index to this snapshot.
