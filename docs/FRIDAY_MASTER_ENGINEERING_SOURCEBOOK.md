@@ -1,0 +1,247 @@
+# Friday Master Engineering Sourcebook
+
+**Status: FIRST-PASS INDEX — NOT YET COMPLETE OR AUTHORITATIVE AS A RECONCILED ROADMAP**
+
+- Snapshot date: 2027-01-01
+- Repository: https://github.com/mhw77655-hue/Friday
+- Source branch: main
+- Source commit: db133f600ff80a4d539409d7423698fe7d66eaae
+- Audit branch: audit/friday-sourcebook-20270101
+- Markdown source candidates indexed: **64**
+- Connected Notion engineering record: **1,768 lines**, last recorded update 2026-12-06.
+
+This is the single working index and integration surface for Friday's plans. It does not replace original source documents: paths and blob SHAs are retained so every requirement and idea remains traceable. This first pass is not represented as a complete reading. The autonomous engineering task must continue reading every source in full, add missing content and conflict analysis here, and report exact sources still not examined. Do not finalize or reorder the delivery roadmap until that reading is complete.
+
+## 1. Authority and evidence rules
+
+1. **Current owner decisions and canonical delivery authority:** .ralph/FRIDAY_DELIVERY_PLAN.md, .ralph/FRIDAY_BRAIN_OUTCOME_BRIEF.md, .ralph/VISION.md, plus later explicit owner decisions in current repository history.
+2. **Current architecture contracts:** current docs/architecture specifications and docs/FRIDAY_LIVE_CONTROL_BRIDGE_V2.md. These describe intended/current boundaries, but source and tests must confirm implementation.
+3. **Connected decision rationale:** the Notion engineering record below. It is valuable context, not current implementation truth; it is older than current mainline.
+4. **Historical/donor research:** JARVIS, TVA and older milestone/research material. Preserve algorithms and ideas, but do not silently import obsolete device assumptions or let donor architecture override Friday.
+5. **Implementation evidence:** live source, tests, CI jobs, artifacts, signed APKs, runtime logs and physical-device observations. A plan is not implementation; a passing unit test is not production reachability; emulator success is not physical acceptance.
+6. **Conflict handling:** preserve both original requirement and later decision; record which one supersedes the other, why, source commit, residual risk and acceptance evidence. Never delete an idea merely because it is inconvenient.
+
+## 2. What Friday is meant to become
+
+Friday is one persistent, individually developing assistant whose identity, memory, local neural brain, capabilities, execution authority and recovery remain under Friday's control. External models and tools are replaceable resources, not competing brains. The system must work on-device under zero paid-service constraints, adapt to real resource limits, and safely execute owner-authorized tasks across the phone and paired devices.
+
+The intended integrated turn path is:
+
+Perception → intent/cognition → relevant memory/context → local model admission/inference → planning → capability resolution → owner permission → bounded execution → observation/postconditions → durable memory/continuity update → response/voice.
+
+Builder, tablet control, OmniRoute, voice, REA, resource management and learning must connect through this shared architecture. They must not create a second scheduler, model authority, memory store, ADB manager or execution router.
+
+## 3. Recovered technical ideas and algorithms
+
+This is the first extracted technical index. The full reading must expand each item with original section, equations/parameters, dependencies, current source implementation, tests, benchmark and decision.
+
+### 3.1 Local neural inference and model efficiency
+
+- GGUF/GGML quantization families (including Q4_K_M and Q8_0), block-wise matrix operations, KV cache and cache accounting.
+- CPU inference baseline; optional Vulkan/GPU compute only after device/driver/thermal benchmarking.
+- Flash attention, memory mapping, madvise, cache reuse and bounded context.
+- Model load/unload lifecycle, cold/warm startup, first-token latency, streaming throughput, cancellation latency and peak/steady-state PSS.
+- Adaptive inference classes: MICRO/NORMAL/COMPLEX/SYSTEM with distinct context and token budgets.
+- Keep one ModelManager and one local inference authority; external routes must not silently become the human conversation brain.
+
+### 3.2 Voice perception and response
+
+- Silero VAD (LSTM/ONNX) versus WebRTC/Vosk alternatives; adaptive noise floor and speech/silence thresholds.
+- STT arbitration between Vosk, Sherpa streaming Zipformer/Paraformer/Whisper and Android platform recognition, selected by confidence, latency, language and resource state.
+- Wake-word/command separation, recognizer escalation and bounded fallback.
+- Piper local TTS plus Android system TTS fallback; sentence-level streaming, pre-synthesis, voice cache and immediate interruption.
+- Predictive prewarming: VAD speech-end warms inference; generation warms TTS; presence can warm STT, all under explicit resource budgets.
+- Voice waveform smoothing and state continuity: amplitude/frequency bands drive the reactor's visual language, silence is not end-of-turn, and multi-device identity is shared.
+
+### 3.3 Memory, context and continuity
+
+- Hybrid retrieval using semantic similarity, lexical matching, recency and importance; candidate filtering and top-K ranking.
+- Context construction: identity/system law and current request always included; relevant memory selected under a token budget; sliding windows and summarization for older context.
+- Memory promotion tiers (ignore, short-term, session, durable) with importance, novelty, duplicate suppression, decay and retention.
+- Consolidation/replay during idle or sleep; preserve provenance and distinguish facts, hypotheses and preferences.
+- Memory retrieval precision, latency, store/persist cost and promotion quality must be measured, not assumed.
+- Continuity replay and durable individuality require evidence that learned changes persist and affect held-out future behavior.
+
+### 3.4 Resource governor and adaptive execution
+
+- Explicit global and per-capability RAM/CPU budgets; reserve emergency memory.
+- Admission control using measured RAM, CPU, battery and thermal state.
+- Resource states with graceful degradation, reduced concurrency, model unload, lower context/output budgets and delayed optional work.
+- Predictive prewarming and lazy loading; prevent competing subsystems from loading duplicate models.
+- Historical JARVIS resource numbers target an 8 GB device and are not universal constants; derive current budgets from the actual phone/tablet at runtime.
+- Benchmark cold/warm startup, foreground/background transitions, low battery, thermal throttling, memory pressure and recovery.
+
+### 3.5 Developmental learning and adaptive intelligence
+
+- Prediction and expectation models; compare prediction with observed outcomes.
+- Plasticity and experience-driven model/strategy changes, with immutable safety/identity constraints.
+- Credit assignment and causal attribution; use mechanism-off, replay-blocked and held-out controls to distinguish real learning from memorization.
+- Replay and consolidation, cross-domain transfer, learned preferences and strategy selection.
+- Durable changes must be traceable, reversible, evaluated on held-out tasks and never allowed to weaken permission/security policy.
+
+### 3.6 Builder, REA and engineering execution
+
+- One durable objective/task ledger, idempotent steps, resumable failures and exact evidence.
+- Discover → diagnose → design → failing test → implement → test → repair → verify → integrate.
+- Candidate generation, sandbox isolation, resource-limited execution, CI evidence, artifact provenance and safe rollback.
+- Distinguish active GitHub Actions sandbox from stubs (including CloudVmSandboxExecutor); never label a stub production-ready.
+- Expand REA coverage beyond APK/website targets to model, voice, tablet, memory and repository targets only when each has a safe backend and acceptance tests.
+- Builder model routes are cost-governed resources. Subscription quota exhaustion must keep tasks resumable and must not fall back to billed providers.
+
+### 3.7 Tablet and multi-device control
+
+- Manual six-digit and QR PAKE pairing, persistent Friday client-key enrollment, private endpoint/port restriction and owner-controlled revocation.
+- Reuse one phone-owned ADB manager and typed batch executor; reject arbitrary shell, stale UI trees, unapproved apps, password fields and high-impact actions without explicit approval.
+- Fresh UI hierarchy, action receipts, per-step postconditions, stop-on-first-failure and recovery from unknown outcomes.
+- Current AOSP limitation: Friday does not cryptographically authenticate the tablet's ADB server certificate. Do not claim TLS pinning or mutual TLS. The accepted current boundary is PAKE-enrolled Friday client-key authentication plus trusted private-LAN host/port restrictions. See the 2027-01-01 correction in the tablet plan and docs/FRIDAY_LIVE_CONTROL_BRIDGE_V2.md.
+- PR #701 exposes status/packages/typed batches to CapabilityFabric but deliberately does not export screenshot bytes. Screenshot export remains a separate privacy-gated objective.
+- Physical Tab A7 pairing, reconnect and real action acceptance are not yet verified.
+
+### 3.8 OmniRoute and external model resources
+
+- Embedded Friday-owned OmniRoute runs in a separate Android process (:omniroute), on-demand, bound to loopback only, with a required bearer key.
+- Runtime management key and inference key are separate; inference key is AES-GCM encrypted with Android Keystore. Management cookies/session remain in memory and are cleared after setup/test.
+- Builder uses the auto/subscription route only; 402/429/503 and unknown errors do not permit paid API-key fallback.
+- The local ModelManager remains the human conversation inference authority. CloudModelRouter is a separate machine-side engineering/research resource; Builder has its own no-additional-payment pool.
+- Real emulator evidence: embedded OmniRoute 3.8.56 started from Friday assets; health endpoint and local management login worked; a restricted inference key was provisioned/revoked; anonymous inference was rejected with HTTP 401; empty provider catalogue returned HTTP 200 with an empty list; auto/subscription returned HTTP 404 model_not_found/no_executable_targets. This proves the runtime and fail-closed path, **not successful external inference**.
+- Actual subscription provider login and successful inference still require owner setup in Friday's embedded provider UI. Current provider pool is empty in the emulator.
+- Error UX gap identified: generic HTTP 404 did not explain the empty subscription pool. Draft PR #702 adds safe actionable guidance and a regression test; CI is pending.
+- Package size is material: an unverified universal debug APK from CI run 53064759460 was 299,587,921 bytes. It contained a 160,457,812-byte OmniRoute runtime ZIP asset and native Node libraries for arm64-v8a and x86_64 (uncompressed sizes 94,816,320 and 96,991,744 bytes). The release build is configured arm64-only, but the embedded runtime remains a major APK/storage cost and needs a separate measured packaging optimization. Do not present that debug APK as a release candidate.
+
+### 3.9 Identity, interface and visual continuity
+
+- One identity across devices; shared state rather than independent characters.
+- Canonical state machine and explicit handoff transitions.
+- Reactor visuals respond to smoothed audio and cognitive state, never a second competing waveform metaphor.
+- Startup profiles, frame-time/jank and idle battery impact must be measured on physical hardware.
+
+## 4. Current live source anchors (initial)
+
+| Concern | Source anchor | Current evidence/status |
+|---|---|---|
+| Production turn assembly | mobile/app/src/main/java/ai/friday/assistant/FridayEngine.kt, onefriday/TurnPathAssembly.kt | FridayEngine constructs production turn assembly; one ModelManager/ResourceGovernor; cloud router deliberately not adapted into human conversation ModelManager. |
+| Local neural model | onefriday/AndroidPlatformPorts.kt, model/ModelManager | Local model authority exists; real resident Qwen response on the owner's phone not examined in this run. |
+| Tablet transport | remoteadb/RemoteAdbConnectionManager.kt, RemoteAdbKadbTransport.kt | PAKE/client-key + private endpoint restriction; no tablet server-cert pin. Physical test pending. |
+| Tablet capability | PR #701, RemoteTabletCapability.kt, AndroidPlatformPorts.kt | Draft PR; CI running; source-level registration present. |
+| OmniRoute runtime | runtime/OmniRouteRuntimeService.kt, runtime/OmniRouteNodeRuntime.kt | Emulator instrumentation passed 1 test / 19.994s; no real provider connected. |
+| Friday OmniRoute route | cloud/OmniRouteCloudProvider.kt, cloud/BuilderCloudProviderPolicy.kt, onefriday/TurnPathAssembly.kt | Subscription-only Builder route and machine-side cloud router exist; real external inference pending owner provider setup. |
+| OmniRoute UI | ui/screens/SettingsScreen.kt, ui/components/OmniRouteEmbeddedBrowser.kt | In-app install/start, local management login, embedded provider setup, test and disconnect flows exist in source; physical UI not verified. |
+| CI/runtime pack | scripts/prepare_omniroute_android.sh, .github/workflows/release.yml | Runtime preparation succeeds; package size is a major optimization candidate. |
+
+## 5. Conflicts and decisions that must remain visible
+
+1. **Tablet server pinning:** older plans required pinning the tablet server certificate. Mainline correction commit db133f600ff80a4d539409d7423698fe7d66eaae documents that AOSP adbd does not provide host-side server identity authentication. Current PAKE client-key enrollment plus private endpoint restriction supersedes the old pin claim; residual LAN MITM risk remains.
+2. **Screenshots:** underlying ADB transport can capture bounded screenshots, but PR #701 does not export screenshot bytes through CapabilityFabric. This is deferred, not complete.
+3. **OmniRoute vs Friday brain:** OmniRoute is not the local brain. It is an embedded, governed external route for Builder/machine-side work; ModelManager remains the local human-conversation inference authority.
+4. **OmniRoute provider pool:** runtime health and key lifecycle are verified in emulator, but provider pool is empty. A 404 no-executable-targets result is expected fail-closed behavior, not successful inference.
+5. **Resource model:** old JARVIS numbers are a historical 8 GB baseline; all budgets must be measured on the target device.
+6. **Builder readiness:** source architecture and JVM tests do not prove a complete real repair cycle; stubs and unreachable code must remain marked incomplete.
+7. **APK size:** a debug universal artifact is not comparable to an arm64 release APK. Measure exact signed release size and installed footprint before recommending package changes.
+
+## 6. Connected Notion decision record
+
+**Title:** Friday — Complete Engineering Conversation Log and Oracle-First Architecture  
+**URL:** https://app.notion.com/p/429133f3c0b581a2b50cffbc6757b425  
+**Recorded size:** 1,768 lines (full record must be fetched/read in chunks).  
+**Last known update:** 2026-12-06.
+
+Initial extracted direction: oracle-first engineering, preserve Friday's local identity and model authority, use external intelligence as a replaceable resource, and keep execution, permissions, memory and continuity inside Friday. This is not a complete extraction; the autonomous sourcebook task must read the entire record and link each owner decision to the corresponding GitHub source.
+
+## 7. Repository source corpus index
+
+The following 64 Markdown files were discovered from the live recursive main tree using plan/spec/vision/roadmap/objective/handoff/research/decision/delivery/architecture/milestone/outcome/ledger filename matching. Blob SHAs bind the index to this snapshot.
+
+| # | Authority group | Source path | Blob SHA | Link |
+|---:|---:|---|---|---|
+| 1 | 0 | .ralph/FRIDAY_DELIVERY_PLAN.md | d2a776801e96811100d18510cefb36a7c671b5a7 | [open](https://github.com/mhw77655-hue/Friday/blob/main/.ralph/FRIDAY_DELIVERY_PLAN.md) |
+| 2 | 1 | .ralph/FRIDAY_BRAIN_OUTCOME_BRIEF.md | da1fea2d9c506e4cd3c44e3067e508360ed2a110 | [open](https://github.com/mhw77655-hue/Friday/blob/main/.ralph/FRIDAY_BRAIN_OUTCOME_BRIEF.md) |
+| 3 | 2 | .ralph/VISION.md | 80f2b21edfb4774c52e833484af38986c1e252e4 | [open](https://github.com/mhw77655-hue/Friday/blob/main/.ralph/VISION.md) |
+| 4 | 4 | 2026-12-12-end-of-year-delivery.md | af3863b5726c322125179a4f9f39ef2fefe28fad | [open](https://github.com/mhw77655-hue/Friday/blob/main/2026-12-12-end-of-year-delivery.md) |
+| 5 | 4 | Friday-End-of-Year-Delivery-Report.md | af3863b5726c322125179a4f9f39ef2fefe28fad | [open](https://github.com/mhw77655-hue/Friday/blob/main/Friday-End-of-Year-Delivery-Report.md) |
+| 6 | 4 | mobile/app/src/main/assets/friday/FRIDAY_DELIVERY_PLAN.md | d2a776801e96811100d18510cefb36a7c671b5a7 | [open](https://github.com/mhw77655-hue/Friday/blob/main/mobile/app/src/main/assets/friday/FRIDAY_DELIVERY_PLAN.md) |
+| 7 | 4 | vault/agent-logs/BODY_FAILURE_SURFACE_MILESTONE_REPORT.md | cc851001441bbb5dd362228b62cfa9e08b65cde5 | [open](https://github.com/mhw77655-hue/Friday/blob/main/vault/agent-logs/BODY_FAILURE_SURFACE_MILESTONE_REPORT.md) |
+| 8 | 4 | vault/agent-logs/BODY_GENOME_EVOLUTION_MILESTONE1_REPORT.md | 4724e84735d795ebc62af4d5a5b36b672d460367 | [open](https://github.com/mhw77655-hue/Friday/blob/main/vault/agent-logs/BODY_GENOME_EVOLUTION_MILESTONE1_REPORT.md) |
+| 9 | 4 | vault/agent-logs/BODY_NERVOUS_SYSTEM_MILESTONE1_REPORT.md | dd623748ca09b9fa314fb84b918bb21f01f32c6d | [open](https://github.com/mhw77655-hue/Friday/blob/main/vault/agent-logs/BODY_NERVOUS_SYSTEM_MILESTONE1_REPORT.md) |
+| 10 | 4 | vault/agent-logs/CONSCIOUSNESS_GATEWAY_MILESTONE1_REPORT.md | c5ec0800a2244c2df98f00627fc316321a20f776 | [open](https://github.com/mhw77655-hue/Friday/blob/main/vault/agent-logs/CONSCIOUSNESS_GATEWAY_MILESTONE1_REPORT.md) |
+| 11 | 4 | vault/agent-logs/JARVIS_OS_MILESTONE1_REPORT.md | 8992d67871175bbf526825d2ce906754072ab81f | [open](https://github.com/mhw77655-hue/Friday/blob/main/vault/agent-logs/JARVIS_OS_MILESTONE1_REPORT.md) |
+| 12 | 4 | vault/agent-logs/JRE_MILESTONE1_REPORT.md | d565f6d81f6b915ec9e2d5083cf378dfdf1d3573 | [open](https://github.com/mhw77655-hue/Friday/blob/main/vault/agent-logs/JRE_MILESTONE1_REPORT.md) |
+| 13 | 4 | vault/agent-logs/WEB_FIRST_SHELL_MILESTONE1_REPORT.md | b9e79aa1afdd52d309627c1d3611470e1e61ef48 | [open](https://github.com/mhw77655-hue/Friday/blob/main/vault/agent-logs/WEB_FIRST_SHELL_MILESTONE1_REPORT.md) |
+| 14 | 4 | vault/agent-logs/WEB_FIRST_SHELL_MILESTONE2_REPORT.md | 78fc28a4694378dd0af4a41d83fbc1f62cf08b29 | [open](https://github.com/mhw77655-hue/Friday/blob/main/vault/agent-logs/WEB_FIRST_SHELL_MILESTONE2_REPORT.md) |
+| 15 | 4 | vault/architecture/MILESTONE_REPORT_cognitive_continuity.md | d9cd84f96e12d0f7b15635d58425a75adc585287 | [open](https://github.com/mhw77655-hue/Friday/blob/main/vault/architecture/MILESTONE_REPORT_cognitive_continuity.md) |
+| 16 | 4 | vault/architecture/MILESTONE_REPORT_execution.md | e5db18c1ae7629ec5654abce998cc39f7bb1e3db | [open](https://github.com/mhw77655-hue/Friday/blob/main/vault/architecture/MILESTONE_REPORT_execution.md) |
+| 17 | 4 | vault/architecture/MILESTONE_REPORT_immune_resilience.md | 7d8333725bb3cadcfa577b64462b0992ac727a3c | [open](https://github.com/mhw77655-hue/Friday/blob/main/vault/architecture/MILESTONE_REPORT_immune_resilience.md) |
+| 18 | 5 | .ralph/CLAUDE_FULL_INSPECTION_OBJECTIVE.md | bc1107918389b4142b5bc93e5070194a8d7a27e3 | [open](https://github.com/mhw77655-hue/Friday/blob/main/.ralph/CLAUDE_FULL_INSPECTION_OBJECTIVE.md) |
+| 19 | 5 | .ralph/FRIDAY_BUILD_PLAN.md | 9b75c0ccf6738078bacb5723c34a804a9d4d71d3 | [open](https://github.com/mhw77655-hue/Friday/blob/main/.ralph/FRIDAY_BUILD_PLAN.md) |
+| 20 | 5 | docs/architecture/REMOTE_ADB_CLAUDE_INTEGRATION.md | 453cc1969f0834eaff3d17e4132cde80adfbc19a | [open](https://github.com/mhw77655-hue/Friday/blob/main/docs/architecture/REMOTE_ADB_CLAUDE_INTEGRATION.md) |
+| 21 | 5 | docs/architecture/REMOTE_TABLET_ADB_DECISION.md | a48afb306b6efdf0fe0445fce394ce99801977a3 | [open](https://github.com/mhw77655-hue/Friday/blob/main/docs/architecture/REMOTE_TABLET_ADB_DECISION.md) |
+| 22 | 5 | docs/architecture/REMOTE_TABLET_AGENT_RUNTIME_PLAN.md | 2a85d8220aef8cead7dcb129c33e54f50cba40e1 | [open](https://github.com/mhw77655-hue/Friday/blob/main/docs/architecture/REMOTE_TABLET_AGENT_RUNTIME_PLAN.md) |
+| 23 | 5 | docs/architecture/REMOTE_UI_PERCEPTION_ACCURACY.md | 4ed27a1f5f40be0b999b96d11eb5a28661c2d190 | [open](https://github.com/mhw77655-hue/Friday/blob/main/docs/architecture/REMOTE_UI_PERCEPTION_ACCURACY.md) |
+| 24 | 5 | docs/architecture/UNIVERSAL_CHAT_VOICE_TABLET_CONTROL.md | 8374c3fb6ec085e9b37e67833212fba2d01ae781 | [open](https://github.com/mhw77655-hue/Friday/blob/main/docs/architecture/UNIVERSAL_CHAT_VOICE_TABLET_CONTROL.md) |
+| 25 | 5 | docs/CHATGPT_PLAN_SEAT.md | 3af1e9a99a4ad092c0224291ceca3e8f5ce81665 | [open](https://github.com/mhw77655-hue/Friday/blob/main/docs/CHATGPT_PLAN_SEAT.md) |
+| 26 | 5 | docs/FRIDAY_ARCHITECTURE_TRUTH_AUDIT.md | 9756f3009b28b641afd6fab0c5647b6a6980adf2 | [open](https://github.com/mhw77655-hue/Friday/blob/main/docs/FRIDAY_ARCHITECTURE_TRUTH_AUDIT.md) |
+| 27 | 5 | docs/FRIDAY_HOST_ADAPTATION_CONTROL_PLANE.md | b7d1b9cdcaa5729c03483e99babc507052c2c089 | [open](https://github.com/mhw77655-hue/Friday/blob/main/docs/FRIDAY_HOST_ADAPTATION_CONTROL_PLANE.md) |
+| 28 | 5 | docs/FRIDAY_HUMAN_INDIVIDUAL_RESEARCH.md | a8c061b7ae4f082168680e19cbe213d2bce5e101 | [open](https://github.com/mhw77655-hue/Friday/blob/main/docs/FRIDAY_HUMAN_INDIVIDUAL_RESEARCH.md) |
+| 29 | 5 | docs/FRIDAY_LANGUAGE_AND_FORMAL_METHOD_RESEARCH.md | 7fb4f5a73fa881a6fa78b028e7a99fbd33be7226 | [open](https://github.com/mhw77655-hue/Friday/blob/main/docs/FRIDAY_LANGUAGE_AND_FORMAL_METHOD_RESEARCH.md) |
+| 30 | 5 | docs/FRIDAY_LAYA_AND_ARCHITECTURE_RESEARCH_AUDIT.md | 94f3d7e746716e5e1a08fe771db2c303842704f9 | [open](https://github.com/mhw77655-hue/Friday/blob/main/docs/FRIDAY_LAYA_AND_ARCHITECTURE_RESEARCH_AUDIT.md) |
+| 31 | 5 | docs/FRIDAY_LOCAL_STATION_AND_CLOUD_DEVELOPMENT_ARCHITECTURE.md | da0bf4ade854afd61b7edc00099a17259ce1659b | [open](https://github.com/mhw77655-hue/Friday/blob/main/docs/FRIDAY_LOCAL_STATION_AND_CLOUD_DEVELOPMENT_ARCHITECTURE.md) |
+| 32 | 5 | docs/FRIDAY_REA_SYSTEM_ARCHITECTURE.md | 7ba30a7f88c0cfc8b7ab5da7d8ada26ff1a44e88 | [open](https://github.com/mhw77655-hue/Friday/blob/main/docs/FRIDAY_REA_SYSTEM_ARCHITECTURE.md) |
+| 33 | 5 | docs/FRIDAY_VISION_CONTRACT.md | aa11d357960b3cbffed07b1a69fc87c19b3fa072 | [open](https://github.com/mhw77655-hue/Friday/blob/main/docs/FRIDAY_VISION_CONTRACT.md) |
+| 34 | 5 | docs/OBJECTIVE_1_ADVERSARIAL_VALIDATION_PLAN.md | cdfe2605f6914e34443c8822b9b3af5d375f4aad | [open](https://github.com/mhw77655-hue/Friday/blob/main/docs/OBJECTIVE_1_ADVERSARIAL_VALIDATION_PLAN.md) |
+| 35 | 5 | docs/OBJECTIVE_1_BUILDER_CANDIDATE.md | 38085cf28e8b24ea0ad0786ae7decc6999da5658 | [open](https://github.com/mhw77655-hue/Friday/blob/main/docs/OBJECTIVE_1_BUILDER_CANDIDATE.md) |
+| 36 | 5 | docs/OBJECTIVE_1_EXECUTION_RETROSPECTIVE.md | 814acde429cb1292254f6608964b86de4564e941 | [open](https://github.com/mhw77655-hue/Friday/blob/main/docs/OBJECTIVE_1_EXECUTION_RETROSPECTIVE.md) |
+| 37 | 5 | docs/OBJECTIVE_1_FOUNDATION_ACCEPTANCE.md | 72bf635c8b0f54e197dd48184eef86cc5c183383 | [open](https://github.com/mhw77655-hue/Friday/blob/main/docs/OBJECTIVE_1_FOUNDATION_ACCEPTANCE.md) |
+| 38 | 5 | docs/OBJECTIVE_1_SOURCE_AUDIT_TRIAGE.md | 948b1808a03a6fbbeb0692d9f7a296edad5827a5 | [open](https://github.com/mhw77655-hue/Friday/blob/main/docs/OBJECTIVE_1_SOURCE_AUDIT_TRIAGE.md) |
+| 39 | 5 | docs/superpowers/plans/2026-12-01-friday-mcp-capability-contract.md | c2c82f42ae1160c8ecf6d1cdb34fd8d195e8b808 | [open](https://github.com/mhw77655-hue/Friday/blob/main/docs/superpowers/plans/2026-12-01-friday-mcp-capability-contract.md) |
+| 40 | 5 | docs/superpowers/plans/2026-12-10-friday-december-completion.md | 5e028168ecc8b3e0609e6a6b16c3b0d236e87cc6 | [open](https://github.com/mhw77655-hue/Friday/blob/main/docs/superpowers/plans/2026-12-10-friday-december-completion.md) |
+| 41 | 5 | docs/superpowers/plans/2026-12-10-resident-reclaim-raw-memory-pressure.md | ca556db8327450dc0bb62e635067aa3cc74de5db | [open](https://github.com/mhw77655-hue/Friday/blob/main/docs/superpowers/plans/2026-12-10-resident-reclaim-raw-memory-pressure.md) |
+| 42 | 5 | mobile/app/src/main/assets/friday/FRIDAY_BRAIN_OUTCOME_BRIEF.md | da1fea2d9c506e4cd3c44e3067e508360ed2a110 | [open](https://github.com/mhw77655-hue/Friday/blob/main/mobile/app/src/main/assets/friday/FRIDAY_BRAIN_OUTCOME_BRIEF.md) |
+| 43 | 5 | vault/architecture/COMPANION_CORE_IMPLEMENTATION_PLAN.md | 14ae6d15beae15cecd97d5dfa1142c16c9efb9fd | [open](https://github.com/mhw77655-hue/Friday/blob/main/vault/architecture/COMPANION_CORE_IMPLEMENTATION_PLAN.md) |
+| 44 | 5 | vault/architecture/COMPANION_CORE_SPEC.md | df14874e7213a808b540eb25f56dd33b97d4145f | [open](https://github.com/mhw77655-hue/Friday/blob/main/vault/architecture/COMPANION_CORE_SPEC.md) |
+| 45 | 5 | vault/architecture/WEB_FIRST_SHELL_PLAN.md | 0b4197b60999694abbe903da53af879df0349f80 | [open](https://github.com/mhw77655-hue/Friday/blob/main/vault/architecture/WEB_FIRST_SHELL_PLAN.md) |
+| 46 | 5 | vault/RESEARCH_CORPUS_RULES.md | ad589d7bba9098da194fc5b6cf08f4092363afe3 | [open](https://github.com/mhw77655-hue/Friday/blob/main/vault/RESEARCH_CORPUS_RULES.md) |
+| 47 | 5 | vault/reviews/COMPANION_CORE_PLAN_AUDIT.md | e9bbc2e01a071bb97d7f3b691b111714e6936bdf | [open](https://github.com/mhw77655-hue/Friday/blob/main/vault/reviews/COMPANION_CORE_PLAN_AUDIT.md) |
+| 48 | 5 | vault/reviews/COMPANION_CORE_PLAN_FIX_REPORT.md | 3c46760dd6dbd6597860b202d5ce80e1048c5d0d | [open](https://github.com/mhw77655-hue/Friday/blob/main/vault/reviews/COMPANION_CORE_PLAN_FIX_REPORT.md) |
+| 49 | 6 | vault/architecture/JARVIS_BUILDER_BIBLE.md | 988e05b44dc3a50eaef676eff1cbd2b69097f8d9 | [open](https://github.com/mhw77655-hue/Friday/blob/main/vault/architecture/JARVIS_BUILDER_BIBLE.md) |
+| 50 | 6 | vault/architecture/JARVIS_ENGINEERING_HANDOFF.md | bd1059305d64dbf87932c2e610b2150b0b633528 | [open](https://github.com/mhw77655-hue/Friday/blob/main/vault/architecture/JARVIS_ENGINEERING_HANDOFF.md) |
+| 51 | 6 | vault/architecture/JARVIS_FUNDAMENTAL_LOOP_MILESTONE.md | f997099ba1a18dfd3b9f3654c345213d0e4a9cc3 | [open](https://github.com/mhw77655-hue/Friday/blob/main/vault/architecture/JARVIS_FUNDAMENTAL_LOOP_MILESTONE.md) |
+| 52 | 6 | vault/architecture/JARVIS_HUMAN_CORE_SPEC.md | 1c8159d734528e1be0eb5d129f340208f356b264 | [open](https://github.com/mhw77655-hue/Friday/blob/main/vault/architecture/JARVIS_HUMAN_CORE_SPEC.md) |
+| 53 | 6 | vault/architecture/JARVIS_IDENTITY_ENGINE_SPEC.md | 18f628b3cedb2d2dfb8b0c152a19a57101c2971d | [open](https://github.com/mhw77655-hue/Friday/blob/main/vault/architecture/JARVIS_IDENTITY_ENGINE_SPEC.md) |
+| 54 | 6 | vault/architecture/JARVIS_INTEGRITY_AUDIT.md | 212bc6f96e819e0463d9b528796c5db146edecf4 | [open](https://github.com/mhw77655-hue/Friday/blob/main/vault/architecture/JARVIS_INTEGRITY_AUDIT.md) |
+| 55 | 6 | vault/architecture/JARVIS_PHASE1_ASSET_INVENTORY.md | 9615fcbff187272f83bde8b0c79e2357b50a2e8a | [open](https://github.com/mhw77655-hue/Friday/blob/main/vault/architecture/JARVIS_PHASE1_ASSET_INVENTORY.md) |
+| 56 | 6 | vault/architecture/JARVIS_PHASE1_BENCHMARK_REPORT.md | 7826f7c02e5e6b674bfbfb4441e5a5e60ca22573 | [open](https://github.com/mhw77655-hue/Friday/blob/main/vault/architecture/JARVIS_PHASE1_BENCHMARK_REPORT.md) |
+| 57 | 6 | vault/architecture/JARVIS_PHASE1_CAPABILITY_MATRIX.md | 0214d255a3134bdd418ac8c357eb94a6a16352ff | [open](https://github.com/mhw77655-hue/Friday/blob/main/vault/architecture/JARVIS_PHASE1_CAPABILITY_MATRIX.md) |
+| 58 | 6 | vault/architecture/JARVIS_PHASE1_IMPLEMENTATION_SUMMARY.md | 1c732d9545fcc1929349a0fba0e5dd4a216aa8d0 | [open](https://github.com/mhw77655-hue/Friday/blob/main/vault/architecture/JARVIS_PHASE1_IMPLEMENTATION_SUMMARY.md) |
+| 59 | 6 | vault/architecture/JARVIS_PHASE1_MILESTONE.md | 1ba8a7c5a7dcdd016fdb118a9a1727ef529dc607 | [open](https://github.com/mhw77655-hue/Friday/blob/main/vault/architecture/JARVIS_PHASE1_MILESTONE.md) |
+| 60 | 6 | vault/architecture/JARVIS_PHASE1_RESEARCH.md | 56ecd9eeb9f648c57815acc829245383e6bb33a4 | [open](https://github.com/mhw77655-hue/Friday/blob/main/vault/architecture/JARVIS_PHASE1_RESEARCH.md) |
+| 61 | 6 | vault/architecture/JARVIS_PHASE1_RESOURCE_MODEL.md | 1a25e0b0da77560b26dc5477dcc28227c8d6881d | [open](https://github.com/mhw77655-hue/Friday/blob/main/vault/architecture/JARVIS_PHASE1_RESOURCE_MODEL.md) |
+| 62 | 6 | vault/architecture/JARVIS_VOICE_ORGANISM_SPEC.md | ee5cc394ca42f0100006f62ac36344f4213af49b | [open](https://github.com/mhw77655-hue/Friday/blob/main/vault/architecture/JARVIS_VOICE_ORGANISM_SPEC.md) |
+| 63 | 7 | .ralph/archive/FRIDAY_DELIVERY_PLAN_pre_reform_2026-11-26.md | 014835f351ddea2cfc2cc52f91096c1dd650fc40 | [open](https://github.com/mhw77655-hue/Friday/blob/main/.ralph/archive/FRIDAY_DELIVERY_PLAN_pre_reform_2026-11-26.md) |
+| 64 | 7 | research/legacy-prototypes/README.md | 01676aff6331a6fee89c6a33199471704af95b95 | [open](https://github.com/mhw77655-hue/Friday/blob/main/research/legacy-prototypes/README.md) |
+
+## 8. Coverage ledger — first pass
+
+- [x] Live main tree enumerated: 2037 paths at db133f600ff80a4d539409d7423698fe7d66eaae.
+- [x] 64 Markdown plan/spec/vision/architecture/research/delivery candidates indexed with blob SHAs.
+- [x] Canonical Friday delivery plan and brain brief identified as controlling documents.
+- [x] JARVIS Phase 1 research, resource model, benchmark template and identity spec partially examined; their major algorithms indexed above.
+- [x] Tablet source correction and PR #701 source-level adapter reviewed; physical acceptance not examined because live phone bridge is unavailable.
+- [x] OmniRoute runtime, route policy, management flow and real emulator evidence inspected.
+- [ ] Every indexed Markdown source read end-to-end and cross-referenced — **NOT COMPLETE**.
+- [ ] Full 1,768-line Notion record read and owner decisions extracted — **NOT COMPLETE**.
+- [ ] Every GitHub issue, PR discussion/review, closed PR, branch diff, workflow, run and artifact read — **NOT COMPLETE**.
+- [ ] JARVIS/TVA donor repositories and all historical files examined — **NOT COMPLETE**.
+- [ ] Connected Railway/Supabase services fully reconciled with current source — **NOT COMPLETE**.
+- [ ] Physical phone/tablet telemetry and real local model inference verified — **NOT EXAMINED**; Live Control bridge returned unavailable/404.
+- [ ] Final dependency-ordered execution roadmap approved — **NOT STARTED**; do not finalize before the corpus is read.
+
+## 9. Required next sourcebook work
+
+The autonomous engineering operator must now:
+1. Read every indexed source in full, including nested sections, tables, code, diagrams and appendices; add a source-by-source extraction of all requirements, algorithms, optimizations, parameters, dependencies, risks and acceptance tests to this file.
+2. Read the complete Notion engineering record and connected records; map each explicit owner decision to the corresponding GitHub document and commit.
+3. Find additional plan-like files outside this Markdown filename filter (YAML, JSON, TOML, issue templates, PR templates, objective ledgers, project files and Library/Notion attachments); add them to this index.
+4. Compare source claims with live code and tests; label every idea as verified production, integrated but unverified, disconnected, partial, stub, research-only, superseded or rejected.
+5. Resolve conflicts without deleting historical context; retain original requirement, superseding decision, evidence and residual risk.
+6. Stop before declaring a final roadmap. Notify the lead with exact branch/commit, coverage counts and remaining not-examined items. The lead then decides the final plan.
+
+**No roadmap decision in this file is final.**
