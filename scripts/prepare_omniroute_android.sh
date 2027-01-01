@@ -343,7 +343,32 @@ cat > "$STAGING/friday-runtime-manifest.json" <<EOF
 }
 EOF
 
-CURRENT_STAGE="compress-omniroute-runtime"
+CURRENT_STAGE="audit-omniroute-runtime-size"
+echo "[Friday OmniRoute] Staged runtime size breakdown (largest top-level directories):"
+python3 - "$STAGING" <<'PY'
+import os, sys
+from collections import defaultdict
+root = os.path.abspath(sys.argv[1])
+totals = defaultdict(int)
+largest = []
+for current, dirs, files in os.walk(root):
+    for name in files:
+        path = os.path.join(current, name)
+        try:
+            size = os.path.getsize(path)
+        except OSError:
+            continue
+        rel = os.path.relpath(path, root)
+        first = rel.split(os.sep, 1)[0]
+        totals[first] += size
+        largest.append((size, rel))
+for name, size in sorted(totals.items(), key=lambda item: item[1], reverse=True)[:30]:
+    print(f"RUNTIME_DIR_BYTES {size:>14} {name}")
+print("[Friday OmniRoute] Largest individual runtime files:")
+for size, rel in sorted(largest, reverse=True)[:40]:
+    print(f"RUNTIME_FILE_BYTES {size:>14} {rel}")
+print(f"RUNTIME_TOTAL_BYTES {sum(totals.values())}")
+PY
 rm -f "$ROOT/mobile/app/src/main/assets/omniroute-runtime.zip"
 (
   cd "$STAGING"
