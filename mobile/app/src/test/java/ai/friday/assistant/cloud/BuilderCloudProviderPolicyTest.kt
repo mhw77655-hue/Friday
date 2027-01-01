@@ -17,7 +17,7 @@ class BuilderCloudProviderPolicyTest {
 
     @Test
     fun productionPolicyBlocksOmniRouteEvenWhenCredentialsExist() {
-        assertFalse(ExternalProviderPolicy.ALLOW_VENDOR_ACCOUNTS)
+        assertFalse(ExternalProviderPolicy.ALLOW_EXTERNAL_MODEL_PROVIDERS)
         val providers = BuilderCloudProviderPolicy.configuredProviders(Credentials())
         assertTrue(providers.isEmpty())
     }
