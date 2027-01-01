@@ -866,6 +866,7 @@ fun SettingsScreen(
             ) { Text("Disconnect ChatGPT") }
         }
         Text(text = chatGptStatus, style = FridayType.Technical, modifier = Modifier.padding(bottom = 16.dp))
+        }
         } else {
             SettingsGroup("External model providers", "Disabled by Friday's zero-vendor-account, on-device-only policy", true, {}) {
                 Text(
