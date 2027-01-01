@@ -478,3 +478,29 @@ PR #605 and issue #617 propose/record a VisionQuest or AI-council capability inv
 - Provider access, plan entitlements, privacy, quotas and supported API routes are unverified. A local deterministic council protocol can be built, but real participant responses must be attributed and authenticated; mocks/personas do not count.
 - Keep it as a subordinate candidate workstream under the existing shared collaboration/capability architecture until the owner explicitly accepts a separate objective. Do not reorder the local brain, voice, tablet or signed-install acceptance around a speculative provider council.
 
+
+## 20. Claude/GitHub and external-model conflict reconciliation
+
+### Claude GitHub integration
+
+- PR #556 is CLOSED without merge and explicitly superseded. It was 93 commits behind / 209 ahead and dirty; its monolithic business/Claude changes must not be merged.
+- Current main contains the newer Claude GitHub implementation in ClaudeGitHubOperations.kt (SHA 5ffb9d88c46f7cc27c62cc1967d7d1566154eb91) and GitHubDevelopmentRepositoryClient.kt (SHA ce1f65c5fa783f1c6c0cd92278643e1804628199), with paginated tree/inventory, bounded 120-line file reads and 12 KiB response budget, commits/diffs, issues/PRs, workflow runs/jobs/logs, candidate branches/PRs, comments, and owner-approval merge requests.
+- The old #556 generic REST authorization defect has materially been fixed in current main: generic REST is restricted to GET/POST, normalized unencoded paths, bounded primitive query fields, and a short explicit mutation allowlist (issue create/comment, PR comment, workflow dispatch/rerun/cancel behind separate workflow grant). PUT/PATCH/DELETE, git refs, releases, PR merge and arbitrary content writes are rejected. Tests explicitly reject these routes and verify separate read/write/workflow grants.
+- Typed operations remain separate: candidate creation uses a Friday-owned candidate branch; PR close is restricted to PRs recorded as Claude-created; merge only creates a pending owner approval request pinned to the expected head SHA; it does not merge directly.
+- This is source/test evidence only. The external Friday MCP/Live Control endpoint is currently offline (Railway environment is offline and connected tools return 404/NOT_FOUND). No live Claude login, actual OAuth/DCR, phone-to-cloud tool round-trip, or installed app acceptance is currently verified. The old Claude integration objective's live endpoint acceptance is not met.
+- The current GitHub credential is encrypted in the Android app according to source design; account-level write permissions and all 28 operation parity should be proven by a real scoped token test once the endpoint is restored. A configured credential or code path is not effective permission evidence.
+
+### Embedded OmniRoute vs local-only proposal
+
+- Open PR #561 proposes removing the embedded OmniRoute runtime, Node/JNI, subscription provider pools and external model routing, and forcing all cloud provider pools empty. It is an unmerged draft and explicitly blocks Builder until a verified local model is available.
+- That proposal conflicts with later owner direction recorded on 2026-12-31 to use OmniRoute via Termux now and investigate Friday-owned embedded OmniRoute so it can help repair the local brain. Mainline PRs #699/#700 subsequently integrated embedded runtime boot-resume and on-demand start. Current main therefore includes the embedded runtime and subscription-routed machine-side provider.
+- Disposition: #561 must not be merged as-is. Its legitimate constraints remain: no paid API/hidden billing, no external provider replacing Friday's identity, no private source sent to an external provider without authorization, no local model masquerading as Builder, and no claim that external reasoning is the offline human brain. Its runtime-removal proposal is superseded by later owner direction and merged mainline work.
+- The actual product contract is three distinct paths: local/offline human conversation brain; optional embedded OmniRoute subscription-backed machine-side research/engineering; and the Builder's authorized no-additional-payment provider pool. Their health and permissions must be reported separately.
+
+### Council and supervisor proposals
+
+- PRs #595/#596 establish a Friday-first multi-agent/Obsidian gateway protocol. They are open documentation proposals, not a deployed provider-neutral council. External agents must have separate identities/scopes; consumer-app history is not accessible; no scraping or hidden UI automation.
+- Issue #617 records an owner-requested collaboration/council outcome, but the canonical plan has not yet been reconciled to it. Treat this as an accepted outcome requirement under the integrated release umbrella, with real provider connectivity subject to zero-cost entitlement and explicit privacy/consent checks.
+- PR #581 adds a bounded, durable supervisor consultation record to the existing ObjectiveExecutionLedgerStore and Worker, pinned to the exact failed candidate SHA. It does not summon a new turn in a consumer ChatGPT/Claude app: the supervisor must poll the MCP request while Friday is online. It is stacked on the old Claude PR #556, exact-head CI and live phone round-trip were not complete, and it must be ported/rebased against current main rather than merged blindly.
+- The right plan is to implement the provider-neutral task/evidence/agent identity protocol inside the existing task ledger and MCP command bridge, but only where current live transport and account entitlement are verified. Do not create a second queue or pretend the consumer app can be automatically invoked.
+
