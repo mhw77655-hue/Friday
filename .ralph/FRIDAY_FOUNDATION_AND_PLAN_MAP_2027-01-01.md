@@ -720,3 +720,13 @@ Two details were checked after the historical plan comparison:
 - AndroidPlatformPorts.cloudProviders() constructs OmniRouteCloudProvider with runtimeReady = OmniRouteRuntimeService.ensureStarted(context). This means the embedded runtime is started on the first authorized machine-side request; it is not started by the human turn path. The provider pins auto/subscription, rejects credential-like prompt content and refuses paid/API fallback. Runtime startup wiring exists; an actual successful provider request and quota telemetry remain unverified.
 - PR #699 reboot recovery and PR #700 on-demand startup are merged. Do not infer that the runtime is configured, authenticated or ready merely from the merged service code.
 
+
+
+## 29. Reconciled execution plan created
+
+The source reading and cross-workstream reconciliation have produced the proposed ordered plan:
+
+- [FRIDAY_RECONCILED_EXECUTION_PLAN_2027-01-01.md](./FRIDAY_RECONCILED_EXECUTION_PLAN_2027-01-01.md)
+
+It preserves the canonical seven objectives, brain brief sequence, current production authorities, and all unresolved acceptance gates. It is an audit-branch proposal only; main and the packaged canonical plan were not changed. Its scope/coverage section explicitly distinguishes fully reviewed current authorities from excerpt-reviewed PR/issue metadata and unexamined historical material.
+
