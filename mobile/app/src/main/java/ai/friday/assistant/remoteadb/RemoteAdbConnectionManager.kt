@@ -254,21 +254,25 @@ internal class RemoteAdbConnectionManager(context: Context) : RemoteTabletBacken
      * OmniRoute server. This never reuses the phone's embedded OmniRoute URL,
      * credentials or data directory.
      */
-    suspend fun openTabletOmniRouteForward(ownerApproved: Boolean): RemoteTabletOmniRouteForward =
-        connectionMutex.withLock {
+    suspend fun openTabletOmniRouteForward(ownerApproved: Boolean): RemoteTabletOmniRouteForward {
+        val forward = connectionMutex.withLock {
             require(ownerApproved) { "remote_tablet_omniroute_forward_owner_approval_required" }
             require(hostIdentityPolicy.isPaired()) { "remote_adb_host_identity_not_paired" }
             val current = transport ?: throw IllegalStateException("remote_adb_device_not_connected")
             val lease = withContext(Dispatchers.IO) {
                 current.openLoopbackForward(TABLET_OMNIROUTE_PORT)
             }
-            try {
-                RemoteTabletOmniRouteForward(DEVICE_ID, lease.localPort, lease)
-            } catch (failure: Throwable) {
-                lease.close()
-                throw failure
-            }
+            RemoteTabletOmniRouteForward(DEVICE_ID, lease.localPort, lease)
         }
+        try {
+            val health = forward.healthStatus()
+            check(health in 200..399) { "remote_tablet_omniroute_health_failed_http_$health" }
+            return forward
+        } catch (failure: Throwable) {
+            forward.close()
+            throw failure
+        }
+    }
 
     /**
      * Fresh, bounded observation for the local capability postcondition.
