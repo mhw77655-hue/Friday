@@ -3,6 +3,7 @@ package ai.friday.assistant.terminal
 import android.content.Context
 import android.system.Os
 import android.system.OsConstants
+import android.util.Log
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
@@ -23,7 +24,8 @@ internal class FridayTerminalEnvironment(
     private val setsidExecutable: File = File("/system/bin/setsid"),
     private val sleepExecutable: File = File("/system/bin/sleep"),
     private val systemBinDirectories: List<File> = listOf(File("/system/bin"), File("/system/xbin")),
-    private val processGroupSignaler: TerminalProcessGroupSignaler = AndroidTerminalProcessGroupSignaler
+    private val processGroupSignaler: TerminalProcessGroupSignaler = AndroidTerminalProcessGroupSignaler,
+    private val nativeLibraryDirectories: List<File> = emptyList()
 ) {
     val rootDirectory: File = rootDirectory.canonicalFile
     val workspaceDirectory: File = File(this.rootDirectory, "workspace")
@@ -218,7 +220,10 @@ internal class FridayTerminalEnvironment(
             "TMPDIR" to temporaryDirectory.absolutePath,
             "PREFIX" to prefixDirectory.absolutePath,
             "PATH" to (listOf(binDirectory) + systemBinDirectories).joinToString(":") { it.absolutePath },
-            "LD_LIBRARY_PATH" to "${libraryDirectory.absolutePath}:/system/lib64:/system/lib",
+            "LD_LIBRARY_PATH" to (
+                listOf(libraryDirectory) + nativeLibraryDirectories +
+                    listOf(File("/system/lib64"), File("/system/lib"))
+                ).joinToString(":") { it.absolutePath },
             "TERM" to "dumb",
             "LANG" to "C.UTF-8",
             "LC_ALL" to "C.UTF-8",
@@ -271,6 +276,32 @@ internal class FridayTerminalEnvironment(
         }
     }
 
+    private fun installNativeNodeLauncher(context: Context) {
+        val source = File(context.applicationInfo.nativeLibraryDir, "libfridaynode.so")
+        val destination = File(binDirectory, "node")
+        if (!source.isFile || !source.canExecute()) {
+            runCatching { Os.remove(destination.absolutePath) }
+            return
+        }
+        val currentTarget = runCatching { Os.readlink(destination.absolutePath) }.getOrNull()
+        if (currentTarget != source.absolutePath) {
+            runCatching { Os.remove(destination.absolutePath) }
+            val linked = runCatching {
+                Os.symlink(source.absolutePath, destination.absolutePath)
+            }.isSuccess
+            if (!linked) {
+                Log.w("FridayTerminal", "Native Node launcher could not be linked into the private terminal.")
+                return
+            }
+        }
+        if (!destination.isFile || !destination.canExecute() ||
+            destination.canonicalFile != source.canonicalFile
+        ) {
+            runCatching { Os.remove(destination.absolutePath) }
+            Log.w("FridayTerminal", "Native Node launcher link did not resolve to the packaged executable.")
+        }
+    }
+
     companion object {
         const val DEFAULT_TIMEOUT_MS = 5 * 60 * 1_000L
         const val MAX_TIMEOUT_MS = 30 * 60 * 1_000L
@@ -284,8 +315,14 @@ internal class FridayTerminalEnvironment(
         private const val POLL_INTERVAL_MS = 10L
         private const val READER_JOIN_TIMEOUT_MS = 2_000L
 
-        fun forContext(context: Context): FridayTerminalEnvironment =
-            FridayTerminalEnvironment(File(context.noBackupFilesDir, "friday-terminal"))
+        fun forContext(context: Context): FridayTerminalEnvironment {
+            val environment = FridayTerminalEnvironment(
+                rootDirectory = File(context.noBackupFilesDir, "friday-terminal"),
+                nativeLibraryDirectories = listOf(File(context.applicationInfo.nativeLibraryDir))
+            )
+            environment.installNativeNodeLauncher(context)
+            return environment
+        }
     }
 }
 

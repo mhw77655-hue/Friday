@@ -16,6 +16,7 @@ import android.util.Base64
 import android.util.Log
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import ai.friday.assistant.terminal.FridayTerminalEnvironment
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
@@ -192,6 +193,7 @@ class OmniRouteRuntimeService : Service() {
         val target = File(noBackupFilesDir, "omniroute-runtime")
         val marker = File(target, ".friday-runtime-version")
         if (marker.isFile && marker.readText() == RUNTIME_VERSION && File(target, "server.js").isFile) {
+            FridayTerminalEnvironment.forContext(this)
             return target
         }
 
@@ -223,6 +225,7 @@ class OmniRouteRuntimeService : Service() {
         File(staging, ".friday-runtime-version").writeText(RUNTIME_VERSION)
         target.deleteRecursively()
         check(staging.renameTo(target)) { "Could not install OmniRoute into Friday's private storage." }
+        FridayTerminalEnvironment.forContext(this)
         return target
     }
 
@@ -304,7 +307,7 @@ class OmniRouteRuntimeService : Service() {
         private const val STARTUP_TIMEOUT_MS = 180_000L
         private const val SERVICE_START_GRACE_MS = 10_000L
         private const val RUNTIME_ASSET = "omniroute-runtime.zip"
-        private const val RUNTIME_VERSION = "omniroute-3.8.56-1644dcc-node-24.22.1-0-mobile-3"
+        private const val RUNTIME_VERSION = "omniroute-3.8.56-1644dcc-node-24.22.1-0-mobile-6-native-cli"
         private const val ACTION_STOP = "ai.friday.assistant.runtime.action.STOP_OMNIROUTE"
 
         fun start(context: Context): Boolean {
