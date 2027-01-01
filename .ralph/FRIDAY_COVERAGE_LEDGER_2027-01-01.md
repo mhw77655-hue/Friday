@@ -255,7 +255,7 @@ This section supersedes older counts and status claims above where they conflict
 
 - Main SHA: db133f600ff80a4d539409d7423698fe7d66eaae.
 - Branches: **708** (fresh cursor pagination; earlier 707 count was a prior snapshot).
-- Pull requests: **45 open / 579 closed**.
+- Pull requests: **625 total / 46 open / 579 closed**.
 - Issues: **64 open / 12 closed**.
 - Releases: **89**.
 - Actions workflow runs: **14,829**.
