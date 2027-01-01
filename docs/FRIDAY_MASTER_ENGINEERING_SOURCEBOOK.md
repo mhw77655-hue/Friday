@@ -468,7 +468,9 @@ The following 64 Markdown files were discovered from the live recursive main tre
 - [x] JARVIS Phase 1 research, resource model, benchmark template and identity spec partially examined; their major algorithms indexed above.
 - [x] Tablet source correction and PR #701 source-level adapter reviewed; physical acceptance not examined because live phone bridge is unavailable.
 - [x] OmniRoute runtime, route policy, management flow and real emulator evidence inspected.
-- [ ] Every indexed Markdown source read end-to-end and cross-referenced — **NOT COMPLETE**.
+- [x] Three unique indexed Markdown sources read end-to-end and extracted: `.ralph/FRIDAY_BRAIN_OUTCOME_BRIEF.md`, `.ralph/VISION.md`, and `2026-12-12-end-of-year-delivery.md` (Sections 6E–6G). The two same-blob aliases (#5 and #42) need no duplicate reread; #6 is the same blob as the canonical plan.
+- [x] Canonical `.ralph/FRIDAY_DELIVERY_PLAN.md` metadata and selected current tablet/OmniRoute/REA sections read in full; full plan is 831,554 characters/5,820 lines/564 headings and remains only partially examined (Section 6D).
+- [ ] Remaining 57 unique indexed Markdown sources not yet read end-to-end; **NOT COMPLETE**.
 - [x] Full 1,768-line Notion record read end-to-end in seven chunks (186,952 characters); owner mechanisms, decisions, algorithms, historical implementation evidence and conflicts extracted in Sections 6A–6B.
 - [ ] Every GitHub issue, PR discussion/review, closed PR, branch diff, workflow, run and artifact read — **NOT COMPLETE**.
 - [ ] JARVIS/TVA donor repositories and all historical files examined — **NOT COMPLETE**.
