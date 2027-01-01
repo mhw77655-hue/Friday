@@ -69,7 +69,7 @@ Claude (goal, constraints, acceptance criteria)
 Friday task broker + approval policy
    |
    +-- Task capsule compiler (minimum relevant context)
-   +-- Device/session identity + pinning gate
+   +-- PAKE-enrolled Friday host identity + private endpoint gate (tablet server identity unverified)
    +-- Observation adapter
    |      +-- UIAutomator XML parser
    |      +-- password/private-node redaction
@@ -85,7 +85,7 @@ Friday task broker + approval policy
    +-- Evidence-backed task assessor + durable inbox receipt
    |
    v
-Pinned ADB TLS transport -> Galaxy Tab A7
+AOSP Wireless Debugging ADB TLS (PAKE client-key authentication; trusted private LAN) -> Galaxy Tab A7
 ```
 
 ### Observation contract
@@ -145,7 +145,7 @@ Optimization order: actionable filtering -> compact serialization -> query/pagin
 | RT-09 | Independent postcondition receipts | Coordinator contract implemented | Trusted evidence adapter still required |
 | RT-10 | Tablet server-certificate pin inside Kadb handshake | Superseded / not provided by current AOSP ADB host protocol | Main commit `db133f600ff80a4d539409d7423698fe7d66eaae` documents that adbd server identity is not authenticated by the ADB host; do not claim a pin |
 | RT-11 | Owner-approved manual/QR PAKE enrollment of Friday's persistent client key | Implemented in source; physical acceptance pending | `RemoteAdbConnectionManager`; test actual Tab A7 pairing and reconnect |
-| RT-12 | Real ADB UIAutomator dump + parser integration | Not implemented | Requires pinned transport and fixed command adapter |
+| RT-12 | Real ADB UIAutomator dump + parser integration | Not implemented | Requires PAKE-enrolled Friday host identity, private endpoint restriction and fixed command adapter; tablet server certificate remains unauthenticated |
 | RT-13 | Screenshot capture + correlated observation | Not implemented | Consent, transport, size and redaction policy |
 | RT-14 | Typed tap/type/swipe/back adapters | Not implemented | Fixed primitives; no model-supplied shell |
 | RT-15 | Website DOM adapter | Not implemented | Only authorized browser surface; no cookie extraction |
