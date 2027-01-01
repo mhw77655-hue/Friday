@@ -961,6 +961,37 @@ Size: 107,757 characters, 1,008 lines; read in four chunks on 2027-01-01. This i
 - Its relationship trust/bond scoring and proactive behavior can be manipulative if treated as engagement optimization. Do not use them to maximize interaction, simulate attachment or bypass owner permission. Only adopt measurable, owner-beneficial, opt-in behavior with transparent controls.
 - The spec is not code or production proof. Its own acceptance criteria require every store, module, sync rule and long-horizon test to exist; none of that is established for Friday by reading this document.
 
+## 6AA. JARVIS Voice Organism research — full source read
+
+Source: vault/architecture/JARVIS_VOICE_ORGANISM_SPEC.md
+Blob SHA: ee5cc394ca42f0100006f62ac36344f4213af49b
+Size: 54,733 characters, 601 lines; read in three chunks on 2027-01-01. This is a JARVIS Voicebox-derived research/specification, not Friday implementation evidence.
+
+### Mechanisms worth preserving as candidates
+
+- **Crash isolation:** put crash-prone native voice engines in a dedicated Android process; supervise Binder death and rebuild from a declarative environment recipe. A process boundary contains native faults better than try/catch or in-process circuit breakers.
+- **Serialized inference:** one native voice inference worker to prevent TTS starving VAD/KWS/STT; prioritize wake-word/KWS, interactive STT, TTS reply, then background transcription. Keep budgets inside ResourceGovernor.
+- **Lazy model lifecycle:** load only on first use; explicit loaded state, progress, unload, size switch and release on suspend. A model is a resource, not a permanent resident.
+- **Capability metadata:** per-provider languages and per-language quality, sample rate, supported voices, cloning/streaming/instruct flags, runaway/trim behaviour, startup cost, model size and failure modes. Choose from measured capability data, not hard-coded language branches.
+- **Voice identity:** durable named profiles with preset/cloned/designed type, samples, engine defaults, personality/prosody reference, effects chain and provenance. Content-addressed voice-prompt cache keyed by reference audio + transcript; corrupt cache entry is deleted and recomputed.
+- **Long-form audio:** sentence/abbreviation/CJK-aware chunking, short-text fast path, per-chunk deterministic seed variation, equal-power crossfade, EOS-runaway detection (speech → long silence → speech), bounded split-and-retry, tail-noise trim. Only enable runaway retry for providers that exhibit the measured failure signature.
+- **DSP:** typed effects chain (gain/compressor/EQ/high/low-pass/pitch/reverb/delay/chorus) with parameter bounds, per-profile presets, preserve original audio and version processed output separately.
+- **STT cleanup:** collapse repeated-word/substring hallucination loops before refinement; flag-driven cleanup preserving technical terms; few-shot examples as real chat turns rather than inline system prompt for small models.
+- **Voice/identity separation:** expression layer emits a typed ProsodyHint (warmth, urgency, formality, pace); voice capability maps it to supported engine/voice/rate/pitch/SSML. Voice owns sound; identity/expression owns meaning and style. No circular imports.
+- **Typed contracts:** VoiceSynthesisRequest/Result and VoicePerceptionRequest/Result include profile, language, provider, streaming, priority, provider ID, latency, duration, confidence and provenance; body calls the contract, not engine classes.
+- **Failure/recovery:** orphan generation jobs become terminal after process shutdown; queue cancellation distinguishes queued vs running; event pub/sub is bounded/drop-oldest and cannot break generation; restart rebuilds from recipe and falls back to the next valid provider.
+- **Promotion loop:** each provider candidate has a baseline, measurable objective, threshold, resource budget, crash soak, interruption, long-text, cold-start and recovery tests; failed habitat is destroyed, recipe/version/rollback record survives.
+
+### Non-transfer and policy boundaries
+
+- The source studies Voicebox (Python/FastAPI/Tauri/PyTorch) as research only; it explicitly says not to install/copy Voicebox. Its Python/PyTorch multi-engine stack is too heavy for the phone by default.
+- The JARVIS design proposes a dedicated :voice process with 512MB budget and local Piper/Vosk/Sherpa/Silero; those numbers/models are not Friday measurements and must be revalidated against the actual phone.
+- Its platform SpeechRecognizer/cloud fallback and optional remote worker conflict with Friday's current local-only inference requirement. Use only verified on-device/offline engines.
+- It defines a VoiceOrganism and a second CapabilityRegistry/Router/ResourceController in JARVIS. Friday must use its existing FridayEngine/CapabilityFabric/ModelManager/ResourceGovernor and avoid duplicate scheduler/brain/registry authorities.
+- It says JARVIS HumanCore should emit prosody hints, but Friday Brain Outcome Brief currently freezes voice implementation during the neural brain phase unless voice blocks the integrated turn. Do not let this donor spec reorder the current brain phase.
+- The donor's "voice identity" and personality rewrite must not become fabricated subjective feelings, voice cloning without explicit rights/consent, or a new fixed cognitive owner. Any cloning requires a clear consent/provenance/license boundary.
+- Current Friday voice acceptance still requires actual Egyptian Arabic/mixed Arabic-English audio corpus, WER/false activation, first-audio, barge-in/interrupt, p50/p95 latency, CPU/RAM/battery/thermal, process-death recovery and physical handset evidence. This JARVIS document does not supply those Friday results.
+
 ## 7. Repository source corpus index
 
 The following 64 Markdown files were discovered from the live recursive main tree using plan/spec/vision/roadmap/objective/handoff/research/decision/delivery/architecture/milestone/outcome/ledger filename matching. Blob SHAs bind the index to this snapshot.
