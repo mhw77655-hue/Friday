@@ -172,7 +172,7 @@ fun SettingsScreen(
     val anthropicKeyStore = remember(context) { AnthropicApiKeyStore(context) }
     val anthropicPrefs = remember(context) { context.getSharedPreferences("friday_anthropic_secure", Context.MODE_PRIVATE) }
     var anthropicKey by remember { mutableStateOf("") }
-    var anthropicConfigured by remember { mutableStateOf(ai.friday.assistant.cloud.ExternalProviderPolicy.ALLOW_VENDOR_ACCOUNTS && anthropicKeyStore.readApiKey() != null) }
+    var anthropicConfigured by remember { mutableStateOf(ai.friday.assistant.cloud.ExternalProviderPolicy.ALLOW_EXTERNAL_MODEL_PROVIDERS && anthropicKeyStore.readApiKey() != null) }
     var anthropicModel by remember { mutableStateOf(anthropicPrefs.getString("model_id", "claude-sonnet-5")?.takeUnless { it == "claude-opus-5-5" } ?: "claude-sonnet-5") }
     var anthropicStatus by remember { mutableStateOf("Claude API is not connected.") }
     var anthropicBusy by remember { mutableStateOf(false) }
@@ -231,10 +231,10 @@ fun SettingsScreen(
     LaunchedEffect(resumeSignal) {
         val settingsSnapshot = withContext(Dispatchers.IO) {
             SettingsSnapshot(
-                chatGptConnected = ai.friday.assistant.cloud.ExternalProviderPolicy.ALLOW_VENDOR_ACCOUNTS && chatGptAuth.isConnected(),
-                chatGptSignedIn = ai.friday.assistant.cloud.ExternalProviderPolicy.ALLOW_VENDOR_ACCOUNTS && chatGptAuth.isSignedIn(),
-                chatGptBackgroundConsent = ai.friday.assistant.cloud.ExternalProviderPolicy.ALLOW_VENDOR_ACCOUNTS && chatGptConsentStore.isEnabled(),
-                chatGptAccountLabel = if (ai.friday.assistant.cloud.ExternalProviderPolicy.ALLOW_VENDOR_ACCOUNTS) chatGptAuth.accountLabel() else "",
+                chatGptConnected = ai.friday.assistant.cloud.ExternalProviderPolicy.ALLOW_EXTERNAL_MODEL_PROVIDERS && chatGptAuth.isConnected(),
+                chatGptSignedIn = ai.friday.assistant.cloud.ExternalProviderPolicy.ALLOW_EXTERNAL_MODEL_PROVIDERS && chatGptAuth.isSignedIn(),
+                chatGptBackgroundConsent = ai.friday.assistant.cloud.ExternalProviderPolicy.ALLOW_EXTERNAL_MODEL_PROVIDERS && chatGptConsentStore.isEnabled(),
+                chatGptAccountLabel = if (ai.friday.assistant.cloud.ExternalProviderPolicy.ALLOW_EXTERNAL_MODEL_PROVIDERS) chatGptAuth.accountLabel() else "",
                 updateStatus = updateStateStore.lastStatus(),
                 stagedUpdate = updateStateStore.loadStaged(),
                 // Settings must never wait on the journal's disk executor just to paint a count.
@@ -722,7 +722,7 @@ fun SettingsScreen(
         ) {
             RemoteTabletSettingsSection(context)
         }
-        if (ai.friday.assistant.cloud.ExternalProviderPolicy.ALLOW_VENDOR_ACCOUNTS) {
+        if (ai.friday.assistant.cloud.ExternalProviderPolicy.ALLOW_EXTERNAL_MODEL_PROVIDERS) {
         SettingsGroup("OpenAI external reasoning", when {
             chatGptConnected -> "Resource enabled · " + chatGptAccountLabel
             chatGptSignedIn -> "Signed in · external reasoning not enabled · " + chatGptAccountLabel
@@ -1027,7 +1027,7 @@ fun SettingsScreen(
         }
         Text(text = omniRouteStatus, style = FridayType.Technical, modifier = Modifier.padding(bottom = 16.dp))
         }
-        if (ai.friday.assistant.cloud.ExternalProviderPolicy.ALLOW_VENDOR_ACCOUNTS) {
+        if (ai.friday.assistant.cloud.ExternalProviderPolicy.ALLOW_EXTERNAL_MODEL_PROVIDERS) {
         SettingsGroup("Anthropic external reasoning", if (anthropicConfigured) "API key encrypted · ${anthropicModel}" else "Not connected · optional external reasoning resource", anthropicExpanded, { anthropicExpanded = !anthropicExpanded }) {
         SectionLabel("ANTHROPIC CLAUDE — EXTERNAL REASONING")
         Text(
