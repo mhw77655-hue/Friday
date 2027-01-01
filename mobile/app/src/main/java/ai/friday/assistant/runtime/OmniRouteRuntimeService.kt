@@ -36,7 +36,7 @@ import android.security.keystore.KeyProperties
 
 /**
  * Friday-owned OmniRoute runtime. Android launches this service in :omniroute,
- * an isolated process containing one embedded Node instance and no companion app.
+ * an isolated service process supervising one Android-native Node CLI instance.
  */
 class OmniRouteRuntimeService : Service() {
     private val nodeExecutor = Executors.newSingleThreadExecutor { runnable ->
