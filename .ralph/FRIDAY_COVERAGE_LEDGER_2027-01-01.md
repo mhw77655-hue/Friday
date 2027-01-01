@@ -15,10 +15,10 @@ Snapshot taken 2027-01-01 from GitHub's live API.
 | Markdown/text/RST files | 202 | Enumerated; not all read |
 | Plan/spec/audit filename heuristic | 41 matches | Heuristic only; misses plan-like names such as `FRIDAY_ADAPTIVE_MODEL_EXECUTION_FABRIC.md` and end-of-year reports |
 | Branches | At least 400 across first four 100-item pages | NOT EXHAUSTIVELY PAGINATED |
-| Open PRs | 45 | Enumerated; not every PR diff/review thread read |
-| Open non-PR issues | 56 | Enumerated; relevant issues read selectively |
+| Pull requests | 625 total (46 open / 579 closed) | Enumerated; not every PR diff/review thread read |
+| Non-PR issues | 76 total (64 open / 12 closed) | Enumerated; relevant issues read selectively |
 | GitHub Releases | 89 | Metadata enumerated; latest listed release tag was `friday-v1.0.1178` (2026-12-07) |
-| Actions artifacts | 12,708 total | First 100 metadata records inspected only |
+| Actions artifacts | 12,712 total | First 100 metadata records inspected only |
 | Workflows/runs | Not exhaustively enumerated | NOT EXAMINED |
 | Mainline source tree | 2,037 paths | Full component-by-component reachability audit NOT EXAMINED |
 
@@ -96,15 +96,15 @@ No source document or algorithm catalogue proves the production app's developmen
 
 ## 7. Live GitHub work and protected items
 
-- Open PRs: 45.
-- Open non-PR issues: 56.
+- Pull requests: 625 total; 46 open, 579 closed.
+- Non-PR issues: 76 total; 64 open, 12 closed.
 - Open PR #523 is explicitly marked **DO NOT MERGE**. Its body says Q8_0 memory accounting remains unresolved; latest source head has no observed exact-head CI run. It must remain untouched until independently corrected and verified.
 - Relevant open issues examined: #617 (integrated update umbrella), #616 (recursive learning), #611 (historical installed-handler mismatch), #615 (installed phone missing 14 GitHub operations), #609 (model resource admission), #668/#669 (voice/model failure evidence and REA dispatch), #687 (QR pairing/differential update acceptance), #695 (Live Control v2 failure family), #396 (persistent engineering workspace).
 - Open PRs #691/#690 are differential APK update candidates; #646/#605/#583 are plan reconciliation candidates; #640/#619 are runtime-toggle diagnostics; #581 is stacked on a stale/closed gateway branch. These were inventoried but not all diffs/review threads were read.
 - 89 GitHub releases are listed; latest release metadata returned `friday-v1.0.1178` published 2026-12-07. Later signed APKs exist as Actions artifacts, not necessarily GitHub Releases.
-- Actions reports 12,708 artifacts. Only the first 100 artifact metadata records were inspected. Full artifact/download/hash inventory is NOT EXAMINED.
-- Four 100-branch pages were enumerated (at least 400 branches). Further pages and every branch's commit/diff are NOT EXAMINED.
-- All 56 open issues were listed, but all issue bodies/comments and closed issue history were NOT EXAMINED.
+- Actions reports 12,712 artifacts. Only the first 100 artifact metadata records were inspected. Full artifact/download/hash inventory is NOT EXAMINED.
+- All 707 branch names were enumerated. Branch tips/diffs of all 707 branches are NOT EXAMINED.
+- All 64 open issues and 12 closed issues were enumerated; issue bodies/comments and closed issue timelines are not all semantically reviewed.
 
 ## 8. Connected tools, services and notes
 
@@ -140,8 +140,8 @@ No source document or algorithm catalogue proves the production app's developmen
 - All plan-like documents missed by filename heuristics; complete plan/spec catalog still requires a path-by-path classification.
 - All 265 Library records and their full contents; some very large files (including the 1.6 MB audit corpus and legacy prompt pack) are not fully read.
 - Full branch pagination beyond the first four pages, every branch diff and branch protection/rules.
-- All 45 open PRs' full diffs, reviews, comments, checks and artifacts; all closed PRs and comments.
-- All 56 open issues' full comments and all closed issues.
+- All 46 open PRs' full diffs, reviews, comments, checks and artifacts; all closed PRs and comments.
+- All 64 open issues' full comments and all 12 closed issue timelines.
 - Every workflow definition, recent run, skipped step, duration, flake and artifact. Only a partial recent artifact page was inspected.
 - Complete objective/task database state and production reachability of `ObjectiveExecutionLedgerStore`.
 - Complete source/module/dependency/license/test inventory.
@@ -259,17 +259,19 @@ This section supersedes older counts and status claims above where they conflict
 - Issues: **64 open / 12 closed**.
 - Releases: **89**.
 - Actions workflow runs: **14,829**.
-- Actions artifacts: **12,696**.
+- Actions artifacts: **12,712**.
 - Current workflow definitions: **23**.
 - Recursive main tree: 2,037 paths, not truncated.
 - Main plan/spec/roadmap candidate filter: 51 paths; PR #605's draft inventory lists 98 candidate source paths. The latter is a proposed audit inventory, not an authority list.
 - All 23 current workflow definitions have now been fetched and reviewed. Stale/unsafe automation findings are in the foundation map and execution plan.
-- All 45 open PR titles/status/body excerpts and all 64 open issue titles/status/body excerpts were retrieved. Full semantic reads were performed for the controlling/high-impact PRs and issue threads; not every open description/comment is fully read. All 579 closed PR diffs/comments and 12 closed issue timelines remain not examined.
+- All 46 open PR titles/status/body excerpts and all 64 open issue titles/status/body excerpts were retrieved. Full semantic reads were performed for the controlling/high-impact PRs and issue threads; not every open description/comment is fully read. All 579 closed PR diffs/comments and 12 closed issue timelines remain not examined.
 
 ### Reconciled plan artifacts on audit branch
 
 - New foundation: https://github.com/mhw77655-hue/Friday/blob/audit/friday-foundation-20270101/.ralph/FRIDAY_FOUNDATION_AND_PLAN_MAP_2027-01-01.md
 - New ordered plan proposal: https://github.com/mhw77655-hue/Friday/blob/audit/friday-foundation-20270101/.ralph/FRIDAY_RECONCILED_EXECUTION_PLAN_2027-01-01.md
+- Pull request inventory (625 total): https://github.com/mhw77655-hue/Friday/blob/audit/plan-consolidation-2027-01-01/.ralph/FRIDAY_PULL_REQUEST_INVENTORY_2027-01-01.md
+- Issue inventory (76 total): https://github.com/mhw77655-hue/Friday/blob/audit/plan-consolidation-2027-01-01/.ralph/FRIDAY_ISSUE_INVENTORY_2027-01-01.md
 - The existing canonical main plan was not modified. No source changes were made to main.
 
 ### Additional live-source and artifact findings
@@ -293,8 +295,8 @@ This section supersedes older counts and status claims above where they conflict
 ### Remaining not examined
 
 - All 579 closed PR diffs/reviews/comments and all 12 closed issue timelines.
-- All 708 branch tips/diffs and stale branch histories.
-- All 12,696 artifact contents (only the exact current signed APK and REA evidence artifact were downloaded).
+- All 707 branch tips/diffs and stale branch histories.
+- All 12,712 artifact contents (only the exact current signed APK and REA evidence artifact were downloaded).
 - Every source/test file, complete dependency license/SBOM, and all third-party action provenance.
 - Full semantic read of every historical vault/JARVIS/TVA file; the historical vault is explicitly non-authoritative and selected donors were read.
 - Sensitive device dumps, raw logs, tracked .env values, and private archives were not opened.
