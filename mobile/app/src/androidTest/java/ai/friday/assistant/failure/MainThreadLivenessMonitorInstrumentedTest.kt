@@ -13,6 +13,11 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class MainThreadLivenessMonitorInstrumentedTest {
 
+    /** Named frame makes the deliberately blocked call site observable in the watchdog snapshot. */
+    private fun blockMainLooperForWatchdog() {
+        Thread.sleep(650)
+    }
+
     @Test
     fun reportsMainLooperStallAndClosesIncidentAfterItResponds() {
         val surface = FailureSurface()
@@ -26,7 +31,7 @@ class MainThreadLivenessMonitorInstrumentedTest {
         try {
             // Deliberately block only the disposable emulator's UI thread.
             InstrumentationRegistry.getInstrumentation().runOnMainSync {
-                Thread.sleep(650)
+                blockMainLooperForWatchdog()
             }
             InstrumentationRegistry.getInstrumentation().waitForIdleSync()
 
@@ -41,13 +46,12 @@ class MainThreadLivenessMonitorInstrumentedTest {
                 it.subsystem == MainThreadLivenessMonitor.SUBSYSTEM &&
                     it.operation == MainThreadLivenessMonitor.OPERATION
             }
+            val capturedStack = stall.metadata["main_thread_stack_frames"].orEmpty()
             assertTrue(
-                "the report must preserve the blocked UI stack's exact source location",
-                stall.metadata["main_thread_stack_frames"]
-                    ?.contains("MainThreadLivenessMonitorInstrumentedTest")
-                    == true
+                "the report must preserve the deliberately blocked source frame; captured=$capturedStack",
+                capturedStack.contains("blockMainLooperForWatchdog")
             )
-            assertFalse(stall.metadata["main_thread_stack_frames"].isNullOrBlank())
+            assertFalse("the captured main-thread stack must not be blank", capturedStack.isBlank())
 
             // Recovery is asynchronous: the main looper acknowledges the
             // queued heartbeat, then the watchdog scheduler closes the
