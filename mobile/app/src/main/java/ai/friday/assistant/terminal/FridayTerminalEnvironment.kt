@@ -275,6 +275,27 @@ internal class FridayTerminalEnvironment(
         }
     }
 
+    private fun installNativeNodeLauncher(context: Context) {
+        val source = File(context.applicationInfo.nativeLibraryDir, "libdshnode.so")
+        val destination = File(binDirectory, "node")
+        if (!source.isFile) {
+            runCatching { Os.remove(destination.absolutePath) }
+            return
+        }
+        check(source.canExecute()) { "Friday's native Node launcher is not executable." }
+        val currentTarget = runCatching { Os.readlink(destination.absolutePath) }.getOrNull()
+        if (currentTarget != source.absolutePath) {
+            runCatching { Os.remove(destination.absolutePath) }
+            check(runCatching { Os.symlink(source.absolutePath, destination.absolutePath) }.isSuccess) {
+                "Friday could not link its native Node launcher into the private terminal."
+            }
+        }
+        check(destination.isFile && destination.canExecute() &&
+            destination.canonicalFile == source.canonicalFile) {
+            "Friday's terminal Node link does not resolve to the packaged native launcher."
+        }
+    }
+
     companion object {
         const val DEFAULT_TIMEOUT_MS = 5 * 60 * 1_000L
         const val MAX_TIMEOUT_MS = 30 * 60 * 1_000L
@@ -288,11 +309,14 @@ internal class FridayTerminalEnvironment(
         private const val POLL_INTERVAL_MS = 10L
         private const val READER_JOIN_TIMEOUT_MS = 2_000L
 
-        fun forContext(context: Context): FridayTerminalEnvironment =
-            FridayTerminalEnvironment(
+        fun forContext(context: Context): FridayTerminalEnvironment {
+            val environment = FridayTerminalEnvironment(
                 rootDirectory = File(context.noBackupFilesDir, "friday-terminal"),
                 nativeLibraryDirectories = listOf(File(context.applicationInfo.nativeLibraryDir))
             )
+            environment.installNativeNodeLauncher(context)
+            return environment
+        }
     }
 }
 
