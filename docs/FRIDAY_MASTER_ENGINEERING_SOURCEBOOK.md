@@ -715,6 +715,42 @@ Blob SHA: 988e05b44dc3a50eaef676eff1cbd2b69097f8d9; 6,523 chars; read in full.
 
 This Aug 22 JARVIS audit claimed ModelManager live, HumanCore downstream-only, CognitiveEngine/GoalPlanner/DecisionEngine/WorkingMemory coded but uninstantiated, CapabilityFabric coded but not initialized, TaskExecutor capability execution a null stub, and the real loop was user text → ModelManager → llama-server → HumanCore express → output. Its proposed single seam was wiring CognitiveEngine and CapabilityFabric into JarvisEngine/LatencyLayer/BodyCoordinator. This is a historical donor snapshot and must not be mapped directly onto Friday: Friday's current production entry point is FridayEngine/TurnPathAssembly, UPA and CapabilityFabric, and the sourcebook's current live-source traces control. The reusable law is one authority per concern and prove a real production request/capability, not isolated unit tests.
 
+## 6R. Companion Core donor specification, implementation plan and adversarial review — full source read
+
+| Source | Blob SHA | Size | Read |
+|---|---|---:|---|
+| vault/architecture/COMPANION_CORE_IMPLEMENTATION_PLAN.md | 14ae6d15beae15cecd97d5dfa1142c16c9efb9fd | 53,882 chars / 441 lines | Full, 3 chunks |
+| vault/architecture/COMPANION_CORE_SPEC.md | df14874e7213a808b540eb25f56dd33b97d4145f | 82,249 chars / 1,023 lines | Full, 4 chunks |
+| vault/reviews/COMPANION_CORE_PLAN_AUDIT.md | e9bbc2e01a071bb97d7f3b691b111714e6936bdf | 32,395 chars / 255 lines | Full, 2 chunks |
+| vault/reviews/COMPANION_CORE_PLAN_FIX_REPORT.md | 3c46760dd6dbd6597860b202d5ce80e1048c5d0d | 18,203 chars / 149 lines | Full |
+
+These are August 2026 JARVIS donor documents, not Friday production requirements. The Companion Core implementation plan rev 2 changed only the plan; the fix report explicitly says no production source was modified. The frozen spec has 31 subsystems and eight presentation states: Sleep, Idle, Listening, Thinking, Speaking, Acting, Recovering and Waking.
+
+### Transferable presentation/voice mechanisms
+
+- The reactor itself carries audio expression; no separate equalizer/oscilloscope. Smooth amplitude with inertia; low-frequency energy drives slow outer-ring movement, high-frequency energy drives fine inner detail. Silence during a spoken turn holds a lower-amplitude Speaking character; only explicit end-of-turn changes state.
+- Multi-device identity continuity: shared state, same state semantics across devices, visible Waking handoff, dormant devices remain alive/idle. Treat as a visual continuity concept, not a second cognitive identity.
+- Separate engine/tick, UI/render, IO and audio execution lanes; explicit dispatcher ownership and handoffs; no blocking render thread.
+- One monotonic master clock; frame/audio timestamps convert to it before comparison.
+- Isolate high-frequency state-driven UI recomposition; cap frame rate to current resource tier; use derived state to prevent broad recomposition.
+- TTS double-buffer/pre-roll: synthesize next segment off-lane while current segment plays; deterministic handle release; benchmark first-audio and inter-segment jitter.
+- StateBus subscription/unsubscription discipline, resettable tests and leak assertions.
+- Lifecycle hard-shutdown paths (onTrimMemory/onLowMemory), explicit audio-focus/call/headset interruption and permission-revocation fallback.
+- Presence signals need a real discriminator; do not infer TOOL_CALL vs GENERATING from weak bridge status strings. Use explicit execution lifecycle events or conservative state.
+- Never map veto/soften events to a caught-and-corrected fabrication signal; provenance and semantics must match.
+
+### Adversarial audit verdict and hard limits
+
+The 2026-08-05 audit rated rev 1 at 7.0/10 PASS WITH ISSUES. It found the implementation plan structurally unsafe for production as written: no thread ownership; no Android background/foreground-service/Doze/OEM-kill story; device acceptance relegated to manual QA; no hard-shutdown wiring; no call/audio-focus path; underdetermined current_action; dead RenderIntent; clock conflict; direct frozen-HumanCore reads; global StateBus leak; no sensor/utterance leak soaks; no frame-rate cap; no TTS pre-roll; idle CPU/battery budget unmeasured; no visual asset integrity CI; multi-surface double render; missing ANR/crash telemetry. The rev-2 fix report says all findings were accepted and incorporated into the plan, including a four-lane threading model, foreground service/notification and OEM whitelist flows, androidTest tier, current_action state machine, CompanionClock, TTS pre-roll, lifecycle shutdown, AudioFocus and telemetry. **These remain design changes only; the report explicitly says no production code was changed.**
+
+### Do not transplant blindly into Friday
+
+- The 24/7 foreground service, microphone-holding wake-word service and ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS/OEM whitelist flows require Android policy compliance, user permission and measured battery cost. They are not permission to bypass Android restrictions or promise immortal background execution.
+- The spec's 30Hz tick, 60fps render, 1Hz Doze tick and continuous Vosk VAD were not measured and contain cadence/CPU contradictions. Do not implement them without a realistic Android lifecycle design and device benchmarks.
+- JARVIS HumanCore/StateBus/JarvisEngine ownership is not Friday's FridayEngine/UPA/CapabilityFabric architecture. Do not import a second brain or global bus.
+- A fixed presentation state machine can be useful for UI, but it must not become a mandatory cognitive pipeline or permanent owner of emotion/reasoning/action; Friday Vision forbids that.
+- Treat the audit's threading, clock, TTS pre-roll, lifecycle, leak, frame-cap and audio-focus ideas as hypotheses to map to Friday's actual production code and benchmark—not as already implemented Friday capabilities.
+
 ## 7. Repository source corpus index
 
 The following 64 Markdown files were discovered from the live recursive main tree using plan/spec/vision/roadmap/objective/handoff/research/decision/delivery/architecture/milestone/outcome/ledger filename matching. Blob SHAs bind the index to this snapshot.
