@@ -16,6 +16,7 @@ import android.util.Base64
 import android.util.Log
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import ai.friday.assistant.terminal.FridayTerminalEnvironment
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
@@ -192,7 +193,7 @@ class OmniRouteRuntimeService : Service() {
         val target = File(noBackupFilesDir, "omniroute-runtime")
         val marker = File(target, ".friday-runtime-version")
         if (marker.isFile && marker.readText() == RUNTIME_VERSION && File(target, "server.js").isFile) {
-            installTerminalNodeCli()
+            FridayTerminalEnvironment.forContext(this)
             return target
         }
 
@@ -224,31 +225,8 @@ class OmniRouteRuntimeService : Service() {
         File(staging, ".friday-runtime-version").writeText(RUNTIME_VERSION)
         target.deleteRecursively()
         check(staging.renameTo(target)) { "Could not install OmniRoute into Friday's private storage." }
-        installTerminalNodeCli()
+        FridayTerminalEnvironment.forContext(this)
         return target
-    }
-
-    private fun installTerminalNodeCli() {
-        // Android's executable-code policy requires this PIE launcher to live
-        // in nativeLibraryDir, where PackageManager extracts APK .so entries.
-        // The terminal gets a private PATH symlink, not a copied ELF in files/.
-        val source = File(applicationInfo.nativeLibraryDir, "libdshnode.so")
-        check(source.isFile && source.canExecute()) {
-            "Friday's Android Node launcher is missing from nativeLibraryDir."
-        }
-        val terminalBin = File(noBackupFilesDir, "friday-terminal/usr/bin").apply { mkdirs() }
-        val destination = File(terminalBin, "node")
-        val currentTarget = runCatching { Os.readlink(destination.absolutePath) }.getOrNull()
-        if (currentTarget != source.absolutePath) {
-            runCatching { Os.remove(destination.absolutePath) }
-            check(runCatching { Os.symlink(source.absolutePath, destination.absolutePath) }.isSuccess) {
-                "Friday could not link its native Node launcher into the private terminal."
-            }
-        }
-        check(destination.isFile && destination.canExecute() &&
-            destination.canonicalFile == source.canonicalFile) {
-            "Friday's private terminal Node link does not resolve to the packaged native launcher."
-        }
     }
 
     private fun awaitHttpReady() {
