@@ -288,9 +288,14 @@ for ABI in arm64-v8a x86_64; do
     echo "::error::Node CLI is not a position-independent executable."
     exit 1
   fi
-  if ! grep -q '/system/bin/linker64' "$ELF_PROGRAM_HEADERS"; then
+  echo "[Friday OmniRoute] ELF program headers for $ABI Node CLI:"
+  cat "$ELF_PROGRAM_HEADERS"
+  if ! grep -Fq '/system/bin/linker64' "$ELF_PROGRAM_HEADERS"; then
+    echo "::error::Node CLI PT_INTERP did not contain the expected Android 64-bit dynamic linker path."
+    echo "[Friday OmniRoute] ELF header:"
+    cat "$ELF_HEADER"
+    echo "[Friday OmniRoute] ELF program headers:"
     cat "$ELF_PROGRAM_HEADERS"
-    echo "::error::Node CLI does not declare Android's 64-bit dynamic linker."
     exit 1
   fi
   if ! grep -q 'RUNPATH.*\[$ORIGIN\]' "$ELF_DYNAMIC"; then
