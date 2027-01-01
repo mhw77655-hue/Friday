@@ -300,3 +300,9 @@ This section supersedes older counts and status claims above where they conflict
 - Sensitive device dumps, raw logs, tracked .env values, and private archives were not opened.
 - Personal Gmail/Calendar and unrelated connectors were not searched because no evidence makes them Friday source-of-truth systems.
 
+
+
+### Voice source-trace correction
+
+- VoiceOrganismHost is already wired from FridayEngine to the main FailureSurface and reports generic synthesis/recognition/fallback/process-death events. The VoiceService's richer VoiceFailureController and VoiceModelManager reports still log only inside :voice; provider/model-specific taxonomy is lost across Binder.
+- VoiceTurnLifecycleRecorder is an in-memory diagnostic utility; no production call site was found in the inspected FridayEngine, VoiceService, VoiceOrganismHost, FridayMic or VoiceOutputPath entry files. VoiceListenTrace and cognitive TurnTraceStore are separate evidence surfaces; a single correlated content-free end-to-end voice lifecycle remains not accepted.
