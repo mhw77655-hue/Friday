@@ -246,3 +246,57 @@ Verified against live GitHub PR/commit/workflow APIs:
 The signed artifact and passing CI prove a signed build was produced from the merged source. They do not prove that the Galaxy Tab A7 accepts a physical tap/type/swipe workflow or that Friday's long-running phone processes survive OEM/thermal/battery conditions.
 
 PR #523 remains open and untouched. No PR was merged by this audit.
+
+## 16. 2027-01-01 live-state correction and expanded coverage
+
+This section supersedes older counts and status claims above where they conflict.
+
+### Current GitHub counts
+
+- Main SHA: db133f600ff80a4d539409d7423698fe7d66eaae.
+- Branches: **708** (fresh cursor pagination; earlier 707 count was a prior snapshot).
+- Pull requests: **45 open / 579 closed**.
+- Issues: **64 open / 12 closed**.
+- Releases: **89**.
+- Actions workflow runs: **14,829**.
+- Actions artifacts: **12,696**.
+- Current workflow definitions: **23**.
+- Recursive main tree: 2,037 paths, not truncated.
+- Main plan/spec/roadmap candidate filter: 51 paths; PR #605's draft inventory lists 98 candidate source paths. The latter is a proposed audit inventory, not an authority list.
+- All 23 current workflow definitions have now been fetched and reviewed. Stale/unsafe automation findings are in the foundation map and execution plan.
+- All 45 open PR titles/status/body excerpts and all 64 open issue titles/status/body excerpts were retrieved. Full semantic reads were performed for the controlling/high-impact PRs and issue threads; not every open description/comment is fully read. All 579 closed PR diffs/comments and 12 closed issue timelines remain not examined.
+
+### Reconciled plan artifacts on audit branch
+
+- New foundation: https://github.com/mhw77655-hue/Friday/blob/audit/friday-foundation-20270101/.ralph/FRIDAY_FOUNDATION_AND_PLAN_MAP_2027-01-01.md
+- New ordered plan proposal: https://github.com/mhw77655-hue/Friday/blob/audit/friday-foundation-20270101/.ralph/FRIDAY_RECONCILED_EXECUTION_PLAN_2027-01-01.md
+- The existing canonical main plan was not modified. No source changes were made to main.
+
+### Additional live-source and artifact findings
+
+- The signed APK from run 53006936830 was downloaded and inspected: versionName 1.0.3261, versionCode 4261, SHA-256 cf085520be6318f8b03ddb3fc4979f1617346e2094ced359e2b247e62cb2ab88, 225,256,203 bytes. It is signed, not installed or published.
+- The embedded OmniRoute runtime archive is 160.44 MB compressed / 508.6 MB expanded with 13,385 files. libnode.so contributes another 33.86 MB compressed / 94.83 MB expanded. Together they are about 86% of the compressed APK. A pinned optional on-demand runtime bundle is a high-value size optimization candidate, not yet implemented.
+- REA run 53008357317 completed against that exact APK using REA 7.2.0 and JADX 0.8.0; static-only. Artifact SHA-256 d314b3e599e1ca33e1b25e44213a76343b7b315fbaa8812a2774d9a1d597b8ec. No physical device was attached.
+- Source trace proves the current turn assembly includes CognitiveEngine, UPA, ModelManager, active-model point embeddings, memory retrieval/consolidation, ExpectationStateEngine observation, CapabilityFabric, FailureSurface and the durable ObjectiveExecutionLedgerStore. Predictive output is traced but not yet proven to alter behavior; heavy sleep consolidation and causal learning remain open.
+- RemoteTabletOperations is connected to the external FridayEngineeringCommandBridge and local ADB runtime, but is **not registered in AndroidPlatformPorts.registerCapabilities**. Friday's normal CognitiveEngine/CapabilityFabric path therefore cannot invoke tablet control yet. This is a critical production integration gap.
+- VoiceService's VoiceFailureController still logs only; its failures are not yet delivered into the shared FailureSurface/REA ledger. The old issue #668 claim about an in-memory REA mechanisms store is stale: current FridayEngine uses FileMechanismsStore.
+- Current ReaInvestigationCoordinator supports Android APK and Neomas website target families only. It persists child objectives in the existing ledger; issue #669's narrow target adapter gap remains.
+- ImmuneSystem/FailureSurface/RecoveryController are production-wired but run inside the main FridayEngine process. No separate independent immune/recovery process is declared in the manifest.
+- Shizuku currently supports identity, diagnostics, Doze, launch and read-only package inventory; Canta-class uninstall/restore is not implemented.
+- Current AndroidPlatformPorts cloudProviders() starts OmniRouteRuntimeService on the first authorized machine-side request. The provider is pinned to auto/subscription and refuses paid/API fallback. Successful in-app inference is not yet verified.
+- Main already contains BSDIFF40 patch generation/application with exact base-version/SHA and reconstructed APK signature/metadata checks; the signed candidate includes a 5,061,385-byte delta from base versionCode 4258. Do not add a duplicate delta updater. Physical application of the delta remains unverified.
+- Current RemoteTabletSettingsSection contains Pair with QR code and manual six-digit pairing. QR UI is present; physical QR acceptance is not.
+- The private JARVIS repo is an early scaffold, not Friday's brain. Tva-system is a separate Termux/proot commerce automation project with paid hosted APIs and a tracked .env; .env and log/full-dump files were deliberately not opened. These repos are donor/research only, not runtime dependencies.
+- Friday's Railway Live Control environment is offline; Supabase friday-auth is ACTIVE_HEALTHY but no Edge Functions are listed. The Notion Friday engineering log is 1,768 lines and last updated Dec 6; no additional JARVIS Notion pages were found.
+- Current bridge/inspection connector tools return 404/NOT_FOUND because the tunnel client has not been seen for 300 seconds. Current phone/tablet installed state remains not examined.
+
+### Remaining not examined
+
+- All 579 closed PR diffs/reviews/comments and all 12 closed issue timelines.
+- All 708 branch tips/diffs and stale branch histories.
+- All 12,696 artifact contents (only the exact current signed APK and REA evidence artifact were downloaded).
+- Every source/test file, complete dependency license/SBOM, and all third-party action provenance.
+- Full semantic read of every historical vault/JARVIS/TVA file; the historical vault is explicitly non-authoritative and selected donors were read.
+- Sensitive device dumps, raw logs, tracked .env values, and private archives were not opened.
+- Personal Gmail/Calendar and unrelated connectors were not searched because no evidence makes them Friday source-of-truth systems.
+
