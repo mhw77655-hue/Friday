@@ -794,9 +794,9 @@ The following 64 Markdown files were discovered from the live recursive main tre
 - [x] JARVIS Phase 1 research, resource model, benchmark template and identity spec partially examined; their major algorithms indexed above.
 - [x] Tablet source correction and PR #701 source-level adapter reviewed; physical acceptance not examined because live phone bridge is unavailable.
 - [x] OmniRoute runtime, route policy, management flow and real emulator evidence inspected.
-- [x] Twenty-one unique indexed Markdown sources read end-to-end and extracted: `.ralph/FRIDAY_BRAIN_OUTCOME_BRIEF.md`, `.ralph/VISION.md`, `2026-12-12-end-of-year-delivery.md`, five tablet-control docs #20–#24, and architecture/host/human/language/Laya/local-station/REA/vision docs #26–#33 (Sections 6E–6N). The same-blob aliases #5/#42 and #6 need no duplicate reread.
+- [x] Twenty-seven unique indexed Markdown sources read end-to-end and extracted: `.ralph/FRIDAY_BRAIN_OUTCOME_BRIEF.md`, `.ralph/VISION.md`, `2026-12-12-end-of-year-delivery.md`, five tablet-control docs #20–#24, and architecture/host/human/language/Laya/local-station/REA/vision docs #26–#33 (Sections 6E–6N). The same-blob aliases #5/#42 and #6 need no duplicate reread.
 - [x] Canonical `.ralph/FRIDAY_DELIVERY_PLAN.md` metadata and selected current tablet/OmniRoute/REA sections read in full; full plan is 831,554 characters/5,820 lines/564 headings and remains only partially examined (Section 6D).
-- [ ] Remaining 40 unique indexed Markdown sources not yet read end-to-end; **NOT COMPLETE**. Additional unindexed source `docs/FRIDAY_LIVE_CONTROL_BRIDGE_V2.md` was also read in full and integrated in Section 6H.
+- [ ] Remaining 34 unique indexed Markdown sources not yet read end-to-end; **NOT COMPLETE**. Additional unindexed source `docs/FRIDAY_LIVE_CONTROL_BRIDGE_V2.md` was also read in full and integrated in Section 6H.
 - [x] Full 1,768-line Notion record read end-to-end in seven chunks (186,952 characters); owner mechanisms, decisions, algorithms, historical implementation evidence and conflicts extracted in Sections 6A–6B.
 - [ ] Every GitHub issue, PR discussion/review, closed PR, branch diff, workflow, run and artifact read — **NOT COMPLETE**.
 - [ ] JARVIS/TVA donor repositories and all historical files examined — **NOT COMPLETE**.
