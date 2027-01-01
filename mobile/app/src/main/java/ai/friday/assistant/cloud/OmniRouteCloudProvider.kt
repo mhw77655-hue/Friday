@@ -264,7 +264,7 @@ class OmniRouteCloudProvider(
                         response.code == 404 &&
                         isEmptySubscriptionPoolResponse(errorBody)
                     ) {
-                        "No eligible subscription provider is connected in OmniRoute. Open Friday's embedded provider setup, connect an included-plan provider, then retry. Friday will not use a paid API-key fallback."
+                        "No local provider is configured for Friday's embedded OmniRoute. The current adapter targets external subscription-backed providers, which are disabled by the zero-vendor-account policy. Do not sign in to a vendor account or use a paid API fallback. Friday's local ModelManager is not yet connected to OmniRoute; keep this task resumable until an approved local provider adapter exists."
                     } else {
                         "OmniRoute returned HTTP ${response.code}."
                     }
