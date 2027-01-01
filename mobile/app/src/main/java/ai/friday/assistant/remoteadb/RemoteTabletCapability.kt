@@ -1,10 +1,10 @@
 package ai.friday.assistant.remoteadb
 
-import ai.friday.assistant.cognitive.capability.Availability
 import ai.friday.assistant.cognitive.capability.Capability
 import ai.friday.assistant.cognitive.capability.CapabilityDescriptor
 import ai.friday.assistant.cognitive.capability.CapabilityResourceProfile
 import ai.friday.assistant.cognitive.capability.RiskLevel
+import ai.friday.assistant.cognitive.capability.LatencyClass
 import ai.friday.assistant.cognitive.execution.ActionFailure
 import ai.friday.assistant.cognitive.execution.ActionRequest
 import ai.friday.assistant.cognitive.execution.ExecutionResult
@@ -39,9 +39,9 @@ internal class RemoteTabletCapability(
         category = "device.remote",
         riskLevel = RiskLevel.HIGH,
         resourceProfile = CapabilityResourceProfile(
-            cpuCost = 0.12,
-            memoryCostMb = 24,
-            latencyClass = Availability.HIGH_LATENCY,
+            cpuCost = 0.12f,
+            memoryCostMb = 24L,
+            latencyClass = LatencyClass.HIGH,
             optional = true
         ),
         supportedOperations = OPERATIONS,
