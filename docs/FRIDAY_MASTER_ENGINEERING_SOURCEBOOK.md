@@ -300,6 +300,20 @@ These conflicts must remain explicit; do not silently choose an architecture whi
 7. **Strata provenance.** The Notion record flags vendored ggml lineage in Strata. Current owner prohibition on vendor dependencies and the selected raw-material policy must be reconciled before any integration.
 8. **Human-level claims.** The Notion record explicitly rejects guaranteed consciousness/human equivalence; retain that boundary.
 
+## 6C. Critical Builder contradiction discovered in live source (2027-01-01)
+
+The source currently contains conflicting statements about whether Builder is local or cloud-backed:
+
+- `ModelManager.generateOnTier` has a comment saying it is the offline path used by Friday's own planner/Builder and that it calls the process-isolated ModelBackend.
+- The actual `ObjectiveBuilderCandidateExecutor` is explicitly **cloud-first**. It accepts a `CloudResourceRouter`, requires a configured cloud resource and a verified public repository, and states that local conversational models are never a Builder dependency or fallback.
+- `ObjectiveExecutionWorker` dispatches a parent task only when `FridayEngine.builderCloudModelRouter.resourceIds()` is non-empty. Otherwise the durable parent remains queued. Child execution and post-CI review also require the cloud router.
+- The Builder runs on a WorkManager periodic schedule (six hours), subject to Android scheduling/network constraints. This is not a continuous daemon.
+- PR #703's local-only provider policy deliberately makes the production external provider list empty, so the current cloud-only Builder will remain queued and cannot perform model-backed engineering until a local Builder adapter exists.
+
+**This is the real 24/7-system blocker.** The app has a durable periodic worker and task ledger, but not an operational autonomous engineering system under the current zero-vendor-account policy. Do not describe it as active or 24/7 merely because WorkManager enqueues it.
+
+A compliant next implementation must adapt the existing ModelManager as the Builder resource (not create another brain): check a selected local model, acquire/wake the appropriate tier through ModelManager/ResourceGovernor, generate through the process-isolated backend, and return typed success/failure to the existing CloudResourceRouter/Builder contract or replace that misleading abstraction with a local resource interface. It must preserve public/private repository privacy gates, bounded candidate output, immutable acceptance probes, CI/sandbox verification, resumable blocked tasks and human-only promotion. The local model must first produce a real resident response and pass held-out quality/resource tests; source-level adapter wiring alone is not acceptance.
+
 ## 7. Repository source corpus index
 
 The following 64 Markdown files were discovered from the live recursive main tree using plan/spec/vision/roadmap/objective/handoff/research/decision/delivery/architecture/milestone/outcome/ledger filename matching. Blob SHAs bind the index to this snapshot.
