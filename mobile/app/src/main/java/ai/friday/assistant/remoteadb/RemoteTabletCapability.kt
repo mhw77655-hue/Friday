@@ -35,7 +35,7 @@ internal class RemoteTabletCapability(
     override val descriptor = CapabilityDescriptor(
         id = "android.remote_tablet",
         name = "Remote tablet control",
-        description = "Inspect and control an owner-paired Android tablet using bounded typed actions.",
+        description = "Inspect and control an owner-paired Android tablet using bounded typed actions and compact UI-tree/text observations; screenshot bytes are not exported.",
         category = "device.remote",
         riskLevel = RiskLevel.HIGH,
         resourceProfile = CapabilityResourceProfile(
@@ -95,10 +95,15 @@ internal class RemoteTabletCapability(
                 OP_PACKAGES -> {
                     val current = backend.status()
                     if (!current.connected || !current.hostIdentityPaired) return false
-                    digestPackages(backend.listInstalledPackages()) == result.evidence["packages_sha256"]
+                    current.deviceId == result.output["device_id"] &&
+                        digestPackages(backend.listInstalledPackages()) == result.evidence["packages_sha256"]
                 }
                 OP_BATCH -> {
                     if (result.output["status"] != "completed") return false
+                    val currentStatus = backend.status()
+                    if (!currentStatus.connected || !currentStatus.hostIdentityPaired ||
+                        currentStatus.deviceId != result.output["device_id"]
+                    ) return false
                     val expectedTree = result.output["last_tree_sha256"] ?: return false
                     val expectedPackage = result.output["last_package_name"] ?: return false
                     val current = backend.observeCurrentUi()
@@ -158,7 +163,10 @@ internal class RemoteTabletCapability(
                 "package_count" to packages.size.toString(),
                 "packages_json" to JSONArray(packages).toString()
             ),
-            evidence = mapOf("packages_sha256" to digestPackages(packages)),
+            evidence = mapOf(
+                "packages_sha256" to digestPackages(packages),
+                "device_id" to current.deviceId
+            ),
             durationMs = elapsedMs(started)
         )
     }
@@ -241,16 +249,30 @@ internal class RemoteTabletCapability(
             message = "The tablet executor did not identify the final foreground application.",
             started = started
         )
+        val finalSnapshot = backend.observeCurrentUi()
+        if (finalSnapshot.treeSha256 != treeSha ||
+            finalSnapshot.packageName != packageName ||
+            !RemoteAdbAppScopePolicy.isAllowed(finalSnapshot.packageName, backend.approvedPackages())
+        ) {
+            return failed(
+                code = "REMOTE_TABLET_FINAL_OBSERVATION_MISMATCH",
+                message = "The final tablet UI no longer matches the executor receipt or approved app scope.",
+                started = started
+            )
+        }
         return ExecutionResult.ok(
             output = mapOf(
                 "status" to "completed",
+                "device_id" to current.deviceId,
                 "completed_steps" to batch.completedSteps.toString(),
                 "receipts_json" to receiptsJson,
+                "ui_snapshot_json" to compactSnapshot(finalSnapshot),
                 "last_tree_sha256" to treeSha,
                 "last_package_name" to packageName
             ),
             evidence = mapOf(
                 "batch_step_count" to steps.size.toString(),
+                "device_id" to current.deviceId,
                 "final_tree_sha256" to treeSha,
                 "final_package_name" to packageName
             ),
@@ -266,53 +288,70 @@ internal class RemoteTabletCapability(
         }
     }.getOrNull()
 
+    /** Receipt summaries stay compact; the final screen is represented once below. */
     private fun compactReceipts(batch: RemoteAdbBatchResult): String =
         JSONArray().apply {
             batch.receipts.forEach { receipt ->
-                val item = JSONObject()
-                    .put("index", receipt.index)
-                    .put("action", receipt.action)
-                    .put("status", receipt.status)
-                    .put("package_name", receipt.packageName ?: JSONObject.NULL)
-                    .put("tree_sha256", receipt.treeSha256 ?: JSONObject.NULL)
-                    .put("failure_code", receipt.failureCode ?: JSONObject.NULL)
-                    .put("elapsed_ms", receipt.elapsedMs)
-                receipt.uiTree?.let { nodes ->
-                    val projected = RemoteAdbUiProjection.project(
-                        RemoteAdbUiSnapshot(
-                            packageName = receipt.packageName.orEmpty(),
-                            treeSha256 = receipt.treeSha256.orEmpty(),
-                            visibleText = emptySet(),
-                            nodes = nodes
-                        )
-                    )
-                    item.put("ui_tree_mode", projected.mode)
-                        .put("ui_node_count", projected.sourceNodeCount)
-                        .put("ui_omitted_control_count", projected.omittedControlCount)
-                        .put(
-                            "ui_controls",
-                            JSONArray().apply {
-                                projected.controls.forEach { control ->
-                                    put(
-                                        JSONObject()
-                                            .put("index", control.index)
-                                            .put("label", control.label ?: JSONObject.NULL)
-                                            .put("resource_id", control.resourceId ?: JSONObject.NULL)
-                                            .put("class", control.className)
-                                            .put("bounds", JSONArray(control.bounds))
-                                            .put("clickable", control.clickable)
-                                            .put("editable", control.editable)
-                                            .put("scrollable", control.scrollable)
-                                            .put("enabled", control.enabled)
-                                            .put("focused", control.focused)
-                                    )
-                                }
-                            }
-                        )
-                }
-                put(item)
+                put(
+                    JSONObject()
+                        .put("index", receipt.index)
+                        .put("action", receipt.action)
+                        .put("status", receipt.status)
+                        .put("package_name", receipt.packageName ?: JSONObject.NULL)
+                        .put("tree_sha256", receipt.treeSha256 ?: JSONObject.NULL)
+                        .put("failure_code", receipt.failureCode ?: JSONObject.NULL)
+                        .put("elapsed_ms", receipt.elapsedMs)
+                )
             }
         }.toString()
+
+    /** Bounded text/control projection for local reasoning; never returns screenshot bytes. */
+    private fun compactSnapshot(snapshot: RemoteAdbUiSnapshot): String {
+        val projection = RemoteAdbUiProjection.project(snapshot)
+        val allVisibleText = snapshot.visibleText
+            .asSequence()
+            .map(String::trim)
+            .filter(String::isNotEmpty)
+            .distinct()
+            .sorted()
+            .toList()
+        val visibleText = allVisibleText
+            .take(MAX_VISIBLE_TEXT)
+            .map { it.take(MAX_VISIBLE_TEXT_CHARS) }
+        val allControls = projection.controls
+        val controls = allControls.take(MAX_UI_CONTROLS)
+        val omittedControls = projection.omittedControlCount +
+            (allControls.size - controls.size).coerceAtLeast(0)
+        return JSONObject()
+            .put("package_name", snapshot.packageName)
+            .put("tree_sha256", snapshot.treeSha256)
+            .put("visible_text", JSONArray(visibleText))
+            .put("visible_text_truncated", allVisibleText.size > MAX_VISIBLE_TEXT)
+            .put("ui_tree_mode", projection.mode)
+            .put("source_node_count", projection.sourceNodeCount)
+            .put("omitted_control_count", omittedControls)
+            .put(
+                "controls",
+                JSONArray().apply {
+                    controls.forEach { control ->
+                        put(
+                            JSONObject()
+                                .put("index", control.index)
+                                .put("label", control.label?.take(MAX_CONTROL_LABEL_CHARS) ?: JSONObject.NULL)
+                                .put("resource_id", control.resourceId?.take(MAX_RESOURCE_ID_CHARS) ?: JSONObject.NULL)
+                                .put("class", control.className.take(MAX_CLASS_NAME_CHARS))
+                                .put("bounds", JSONArray(control.bounds))
+                                .put("clickable", control.clickable)
+                                .put("editable", control.editable)
+                                .put("scrollable", control.scrollable)
+                                .put("enabled", control.enabled)
+                                .put("focused", control.focused)
+                        )
+                    }
+                }
+            )
+            .toString()
+    }
 
     private fun failed(
         code: String,
@@ -343,6 +382,12 @@ internal class RemoteTabletCapability(
         const val OP_BATCH = "remote_tablet.batch"
         const val MAX_BATCH_JSON_CHARS = 32_000
         const val MAX_PACKAGES = 2_000
+        const val MAX_VISIBLE_TEXT = 40
+        const val MAX_VISIBLE_TEXT_CHARS = 160
+        const val MAX_UI_CONTROLS = 40
+        const val MAX_CONTROL_LABEL_CHARS = 96
+        const val MAX_RESOURCE_ID_CHARS = 160
+        const val MAX_CLASS_NAME_CHARS = 96
         val OPERATIONS = setOf(OP_STATUS, OP_PACKAGES, OP_BATCH)
     }
 }
