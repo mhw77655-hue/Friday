@@ -389,6 +389,47 @@ Friday's brain serves the human-world side of one continuing individual. The mac
 
 This report is a 2026-12-12 historical snapshot at main `c821078ba7f1701d61b9832c3f9f1a94665524e`, not current implementation truth. It records a source-only FridaySpeechRecognizer offline-preference edit, earlier WAV parsing and voice-output fixes, a then-dead installed app 1.0.510, and historical P0–P7 status. It explicitly says its own voice fix was not compiled, committed, installed or device-tested, and its addendum corrected earlier claims using the installed APK revision/hash. Its P2 assessment then found Fabricator interfaces but no production backends; later canonical-plan sections supersede that. Preserve its lesson: source changes and earlier CI references must never be presented as current physical acceptance.
 
+## 6H. Full tablet-control source set — read end-to-end
+
+These six tablet/remote-control sources were read in full on 2027-01-01. They are historical design records and must be reconciled with current main and PR #701; their own status sections are not proof of current device operation.
+
+| Source | Blob SHA | Size |
+|---|---|---:|
+| `docs/architecture/REMOTE_ADB_CLAUDE_INTEGRATION.md` | `453cc1969f0834eaff3d17e4132cde80adfbc19a` | 10,050 chars |
+| `docs/architecture/REMOTE_TABLET_ADB_DECISION.md` | `a48afb306b6efdf0fe0445fce394ce99801977a3` | 14,810 chars |
+| `docs/architecture/REMOTE_TABLET_AGENT_RUNTIME_PLAN.md` | `2a85d8220aef8cead7dcb129c33e54f50cba40e1` | 21,634 chars |
+| `docs/architecture/REMOTE_UI_PERCEPTION_ACCURACY.md` | `4ed27a1f5f40be0b999b96d11eb5a28661c2d190` | 6,418 chars |
+| `docs/architecture/UNIVERSAL_CHAT_VOICE_TABLET_CONTROL.md` | `8374c3fb6ec085e9b37e67833212fba2d01ae781` | 11,548 chars |
+| `docs/FRIDAY_LIVE_CONTROL_BRIDGE_V2.md` | `8851dff443081d111df296a6199ac74a45106114` | 6,589 chars |
+
+### Preserved algorithms and optimization techniques
+
+- Semantic UI hierarchy first; screenshots are fallback/visual verification, not the default input for every tap.
+- Exact unique selector matching (resource ID, exact text or exact content description); reject ambiguous, disabled, password, stale, out-of-bounds and expired targets. Coordinate targets bind to one observation ID.
+- Every observation has a unique ID, elapsed capture time, display dimensions, bounded nodes and optional screenshot reference. Mutation invalidates the old observation; acquire a fresh hierarchy and verify an independent postcondition.
+- Bounded XML parsing with DOCTYPE/external-entity protections, node/field/dimension limits, malformed/out-of-bounds rejection and password redaction before serialization.
+- Actionable-only compact view, stable semantic row IDs, pagination/query, delta cache and truncation counts. Delta cache is a context optimization only; it never permits stale action targets. Invalidate on navigation, app switch, orientation/size change, reconnect, parser error or unknown outcome.
+- Batch locally to reduce round trips; fixed typed action vocabulary; global/per-step deadlines; stop on first failed precondition/action/postcondition; unknown non-idempotent outcomes are reconciled, never blindly replayed.
+- Token/latency optimization order: actionable filtering → compact serialization → query/pagination → semantic selectors → batch execution → predicate waits → observation deltas → measured overlap/prefetch. Measure chars, actual provider tokens, screenshots, round trips, UI dump/action/task latency, success/false-success/wrong-target/recovery, RAM, battery and thermal state. Do not estimate token savings and label them measured.
+- No fuzzy first-match selectors, raw shell, arbitrary service strings, model-controlled code, cookie extraction, credential scraping, permission bypass, arbitrary package launches or silent session transfer.
+- Owner-approved app scopes are exact and revocable; Chrome is default in the historical contract, other packages require inspection/approval. System UI, permission controllers, password/OTP/payment/banking/credential/private messaging/destructive/publishing/purchase surfaces are blocked or require out-of-band owner confirmation.
+- ChatGPT and Claude were intended as separate-grant external clients of one provider-neutral tablet tool; Friday local voice converges on the same typed executor. This is distinct from using those vendors as Friday's model provider, which the current local-only policy forbids.
+- Tablet remains unmodified; phone is ADB host and authority. The tablet is physical hands/eyes, not a second Friday installation or second agent identity.
+- Live Control/Railway is only transport/relay. Current source says Railway service is offline; the local phone ADB path can still operate without Railway once owner-paired. GitHub mailbox is asynchronous public-only transport, not a live private MCP replacement.
+
+### Critical source contradictions and current truth
+
+1. **TLS server identity:** the 2026-12-23/24 decision and 2026-12-26 PR #597/PR #607-era documents claim in-handshake tablet certificate pinning. The later `docs/FRIDAY_LIVE_CONTROL_BRIDGE_V2.md` and live `RemoteAdbConnectionManager` source explicitly say AOSP adbd authenticates Friday's persistent client key but Friday accepts the adbd server certificate without verifying tablet identity. Current pairing/reconnect callbacks ignore `publicKeyDer` and check only PAKE-discovered private host/current port. The live source is not mutual TLS and not server-cert pinned. The later explicit correction controls; do not claim pinning. `RemoteAdbHostIdentityPolicy.kt` has a stale comment claiming server cert pinning and must be corrected.
+2. **Executor authority:** historical docs distinguish the production `RemoteAdbBatchExecutor` from transport-independent `RemoteTabletBatchExecutor`. PR #701 adds a `CapabilityFabric` adapter and must reuse the production executor; it must not instantiate a second ADB session manager or independent action executor.
+3. **Batch bounds conflict:** `REMOTE_TABLET_AGENT_RUNTIME_PLAN.md` says 32 steps; the provider-neutral contract and Claude integration say 1–12 actions. Verify exact limits in current `RemoteAdbBatchExecutor`, service schema and PR #701 adapter before documenting a limit.
+4. **Screenshot policy:** historical MCP design includes screenshot capture with password-screen refusal and separate consent. PR #701 deliberately does not expose screenshot bytes through the local `remote_tablet.batch` capability. Preserve that boundary until privacy/consent and data-flow review is complete.
+5. **External relay:** the old design expected live Claude/ChatGPT MCP calls. Current Railway Live Control is offline; GitHub relay is asynchronous and public-only. Do not claim live remote MCP access. The phone's local CapabilityFabric is the production route being added.
+6. **Physical acceptance:** all six docs require real Tab A7 pairing/reconnect, wrong-peer/identity tests appropriate to the accepted protocol, app-scope grant/revoke, screenshot/UI, tap/type/swipe/scroll/back, postcondition receipts, voice/cancellation where applicable and at least 30 samples/action with p50/p95 plus task-success, wrong-target, false-success, recovery, phone CPU/RAM, battery and data transfer. None of this is established by JVM/CI/emulator alone.
+
+### Current tablet implementation slice
+
+PR #701 adds a native local capability adapter for status, third-party package inventory and bounded batch actions to Friday's production CapabilityFabric. It reuses the phone-owned ADB runtime and typed production executor, preserves owner package allowlists, password protections, bounded batches and postcondition checks, and deliberately omits screenshot-byte export. Its relevant JVM shard passed; broader CI/instrumentation and physical Tab A7 acceptance remain outstanding. This is not yet an installable signed release or verified tablet control.
+
 ## 7. Repository source corpus index
 
 The following 64 Markdown files were discovered from the live recursive main tree using plan/spec/vision/roadmap/objective/handoff/research/decision/delivery/architecture/milestone/outcome/ledger filename matching. Blob SHAs bind the index to this snapshot.
