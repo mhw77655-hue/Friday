@@ -40,6 +40,8 @@ class FridayTerminalEnvironmentInstrumentedTest {
             assertTrue("Managed process must remain alive while draining excess output.", managed.isAlive)
             managed.close()
             session = null
+            val completed = managed.awaitExit()
+            assertTrue("Managed output truncation must be reported without killing the process.", completed.outputLimitExceeded)
             Thread.sleep(1_300)
             assertFalse("Managed terminal left a background child alive after close.", markerFile.exists())
         } finally {
