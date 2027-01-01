@@ -38,20 +38,22 @@ Friday does not copy Termux package binaries into its app prefix: Termux package
 2. Android instrumentation proves `setsid`, negative-PGID signalling and the packaged Node CLI's spawn/exec/fork behavior on supported Android devices.
 3. The Builder invokes the environment only from an authorized durable task, in an isolated workspace, with task deadlines, cancellation and evidence capture.
 4. A verified package installer provides the required tools without executing unverified downloads.
-5. OmniRoute's server runs under the terminal host with real subprocess support; its model/tool routes remain separate from Friday's local neural brain and from the tablet's independent OmniRoute instance.
+5. OmniRoute's JNI-hosted Node engine can use the terminal's standalone Node launcher for child processes, with real spawn/exec/stdio MCP/ACP behavior; its model/tool routes remain separate from Friday's local neural brain and from the tablet's independent OmniRoute instance.
 6. Physical RMX3472 and Galaxy Tab A7 acceptance records installed versionCode, source revision, storage/RAM/thermal cost, command results and force-stop/reboot recovery.
 
 A green build or emulator test alone does not satisfy gates 3–6.
 
 ## Critical OmniRoute integration boundary
 
-The current production OmniRoute service still starts the server through the JNI `OmniRouteNodeRuntime` path, and the Android packaging script still rewrites application `child_process` imports to `childProcessUnavailable.ts`. The standalone Node CLI is currently a terminal capability/probe, not yet the OmniRoute server's execution authority.
+The current production OmniRoute service intentionally starts its main Node engine through the JNI `OmniRouteNodeRuntime` path. The standalone Node CLI is the separate executable for child processes. The Android packaging script still rewrites application `child_process` imports to `childProcessUnavailable.ts`, so OmniRoute has not yet been given the new subprocess path.
 
 After the standalone Android probe passes:
-1. switch `OmniRouteRuntimeService` to supervise the standalone Node process in its own process group;
-2. remove the child-process/cluster shims only after the server itself passes real `spawn`, `exec`, `fork`, pipes, cwd, environment, signal and child-reaping tests;
-3. run OmniRoute's actual ACP/process-manager workflows on Android;
+1. pass the private terminal PATH and an explicit `FRIDAY_NODE_BIN` to the JNI-hosted Node engine;
+2. remove the child-process/cluster shims only after an embedded-engine preflight proves `spawn`, `exec`, system commands and a child Node process work;
+3. run OmniRoute's actual ACP/process-manager workflows on Android and verify child cancellation/reaping;
 4. preserve a distinct tablet OmniRoute endpoint and credentials rather than silently routing tablet work through the phone instance.
+
+Keep the JNI engine as the server authority unless evidence proves it must change; the standalone executable exists to provide a real process target, not to create a second OmniRoute server.
 
 Termux reference sources:
 - [Termux Node build recipe](https://github.com/termux/termux-packages/blob/master/packages/nodejs-lts/build.sh)
