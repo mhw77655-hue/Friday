@@ -249,7 +249,8 @@ cat > "$STAGING/friday-runtime-manifest.json" <<EOF
   "tokenizer": "js-tiktoken@1.0.21",
   "data_dir": "Friday noBackupFilesDir",
   "bind": "127.0.0.1:20128",
-  "runtime_mode": "embedded-jni"
+  "node_cli": "usr/bin/node",
+  "runtime_mode": "embedded-jni+standalone-cli"
 }
 EOF
 
