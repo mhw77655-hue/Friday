@@ -148,6 +148,158 @@ This is the first extracted technical index. The full reading must expand each i
 
 Initial extracted direction: oracle-first engineering, preserve Friday's local identity and model authority, use external intelligence as a replaceable resource, and keep execution, permissions, memory and continuity inside Friday. This is not a complete extraction; the autonomous sourcebook task must read the entire record and link each owner decision to the corresponding GitHub source.
 
+## 6A. Full Notion decision-log extraction — read end-to-end on 2027-01-01
+
+**Source:** Friday — Complete Engineering Conversation Log and Oracle-First Architecture  
+**Notion page ID:** 429133f3c0b581a2b50cffbc6757b425  
+**Verified URL:** https://app.notion.com/p/429133f3c0b581a2b50cffbc6757b425  
+**Last edited:** 2026-12-05T23:19:08.971Z  
+**Fetched text:** 186,952 characters; the complete record was read in seven consecutive chunks. The page is a historical decision log, not current implementation truth.
+
+### A. User-originated mechanisms worth preserving
+
+1. **Yade MCP / conversational simulation bridge:** stable, typed, self-describing action surfaces rather than one MCP tool per capability; manifests, schemas, self-tests and capability IDs.
+2. **Mobile Agent Testers:** multiple device/persona configurations, real installed-app exploration, screenshots/action traces/reproducible failures; physical phone remains final arbiter.
+3. **Openworker / AI co-worker:** durable work queue, checkpoints, connector abstraction, work continuing between interactive sessions, explicit authorization.
+4. **Multi-cursor visual construction / live surgery:** operate the real Android UI through semantic/accessibility actions and visual evidence, not source-only assumptions.
+5. **Engineering skill that proves work:** falsifiable hypotheses, real execution, preserved failures and independent verification.
+6. **CLI-Anything:** inspect interfaces and generate typed adapters; keep the external tool surface small while device capabilities grow. Activation requires schema validation, security review, self-tests and runtime registration.
+
+### B. Oracle-first engineering decision
+
+Correctness belongs to an independent judge, not the engineer proposing a patch.
+
+- Every objective is a signed contract: probe hash, scope, resource/execution budget, maximum risk, required capabilities, known-bad and known-good references.
+- Probe admission requires RED on known-bad and GREEN on known-good, repeatability, non-vacuity and immutability during the attempt.
+- The proposer cannot modify the probe, verifier or judge. A weakened implementation must still be detected by an adversarial probe.
+- The independent judge produces signed verdict/evidence; consequential promotion remains a human approval.
+- A missing capability discovered by a failed probe should become a capability-development objective.
+- Executors remain necessary but are interchangeable and untrusted for correctness. Oracle-first does not remove scheduling, leases, resource arbitration, checkpointing, cancellation or failure recovery.
+- For new features without a historical good build, use an independently specified reference or controlled fixture.
+
+### C. Stable external capability contract
+
+The proposed MCP surface has three fixed tools:
+
+- **Describe:** manifest, schemas, versions, permissions, self-test vectors and manifest hash.
+- **Invoke:** capability ID plus typed args, idempotency key and manifest hash.
+- **Observe:** event/result stream by cursor.
+
+New abilities become manifest entries, not new MCP tools. Required contract properties include versioning, integrity hash, typed schemas, explicit permission/risk scopes, idempotency/replay protection, persistent result retrieval, revocation, self-tests, compatibility metadata and audit trail. The phone authorizes; remote peers propose. Hardware-backed signing/attestation must be probed, never assumed.
+
+### D. Deterministic Android operator and testing substrate
+
+- Semantic operations: UI snapshot, bounded UI action and screenshot; each action declares selector, allowed scope, expected postcondition, timeout/budget and idempotency key.
+- Observe → plan → bounded act → verify actual state → record before/after evidence. Default scope is Friday's own package; cross-app control needs explicit local authorization.
+- Use the existing Accessibility service as the likely foundation; verify screenshot API/ROM support.
+- Deterministic probes should be the correctness substrate. LLMs may handle unknown screens or author candidate probes but cannot modify a probe during certification.
+- Build a normalized screen graph from UI-tree hashes; compare across builds; use emulator matrices plus physical-device acceptance.
+- Record seed, action list, tree/screenshot hashes, logs and per-step memory. Use delta-debugging to minimize failures, repeat probes k times to measure flakiness, run N-1 against N, normalize volatile fields and replay device traces through fake backends in JVM tests.
+- Agent fleets are exploratory workers over the same contract, not the correctness oracle.
+
+### E. Stable/candidate A/B application slots
+
+- Stable slot remains the live app and independent controller/judge; Candidate is installed and tested under a separate package ID.
+- Candidate receives no side effects during shadow mode; only stable logic may act. Promote only after immutable probes and one human approval; otherwise discard Candidate.
+- Verify class/asset digests, package-specific manifest differences, shared-state migration, Shizuku authorization for both packages, Accessibility activation, bridge continuity and signing boundaries.
+- Two package IDs provide operational separation, not complete security isolation. Shared signing keys may share signature permissions; judge secrets and promotion authority must remain outside candidate write scope.
+- Do not promise zero interruption before measurement.
+
+### F. Hot update and bounded Procedure model
+
+Three tiers:
+1. Signed data/config updates for prompts, routing weights, thresholds, persona, capability settings and Procedures; validate, stage, activate and roll back.
+2. Bounded declarative Procedures: no unbounded loops/recursion, explicit step/time/memory/input limits, no ambient filesystem/network I/O, all effects through declared capabilities, explicit cancellation/recovery. Risk is the maximum risk of reachable capabilities only if effects/budgets are declared.
+3. Native code, manifest or permission changes remain signed APK updates.
+
+DEX plugins were explicitly deprioritized: signing is not sandboxing, and dynamically loaded code inherits host app permissions. Shadow mode computes candidate output but stable logic alone may cause side effects.
+
+### G. Durable executor, night shift and event ledger
+
+- SQLite durable objective/task ledger, WorkManager, leases, heartbeats, checkpoints, idempotency, capability-tagged workers, declared read/write/effect dependencies, independent verifier and resource governor.
+- Night shift should run short checkpointed deterministic jobs while idle/charging/thermally safe; remote intelligence can be queued asynchronously. WorkManager is persistent scheduling, not an unlimited daemon.
+- One append-only event ledger: monotonic sequence, canonical serialization, previous-entry hash, actor/device signatures, externally anchored checkpoints, replayable state fold and independent integrity verifier.
+- Events include observations, actions, probe admission, objective creation, leases/checkpoints, patch/build/install metadata, judge verdicts, approvals/promotions, rollback, capability activation/revocation, crashes and recovery.
+- Hash chains are tamper-evident, not automatically tamper-proof; keys and checkpoints need independent protection.
+- Interchangeable transports include MCP, outbound GitHub mailbox polling and device-local transport. Mailbox commands still require authentication, authorization, replay protection and conflict handling.
+
+### H. Historical repair benchmark and golden engineering loop
+
+Use Friday's own release/commit history as a private SWE-bench: pair buggy builds with known fixes; engineer receives symptom/scope but not fix; immutable probe checks candidate; regression suite follows; score pass@1/pass@k, defect class, repair time and resource use. Keep source/commit/APK mapping and do not rely on expiring Actions artifacts.
+
+Golden loop spans multiple defect classes (regression, UI/layout, update/resume, lifecycle/process death, voice, capability/bridge, persistence/recovery): install known-bad, admit RED/GREEN probe, bounded repair, build/install candidate, independent judge, regression, signed evidence pack, human promotion and rollback. One planted bug (n=1) is only a drill, not a benchmark.
+
+The tablet was proposed as an out-of-band recovery host/judge/probe store. Its independence, pairing persistence, battery/network availability and threat model must be tested.
+
+### I. Owner's human/network boundary
+
+The owner explicitly corrected that network exists to expand the machine/engineering side; human Friday must remain the same continuing individual with ordinary conversation, identity, memory, experience, learning, initiative, goals and continuity fully available with the network removed. Remote research, repositories, CI and external tools may pause/queue; human Friday must not become a reduced mode or depend on cloud inference/synchronization.
+
+Acceptance is an airplane-mode test with network left disabled. This direction aligns with keeping ModelManager/local state as human authority and treating remote services as optional machine-side resources.
+
+### J. Friday is one entity, not a separate HumanCore or feature collection
+
+Friday herself is the entity and entire integrated core. Identity, values, temperament, autobiographical history, self-model, memory, cognition, metacognition, HCEA, perception, communication, agency, learning, adaptive computation and self-maintenance are coordinated organs of one persistent individual, not independent personas or parallel minds. Voice/visual workflows remain separate workstreams and must not be used as evidence that the entity is complete.
+
+HCEA includes uncertain emotion perception, appraisal, bounded artificial affective state (not a claim of felt emotion), cognitive empathy, regulation, theory of mind, social pragmatics, relationship memory, trust calibration and an experience-shaped but bounded personality. The record explicitly rejects claims of subjective consciousness or human-equivalent feelings.
+
+Nano Algorithm Environments (NAE) are problem-specific candidate environments for resource/strategy reconfiguration, benchmarking and evidence-based promotion/rejection. The current NAE host adaptation is resource/workload adaptation; the mutant sandbox executes restricted pure Synth programs and is not an OS security sandbox. Do not execute arbitrary generated source as trusted code or promote on simulated evidence.
+
+### K. Historical inference foundation and adaptive-resource techniques
+
+The owner selected two donor sources in the 2026-12-02 record:
+- alesha-pro/llm.asm: x86-64 NASM kernels, SIMD and memory movement; not directly portable to Android ARM64.
+- Niko1221/Strata: sparse/MoE model execution, expert paging/caching, GPU/RAM/SSD placement, KV-cache strategies, prefetch and CPU/GPU distribution.
+
+The record's proposed algorithms include hierarchical VRAM/RAM/NVMe/archive tiers; mmap/demand paging/OS page cache; hot/warm/cold expert residency; access frequency/recency/predicted reuse/reload cost; adaptive cache/eviction and asynchronous prefetch; top-k MoE routing and expert locality; KV cache INT8/INT4, Hadamard-assisted and hybrid K8V4 quantization; streaming/eviction/prefix caching; speculative decoding and prompt lookup where supported; BitNet-style 1.58-bit/ternary models only on compatible architectures; SIMD/assembly only when measured faster; hardware/OS/thermal calibration; continual learning with replay, held-out evaluation, forgetting detection, versioning and rollback; and small-model training experiments such as MiniMind.
+
+The record also identifies Strata provenance risk: its checkout contains a vendored MIT ggml subset for oracle tests/optional fallback and separate utilities may use external inference sources. The owner said not to use the legacy inference route and to use exactly the selected raw-material projects. Any prohibition covering code lineage, not just runtime usage, must be resolved before integrating Strata unchanged.
+
+### L. Unified priority order in the Notion record
+
+The historical dependency order is:
+0. protect baseline and prove current changes;
+1. establish computational body and secure app/core connection;
+2. unify executive/entity-state contract;
+3. persistent identity and memory;
+4. cognition/metacognition;
+5. HCEA/social intelligence;
+6. dependable agency;
+7. learning/consolidation/development;
+8. multimodal perception/presence;
+9. self-maintenance/recovery/governance;
+10. operational release and acceptance.
+
+The record's 2026-12-31 target is explicitly an aggressive integrated-prototype target, not a guarantee of human-level AGI, subjective consciousness or human equivalence.
+
+### M. Historical implementation evidence in the Notion record (must be reconciled against current main)
+
+The record contains a sequence of historical changes and CI claims, not current proof:
+
+- Local Moonshine v2 Arabic/English ASR, isolated :voice process, private PCM16/WAV handoff, explicit offline Android recognizer fallback; initial path waited for completed utterances, 10-second cap, no partial hypotheses, RMS endpointing.
+- Silero VAD v5 int8 integration for 512-sample/16 kHz frames, with RMS fallback; still completed-segment handoff rather than streaming ASR.
+- Streamed TTS connected from ModelManager deltas to VoiceOutputPath, with sentence/clause segmentation, cancellation and barge-in; backend streaming alone had initially not reached the production TurnPathAssembly path, later corrected.
+- Sherpa TTS cached native-instance resource lease fix; local ASR added to Galaxy Memory capability index and then live CapabilityRegistryHolder.
+- Acoustic feature extraction (RMS/peak, pause fraction, voiced-frame fraction, median pitch/spread) passed through PlatformPorts into DIRECT_REPLY with unverified speaker attribution; pitch estimator initially failed on a 180 Hz synthetic tone, then corrected to YIN.
+- User emotion appraisal and HCEA were added, but a later audit distinguished user-state inference from Friday's own event-driven affective state.
+- Durable LocalTurnJournal initially used DiscardOldestPolicy and returned before persistence; PR #337 fixed explicit queue rejection, fsync acknowledgement, schema version/stable event IDs and compaction. Typed multimodal experience stream remained a separate task.
+- Deferred-memory reassessment, experience ID uniqueness, social deviation bounds, voice metric rolling window, long-utterance capture, relationship preference content, inference diagnostics, verified model bundle vault, adaptive benchmark harness, bundle activation, Live Truth inspection schema and signed-candidate automation were implemented across historical PRs #338–#350. Their current-main status must be checked from live GitHub, not assumed from this 2026-12-06 log.
+- Historical exact-main CI runs often passed six JVM shards, source audit, debug APK and disposable emulator instrumentation. These are historical evidence and do not prove current main or physical handset acceptance.
+- Historical physical handset bridge reported stale source revision 313c6a..., malformed v2 snapshot and full command queue; the later 2027-01-01 live bridge/Railway state is different and must supersede this snapshot.
+
+## 6B. Conflicts between the historical Notion direction and current 2027-01-01 constraints
+
+These conflicts must remain explicit; do not silently choose an architecture while the complete GitHub corpus is still being read.
+
+1. **Cloud Strata host versus current on-device/zero-budget constraint.** The Dec 2 Notion plan proposes a persistent cloud VM/GPU/NVMe inference host. The current project directive requires open-source, on-device operation and no paid/vendor cloud APIs. Treat the cloud-host proposal as superseded unless the owner explicitly changes the current constraint. Reassess Strata only as an on-device/local resource or as a non-runtime donor.
+2. **Vendor subscription accounts versus no vendor accounts/cloud APIs.** The current Friday source routes Builder/research through ChatGPT Plan OAuth and OmniRoute auto/subscription providers. The current project directive forbids vendor accounts and cloud APIs. Do not connect ChatGPT/Claude or another subscription provider under the current constraint. The embedded OmniRoute runtime can remain an on-device open-source router, but its current subscription-only inference route is not admissible until redesigned for an allowed local provider or the owner explicitly changes the constraint.
+3. **Human Friday offline boundary.** The Notion owner correction says human Friday must work fully offline. This aligns with the current local ModelManager as human-conversation authority. The external CloudModelRouter must not become a dependency of ordinary human interaction.
+4. **24/7 versus periodic execution.** Notion correctly rejects treating WorkManager as an unlimited daemon. Current ObjectiveExecutionWorker is scheduled every six hours, subject to Android constraints, and is not continuous 24/7. Live readiness is not physically verified.
+5. **Tablet TLS pinning versus AOSP reality.** Older tablet plans required server certificate pinning; current mainline correction documents PAKE-enrolled Friday client-key authentication plus private host/port restriction, without tablet server-certificate authentication.
+6. **Screenshot export.** The historical Android operator proposal includes screenshot evidence. PR #701 deliberately withholds screenshot bytes from CapabilityFabric; screenshot export remains deferred pending privacy/consent design.
+7. **Strata provenance.** The Notion record flags vendored ggml lineage in Strata. Current owner prohibition on vendor dependencies and the selected raw-material policy must be reconciled before any integration.
+8. **Human-level claims.** The Notion record explicitly rejects guaranteed consciousness/human equivalence; retain that boundary.
+
 ## 7. Repository source corpus index
 
 The following 64 Markdown files were discovered from the live recursive main tree using plan/spec/vision/roadmap/objective/handoff/research/decision/delivery/architecture/milestone/outcome/ledger filename matching. Blob SHAs bind the index to this snapshot.
@@ -228,7 +380,7 @@ The following 64 Markdown files were discovered from the live recursive main tre
 - [x] Tablet source correction and PR #701 source-level adapter reviewed; physical acceptance not examined because live phone bridge is unavailable.
 - [x] OmniRoute runtime, route policy, management flow and real emulator evidence inspected.
 - [ ] Every indexed Markdown source read end-to-end and cross-referenced — **NOT COMPLETE**.
-- [ ] Full 1,768-line Notion record read and owner decisions extracted — **NOT COMPLETE**.
+- [x] Full 1,768-line Notion record read end-to-end in seven chunks (186,952 characters); owner mechanisms, decisions, algorithms, historical implementation evidence and conflicts extracted in Sections 6A–6B.
 - [ ] Every GitHub issue, PR discussion/review, closed PR, branch diff, workflow, run and artifact read — **NOT COMPLETE**.
 - [ ] JARVIS/TVA donor repositories and all historical files examined — **NOT COMPLETE**.
 - [ ] Connected Railway/Supabase services fully reconciled with current source — **NOT COMPLETE**.
