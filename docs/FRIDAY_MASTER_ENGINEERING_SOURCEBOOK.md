@@ -82,6 +82,7 @@ This is the first extracted technical index. The full reading must expand each i
 ### 3.6 Builder, REA and engineering execution
 
 - One durable objective/task ledger, idempotent steps, resumable failures and exact evidence.
+- The Android ObjectiveExecutionWorker is scheduled through WorkManager every 6 hours, not continuously. It requires a verified canonical plan, network constraints, GitHub authorization for repository actions, and an eligible no-additional-payment Builder resource (ChatGPT Plan only with explicit background consent, or Friday-owned OmniRoute subscription route). It preserves blocked work when resources are absent; owner kick grants a bounded fresh retry budget. This is the in-app autonomous engineering loop, but its live readiness and physical operation are NOT VERIFIED in this audit.
 - Discover → diagnose → design → failing test → implement → test → repair → verify → integrate.
 - Candidate generation, sandbox isolation, resource-limited execution, CI evidence, artifact provenance and safe rollback.
 - Distinguish active GitHub Actions sandbox from stubs (including CloudVmSandboxExecutor); never label a stub production-ready.
