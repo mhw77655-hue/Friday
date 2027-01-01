@@ -590,6 +590,65 @@ This is a translation contract subordinate to VISION and the sole active deliver
 - The contract says all objectives progress in parallel where separable, but the owner's current instruction for this foundation pass is to finish the consolidated sourcebook first and arrange the plan only after reading; this current sequencing instruction governs this pass.
 - ChatGPT/Claude external clients and workers are replaceable capabilities, not Friday's identity. Under current policy, they are not Friday's hosted inference providers; preserve only explicitly authorized typed-client integrations.
 
+## 6O. Objective 1 acceptance, adversarial and process records — full source read
+
+| Source | Blob SHA | Size | Read status |
+|---|---|---:|---|
+| docs/OBJECTIVE_1_ADVERSARIAL_VALIDATION_PLAN.md | cdfe2605f6914e34443c8822b9b3af5d375f4aad | 18,333 chars | Full |
+| docs/OBJECTIVE_1_BUILDER_CANDIDATE.md | 38085cf28e8b24ea0ad0786ae7decc6999da5658 | 4,551 chars | Full |
+| docs/OBJECTIVE_1_EXECUTION_RETROSPECTIVE.md | 814acde429cb1292254f6608964b86de4564e941 | 11,993 chars | Full |
+| docs/OBJECTIVE_1_FOUNDATION_ACCEPTANCE.md | 72bf635c8b0f54e197dd48184eef86cc5c183383 | 38,177 chars | Full, two chunks |
+| docs/OBJECTIVE_1_SOURCE_AUDIT_TRIAGE.md | 948b1808a03a6fbbeb0692d9f7a296edad5827a5 | 6,881 chars | Full |
+
+### Objective 1 is the installed Builder seed, not merely a compilable foundation
+
+The acceptance record defines completion as the installed Friday bootstrapping and operating her own app-managed development environment, reading/continuing the canonical plan, coordinating authorized workers, creating and validating a bounded real change, preserving durable evidence and resuming after interruption. Termux is explicitly not a production dependency. Required proof includes app-private workspace/toolchain, host-aware resource admission, durable task/checkpoint/evidence ledger, isolated candidate construction, build/test execution, independent review/postconditions, trusted repo/update integration, process-death/reboot recovery and a no-Termux acceptance test.
+
+**Current source contradiction:** ObjectiveExecutionWorker reconciles/decomposes parent tasks; ObjectiveBuilderCandidateExecutor is cloud-only and requires a configured CloudResourceRouter. The old Objective 1 documents variously describe a Termux adapter, free external Seats or ChatGPT Plan. Current policy prohibits vendor inference accounts and hosted models. The only compliant route is a local ModelManager adapter, which is not implemented/accepted. Thus the installed Builder mission is not complete.
+
+### Adversarial validation programme
+
+The adversarial plan is risk-weighted, not a claim of exhaustive proof. It covers:
+
+- Static/build integrity and whole-source audits.
+- Source-to-test mapping and production reachability.
+- Property, boundary, malformed-input, parser and schema tests.
+- Mutation tests proving authorization and postcondition gates actually fail when weakened.
+- Fuzzing, state-machine and concurrency/race testing.
+- Fault injection, cancellation, retry, process death, lifecycle and resource pressure.
+- Native C/C++ boundaries, JNI, Python tools, IPC, security and sandbox isolation.
+- Soak, restart, recovery, update and rollback journeys.
+
+Exit criteria require critical findings to be fixed or explicitly dispositioned, evidence tied to the exact commit, and distinct JVM, Android instrumentation, native/Python, emulator and physical-host results. A source-audit job passing means the audit program ran; heuristic deviations are signals, not confirmed bugs or an all-clear.
+
+### Source audit and coverage truth
+
+The historical audit scanned 475 production Kotlin files and reported 269 heuristic deviations, 403 observations and a 475-file source/test candidate map (115 filename matches, 216 lexical references, 144 with no candidate). It used zero model calls. None of these counts is a defect count, runtime coverage or proof of safety.
+
+Historical coverage reports came from different commits/lanes and must not be added: JVM 50% line/34% branch; Android instrumentation 21.20%/8.35%; Python/.ralph 30.2%/22.39%. They are dated baselines, not current coverage. Current exact-head JaCoCo/native/Python evidence must be fetched before quoting current percentages. Triage each heuristic signal against production entry path and preserve justified security/resource invariants.
+
+### Execution-process lessons
+
+The 2026-11-22 retrospective records repeated waste from delegating GitHub/CI work to the owner, poor sequencing of signing backup, confusion between debug and production APKs, claims made before jobs completed, competing acceptance records and manual evidence copying. Apply these corrections:
+
+- Inspect exact repo/commit/PR/workflow/artifacts before asking for owner action.
+- Debug/test APKs are disposable; only a permanently signed production APK with matching app ID/certificate and higher versionCode is an update candidate.
+- Tie every claim to exact branch/commit, workflow run, final job conclusions, release tag/assets and signer fingerprint. A later commit invalidates earlier evidence unless demonstrably unaffected.
+- One acceptance ledger; statuses are NOT STARTED, IN PROGRESS, PASS with evidence, FAIL with evidence, BLOCKED with reason/owner action or NOT APPLICABLE with rationale.
+- CI reports are uploaded by CI; device reports are generated by Friday through a narrowly scoped, owner-authorized, privacy-disclosed channel. Public GitHub issues are public.
+- Ask the owner only for genuine physical gates; do not make the owner a shell operator or manual QA technician.
+- A green build or signed release does not prove physical installation, update continuity, voice, background survival or local cognition.
+
+### Update, signing and host-adaptation gaps preserved
+
+The historical foundation record proved a permanent signing pipeline and release v1.0.506 at that time, but explicitly did not prove physical in-place update, post-install health or last-known-good rollback after a defective successful install. It also left independent offline keystore/password backup unverified. These are historical claims; verify the current release and current updater before reuse.
+
+The host-adaptation requirement is more than an install checklist: discover supported non-sensitive facts; distinguish observed/inferred/unavailable; create a versioned/fresh profile; adapt memory/concurrency/cache/model/background mode; re-evaluate on thermal/battery/network/permission/lifecycle changes; verify postconditions; explain trade-offs; produce sanitized evidence. Physical OEM-specific host evidence is still required. Do not collect restricted identifiers or silently change Android settings.
+
+The historical Objective 1 record says the reporting path stores a fine-grained GitHub token encrypted with Android Keystore and submits an owner-triggered bounded public GitHub issue, with schema/size/secret checks and 14-day artifacts. Public reporting must be separately consented and clearly disclosed. Do not assume the reporting flow is active or private without current source and physical verification.
+
+**Current policy override:** old Objective 1 language permitting free external Seats, ChatGPT Plan, anonymous hosted inference or paid/consumer providers is superseded by the current zero-vendor-account/on-device-only model-provider policy. PR #703 enforces this; local ModelManager integration is required.
+
 ## 7. Repository source corpus index
 
 The following 64 Markdown files were discovered from the live recursive main tree using plan/spec/vision/roadmap/objective/handoff/research/decision/delivery/architecture/milestone/outcome/ledger filename matching. Blob SHAs bind the index to this snapshot.
