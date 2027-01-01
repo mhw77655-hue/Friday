@@ -1,5 +1,7 @@
 package ai.friday.assistant.remoteadb
 
+internal const val REMOTE_ADB_MAX_BATCH_STEPS = 12
+
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
@@ -695,7 +697,6 @@ internal class RemoteAdbBatchExecutor(
     }
 
     private companion object {
-        const val MAX_STEPS = 12
         const val MAX_TEXT_CHARS = 20_000
         const val MAX_BATCH_TEXT_CHARS = 24_000
         const val MAX_SCREENSHOT_BYTES = 20 * 1024
