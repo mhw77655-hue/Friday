@@ -992,6 +992,42 @@ Size: 54,733 characters, 601 lines; read in three chunks on 2027-01-01. This is 
 - The donor's "voice identity" and personality rewrite must not become fabricated subjective feelings, voice cloning without explicit rights/consent, or a new fixed cognitive owner. Any cloning requires a clear consent/provenance/license boundary.
 - Current Friday voice acceptance still requires actual Egyptian Arabic/mixed Arabic-English audio corpus, WER/false activation, first-audio, barge-in/interrupt, p50/p95 latency, CPU/RAM/battery/thermal, process-death recovery and physical handset evidence. This JARVIS document does not supply those Friday results.
 
+## 6AB. Live Friday model/OmniRoute production-path trace — current main
+
+This trace was performed against current main after PR #703 and #702 merged.
+
+### One local model authority
+
+- Production root: mobile/app/src/main/java/ai/friday/assistant/onefriday/TurnPathAssembly.kt.
+- TurnPathAssembly.assemble creates exactly one ModelManager, one ResourceGovernor and one LatencyPipeline. It obtains stores.modelBackend() and injects that backend into ModelManager; comments explicitly say no cloud adapter is supplied to human conversation.
+- Android production backend is ProcessIsolatedModelBackend, a Messenger IPC proxy to InferenceService in the isolated :inference process. It tracks process epochs/handles, invalidates on Binder/process death, streams token events over bounded IPC channels, supports cancellation, point embeddings and worker telemetry. The native model weights/JNI handles do not enter the UI process.
+- LocalInferenceEngine.kt is explicitly a legacy local-model adapter retained for tests/tools; TurnPathAssembly says Android production uses ProcessIsolatedModelBackend. Do not wire LocalInferenceEngine as a second inference path. Its old Qwen3-1.7B GGUF defaults also conflict with the current Brain Brief's pinned Qwen3 0.6B ASMBIN target.
+- ModelManager is the local model lifecycle/admission authority. It uses the existing backend, ResourceGovernor, selected-model store, adapter manifest and live host clock; it exposes model generation/wake/release/status APIs. Friday's human conversation must remain offline.
+
+### Builder model path — the hard blocker
+
+- TurnPathAssembly creates two separate CloudModelRouter instances: one for machine-side cloud reasoning and one for the Builder's cost-constrained provider pool. This was deliberate separation from human conversation, but it leaves Builder dependent on an external-provider interface.
+- ObjectiveBuilderCandidateExecutor consumes the Builder CloudModelRouter and returns a blocked/resumable result when no provider completes. It has no local ModelManager adapter.
+- PR #703 merged and makes ExternalProviderPolicy.ALLOW_EXTERNAL_MODEL_PROVIDERS false; AndroidPlatformPorts.cloudProviders() therefore returns an empty list. BuilderCloudProviderPolicy.configuredProviders() also returns no vendor providers. The general and Builder cloud pools are empty. This is correct under current policy but means Builder cannot do model-backed synthesis.
+- PR #702 merged and gives OmniRouteCloudProvider a precise empty-pool diagnostic: the historical adapter is pinned to auto/subscription, external providers are disabled, and the local ModelManager is not connected. It does not implement that connection.
+- Do not simply put ModelManager behind a second ModelProvider/ModelManager instance. A compliant BuilderLocalModelAdapter must delegate to the already-created local ModelManager (or a narrowly scoped typed interface over that same authority), preserve resource admission, cancellation, token limits, telemetry and provenance, and keep Builder task prompts isolated from user conversation memory unless explicitly required. The adapter needs a distinct Builder request contract and tests for local-only provider identity, no network, resource rejection, cancellation, output bounds and task-resume semantics.
+
+### Embedded OmniRoute runtime — local server exists, local inference route does not
+
+- OmniRouteRuntimeService runs in Android process :omniroute, launches one embedded Node runtime, creates private data/home/temp/cache directories and binds API/dashboard/WebSocket endpoints to loopback. It is a foreground service with START_STICKY, not an immortal 24/7 guarantee; Android/OEM lifecycle, force-stop and battery restrictions still apply.
+- OmniRouteNodeRuntime owns Node Mobile lifecycle. The embedded server can be health-checked independently of model inference.
+- OmniRouteCloudProvider is a local HTTP client to Friday's 127.0.0.1:20128 endpoint and encrypts its local runtime API key with Android Keystore. But its model is fixed to auto/subscription; it is not a local model provider and must remain unregistered under current policy.
+- The emulator test from PR #702 observed /v1/models HTTP 200 with an empty catalogue and chat/completions 404 model_not_found/no_executable_targets. That is a healthy server with no executable model, not successful inference.
+- No authenticated bridge from the :omniroute Node process to the one existing ModelManager/InferenceService has been implemented. Therefore "Friday OmniRoute" (OmniRoute serving Friday's own local model) is not complete.
+
+### Architecture decision still to make after full plan reading
+
+Compare two compliant options using measured complexity/value:
+A. Direct BuilderLocalModelAdapter → existing ModelManager (simplest, fewer processes and network surfaces).
+B. OmniRoute local provider plugin → authenticated loopback bridge → existing ModelManager (only if OpenAI-compatible clients, model routing, tool ecosystem or other measured capabilities justify the additional IPC/HTTP surface).
+
+Both must use the same ModelManager and ResourceGovernor; neither may load a second copy of the model, create another cognitive identity, or depend on external subscriptions. A local model must first pass the Brain Brief's exact artifact, memory-admission and physical inference gates. Until then, adapter tests can use fakes, but product Builder remains BLOCKED.
+
 ## 7. Repository source corpus index
 
 The following 64 Markdown files were discovered from the live recursive main tree using plan/spec/vision/roadmap/objective/handoff/research/decision/delivery/architecture/milestone/outcome/ledger filename matching. Blob SHAs bind the index to this snapshot.
