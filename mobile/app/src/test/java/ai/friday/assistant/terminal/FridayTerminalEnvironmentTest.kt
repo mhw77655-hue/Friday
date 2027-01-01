@@ -12,9 +12,22 @@ import java.util.concurrent.TimeUnit
 class FridayTerminalEnvironmentTest {
     private fun environment(): FridayTerminalEnvironment {
         val root = Files.createTempDirectory("friday-terminal-test").toFile()
+        val hostBins = listOf(File("/usr/bin"), File("/bin"))
+        val groupSignaler = TerminalProcessGroupSignaler { processGroupId ->
+            val killer = ProcessBuilder(
+                "/bin/kill", "-KILL", "--", "-$processGroupId"
+            ).start()
+            check(killer.waitFor(2, TimeUnit.SECONDS) && killer.exitValue() == 0) {
+                "Host test could not terminate the isolated process group."
+            }
+        }
         return FridayTerminalEnvironment(
             rootDirectory = root,
-            shellExecutable = File("/bin/sh")
+            shellExecutable = File("/bin/sh"),
+            setsidExecutable = File("/usr/bin/setsid"),
+            sleepExecutable = File("/usr/bin/sleep"),
+            systemBinDirectories = hostBins,
+            processGroupSignaler = groupSignaler
         )
     }
 
@@ -22,9 +35,7 @@ class FridayTerminalEnvironmentTest {
     fun executesCommandInsidePrivateWorkspaceAndCapturesExitCode() {
         val terminal = environment()
 
-        val result = terminal.execute(
-            script = "printf 'Friday terminal ready'; exit 7"
-        )
+        val result = terminal.execute("printf 'Friday terminal ready'; exit 7")
 
         assertEquals("Friday terminal ready", result.output)
         assertEquals(7, result.exitCode)
@@ -54,16 +65,31 @@ class FridayTerminalEnvironmentTest {
     }
 
     @Test
-    fun terminatesTimedOutCommand() {
+    fun terminatesTimedOutCommandAndItsProcessGroup() {
         val terminal = environment()
 
         val result = terminal.execute(
-            script = "exec sleep 5",
+            script = "sleep 5",
             timeoutMs = TimeUnit.MILLISECONDS.toMillis(100)
         )
 
         assertTrue(result.timedOut)
         assertEquals(null, result.exitCode)
+    }
+
+    @Test
+    fun reapsBackgroundChildrenWhenTheForegroundShellExits() {
+        val terminal = environment()
+        val marker = File(terminal.homeDirectory, "orphan-marker")
+        val quotedMarker = "'" + marker.absolutePath.replace("'", "'\\''") + "'"
+
+        val result = terminal.execute(
+            script = "(sleep 1; printf orphan > $quotedMarker) & exit 0"
+        )
+
+        assertEquals(0, result.exitCode)
+        Thread.sleep(1_300)
+        assertFalse("Background command survived its Builder task.", marker.exists())
     }
 
     @Test
@@ -89,9 +115,18 @@ class FridayTerminalEnvironmentTest {
 
         assertEquals(
             "${terminal.homeDirectory.absolutePath}|${terminal.prefixDirectory.absolutePath}|" +
-                "${terminal.binDirectory.absolutePath}:/system/bin:/system/xbin",
+                "${terminal.binDirectory.absolutePath}:/usr/bin:/bin",
             result.output
         )
         assertEquals(0, result.exitCode)
+    }
+
+    @Test
+    fun rejectsOverridesOfProtectedExecutionEnvironment() {
+        val terminal = environment()
+
+        assertThrows(IllegalArgumentException::class.java) {
+            terminal.execute("true", environment = mapOf("PATH" to "/tmp/attacker-bin"))
+        }
     }
 }
