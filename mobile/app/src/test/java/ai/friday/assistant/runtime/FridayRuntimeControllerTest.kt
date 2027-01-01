@@ -1,10 +1,18 @@
 package ai.friday.assistant.runtime
 
+import ai.friday.assistant.bootstrap.plan.ObjectiveExecutionWorker
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FridayRuntimeControllerTest {
+
+    @Test
+    fun `owner keep alive selects Android minimum Builder reconciliation interval`() {
+        assertEquals(15L, ObjectiveExecutionWorker.periodicIntervalMinutes(ownerKeepAliveEnabled = true))
+        assertEquals(360L, ObjectiveExecutionWorker.periodicIntervalMinutes(ownerKeepAliveEnabled = false))
+    }
 
     @Test
     fun `owner enabled keep alive holds the foreground service`() {
