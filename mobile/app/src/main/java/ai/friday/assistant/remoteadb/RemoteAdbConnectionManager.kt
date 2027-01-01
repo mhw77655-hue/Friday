@@ -270,7 +270,7 @@ internal class RemoteAdbConnectionManager(context: Context) : RemoteTabletBacken
         }
         try {
             val health = forward.healthStatus()
-            check(health in 200..399) { "remote_tablet_omniroute_health_failed_http_$health" }
+            check(health in 200..299) { "remote_tablet_omniroute_health_failed_http_$health" }
             return forward
         } catch (failure: Throwable) {
             forward.close()
