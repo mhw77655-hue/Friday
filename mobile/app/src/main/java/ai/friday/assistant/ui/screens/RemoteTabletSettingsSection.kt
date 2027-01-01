@@ -346,7 +346,11 @@ internal fun RemoteTabletSettingsSection(context: Context) {
                         tabletOmniRouteCredentials.save(tabletOmniRouteApiKey)
                         tabletOmniRouteForward = newForward
                         tabletOmniRouteModels = models
-                        tabletOmniRouteStatus = "Tablet OmniRoute authenticated. ${models.size} model(s) listed."
+                        tabletOmniRouteStatus = if (models.isEmpty()) {
+                            "Tablet API key accepted, but the tablet server returned no available models. Configure a provider on the tablet."
+                        } else {
+                            "Tablet OmniRoute API key accepted. ${models.size} model(s) available; no generation request was sent."
+                        }
                         tabletOmniRouteApiKey = ""
                     } catch (error: Exception) {
                         newForward?.close()
