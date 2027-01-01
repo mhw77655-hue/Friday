@@ -8,7 +8,7 @@
 - Source commit: db133f600ff80a4d539409d7423698fe7d66eaae
 - Audit branch: audit/friday-sourcebook-20270101
 - Markdown source candidates indexed: **64**
-- Connected Notion engineering record: **1,768 lines**, last recorded update 2026-12-06.
+- Connected Notion engineering record: **1,768 lines**, exact last-edited metadata 2026-12-05T23:19:08.971Z; fully read in seven chunks on 2027-01-01.
 
 This is the single working index and integration surface for Friday's plans. It does not replace original source documents: paths and blob SHAs are retained so every requirement and idea remains traceable. This first pass is not represented as a complete reading. The autonomous engineering task must continue reading every source in full, add missing content and conflict analysis here, and report exact sources still not examined. Do not finalize or reorder the delivery roadmap until that reading is complete.
 
@@ -25,11 +25,9 @@ This is the single working index and integration surface for Friday's plans. It 
 
 Friday is one persistent, individually developing assistant whose identity, memory, local neural brain, capabilities, execution authority and recovery remain under Friday's control. External models and tools are replaceable resources, not competing brains. The system must work on-device under zero paid-service constraints, adapt to real resource limits, and safely execute owner-authorized tasks across the phone and paired devices.
 
-The intended integrated turn path is:
+The Vision explicitly rejects a mandatory fixed cognitive pipeline, permanent semantic owner or closed cognitive taxonomy. Any flow sketch is an illustrative task trace, not a design law. The open exchange surfaces are Need, Affordance, Resource field, Outcome, and Continuity/protected floor. The Unified Process Algorithm coordinates concurrent work, resource use and evidence; it must not become a hidden semantic authority. Each task composes whichever mechanisms are useful now, and the chooser itself remains replaceable and evidence-driven.
 
-Perception → intent/cognition → relevant memory/context → local model admission/inference → planning → capability resolution → owner permission → bounded execution → observation/postconditions → durable memory/continuity update → response/voice.
-
-Builder, tablet control, OmniRoute, voice, REA, resource management and learning must connect through this shared architecture. They must not create a second scheduler, model authority, memory store, ADB manager or execution router.
+Builder, tablet control, OmniRoute, voice, REA, resource management and learning must reuse Friday's existing authorities. They must not create a second scheduler, model authority, memory store, ADB manager or execution router.
 
 ## 3. Recovered technical ideas and algorithms
 
@@ -82,32 +80,30 @@ This is the first extracted technical index. The full reading must expand each i
 ### 3.6 Builder, REA and engineering execution
 
 - One durable objective/task ledger, idempotent steps, resumable failures and exact evidence.
-- The Android ObjectiveExecutionWorker is scheduled through WorkManager every 6 hours, not continuously. It requires a verified canonical plan, network constraints, GitHub authorization for repository actions, and an eligible no-additional-payment Builder resource (ChatGPT Plan only with explicit background consent, or Friday-owned OmniRoute subscription route). It preserves blocked work when resources are absent; owner kick grants a bounded fresh retry budget. This is the in-app autonomous engineering loop, but its live readiness and physical operation are NOT VERIFIED in this audit.
+- The Android ObjectiveExecutionWorker is scheduled through WorkManager every 6 hours, not continuously. It requires a verified canonical plan, network constraints, GitHub authorization for repository actions and a model resource. Live source shows ObjectiveBuilderCandidateExecutor is cloud-only; PR #703 disables external model providers under the current zero-vendor-account/on-device-only policy. Until a local ModelManager adapter is integrated and accepted, the worker cannot perform model-backed engineering and tasks remain queued/resumable. This is not a continuous 24/7 daemon and its live readiness/physical operation are NOT VERIFIED.
 - Discover → diagnose → design → failing test → implement → test → repair → verify → integrate.
 - Candidate generation, sandbox isolation, resource-limited execution, CI evidence, artifact provenance and safe rollback.
 - Distinguish active GitHub Actions sandbox from stubs (including CloudVmSandboxExecutor); never label a stub production-ready.
 - Expand REA coverage beyond APK/website targets to model, voice, tablet, memory and repository targets only when each has a safe backend and acceptance tests.
-- Builder model routes are cost-governed resources. Subscription quota exhaustion must keep tasks resumable and must not fall back to billed providers.
+- Current policy forbids vendor model accounts and hosted inference. A local ModelManager adapter, using the existing single model authority and ResourceGovernor, is required; no subscription or paid API fallback is permitted.
 
 ### 3.7 Tablet and multi-device control
 
 - Manual six-digit and QR PAKE pairing, persistent Friday client-key enrollment, private endpoint/port restriction and owner-controlled revocation.
 - Reuse one phone-owned ADB manager and typed batch executor; reject arbitrary shell, stale UI trees, unapproved apps, password fields and high-impact actions without explicit approval.
 - Fresh UI hierarchy, action receipts, per-step postconditions, stop-on-first-failure and recovery from unknown outcomes.
-- Current AOSP limitation: Friday does not cryptographically authenticate the tablet's ADB server certificate. Do not claim TLS pinning or mutual TLS. The accepted current boundary is PAKE-enrolled Friday client-key authentication plus trusted private-LAN host/port restrictions. See the 2027-01-01 correction in the tablet plan and docs/FRIDAY_LIVE_CONTROL_BRIDGE_V2.md.
+- Current AOSP limitation, verified from live main source and docs/FRIDAY_LIVE_CONTROL_BRIDGE_V2.md: adbd authenticates Friday's persistent client key after PAKE, but Friday's host accepts the adbd server certificate without verifying tablet server identity. The pairing and reconnect callbacks in RemoteAdbConnectionManager ignore publicKeyDer and enforce only PAKE-discovered private host/current port. This is not mutual TLS and not server-certificate pinning. RemoteAdbHostIdentityPolicy.kt contains a stale comment claiming the server certificate is separately pinned; AndroidRemoteAdbCertificatePinStore is legacy and is only cleared during forget; RemoteAdbConnectionStatus.certificatePinned remains false. Correct misleading comments before acceptance. Keep the trusted-LAN and owner-pairing boundary explicit; a stronger server-authenticated transport requires a verified protocol change.
 - PR #701 exposes status/packages/typed batches to CapabilityFabric but deliberately does not export screenshot bytes. Screenshot export remains a separate privacy-gated objective.
 - Physical Tab A7 pairing, reconnect and real action acceptance are not yet verified.
 
-### 3.8 OmniRoute and external model resources
+### 3.8 OmniRoute and local-only model routing
 
-- Embedded Friday-owned OmniRoute runs in a separate Android process (:omniroute), on-demand, bound to loopback only, with a required bearer key.
-- Runtime management key and inference key are separate; inference key is AES-GCM encrypted with Android Keystore. Management cookies/session remain in memory and are cleared after setup/test.
-- Builder uses the auto/subscription route only; 402/429/503 and unknown errors do not permit paid API-key fallback.
-- The local ModelManager remains the human conversation inference authority. CloudModelRouter is a separate machine-side engineering/research resource; Builder has its own no-additional-payment pool.
-- Real emulator evidence: embedded OmniRoute 3.8.56 started from Friday assets; health endpoint and local management login worked; a restricted inference key was provisioned/revoked; anonymous inference was rejected with HTTP 401; empty provider catalogue returned HTTP 200 with an empty list; auto/subscription returned HTTP 404 model_not_found/no_executable_targets. This proves the runtime and fail-closed path, **not successful external inference**.
-- Actual subscription provider login would require owner sign-in, but the current zero-vendor-account constraint prohibits it. The local ModelManager is not yet exposed as an OmniRoute provider; successful local inference through OmniRoute is not implemented.
-- Error UX gap identified: generic HTTP 404 did not explain the empty subscription pool. Draft PR #702 adds safe actionable guidance and a regression test; CI is pending.
-- Package size is material: an unverified universal debug APK from CI run 53064759460 was 299,587,921 bytes. It contained a 160,457,812-byte OmniRoute runtime ZIP asset and native Node libraries for arm64-v8a and x86_64 (uncompressed sizes 94,816,320 and 96,991,744 bytes). The release build is configured arm64-only, but the embedded runtime remains a major APK/storage cost and needs a separate measured packaging optimization. Do not present that debug APK as a release candidate.
+- The embedded Friday-owned OmniRoute runtime is on-device, runs in a dedicated Android `:omniroute` process using pinned Node Mobile, extracts its server bundle into Friday-private storage and binds its API/dashboard/WebSocket endpoints to loopback. It must not depend on Railway, Termux, Docker, a VPS or a remote OmniRoute URL.
+- Historical PR #472 evidence showed emulator runtime startup/health, local management login, anonymous inference rejection, restricted key creation/revocation and migration away from the retired remote gateway. This did not prove physical-device startup or successful inference. The historical 3.8.55/3.8.56 runtime bundle and APK sizes are not current measurements.
+- The old Friday adapter targets `auto/subscription` and therefore requires external subscription providers. Current project policy forbids vendor model accounts and hosted inference. PR #703 blocks external providers from production Builder/research composition and removes provider sign-in UI; PR #702 adds fail-closed guidance for the empty external pool. Both remain subject to exact-head CI. Do not sign in to a vendor provider.
+- The local ModelManager is Friday's only model authority. No ModelManager-to-OmniRoute local provider adapter exists yet. The runtime may be retained as a thin local router/proxy only if it can delegate to ModelManager over an authenticated loopback contract without creating another brain or duplicate lifecycle authority. If it adds no measured value, prefer direct ModelManager integration and document the decision.
+- Until that adapter exists, Friday's embedded runtime may be health-checked locally but cannot serve Builder/research inference under the current policy. Builder tasks must remain blocked/resumable, not silently use external providers.
+- Historical packaging measurements: a universal debug APK from CI run 53064759460 was 299,587,921 bytes and contained a 160,457,812-byte OmniRoute runtime ZIP plus Node native libraries for arm64-v8a and x86_64. A Dec 13 signed candidate was reported at 475,320,595 bytes. These are different historical artifacts; neither is the current release size. Re-measure exact current signed APK, asset, ABI and extracted storage before optimizing.
 
 ### 3.9 Identity, interface and visual continuity
 
@@ -341,6 +337,57 @@ This plan is far larger than a normal roadmap because it includes the controllin
 - Physical tablet acceptance remains distinct from emulator CI: owner pairing, wrong-certificate rejection, reconnect after Friday restart, screenshot correctness, action receipts, unknown-outcome recovery and p50/p95 samples remain required unless newer physical evidence supersedes them.
 
 **Not yet read end-to-end:** the rest of the 831,554-character plan, including Sections 1–48.25.35, 48.25.41, 48.25.43–49, 48.25.52, Sections 49–52 and the remaining 2026-12-27/28/29 appendices. The plan's 564 headings make a single-pass read inappropriate; continue in exact line-bounded chunks and mark each range examined only after reading its full content. All other 63 indexed GitHub source documents also remain not fully read unless explicitly marked otherwise in this sourcebook.
+
+## 6E. Full brain outcome brief extraction
+
+**Source:** `.ralph/FRIDAY_BRAIN_OUTCOME_BRIEF.md`  
+**Blob SHA:** `da1fea2d9c506e4cd3c44e3067e508360ed2a110`  
+**Size:** 5,637 characters, 62 lines; read in full on 2027-01-01. This is the owner-approved brain-workstream implementation decision and must control brain sequencing unless a later authenticated owner decision supersedes it.
+
+### Outcome and governing boundary
+
+Friday's brain serves the human-world side of one continuing individual. The machine-world side is the capability space of models, algorithms, compute, storage, software, tools and devices she can use or develop. Local identity/continuity must remain available offline. Remote models do not become her identity and, under the current zero-vendor-account policy, are not admissible inference dependencies.
+
+### Fixed brain implementation order and exact acceptance
+
+1. **First real neural response:** pinned Qwen3 0.6B resident model in Friday's app-private vault; isolated `:inference` service and verified AArch64 worker. Verify exact source GGUF SHA-256 and byte length, stream-convert to pinned native ASMBIN v2 row layout, and verify complete output SHA/length against independent Python format oracle and pinned llama.cpp reference. The 639,446,688-byte GGUF is downloaded by the owner over unmetered connectivity, not bundled in APK; conversion creates a 643,469,504-byte app-private ASMBIN and requires configured free-space reserve. File-backed memory credit is allowed only when VerifiedNativeModelArtifact binds exact source and marker; raw GGUF/unverified native files remain fully resident-accounted. Never merge PR #523's Q8_0 undercount. Measure physical RMX3472 worker RSS/PSS/VmHWM, RssAnon/RssFile, faults, MemAvailable, PSI/swap, load/first-token latency, sustained generation, responsiveness, unload/reload and OOM/ANR. Preserve 1,536 MiB Android reserve and 512 MiB worker allowance; do not force load or bypass admission. HEURISTIC is emergency fallback only and must be labelled.
+2. **Cortex:** route normal turns through neural model, preserve streaming/cancellation/multi-turn context, complete voice input → brain → spoken output. Voice implementation is frozen during this brain phase; do not expand/refactor voice unless it blocks the integrated turn.
+3. **Memory:** working, episodic and semantic memory; similarity/recency/importance retrieval, local embedding model and lightweight index; inject relevant memory on every turn; explicit user corrections highest priority.
+4. **Nervous system:** route among reflex, memory-only, neural, neural-plus-retrieval and tool execution; wake only needed capabilities, release idle resources, prefetch only when access patterns are measured. Extend existing GlobalNervousSystem and UnifiedProcessAlgorithm; do not replace them. Reconcile this with current production reachability: source-level existence is not active production routing.
+5. **Sleep:** consolidate only while charging and idle; deduplicate, decay, strengthen useful links, log every change with provenance.
+6. **Learning:** measurable behavior change from experience/preferences/routing. Consider LoRA only after stages 1–5 are stable and regression/rollback gated.
+7. **Honest status:** expose actual provider/model per turn, worker/runtime state, RAM/memory counts, worker RSS/PSS/VmHWM, anonymous/file RSS and page-fault deltas. Distinguish model file present, source checksum verified, native artifact verified, memory admitted, worker loaded, generating and completed; unknown remains unknown.
+
+**Stage 1 exit gate:** physical phone must identify Qwen3, prove native worker loaded, produce non-empty neural tokens from a non-HEURISTIC provider, preserve reserve, avoid OOM/ANR and remain stable under sustained use; then complete five-turn conversation recalling an earlier turn and previous session. Record exact installed versionName/versionCode/source revision. If safe hardware admission fails, report measured shortfall and keep model unavailable; never weaken limits.
+
+## 6F. Full Vision extraction
+
+**Source:** `.ralph/VISION.md`  
+**Blob SHA:** `80f2b21edfb4774c52e833484af38986c1e252e4`  
+**Size:** 30,793 characters, 223 lines; read in full in two chunks on 2027-01-01. The owner's latest authenticated instruction outranks this record; the canonical delivery plan is the sole active roadmap.
+
+- Friday is one continuing digital individual with inseparable human-world and machine-world aspects. The individual is not a model, prompt, persona, database, process, app or device; models, algorithms, memory representations, voices, tools, Builder, external AIs, code and compute are replaceable resources.
+- The owner's term is **liquid Symbiotic quantum software**. Preserve the term and ambition without implying quantum hardware exists or is required. Do not reduce it to a conventional multi-agent framework, fixed module map or chatbot.
+- Identity continuity is one life through legitimate change. Development must be causal: experience → persistent internal change → measurably changed later cognition/behaviour. Acceptance requires restart, replay-blocked and mechanism-off controls, and a later meaningfully different situation; transcript storage or prompt replay is not development.
+- Liquid cognition forbids permanent cognitive ownership for hearing, emotion, memory, reasoning, social understanding, perception, action, learning or development. No fixed specialist-brain atlas, mandatory pipeline, closed capability taxonomy, frozen developmental ladder or privileged computational route. Capabilities declare affordances, requirements, cost/risk and observable success evidence; the chooser itself is replaceable.
+- Five open exchange surfaces: Need; Affordance; Resource field; Outcome; Continuity/protected floor. They are exchange surfaces, not a prescribed cognitive pipeline.
+- The only fixed exception is the protected floor: owner authentication, authorization roots, approval requirements, secrets, signing identity, provenance, isolation, recovery, rollback and continuity protection. Protected operations cannot self-authorize or be proposed away.
+- Friday should challenge assumptions and disagree when warranted, but cannot silently replace an authenticated explicit request. Ask clarification only when ambiguity materially changes outcome or risk. Owner is partner, not routine operator/tester/project manager.
+- Universal understanding is multimodal and uncertainty-aware; no single sensor/source is automatically truth. Egyptian Arabic and mixed Arabic/English voice quality require real evaluation and owner's listening judgment. Voice is the first user-visible priority, but the Brain Brief freezes voice refactoring during its current neural phase unless voice blocks the integrated turn.
+- Builder is a capability Friday can use, not Friday herself or a superior intelligence. Workers propose/build; independent verification and owner approval remain. External AI/coding agents, Ralph, OpenHands, CI and search are replaceable workers, never the sole judge of their own changes.
+- Every claim must be falsifiable on the real production path. Distinguish designed, implemented, unit-tested, CI-verified, emulator-verified and device-verified. Green CI does not prove microphone, voice, background survival, learning, action, offline continuity or physical performance.
+- The entire human side—ordinary interaction, identity, memory, experience, learning, understanding, initiative, voice and continuity—must remain network-independent. Network expands machine-side engineering/research/CI/tools only. Current project constraints further prohibit vendor model accounts and cloud APIs.
+- Friday's visual identity is explicitly non-human; no Friday-owned desktop shell/launcher/compositor is requested. The Unified Process Algorithm is a shared adaptive execution mechanism, not a rigid cognitive pipeline or second brain.
+- Claude is a first-class Friday client through Friday's own typed, permission-controlled phone capabilities and encrypted GitHub broker; no separate Android app, Anthropic API key, paid inference path or unrestricted shell. This is a client integration, not permission to use Anthropic as a model provider.
+- The Vision's anti-drift checklist applies to every mechanism and to the checklist itself: reject permanent module ownership, fixed role/type/stage taxonomies, renamed old pipelines and representations treated as the underlying thing.
+
+## 6G. End-of-year execution report — historical snapshot, read in full
+
+**Source:** `2026-12-12-end-of-year-delivery.md`  
+**Blob SHA:** `af3863b5726c322125179a4f9f39ef2fefe28fad`  
+**Size:** 31,085 characters, 529 lines; read in two chunks on 2027-01-01.
+
+This report is a 2026-12-12 historical snapshot at main `c821078ba7f1701d61b9832c3f9f1a94665524e`, not current implementation truth. It records a source-only FridaySpeechRecognizer offline-preference edit, earlier WAV parsing and voice-output fixes, a then-dead installed app 1.0.510, and historical P0–P7 status. It explicitly says its own voice fix was not compiled, committed, installed or device-tested, and its addendum corrected earlier claims using the installed APK revision/hash. Its P2 assessment then found Fabricator interfaces but no production backends; later canonical-plan sections supersede that. Preserve its lesson: source changes and earlier CI references must never be presented as current physical acceptance.
 
 ## 7. Repository source corpus index
 
