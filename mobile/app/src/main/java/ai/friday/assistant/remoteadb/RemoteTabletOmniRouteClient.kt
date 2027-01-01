@@ -6,6 +6,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 import java.io.IOException
+import java.net.URI
 import java.util.concurrent.TimeUnit
 
 /**
@@ -22,14 +23,15 @@ internal class RemoteTabletOmniRouteClient(
         .followSslRedirects(false)
         .build()
 ) {
-    suspend fun listModels(forward: RemoteTabletOmniRouteForward, apiKey: String): List<String> =
+    suspend fun listModels(endpoint: RemoteTabletOmniRouteEndpoint, apiKey: String): List<String> =
         withContext(Dispatchers.IO) {
             val key = apiKey.trim()
             require(key.length in 20..512 && !key.contains('\n') && !key.contains('\r')) {
                 "remote_tablet_omniroute_api_key_invalid"
             }
+            val baseUrl = normalizeLoopbackBaseUrl(endpoint.baseUrl)
             val request = Request.Builder()
-                .url("${forward.baseUrl}/v1/models")
+                .url("$baseUrl/v1/models")
                 .header("Authorization", "Bearer $key")
                 .header("Accept", "application/json")
                 .header("User-Agent", "Friday-Tablet-OmniRoute")
@@ -55,6 +57,22 @@ internal class RemoteTabletOmniRouteClient(
                 }
             }
         }
+
+    private fun normalizeLoopbackBaseUrl(raw: String): String {
+        val value = raw.trim().trimEnd('/')
+        val uri = runCatching { URI(value) }.getOrNull()
+            ?: throw IllegalArgumentException("remote_tablet_omniroute_endpoint_invalid")
+        require(
+            uri.scheme == "http" &&
+                uri.host == "127.0.0.1" &&
+                uri.port in 1..65535 &&
+                uri.rawUserInfo == null &&
+                uri.rawQuery == null &&
+                uri.rawFragment == null &&
+                uri.rawPath in setOf("", "/")
+        ) { "remote_tablet_omniroute_endpoint_must_be_phone_loopback" }
+        return "http://${uri.rawAuthority}"
+    }
 
     companion object {
         private const val MAX_MODELS = 50
