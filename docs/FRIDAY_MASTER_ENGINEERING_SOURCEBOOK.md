@@ -447,6 +447,149 @@ All PRs below are still drafts; none is merged or released.
 - PR #701 has CI/emulator evidence only. The live Friday Live Control bridge was unavailable (Railway endpoint 404 / tunnel client unseen), so no current physical phone or Galaxy Tab A7 telemetry was available.
 - No signed production APK/versionCode has been produced by these PRs. Debug/test APK artifacts are not release-signing evidence and no physical installation is claimed.
 
+## 6J. Human-individual research synthesis — full source read
+
+Source: docs/FRIDAY_HUMAN_INDIVIDUAL_RESEARCH.md
+Blob SHA: a8c061b7ae4f082168680e19cbe213d2bce5e101
+Size: 36,018 characters, 340 lines; read in full on 2027-01-01. Snapshot date 2026-12-05.
+
+### Recovered technical ideas
+
+- Memory as a lifecycle: working, episodic, semantic, procedural, social/autobiographical and multimodal roles; construction, consolidation, retrieval, correction, forgetting, governance and evaluation. Memory records require source, time, person, modality, confidence, privacy scope, validity interval, contradiction links, retrieval value and forgetting/deletion path. Long-context stuffing is not a substitute.
+- Conversation timing: predictive turn completion using acoustic activity, prosody, lexical/syntactic completion, context and learned preferences; distinguish hold/yield, pause, backchannel, interruption, overlap and repair. Measure turn gap, stop latency, false barge-ins, missed interruptions and recovery. A fixed silence timeout is inadequate.
+- Speech providers: Sherpa-ONNX streaming/non-streaming ASR/TTS/VAD/speaker functions; Moonshine v2 Android simulated-streaming is not proof of Arabic-English full duplex. ML Kit GenAI speech APIs are alpha/device/locale/bootloader constrained and optional, not universal offline baselines. Egyptian Arabic must be evaluated separately from generic Arabic/MSA.
+- Multimodal retrieval: EmbeddingGemma 2 shared 768-dimensional spaces across text/code, vision and audio; full 740M variant reported around 485 MB. Similarity is a retrieval hint, not semantic proof; retain provenance and benchmark cross-modal retrieval.
+- Emotion: represent competing time-bounded hypotheses with attributed signals and calibrated confidence; no text/face signal is ground truth or diagnosis. User's explicit words/boundaries outrank inferred affect.
+- Lifelong learning: memory/procedural learning first; model-weight/adaptor training only after isolated training, old-competence regression tests, rollback and net improvement evidence. Protect against catastrophic forgetting.
+- Agency: evaluate trajectories, partial progress, reversibility, recovery, resource use and knowing when not to act; every action has intent, permission, cost/risk, postcondition and outcome evidence.
+- Predictive cognition: evolve the existing ExpectationStateEngine from a cheap successor-state baseline toward action-conditioned, uncertainty-calibrated, multimodal/counterfactual prediction; do not create a second world-model subsystem.
+- Functional metacognition: use expected information gain and expected value to decide whether to answer, ask, retrieve, observe, test, act or defer. This is functional uncertainty monitoring, not a consciousness claim.
+- Theory of Mind/social reasoning: benchmark belief, desire, intention, knowledge, perception, emotion, non-literal language and perspective shifts in Egyptian Arabic/English interactive contexts. CogToM's Chinese-English dataset is not an Arabic benchmark; SAGE evaluators are not ground truth.
+- Realtime speech-to-speech (OpenAI Realtime) is an online optional organ in the research document, not an offline baseline and not allowed as Friday's inference provider under current zero-vendor policy. Avatar animation (SyncAnimation) is a renderer, not cognition or identity.
+- Life tests require experience → persistent change → held-out later behaviour, with restart, replay-blocked and mechanism-off controls.
+
+### Historical source audit findings — revalidate against current main
+
+The 2026-12-05 snapshot said TurnPathAssembly wired identity, character ledger, text-only emotion fusion, social model, capability evidence and model-free experience observer; FusionLayerTier1 was text-only, camera only face-count/head-pose, and Moonshine operated on completed utterances rather than continuous partial transcripts. It also identified incomplete multimodal episodic memory, long-horizon social understanding, proactive goal formation, causal learning and adaptive resource evidence. These are historical source observations, not current acceptance. Recheck live composition and physical behaviour.
+
+The research proposes five concurrent workstreams: human conversation/full duplex; multimodal perception/memory; individual/social continuity; world model/initiative/agency; resource adaptation/lifelong learning. They are parallelizable outcome domains, not fixed cognitive modules.
+
+## 6K. Language and formal-method research — full source read
+
+Source: docs/FRIDAY_LANGUAGE_AND_FORMAL_METHOD_RESEARCH.md
+Blob SHA: 7fb4f5a73fa881a6fa78b028e7a99fbd33be7226
+Size: 17,180 characters, 175 lines; read in full on 2027-01-01. Snapshot date 2026-11-21.
+
+### Language/technology allocation
+
+- Kotlin remains Android/product/lifecycle/UI/permissions/capability orchestration and structured concurrency.
+- C++ remains existing llama.cpp, JNI, VAD/audio DSP and profiled hot paths; do not blanket-rewrite.
+- Python is the research/data/model-prep/evaluation/benchmark plane, not a required phone runtime.
+- SQLite/SQL is durable local state, task journal, provenance and FTS5 lexical retrieval.
+- Rust is selective for new parsers, untrusted artifact handling and memory-sensitive native boundaries only where measured benefit justifies FFI/build costs.
+- Lean 4 for proofs of abstract critical contracts; TLA+ for temporal/concurrency models; Alloy for bounded permission/dependency/trust graph exploration.
+- MiniZinc as an offline resource/deadline/energy scheduling oracle; Prolog only for measured symbolic reasoning gains.
+- CUE for declarative manifest/schema validation; Protocol Buffers for stable cross-language IPC when multiple languages actually exchange data; FlatBuffers only if parse/allocation profiling proves a bottleneck.
+- WebAssembly + WIT is a future portable capability ABI, not a current production dependency; host still needs capability permissions, memory/fuel limits, filesystem/network mediation, provenance and rollback.
+- TypeScript/Go/Swift/Julia/Elixir are conditional future tools, not a language zoo.
+
+### Formal properties worth proving
+
+1. Task completion requires an observed postcondition and independent verification, not command issuance.
+2. Privileged actions are unreachable without authorization.
+3. Updates cannot promote before integrity, package identity, signer and compatibility checks.
+4. Failed updates preserve a recoverable last-known-good state.
+5. Memory/identity migrations preserve protected continuity invariants.
+
+Lean theorems prove only the formal model; implementation conformance, generated/shared tests, integration and physical evidence remain necessary. Avoid sorry, unreviewed axioms and claims that formal proof establishes runtime success. TLA+ should model cancellation/retry, IPC, process death, update/install and resource locks; Alloy should model bounded capability/permission structures.
+
+Current-tree delta: the 2026-11-21 document said no Lean/Rust/TLA+/Alloy project existed. Current main now contains formal/lean, formal/lean/FridayFormal.lean, execution model files, lean-toolchain and .github/workflows/formal.yml. The historical "not present" claim is superseded; inspect the current proof content and CI before calling formal assurance complete.
+
+## 6L. Laya and adaptive typed-decision research — full source read
+
+Source: docs/FRIDAY_LAYA_AND_ARCHITECTURE_RESEARCH_AUDIT.md
+Blob SHA: 94f3d7e746716e5e1a08fe771db2c303842704f9
+Size: 25,918 characters, 231 lines; read in full on 2027-01-01. Snapshot date 2026-11-21.
+
+- Correct terminology: TypeSafe Jev is a hosted decision service; Laya is a family of non-autoregressive typed-decision models. Friday's neutral contract should be Typed Decision Capability (TDC), with deterministic rules, local Laya-compatible models or future mechanisms as replaceable providers. Do not call Jev an algorithm.
+- Core algorithm: encode bounded state and a typed question in one bidirectional pass; return structured Choice/Score/Noul distributions; batch independent questions when valid; expose confidence/abstention; calibrate on held-out Friday tasks; separate model loading/routing from decision contract; maintain a bounded resident model manager.
+- Research measurements are not Friday results: Laya CoreML reports M3 Max latency/energy; its 96-token ANE bundle is short-context, W8 approximate, W6/W4 failed numerical fidelity; 1,024-token graph is much slower. ModernBERT-large 421M / multilingual mmBERT-base 322M are candidate donor checkpoints. None transfers directly to Snapdragon 695.
+- Android route: pin original checkpoint/tokenizer/format; CPU reference first; ONNX Runtime Android CPU as portable baseline; only evaluate LiteRT/QNN if exact handset, ops, ABI, drivers and firmware support; preserve numerical parity and tokenizer/attention semantics. Measure cold/warm/batch latency, PSS/RSS, mmap, energy, thermals and voice/UI contention.
+- Keep typed decision providers advisory. Friday owns option discovery, policy, permission, execution and postcondition verification. Confidence is not truth; abstention is required. No provider grants permissions or certifies its own result.
+- Resource optimization: hot/warm/cold residency, preloading/unloading, concurrency semantics, cost includes compute + I/O + memory + energy + latency; no fixed domain-to-expert atlas.
+- Capability inheritance: begin with bounded TDC behaviour; use donor-neutral test suite, distillation or behaviour transfer only with held-out tasks and donor removal. Tensor surgery across incompatible architectures/tokenizers is invalid.
+- The audit identified update-client gaps: metadata signature authenticity, signer lineage/rotation, APK parsing before install, install/resume/post-health/rollback, redirects/host/size/time bounds and same-key signing proof. Revalidate against current update client.
+- It also identified process-local capability registries and missing promoted executable rehydration, self-study/build synchronization gaps, process-local sandbox limitations, and lack of causal developmental proof.
+- Hosted Jev and external cloud decision providers are not permitted under current zero-vendor inference policy. The TDC algorithm remains research-only until a local Android implementation passes numerical parity, held-out accuracy/calibration, real handset latency/memory/thermal and production-path tests.
+
+## 6M. Local Station, host adaptation and REA — full source read
+
+### Local Station architecture
+
+Source: docs/FRIDAY_LOCAL_STATION_AND_CLOUD_DEVELOPMENT_ARCHITECTURE.md
+Blob SHA: da0bf4ade854afd61b7edc00099a17259ce1659b
+Size: 25,455 characters, 228 lines; read in full on 2027-01-01.
+
+- Phone is the real-device Local Station: it supplies minimized host/device probes, target APK validation, process/resource evidence and actual install/health/rollback outcomes. It is not a generic GitHub Actions self-hosted runner and must not execute arbitrary workflow scripts, shell, DEX/JAR/native code or untrusted tests.
+- GitHub is source/build provenance and CI; heavy Gradle/build/static/test workloads stay on reproducible CI runners. The phone receives only narrow authenticated, signed, expiring, replay-resistant, device-bound allowlisted jobs over outbound connections; no inbound open port or generic shell.
+- Default telemetry excludes transcripts, audio/video, screen contents, notification bodies, contacts, location, personal files, installed-app inventory, account IDs, serials, credentials and private keys. Share structured minimal evidence, not raw dumps.
+- End-to-end loop: owner outcome → canonical plan/ledger/repo/device state → observe → evidence-based diagnosis → bounded work packet → isolated candidate → independent verifier → signed allowlisted device validation → reviewed PR → reproducible signed CI build → phone verifies manifest/package/signer/digest/version/compatibility → install → post-health/rollback → durable lesson.
+- Android can suspend/terminate background work. WorkManager is for deferrable work; foreground service only for eligible visible long-running owner-requested work; app-start reconciliation recovers. Never promise immortal background execution or evade quotas.
+- Local Station gates LS-0 through LS-8 cover contract/inventory, device identity, evidence pipeline, signed task delivery, real-device verification, repository operations, continuous repair, signed update loop and owner experience. Documentation/class existence does not pass a gate.
+- Shizuku is a typed capability broker, not root. Record Binder, owner authorization and actual UID; ADB shell UID 2000 differs from root 0. Wireless Debugging pairing remains an explicit Android boundary. Termux is optional external reference/host, not bundled in Friday; it is not immortal and force-stop blocks self-restart.
+- Recovery must distinguish process death, crash loop, force-stop, package disabled/uninstalled, Shizuku loss, Termux kill/force-stop and reboot; they have different Android semantics. Physical failure matrix is required.
+- Signed recovery manifest must bind package, version, signer lineage, source commit, APK hash, SDK/ABI, protocol version, migration, continuity backup, post-install health, expiry/nonce and rollback target. Shizuku connectivity alone does not prove silent install authority.
+
+### Host adaptation control plane
+
+Source: docs/FRIDAY_HOST_ADAPTATION_CONTROL_PLANE.md
+Blob SHA: b7d1b9cdcaa5729c03483e99babc507052c2c089
+Size: 19,711 characters, 127 lines; read in full on 2027-01-01.
+
+- Measure API/ABI/device/SoC, CPU, memory/storage, thermal/battery, process PSS and actual permission/integration readiness; chipset marketing is not proof of accelerator support.
+- Separate supported/unsupported/unavailable/permission-required/unverified with timestamp and evidence. Apply local conservative policy first; no cloud round-trip for simple local actions.
+- HostAdaptationEnvelope is a schema-versioned, privacy-minimized payload builder, not an uploader. It excludes user content, SSID/BSSID, IP and serials. Signed proposals would need pinned trust root, expiry, anti-replay, host compatibility, declarative-only changes, resource bounds, staging, health checks and rollback.
+- The Nov 21 status explicitly said no authenticated cloud endpoint/device enrollment, signed response verification, anti-replay, proposal parser/staging/rollback, full capability probe matrix or physical upload acceptance. Later source/CI must be checked before any status upgrade.
+- The intended local station/AI-pool loop uses durable task IDs, idempotency, worker provenance, independent challenge/review and owner control. Current no-vendor inference policy means external model workers are not enabled; GitHub CI remains the build/test plane. Existing external clients remain distinct from Friday's inference providers.
+
+### REA system architecture
+
+Source: docs/FRIDAY_REA_SYSTEM_ARCHITECTURE.md
+Blob SHA: 7ba30a7f88c0cfc8b7ab5da7d8ada26ff1a44e88
+Size: 35,018 characters, 324 lines; read in full on 2027-01-01.
+
+- REA means the upstream Reverse Engineer Anything tool (morluto/rea, rea-agents npm package, MCP + CLI), not a separate Friday or a rebranded generic analyzer. Friday directs it, interprets evidence, adapts and independently verifies.
+- REA host, MCP connection, target device and ADB/JADX/native-analysis prerequisites are explicit resources. REA does not grant Android privileges, install JDK/JADX/emulator, or magically run inside the APK. Use a compatible CI/VM/desktop host when required; phone is a target/evidence source.
+- Workflow: authorized artifact intake/hash → static indexes/call/dependency/data-flow → dynamic lab traces → hypotheses with provenance/unknowns → smallest discriminating experiment → repair/reconstruction plan → isolated candidate → independent verification → durable ledger/rollback.
+- REA must use live catalog and readiness (rea doctor --json, binary_session.tool_availability); never assume provider/tool availability from docs. JADX-backed analysis needs a separately supplied digest-verified headless JAR/full JDK. Select only needed tool families to bound local model context.
+- The plan requires a shared ObjectiveExecutionLedgerStore, no second REA queue/Builder/memory/promotion authority, independent task IDs/checkpoints/retries, concurrent investigations within shared budgets, and one serialized approval/regression/promotion gate.
+- Authority plane: scoped principal/resource/actions/conditions/credential handle/expiry/revocation; workers receive task-scoped capabilities, not master credentials. Repository, binary, web and worker outputs are untrusted data. Isolated execution must have filesystem/network/process/device/secret boundaries; process-local sandbox is not OS isolation.
+- REA-0 through REA-9 define staged proof: truth inventory; durable workspace; universal understanding; dynamic lab; root-cause repair; independent verification; authority plane; project operations; self-extension; self-maintaining project. A class, document, unit test or green unrelated workflow does not pass a gate.
+- First target investigations: Shizuku, Termux, Android lifecycle/package state, and Friday's own APK/source. Termux/Shizuku are targets/reference implementations, not automatic Friday dependencies. Assimilate useful mechanisms into Friday; do not bundle Termux or add unneeded package permissions.
+- The current repo/connection does not expose an installed upstream REA MCP server/tool in the connected tools list. The architecture doc is a target contract, not evidence that REA is integrated. No REA-0 live upstream session is accepted yet.
+- The current zero-vendor inference policy prohibits hosted model providers as Friday's reasoning resource; open-source REA tools and GitHub CI may still be used. If REA needs unavailable tools/providers, report them and use a verified alternative without claiming equivalent coverage.
+
+## 6N. Vision contract — full source read
+
+Source: docs/FRIDAY_VISION_CONTRACT.md
+Blob SHA: aa11d357960b3cbffed07b1a69fc87c19b3fa072
+Size: 12,196 characters, 118 lines; read in full on 2027-01-01.
+
+This is a translation contract subordinate to VISION and the sole active delivery plan, not a competing roadmap.
+
+- Friday is one continuing individual; human-world identity and machine-world capabilities are inseparable aspects. Models, algorithms, memory representations, tools, Builder, devices and code are replaceable resources, not identity.
+- First seed must have multiple-signal interpretation, working/long-term context, people/world context, multiple hypotheses, uncertainty, prediction, consequence observation and learning. These are outcomes, not a fixed module list or pipeline.
+- Liquid trunk/open branches exchange through Need, Affordance, Resource field, Outcome and Continuity/protected floor; these are not a sequence or cognitive taxonomy. No permanent owner of hearing, memory, emotion, reasoning, perception, learning or action.
+- Offline is a real operating condition: local identity/continuity and available local capabilities continue without network. Cloud expands machine-side resources but does not own Friday.
+- Voice-first presence includes natural hearing, spoken replies, turn-taking, interruption/barge-in, cancellation and supported launch surfaces; Egyptian Arabic and mixed Arabic/English require actual listening tests.
+- Development is causal and requires restart, replay-blocked and mechanism-off tests on the real production composition.
+- Universal action and capability acquisition: identify missing affordance, research, reverse-engineer, combine/invent, build, isolate, test, compare independently, obtain required approval, promote, use and learn.
+- Resource adaptation must alter future execution decisions, not merely log telemetry; unknown accelerator support remains unavailable until measured.
+- Protected floor: authentication, authorization, secrets, signing, provenance, integrity, isolation, continuity, updates and rollback cannot self-authorize.
+- Resilience requires exact failure reproduction, root-cause repair, checkpoints, rollback and safe resume.
+- The contract says all objectives progress in parallel where separable, but the owner's current instruction for this foundation pass is to finish the consolidated sourcebook first and arrange the plan only after reading; this current sequencing instruction governs this pass.
+- ChatGPT/Claude external clients and workers are replaceable capabilities, not Friday's identity. Under current policy, they are not Friday's hosted inference providers; preserve only explicitly authorized typed-client integrations.
+
 ## 7. Repository source corpus index
 
 The following 64 Markdown files were discovered from the live recursive main tree using plan/spec/vision/roadmap/objective/handoff/research/decision/delivery/architecture/milestone/outcome/ledger filename matching. Blob SHAs bind the index to this snapshot.
