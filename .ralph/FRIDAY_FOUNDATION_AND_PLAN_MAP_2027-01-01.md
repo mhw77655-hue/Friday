@@ -567,3 +567,45 @@ The packaging script already prunes some upstream desktop/native payloads, docs,
 - The hosted candidate sandbox currently has two fixed profiles: android-debug runs lintDebug + assembleDebug; android-instrumented additionally runs a disposable emulator instrumentation suite only when original failed CI evidence specifically identifies an instrumentation/emulator lane. JVM/build/lint/unknown failures select android-debug. The sandbox does not rerun JVM tests; those are covered by the original PR CI pipeline.
 - The standalone SelfRepairLoop class is present in the APK but is not constructed by FridayEngine; it is not the active Builder repair path. The live candidate path is ObjectiveExecutionWorker + ObjectiveBuilderCandidateExecutor + GitHub CI + candidate-sandbox workflow + second-pass external model review + owner-controlled promotion. The CloudVmSandboxExecutor stub must not be used as evidence that this separate hosted workflow is broken, but the unused SelfRepairLoop must not be advertised as production self-repair either.
 
+
+## 23. Immune system, Sentinel and capability-growth acceptance
+
+### What is already production-wired
+
+- FridayEngine constructs FailureSurface before fallible subsystem bootstrap, a bounded persistent FailureStore, RecoveryController, ImmuneSystem and SelfDiagnosis.
+- ImmuneSystem observes the canonical FailureSurface and recovery events. RecoveryController is the single bounded retry/circuit-breaker authority. Current production registration is narrow: MODEL send/generate/generate_timeout probes with health verification.
+- CrashJournal installs an uncaught exception handler that writes a crash record and terminates the failed process.
+- This is a real production integration, not a dead module. It is materially better than the old issue #169 status.
+
+### What is not yet the intrinsic independent immune core required by issue #169
+
+- ImmuneSystem, FailureSurface, FailureStore and RecoveryController are constructed inside FridayEngine's primary app process and share the same Engine scope and app-private storage. They cannot continue executing after the Friday Core process is dead.
+- The manifest has separate :inference, :voice and :omniroute processes, but no separate hardened immune/recovery process with its own storage, lifecycle and independently executable bootstrap. The other processes are not recovery anchors.
+- RecoveryController only has verified model retry specs registered at current composition; it is not yet a general repair/update/reinstall authority.
+- The live Builder/REA path requires the app process, repository authorization and provider resources. It is not yet independent of a failed main process or the offline Railway MCP relay.
+- CrashJournal persists process-exit evidence but does not itself launch a separate repair worker after package force-stop/disable/removal. Android force-stop semantics remain an explicit boundary; no source can promise silent self-restart after force-stop.
+- The issue #169 design's strongest viable direction remains: one Friday product with a minimal independent immune core/recovery anchor, separate durable state and privilege-scoped Shizuku/ADB integration; optional external host only if needed and owner-authorized. It must not become a second assistant or share the main core's failure domain.
+
+### Sentinel truth
+
+- tools/friday-builder/sentinel_inventory.py is a conservative static inventory. It parses manifest permissions/components and lexical references to preferences, databases, workers, app-private files and network hosts. Its output explicitly sets runtime_verified=false and documents limitations for wrappers, reflection, JNI, generated code and dynamic paths.
+- Its five tests verify static extraction and failure on missing source/manifest. They do not verify live runtime reachability, datastore completeness, service lifecycle, capability execution, or test postconditions.
+- The current main build's source inventory and Kotlin vision audit are not equivalent to issue #168's subsystem-by-subsystem production inventory and continuity test. The next Sentinel slice should combine static discovery with production composition traces and runtime receipts, not inflate lexical counts into coverage claims.
+
+### Issue #73 — private virtual phone twin
+
+- Current candidate sandbox can run a disposable x86_64 Android 35 emulator and capture test/log artifacts. It is not a privacy-approved clone of the owner's actual phone state.
+- The current state is a synthetic baseline; no owner-phone state capsule exporter/transport was found in the production source. Do not copy private app data, keystore, contacts, messages, notifications or memory into CI.
+- Acceptance must report exact simulated vs unsupported OEM, Shizuku, ADB, background, force-stop and install behaviors. Physical phone acceptance remains separate.
+
+### Issue #74 — evidence of real learning
+
+- The current turn assembly uses persistent individual identity, experience and memory mechanisms. It can preserve an explicit fact across restart in tests, but issue #74 requires stronger causal proof: record experience, produce a durable learning update, replay on held-out context, disable/ablate the learning mechanism, and show that the behavioral difference disappears.
+- Do not call memory storage or prompt retrieval "understanding" or developmental learning. Use one bounded experiment through the actual production composition; preserve provenance, correction precedence and reversal.
+
+### Issue #77/#78 — runtime capability acquisition and Android capability inventory
+
+- AndroidPlatformPorts registers real capabilities into the shared CapabilityFabric, including media and tablet operations. Current capability aliases and core registry are compiled into the APK; the full signed/provenanced runtime-acquired capability package contract and independent rollback are not yet accepted.
+- Manifest permissions, declared services, Shizuku API presence and capability class existence do not prove the owner's special-access grants or device execution. The physical device inventory is not fresh because the phone bridge is offline.
+- Build the capability inventory from the actual manifest, source, registry, runtime grants and postcondition tests. Preserve contextual permission prompts and owner revoke controls. Do not request all permissions at first launch or load arbitrary DEX/JAR/native code.
+
