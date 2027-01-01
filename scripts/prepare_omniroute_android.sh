@@ -223,6 +223,9 @@ if [[ -n "$HOST_ELF_FILES" ]]; then
 fi
 test -s "$STAGING/server.js"
 
+# Keep command-level evidence for the native launcher and final tokenizer
+# checks. These steps previously failed with an unclassified process exit.
+set -x
 # Android restricts execution of arbitrary ELF files from writable app-data
 # directories. Package the Node CLI as a PIE native library so PackageManager
 # extracts it beside libnode.so in nativeLibraryDir, then Friday symlinks it into
@@ -280,6 +283,31 @@ for (const encoding of ["cl100k_base", "o200k_base"]) {
 }
 NODE
 )
+set +x
+
+echo "[Friday OmniRoute] Staged runtime size breakdown:"
+python3 - "$STAGING" <<'PY'
+import os, sys
+from collections import defaultdict
+root = os.path.abspath(sys.argv[1])
+totals = defaultdict(int)
+largest = []
+for current, dirs, files in os.walk(root):
+    for name in files:
+        path = os.path.join(current, name)
+        try:
+            size = os.path.getsize(path)
+        except OSError:
+            continue
+        rel = os.path.relpath(path, root)
+        totals[rel.split(os.sep, 1)[0]] += size
+        largest.append((size, rel))
+for name, size in sorted(totals.items(), key=lambda item: item[1], reverse=True)[:25]:
+    print(f"RUNTIME_DIR_BYTES {size:>14} {name}")
+for size, rel in sorted(largest, reverse=True)[:30]:
+    print(f"RUNTIME_FILE_BYTES {size:>14} {rel}")
+print(f"RUNTIME_TOTAL_BYTES {sum(totals.values())}")
+PY
 
 cat > "$STAGING/friday-runtime-manifest.json" <<EOF
 {
