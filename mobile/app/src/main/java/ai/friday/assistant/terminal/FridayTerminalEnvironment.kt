@@ -23,7 +23,8 @@ internal class FridayTerminalEnvironment(
     private val setsidExecutable: File = File("/system/bin/setsid"),
     private val sleepExecutable: File = File("/system/bin/sleep"),
     private val systemBinDirectories: List<File> = listOf(File("/system/bin"), File("/system/xbin")),
-    private val processGroupSignaler: TerminalProcessGroupSignaler = AndroidTerminalProcessGroupSignaler
+    private val processGroupSignaler: TerminalProcessGroupSignaler = AndroidTerminalProcessGroupSignaler,
+    private val nativeLibraryDirectories: List<File> = emptyList()
 ) {
     val rootDirectory: File = rootDirectory.canonicalFile
     val workspaceDirectory: File = File(this.rootDirectory, "workspace")
@@ -218,7 +219,10 @@ internal class FridayTerminalEnvironment(
             "TMPDIR" to temporaryDirectory.absolutePath,
             "PREFIX" to prefixDirectory.absolutePath,
             "PATH" to (listOf(binDirectory) + systemBinDirectories).joinToString(":") { it.absolutePath },
-            "LD_LIBRARY_PATH" to "${libraryDirectory.absolutePath}:/system/lib64:/system/lib",
+            "LD_LIBRARY_PATH" to (
+                listOf(libraryDirectory) + nativeLibraryDirectories +
+                    listOf(File("/system/lib64"), File("/system/lib"))
+                ).joinToString(":") { it.absolutePath },
             "TERM" to "dumb",
             "LANG" to "C.UTF-8",
             "LC_ALL" to "C.UTF-8",
@@ -285,7 +289,10 @@ internal class FridayTerminalEnvironment(
         private const val READER_JOIN_TIMEOUT_MS = 2_000L
 
         fun forContext(context: Context): FridayTerminalEnvironment =
-            FridayTerminalEnvironment(File(context.noBackupFilesDir, "friday-terminal"))
+            FridayTerminalEnvironment(
+                rootDirectory = File(context.noBackupFilesDir, "friday-terminal"),
+                nativeLibraryDirectories = listOf(File(context.applicationInfo.nativeLibraryDir))
+            )
     }
 }
 
