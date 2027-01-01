@@ -24,6 +24,7 @@ import okio.*
 import java.io.File
 import java.io.EOFException
 import java.io.IOException
+import java.net.InetAddress
 import kotlin.Throws
 
 @Suppress("unused", "MemberVisibilityCanBePrivate")
