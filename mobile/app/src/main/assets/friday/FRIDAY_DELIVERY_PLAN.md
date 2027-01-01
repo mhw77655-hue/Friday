@@ -5983,3 +5983,35 @@ This programme is complete only when:
 7. Verify no duplicate task execution, concurrent conflicting writers, lost checkpoints or hidden provider fallback.
 
 **Status on 2027-01-01:** source-level scheduling is confirmed. The in-app Builder has not yet been proven through live physical-phone telemetry and a complete repair cycle in this audit. The Live Control bridge is not currently providing fresh device telemetry. Do not mark the Builder disabled or complete; continue with physical evidence when the phone is observable.
+
+## 48.28 — 2027-01-01 phone OmniRoute correction: use Friday's supervised Android Node CLI
+
+**Authority:** the owner requires a real terminal environment inside Friday and rejects another month of workarounds that leave OmniRoute's subprocess APIs disabled. The Android service must use the same Friday-owned terminal/runtime authority that is tested for command execution.
+
+### Production runtime architecture
+
+- Build an ARM64/x86_64 Android PIE Node launcher against Friday's pinned libnode.so and package it in nativeLibraryDir. The private terminal installs a node symlink to that executable.
+- Start the actual OmniRoute server from OmniRouteRuntimeService through FridayTerminalEnvironment.startManaged(), not through nodejs-mobile's JNI event loop.
+- The managed process runs in a supervised process group created with setsid. It has a bounded, continuously drained output stream; service stop/restart reaps the whole group, including non-detached child processes.
+- Keep Node's native child_process module intact. Do not rewrite imports to childProcessUnavailable or any shim that throws. The standalone Node CLI is the production server engine and must prove spawnSync, execSync, execFileSync, spawn and fork on Android.
+- Friday's app-private terminal and the server's app-private runtime/data/home directories remain separate but share the same Node executable and process supervisor. No writable external-storage executable is used.
+
+### Feature boundaries
+
+- Friday owns the OmniRoute server lifecycle. OmniRoute must not restart itself through pm2, PID files or shell commands; restart belongs to Friday Settings/service.
+- Native child_process availability does not mean every external tool is installed. Git, npm, Python and registered ACP agent binaries are separate packaging objectives and must be verified before features that need them are enabled.
+- ACP, external CLIProxyAPI process management, sidecar services and container-based skill sandboxes remain gated until Android-compatible tools, owner approval, per-task resource limits and process-group cleanup are proven. Do not silently enable arbitrary command execution just because child_process works.
+- Container sandboxes remain disabled until a real on-device isolation backend exists; do not pretend Docker/Kubernetes is present on Android.
+- API-only packaging is an experiment to reduce the runtime bundle. It may not silently remove provider configuration or management workflows; prove native management parity or ship the dashboard as a separately installable optional package.
+
+### Acceptance and current status
+
+1. The exact-head CI build validates the Node PIE ELF for ARM64 and x86_64 without SIGPIPE-prone grep pipelines.
+2. Android instrumentation proves FridayTerminalEnvironment.startManaged() keeps a long-running process alive beyond its log-capture limit and reaps background children on close.
+3. Android instrumentation proves OmniRouteRuntimeService starts the actual production server through the Android Node CLI, reaches the health endpoint and enforces authentication for model listing/inference.
+4. The same installed APK proves native child_process spawnSync/execSync/execFileSync/spawn/fork behavior.
+5. Measure the API-only runtime and final APK sizes; preserve all required API routes and provider-management capability.
+6. Produce a production-compatible signed APK with the installed app's signing identity and monotonically correct versionCode; then physically test on the phone.
+7. Only after these gates, add the Android-compatible Git/npm toolchain and selectively enable ACP/sidecar capabilities with explicit policy.
+
+**Status on 2027-01-01:** draft PR #709 now contains the supervised Node CLI server-launch change and removes the child_process throwing shim. The latest exact-head CI is still running. The earlier Node CLI subprocess test passed on an emulator, but the new production-server path, process-session tests, API-only package size, final signed APK and physical phone acceptance remain NOT VERIFIED.
