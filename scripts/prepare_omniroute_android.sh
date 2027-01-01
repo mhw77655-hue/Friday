@@ -327,7 +327,7 @@ cat > "$STAGING/friday-runtime-manifest.json" <<EOF
   "data_dir": "Friday noBackupFilesDir",
   "bind": "127.0.0.1:20128",
   "node_launcher": "nativeLibraryDir/libfridaynode.so",
-  "runtime_mode": "embedded-jni+native-library-cli",
+  "runtime_mode": "supervised-node-cli",
   "dashboard_mode": "api-only",
   "dashboard_note": "Next.js dashboard pages are omitted from the base Android runtime; API route handlers remain enabled."
 }
