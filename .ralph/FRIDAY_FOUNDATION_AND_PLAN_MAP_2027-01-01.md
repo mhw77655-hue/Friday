@@ -428,3 +428,53 @@ Fresh repository inventory for owner `mhw77655-hue` returned eight repositories:
 - `jarvis-search` is explicitly described as a private SearXNG JSON API for TVA JARVIS only, with no rate limiter and a single trusted caller. Friday's own search/capability architecture must not depend on it without a new owner-approved design.
 - `Nexus`, `radd`, and `leads` contain no demonstrated Friday implementation.
 - The connected `venture-autopilot` Supabase project is separate. The Friday Live Control service's `friday-auth` Supabase project is the only evidenced Supabase integration associated with Friday, and it currently has no Edge Functions listed.
+
+## 19. Historical forensic reports reconciled against current main
+
+The 2026-12-12 and 2026-12-13 forensic reports are valuable evidence of real earlier failures, but they were written against old source revisions and must not be presented as current defects without rechecking.
+
+### Defects confirmed fixed or materially improved in current main
+
+- **Memory context interpolation:** the old ModelManager.sendWithContextAsync emitted literal ${it.content}; current main at blob b94903347479300e184a7fbb110778bc0add3be8, line 1481, interpolates each memory item correctly. Regression should remain.
+- **UPA failure evidence:** old UPA only stored coarse failure codes. Current main at df5eec504c0a86ead75934f501e9aeb85f1f2dd6 stores a bounded exception class, a redacted non-empty-message marker ([REDACTED]), and up to four sanitized stack frames; it records degraded state and sets result.success false after fallback. The journal persists class and stack, intentionally not raw exception messages. This is a privacy-aware improvement over the old audit's request to store raw messages.
+- **Neural embedding server:** old code expected a nonexistent loopback llama-server at 127.0.0.1:8080. Current NeuralEmbeddingProvider explicitly fails fast rather than silently calling that obsolete endpoint; the production retriever uses the shared model/embedding seam. Do not re-add a background server to mask the issue.
+- **Builder:** the old audit correctly found a dead in-app FabricatorEngine and no production FabricationBackend on its inspected SHA. Current main has a different production path: ObjectiveExecutionWorker + ObjectiveBuilderCandidateExecutor + public-repository GitHub candidate publication + exact-commit CI/sandbox/second-pass review. It remains gated and is not an on-device arbitrary source builder.
+- **OmniRoute:** old reports said no embedded OmniRoute runtime/provider existed. That is stale: current main contains a separate :omniroute runtime and OmniRouteCloudProvider for machine-side engineering/research, while the human conversation ModelManager remains local-only.
+- **Voice:** current main has a supervised :voice process, offline Moonshine V2 Arabic/English ASR, system on-device recognition fallback and bounded lifecycle evidence. Physical voice acceptance is still open.
+
+### Remaining/partial concerns from the old forensic reports
+
+- CognitiveEngine.processInternal still has no local top-level catch around all internal stages; the shared UPA catches organ failures and records class/stack/degraded state. This is a deliberate outer process boundary, but it must be stress-tested for partial side effects, cancellation and whether all callers enter through UPA. Do not simply add another catch that masks failures.
+- UPA's model-free fallback path in LatencyLayer distinguishes processResult.success and records FAILED when a cognition organ failed. A separate branch for no available model can still record a successfully delivered model-free response. Reports must distinguish "turn delivered" from "neural model generated".
+- The current journal redacts exception message content rather than persisting raw text. Keep that privacy decision; diagnostics need a stable error class/code and safe stack, not arbitrary exception payloads.
+- The historical FRIDAY_1_0_1475_PHYSICAL_ACCEPTANCE_2026-12-15.md records Qwen3 0.6B installed but denied by the then-current memory governor, with no neural response. The 2026-12-27 #609 sample later recorded no model loaded and more severe resource headroom/thermal pressure. Neither is today's device state; the bridge is currently unavailable.
+- FRIDAY_1421_FULL_AUDIT.md, FRIDAY_COMPLETE_APPLICATION_FORENSIC_TEST_AND_FAILURE_REPORT.md, FRIDAY_COMPLETE_FORENSIC_FAILURE_AUDIT.md, FRIDAY_BUILDER_FAILURE_ROOT_CAUSE_REPORT.md, IDLE_RAM_AND_PROCESS_LIFECYCLE_AUDIT.md, and the Dec 12 End-of-Year report are dated snapshots. They are not a live acceptance ledger. The idle RAM report explicitly retracts an earlier false claim that source fixes were implemented; preserve its correction.
+- The old Dec 12 report's 1.0.1410 / 1.0.1421 installed versions and the Dec 15 1.0.1475 record are historical. The Dec 27 runbook's 1.0.1590 snapshot is the latest dated device evidence located, but it is now stale and cannot be used as current installed identity.
+
+### Qwen / memory-safe resident model candidate
+
+- Issue #501 remains open and defines the seven-stage brain ledger; only Stage 1 (first real neural response) is active. Its source and device evidence distinguish calculated KV allocations from measured RAM.
+- Issue #609 remains open. Its Dec 27 snapshot reports Qwen3 0.6B and Qwen3.5 2B both denied by resource admission, with no loaded model and no retry because the measured gate still blocks. This is not a current phone sample.
+- PR #542 is a large draft candidate, 49 commits ahead / 13 behind current main at the time of its PR body, not merge-ready. Its aim is verified streaming conversion of Qwen3 Q8_0 to native .asmbin and proof-backed mapped-weight accounting. The PR's own owner comments record two independent converter parity defects (ASMBIN header EOS/BOS order and Q8_0 row layout) and later a separate production wiring gap: the resident bootstrap still passed the source GGUF directly to the backend and did not convert/select the verified .asmbin. The PR must remain draft until current-main rebase, real-model oracle parity, app-private install-time conversion, verified artifact selection, production loader consumption, unchanged OS reserve/worker allowance, and physical ARM64 first-token/sustained-memory acceptance are proven.
+- PR #523 remains explicitly prohibited from merging while Q8_0 memory accounting undercounts. Do not use #542 as a reason to weaken that restriction.
+- The local brain outcome brief's seven-stage order remains: first real neural response → Cortex → memory → nervous-system routing → sleep consolidation → measurable learning → honest per-turn telemetry. Do not claim later stages complete because their modules exist.
+
+### Integrated issue priorities from current open issues
+
+- #617 is the current integrated release umbrella, subordinate to the canonical plan. It records the owner's latest requested capability set: individual/continuity, tablet, AI collaboration, engineering/REA/Builder, learning, business, adaptive compute and release integrity.
+- #616 is the recursive engineering learning programme and forbids a parallel Builder, queue, scheduler or memory authority.
+- #668 and #669 are P0 production integration gaps: voice/model failures are not yet fully connected to the durable repair loop, and REA target dispatch is too narrow.
+- #687 remains open but its QR UI foundation merged in #688. Physical QR/manual pairing and differential update acceptance remain.
+- #270 remains the real complete voice turn contract, including Egyptian Arabic and code-switching.
+- #501/#609 are the local neural model resource path; do not weaken memory reserve.
+- #695's recorded failure family concerns an earlier ADB candidate. The current local tablet path is source-integrated, but the public relay is offline.
+
+### VisionQuest / multi-party council authority status
+
+PR #605 and issue #617 propose/record a VisionQuest or AI-council capability involving Friday/Jarvis/Ultron/Caren and external providers. The capability should be represented in the integrated programme because issue #617 describes it as an owner-requested outcome. However:
+- The current canonical delivery plan and .ralph/OWNER_WORDS.md do not yet register it as a separate canonical objective.
+- The Notion engineering log predates this proposal (last updated Dec 6) and does not corroborate it.
+- PR #605's own audit proposal is still draft/open; its decision register is not owner policy by itself.
+- Provider access, plan entitlements, privacy, quotas and supported API routes are unverified. A local deterministic council protocol can be built, but real participant responses must be attributed and authenticated; mocks/personas do not count.
+- Keep it as a subordinate candidate workstream under the existing shared collaboration/capability architecture until the owner explicitly accepts a separate objective. Do not reorder the local brain, voice, tablet or signed-install acceptance around a speculative provider council.
+
