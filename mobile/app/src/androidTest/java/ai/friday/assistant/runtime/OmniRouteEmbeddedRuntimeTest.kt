@@ -1,5 +1,7 @@
 package ai.friday.assistant.runtime
 
+import ai.friday.assistant.terminal.FridayTerminalEnvironment
+
 import ai.friday.assistant.cloud.OmniRouteCredentialStore
 import ai.friday.assistant.cloud.OmniRouteManagementClient
 import ai.friday.assistant.cloud.OmniRouteManagementLoginResult
