@@ -1,0 +1,62 @@
+package ai.friday.assistant.remoteadb
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONObject
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+
+/**
+ * Authenticated client for the tablet's own OpenAI-compatible OmniRoute API.
+ * It never reads the phone's OmniRouteCredentialStore.
+ */
+internal class RemoteTabletOmniRouteClient(
+    private val http: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(5, TimeUnit.SECONDS)
+        .readTimeout(10, TimeUnit.SECONDS)
+        .callTimeout(15, TimeUnit.SECONDS)
+        .retryOnConnectionFailure(false)
+        .followRedirects(false)
+        .followSslRedirects(false)
+        .build()
+) {
+    suspend fun listModels(forward: RemoteTabletOmniRouteForward, apiKey: String): List<String> =
+        withContext(Dispatchers.IO) {
+            val key = apiKey.trim()
+            require(key.length in 20..512 && !key.contains('\n') && !key.contains('\r')) {
+                "remote_tablet_omniroute_api_key_invalid"
+            }
+            val request = Request.Builder()
+                .url("${forward.baseUrl}/v1/models")
+                .header("Authorization", "Bearer $key")
+                .header("Accept", "application/json")
+                .header("User-Agent", "Friday-Tablet-OmniRoute")
+                .get()
+                .build()
+            http.newCall(request).execute().use { response ->
+                if (response.code == 401 || response.code == 403) {
+                    throw SecurityException("remote_tablet_omniroute_auth_rejected_http_${response.code}")
+                }
+                if (!response.isSuccessful) {
+                    throw IOException("remote_tablet_omniroute_models_http_${response.code}")
+                }
+                val body = response.body?.string()
+                    ?: throw IOException("remote_tablet_omniroute_models_empty_response")
+                val data = JSONObject(body).optJSONArray("data")
+                    ?: throw IOException("remote_tablet_omniroute_models_invalid_response")
+                buildList {
+                    for (index in 0 until minOf(data.length(), MAX_MODELS)) {
+                        val id = data.optJSONObject(index)?.optString("id")
+                            ?.takeIf { it.isNotBlank() && it != "null" }
+                        if (id != null) add(id.take(160))
+                    }
+                }
+            }
+        }
+
+    companion object {
+        private const val MAX_MODELS = 50
+    }
+}
