@@ -204,7 +204,7 @@ internal class RemoteTabletCapability(
             message = "The tablet action list is malformed, unsupported or exceeds its step limit.",
             started = started
         )
-        if (steps.contains(RemoteAdbStep.TermuxSubmit) &&
+        if (steps.any { it is RemoteAdbStep.TermuxType || it == RemoteAdbStep.TermuxSubmit } &&
             (!backend.termuxCommandExecutionEnabled() ||
                 RemoteAdbAppScopePolicy.TERMUX_PACKAGE !in backend.approvedPackages())
         ) {
