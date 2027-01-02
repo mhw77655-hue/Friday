@@ -9,10 +9,10 @@ Dedicated audit-branch record. This ledger is not a claim that every historical 
 - PR #709 merged at `ea045a5102dd1092af1c5023ec6eb224f5ef66e9`: phone OmniRoute supervised Android Node CLI.
 - PR #716 merged at `eec5a7f31b7c4dd1433025cbe261bc2a5a5eab04`: companion-first delivery order, independent Builder contract, and updated llama.cpp task request.
 - PR #714 open/draft: tablet OmniRoute connection settings, separate credential store and model listing; generation/provider routing and physical tablet acceptance remain incomplete.
-- PR #717 closed/superseded; its rebased source was carried into PR #719.
+- PR #717 and #719 closed/superseded during rebase/CI recovery.
 - PR #718 merged at `e01c220d9fdc7c8dae8ea4fbb35a22d19ff8d41b`: generic GGUF memory preflight. Exact-head run `53273389124` passed all six JVM shards, source audit, debug APK and disposable Android emulator instrumentation.
-- PR #719 open: exact-pinned llama.cpp b12971 native build foundation. The source is based on post-PR-709 main and does not reintroduce the obsolete Node JNI host. No exact-head CI run has appeared yet for its current commit; do not merge until verified.
-- Mainline push build for #709 merge: run `53274231339`, queued/in progress at ledger creation.
+- PR #720 open: exact-pinned llama.cpp b12971 native build foundation, based directly on latest main after #709/#716/#718. It does not reintroduce the obsolete Node JNI host. Exact-head CI run `53275117165` is now running; do not merge until it passes.
+- Mainline build after PR #718 merge: run `53274859424`, in progress; the earlier #709-only mainline run `53274231339` was cancelled by a newer main push.
 
 ## Verified implementation evidence
 
@@ -90,7 +90,7 @@ These are historical baseline counts, not current counts. They do not mean every
 ## Next execution order
 
 1. Finish mainline build run `53274231339` for PR #709 merge and obtain a production-signed, installable update if signing is configured. Do not present the debug-signed artifact as an in-place update.
-2. Obtain exact-head CI for PR #719's rebased llama.cpp native build foundation; do not merge without it.
+2. Finish exact-head CI run `53275117165` for PR #720's llama.cpp native build foundation; do not merge without it.
 3. Implement the production llama.cpp backend through the existing backend/model-manager authorities, using the now-merged `inspectForLlamaCpp` admission path. Do not stop at a native library smoke test.
 4. Produce a phone-installable build and prove two materially different GGUF architecture families reply in airplane mode.
 5. Resume tablet generation/provider routing only as a separate device-local OmniRoute task; do not merge it with the phone runtime or local conversational brain.
