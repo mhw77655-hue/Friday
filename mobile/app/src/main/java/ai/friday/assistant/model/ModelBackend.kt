@@ -17,6 +17,20 @@ import ai.friday.assistant.env.ModelProviderType
  *    silently succeeds
  *  - [unloadModel] invalidates the handle: `isLoaded(handle)` is false after
  */
+/**
+ * Optional identity and process-lifecycle hooks for a backend hosted by
+ * InferenceService. The service depends on these small contracts, never on a
+ * concrete engine implementation.
+ */
+interface ModelBackendIdentity {
+    val backendId: String
+}
+
+interface ModelBackendLifecycle {
+    /** Release all native handles/processes owned by this backend instance. */
+    fun closeAll()
+}
+
 interface ModelBackend {
 
     /** Load a whole model context and return its handle. */
