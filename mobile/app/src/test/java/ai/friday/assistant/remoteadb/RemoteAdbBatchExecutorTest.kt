@@ -104,7 +104,7 @@ class RemoteAdbBatchExecutorTest {
         ).execute(listOf(RemoteAdbStep.TermuxType("friday-builder task test"), RemoteAdbStep.TermuxSubmit))
         assertEquals("completed", enabled.status)
         assertEquals("submitted_unverified", enabled.receipts.single().status)
-        assertEquals(listOf("snapshot", "enter", "snapshot"), enabledTransport.events)
+        assertEquals(listOf("snapshot", "type:friday-builder task test", "snapshot", "snapshot", "enter", "snapshot"), enabledTransport.events)
     }
 
     @Test fun termuxSubmitRequiresTermuxToBeForeground() = runBlocking {
