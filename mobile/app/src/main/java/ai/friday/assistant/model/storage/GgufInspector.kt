@@ -152,7 +152,11 @@ object GgufInspector {
      * is known; unsupported/hybrid architectures fail closed.
      */
     fun inspectForLlamaCpp(file: java.io.File): GgufInspection {
-        val inspection = inspectInternal(file, captureNativeConversionData = false)
+        val inspection = inspectInternal(
+            file,
+            captureNativeConversionData = false,
+            buildLegacyMemoryProfile = false
+        )
         val previous = inspection.runtimeMemoryProfile
         return inspection.copy(
             runtimeMemoryProfile = previous.copy(
@@ -173,7 +177,11 @@ object GgufInspector {
         }
     }
 
-    private fun inspectInternal(file: java.io.File, captureNativeConversionData: Boolean): GgufInspection {
+    private fun inspectInternal(
+        file: java.io.File,
+        captureNativeConversionData: Boolean,
+        buildLegacyMemoryProfile: Boolean = true
+    ): GgufInspection {
         require(file.isFile && file.length() >= 24L) { "GGUF file is missing or truncated." }
         RandomAccessFile(file, "r").use { input ->
             var byteOrder = ByteOrder.LITTLE_ENDIAN
@@ -407,12 +415,23 @@ object GgufInspector {
                 }
             }
 
-            val memoryProfile = buildRuntimeMemoryProfile(
-                architecture = architecture!!,
-                tensors = tensors,
-                headerAndTokenizerBytes = dataStart,
-                contextBytesPerToken = contextBytesPerToken(architecture!!, contextMetadata)
-            )
+            val contextBytesPerToken = contextBytesPerToken(architecture!!, contextMetadata)
+            val memoryProfile = if (buildLegacyMemoryProfile) {
+                buildRuntimeMemoryProfile(
+                    architecture = architecture!!,
+                    tensors = tensors,
+                    headerAndTokenizerBytes = dataStart,
+                    contextBytesPerToken = contextBytesPerToken
+                )
+            } else {
+                // The llama.cpp path does not use the ASM Q8_0 row-conversion
+                // assumptions. Its caller replaces this with full-file
+                // conservative weight accounting after structural inspection.
+                GgufRuntimeMemoryProfile(
+                    unknownTensorCount = tensors.count { it.storageBytes == null },
+                    contextBytesPerToken = contextBytesPerToken
+                )
+            }
             val nativeConversionSource = if (captureNativeConversionData) {
                 GgufNativeConversionSource(
                     version = version,
@@ -569,6 +588,13 @@ object GgufInspector {
         val prefix = architecture
         val layers = metadata["$prefix.block_count"] ?: return null
         if (layers <= 0L) return null
+
+        if (architecture == "qwen3") {
+            val kvHeads = metadata["$prefix.attention.head_count_kv"] ?: return null
+            val headDim = metadata["$prefix.attention.key_length"] ?: return null
+            if (kvHeads <= 0L || headDim <= 0L) return null
+            return Math.multiplyExact(Math.multiplyExact(layers, kvHeads), Math.multiplyExact(headDim, 8L))
+        }
 
         if (architecture == "qwen35") {
             val kvHeads = metadata["$prefix.attention.head_count_kv"] ?: return null
