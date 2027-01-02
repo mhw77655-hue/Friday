@@ -107,6 +107,25 @@ class RemoteAdbBatchExecutorTest {
         assertEquals(listOf("snapshot", "type:friday-builder task test", "snapshot", "snapshot", "enter", "snapshot"), enabledTransport.events)
     }
 
+    @Test fun termuxTypingRequiresFocusedTerminalView() = runBlocking {
+        val transport = FakeTransport().apply {
+            current = termuxSnapshot("termux-before", setOf("Builder prompt")).copy(
+                nodes = listOf(RemoteAdbUiNode(
+                    index = 0, className = "com.termux.view.TerminalView",
+                    left = 0, top = 0, right = 500, bottom = 900, focused = false
+                ))
+            )
+        }
+        val result = RemoteAdbBatchExecutor(
+            transport,
+            approvedPackages = setOf(RemoteAdbAppScopePolicy.TERMUX_PACKAGE),
+            termuxCommandExecutionEnabled = true
+        ).execute(listOf(RemoteAdbStep.TermuxType("friday-builder task test"), RemoteAdbStep.TermuxSubmit))
+        assertEquals("failed", result.status)
+        assertEquals("remote_adb_termux_terminal_not_focused", result.receipts.single().failureCode)
+        assertFalse(transport.events.any { it.startsWith("type:") })
+    }
+
     @Test fun termuxTypingCannotBeDispatchedWithoutAnAdjacentSubmit() = runBlocking {
         val transport = FakeTransport().apply {
             current = termuxSnapshot("termux-before", setOf("Builder prompt"))
