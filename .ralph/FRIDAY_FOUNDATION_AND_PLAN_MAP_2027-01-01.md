@@ -750,3 +750,20 @@ The current voice path has several useful, separate evidence surfaces: FridayMic
 ## 32. Tablet capability integration now has a draft implementation
 
 Draft PR #701 (https://github.com/mhw77655-hue/Friday/pull/701) adds RemoteTabletCapability and registers it from AndroidPlatformPorts into the production CapabilityFabric. It reuses the existing RemoteAdbRuntime/RemoteAdbConnectionManager/RemoteAdbBatchExecutor, strict step parser, approved app scopes and fresh UI postconditions. All six JVM test shards and aggregate JVM evidence passed on the current PR head; Android instrumentation, Android Lint/debug APK and full source-audit workflow were still running at this update. This is source/CI evidence only. The physical Tab A7 is not connected, and no tap/type/swipe/scroll action has been accepted on the real tablet. Keep the PR draft until full checks and independent review pass; physical acceptance remains a separate gate.
+
+
+---
+
+## 2027-01-02 continuation: companion-first ordering and verified implementation delta
+
+The owner-approved companion-first delivery order is now canonical in main (PR #716, merge commit `eec5a7f31b7c4dd1433025cbe261bc2a5a5eab04`). It places offline conversation, durable memory, offline voice and persistent individuality ahead of phone actions, initiative and later device/Builder expansion. The model is a replaceable resource; identity and memory remain outside its weights.
+
+Phone OmniRoute now has a separate merged implementation (PR #709, merge commit `ea045a5102dd1092af1c5023ec6eb224f5ef66e9`). It uses a Friday-owned Android terminal prefix, a supervised Node CLI linked to Android-native `libnode.so`, loopback-only binding, process-group supervision and no duplicate JNI Node host. The exact runtime artifact and disposable emulator test were verified. Physical phone acceptance remains outstanding because the Live Control bridge returned HTTP 404.
+
+The local model migration is now split into independently testable foundations:
+- PR #717 pins llama.cpp b12971 to `b9fcf77a499205b15bed35b7b2f3495571bca8cf`, builds the native library and verifies JNI loading on an Android emulator. It does not load GGUF weights or generate tokens. It was rebased after PR #709 and requires fresh exact-head CI.
+- PR #718 adds conservative generic GGUF memory preflight, separate from the ASM Q8_0 conversion path. It preserves Qwen3 accounting, charges the whole GGUF file as potentially resident, and refuses unknown KV-cache geometry. Its latest six JVM shards passed; broader CI remains pending.
+
+The app-owned Builder is the intended executor, not the disabled legacy OpenCode GitHub Actions workflow. Its source path includes WorkManager reconciliation, durable objective ledger and cloud task worker. The scheduler is best-effort (15 minutes when owner keep-alive is enabled, otherwise six hours) and requires network; no real 24/7 phone repair cycle has been observed.
+
+See `FRIDAY_COVERAGE_LEDGER_2027-01-02.md` for current evidence, exact CI run IDs, artifacts, known gaps and the next execution order. PR #523 remains untouched while its Q8_0 accounting undercounts.
