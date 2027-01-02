@@ -116,6 +116,7 @@ class RemoteAdbBatchExecutorTest {
         ).execute(listOf(RemoteAdbStep.TermuxType("friday-builder task test"), RemoteAdbStep.TermuxSubmit))
         assertEquals("failed", result.status)
         assertEquals("remote_adb_termux_not_foreground", result.receipts.single().failureCode)
+        assertFalse(transport.events.any { it.startsWith("type:") })
         assertFalse(transport.events.contains("enter"))
     }
 
