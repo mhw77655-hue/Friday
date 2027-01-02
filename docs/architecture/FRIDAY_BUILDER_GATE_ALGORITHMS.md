@@ -32,7 +32,7 @@ This document extracts useful mechanisms from Claude's original `FRIDAY_BUILDER_
 - Acceptance-test detection depends on the `acceptance` segment appearing in the expected test path.
 - It compares textual assertion counts and can be bypassed by equivalent-looking edits.
 - Its production source pattern is limited to `src/main` pathspecs.
-- It has no checked-in fixture suite for rename, unusual filename, shallow history, malformed path, false-positive and boundary cases.
+- The original draft had no checked-in fixture suite. This PR adds 10 Git-backed regression fixtures in `tools/friday-builder/test_friday_gate.py` for a clean pass, missing acceptance coverage, test deletion, a tab in a test filename, skip annotations, assertion reduction, protected workflow edits, fake production placeholders, post-introduction acceptance edits and scope limits. These run through the existing Python unittest discovery in PR CI; the current run is still pending. This is useful coverage, not exhaustive proof of every path, false-positive or shallow-history boundary.
 - It does not run a newly added acceptance test against the base revision, so it cannot prove test-first red/green behavior; the task runner and CI must capture that evidence separately.
 - The supplied workflow was at repository root, while its instructions and script invocation expected `.github/workflows/friday-gate.yml` and `scripts/friday-gate.sh`.
 - The workflow used a mutable `actions/checkout@v5` tag. Before any activation, pin third-party actions to verified full commit SHAs, minimize permissions, and verify exact base/head SHAs.
