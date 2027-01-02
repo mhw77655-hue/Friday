@@ -6064,3 +6064,32 @@ The Builder must be able to repair Friday while Friday's conversational model is
 The immediate next engineering objective is Task 1 (the production llama.cpp migration) using the existing task contract in `builder-requests/model-runtime-independent-llamacpp-001.json`. Inspect and reuse PR #566 only as a native build/memory-accounting foundation; it is not production integration and must not be merged as a completed brain fix. Keep PR #523 untouched while its Q8_0 accounting undercounts. Phone and tablet OmniRoute work continues as separate, explicitly scoped machine-side objectives and must not displace the companion's first offline reply.
 
 Every stage ends with a CI-built installable APK and a physical-phone acceptance record. Until the owner confirms that stage on the phone, report it as source/CI/emulator-only, not completed.
+
+
+## 48.33 — 2027-01-02: first owner-gated Termux Builder prompt path
+
+**Owner correction:** Friday was not running because the owner had not opened it. That is expected lifecycle behavior, not evidence that the tablet itself is broken. The earlier tunnel-client timeout belongs to the optional remote Live Control relay; it must not be misreported as proof that the phone-owned local ADB pairing is broken.
+
+**Source finding:** the mainline phone app already contains a paired KADB/ADB transport, bounded UI snapshots and gestures, owner-approved foreground-app scopes, a shared CapabilityFabric adapter (`android.remote_tablet`) and a settings UI for app-scope approval. It did not expose a safe way to type and submit into Termux's focused terminal/Builder prompt. The tablet-side Builder and its scheduler/workspace/OmniRoute configuration remain unexamined until the phone app is opened and the local ADB link is live.
+
+**Implementation on PR #727 / issue #726**
+- Added `termux_type` and `termux_submit` as two typed batch steps.
+- Both steps require `com.termux` to be explicitly owner-approved and a separate persistent Termux command-submission grant.
+- The grant defaults OFF, is enabled only through an explicit owner confirmation in Remote Tablet settings, is disabled when the Termux app scope is revoked, and is cleared when the saved ADB pairing is forgotten.
+- `termux_type` only types when `com.termux` is foreground and a focused `TerminalView` node is present.
+- `termux_submit` only follows `termux_type` in the same batch, is the final batch step, and only injects Enter while the Termux terminal remains foreground and focused.
+- Generic raw ADB shell execution is not exposed. No Android root or permission bypass is claimed.
+- Receipts are explicitly `typed_unverified` and `submitted_unverified`: they prove the typed transport action and foreground checks, not that the Builder accepted the prompt or completed a task.
+- Status now exposes whether Termux app scope and the separate command grant are enabled.
+
+**Tests added:** executor tests cover disabled grant, missing app scope, wrong foreground app, unfocused terminal, non-adjacent/missing submit and successful typed-submit ordering. Capability tests cover preflight denial until both grants are present.
+
+**Still not done / not examined**
+- PR #727 is draft and unmerged; exact-head CI is pending at the time of this entry.
+- Physical Galaxy Tab A7 behavior of the `TerminalView` accessibility/focus node and Android `input text`/Enter injection is not verified.
+- The existing Termux Builder executable, queue, scheduler, worktree and tablet-local OmniRoute endpoint have not been inspected.
+- No structured Builder stdout/stderr, task completion status, exit code or Git SHA is returned yet.
+- No real task or PR has been completed through the tablet Builder.
+- No installable APK or phone acceptance is claimed.
+
+**Next objective:** after exact-head CI passes, deliver an install-compatible APK; when Friday is opened and the paired ADB link is available, owner-approve `com.termux`, explicitly enable the Termux grant, verify focused-terminal typing/submission on the physical Tab A7, then add a bounded task-status/result channel before claiming the Builder is operational. Preserve the existing tablet OmniRoute and do not install another agent or create another queue.
