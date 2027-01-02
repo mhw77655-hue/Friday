@@ -5928,3 +5928,90 @@ This programme is complete only when:
 - All accepted changes are reachable from the production entry point and are verified in CI; Android-specific claims additionally require emulator and physical-device evidence as appropriate.
 
 **Owner-facing outcome:** Friday can use the best suitable implementation language and model/runtime for each capability without becoming dependent on any one of them. New languages expand her options; they do not redefine her.
+
+## 48.26 — 2027-01-01 owner correction: phone and tablet OmniRoute are separate device-local runtimes
+
+**Authority:** the owner's explicit 2027-01-01 direction: "OmniRoute on the phone isn't the same as on the tablet; each powers different parts." This later direction supersedes any older wording that would force the tablet to use the phone's OmniRoute instance or prohibit a separate tablet-local OmniRoute gateway. It does not restore the deleted Railway service or change Friday's local neural-brain authority.
+
+### Device ownership and responsibility
+
+- **Phone OmniRoute:** the Friday-owned embedded runtime inside the Friday phone app. It has its own Node process, private data directory, API key, provider configuration, resource budget and lifecycle. It serves phone-specific Builder/engineering/research work.
+- **Tablet OmniRoute:** a distinct runtime installed and run on the Galaxy Tab A7 itself. It has its own process, filesystem/data directory, Node environment, API key, provider configuration, resource budget and lifecycle. It serves the tablet-specific workflows assigned to it.
+- These are two separate device-local services, not one server viewed through two screens. Never substitute the phone instance for the tablet instance, copy credentials between them, share mutable runtime data, or pool their provider quotas.
+- The tablet OmniRoute gateway is an optional machine-side capability for tablet workloads. It is **not** a second Friday cognitive brain and does not make a local neural model mandatory for basic tablet control. Friday's own identity, conversation, memory and model lifecycle remain phone-owned and model-neutral.
+- If the intended device runtime is unavailable, pause that device's task and preserve its checkpoint. Do not silently route it to the other device's OmniRoute instance.
+
+### Connection and security boundary
+
+- Friday may reach the tablet's own OmniRoute API only through an owner-approved ADB TCP forward created from the currently PAKE-enrolled Galaxy Tab A7 connection.
+- The forward listener on the phone must bind to IPv4 loopback only (127.0.0.1) and use a temporary host port. The tablet service port is device configuration (default candidate 20128 until physically confirmed); do not assume the tablet's port from the phone's configuration.
+- Store the tablet's API key separately under a distinct Android Keystore alias and preference namespace. Never reuse the phone's OmniRoute key. Do not persist an ephemeral forwarded port as the tablet's stable endpoint.
+- ADB Wireless Debugging PAKE enrolls Friday's host key on the tablet. Current AOSP adbd does not cryptographically authenticate its server certificate to Friday; the connection remains restricted to the PAKE-discovered private host/current port and must be used only on a trusted private LAN with the tablet physically present. Do not claim mutual TLS or tablet server-certificate pinning.
+- Health probing is reachability evidence only. Tablet model listing and inference must use the tablet's own API key and must fail closed on 401/403. No LAN-wide listener or unauthenticated inference endpoint is permitted.
+
+### Acceptance and current status
+
+1. Prove the phone's embedded OmniRoute starts, stays loopback-only, authenticates its own API requests and retains independent state.
+2. Prove the Galaxy Tab A7's separate OmniRoute process and data directory are running on the tablet.
+3. Prove Friday can create a temporary loopback-only ADB forward to the tablet service, health-check it, authenticate using the tablet-only key, and complete a real tablet-side request.
+4. Prove phone and tablet provider configuration, credentials, quotas, logs and data remain independent; stopping or disconnecting one must not stop or corrupt the other.
+5. Route phone and tablet tasks explicitly to their intended device. No implicit cross-device fallback or quota pooling.
+6. Repeat the tests after reconnect and process restart on the physical phone and physical Tab A7.
+
+**Status on 2027-01-01:** this is an accepted owner architecture decision, not completed hardware acceptance. Draft PR #714 adds loopback forwarding, a separate tablet credential store and a settings UI for the tablet-only API key/port plus authenticated /v1/models verification. It does not send a generation request or register a tablet provider/task route. Exact-head CI and physical Tab A7 acceptance remain pending; the tablet's installed OmniRoute process, actual port and authenticated inference remain NOT VERIFIED. The phone runtime's separate Node/OmniRoute work remains in PR #709 and is also not yet physically accepted.
+
+## 48.27 — 2027-01-01 owner correction: verify the existing persistent Builder; do not replace it
+
+**Authority:** the owner's explicit direction: the Builder is intended to run 24/7; the immediate job is to prove the existing system, not build a second scheduler or ask Friday's broken local brain to repair itself.
+
+### Existing production mechanism
+
+- The in-app Builder's persistent queue and WorkManager reconciliation are the system under test. Do not create a parallel scheduler, second objective ledger or duplicate execution authority.
+- Current production source: ObjectiveExecutionWorker.enqueue() schedules unique periodic work at 15-minute intervals while FridayRuntimeController.isEnabled(context) (owner keep-alive) is true, and at six-hour intervals otherwise. State transitions also enqueue one-time follow-up work.
+- WorkManager persists scheduled work and resumes it subject to Android's execution policy, battery optimization, network constraints, app force-stop and user restrictions. "24/7" means durable, resumable, checkpointed work that keeps its place and continues when Android permits; it does not mean uninterrupted CPU execution or an exact 15-minute wake-up guarantee.
+- BuilderExecutionHeartbeatStore records worker starts, finishes, durations and interruptions. Heartbeat is evidence of worker execution only; it is not proof of successful task synthesis, code changes, repair or delivery.
+- The GitHub-hosted OpenCode Builder workflow is a separate mechanism and is currently disabled by its workflow guard. Do not confuse that disabled workflow with the in-app Builder.
+
+### Required proof before calling Builder 24/7 accepted
+
+1. On the physical phone, prove owner keep-alive is enabled and the unique periodic work is actually enqueued with the 15-minute interval.
+2. Capture successive worker start/finish timestamps, execution durations, interruptions, retry/backoff and next scheduled work from WorkManager and BuilderExecutionHeartbeatStore.
+3. Enqueue a real, bounded task with one explicit objective and acceptance criteria. Prove the worker selects one authorized subscription resource for that task, with no quota pooling or automatic paid fallback.
+4. Prove a complete task cycle: task admitted, plan created, branch/PR created, CI built, independent AI review completed, result verified, ledger updated and checkpoint durable.
+5. Interrupt the app process and reboot the phone; prove the task resumes from its last durable checkpoint. Test force-stop separately and record Android's actual restrictions; do not claim automatic restart after force-stop.
+6. Inject three consecutive failed attempts and prove the task stops and reports the exact failing stage/error rather than looping indefinitely.
+7. Verify no duplicate task execution, concurrent conflicting writers, lost checkpoints or hidden provider fallback.
+
+**Status on 2027-01-01:** source-level scheduling is confirmed. The in-app Builder has not yet been proven through live physical-phone telemetry and a complete repair cycle in this audit. The Live Control bridge is not currently providing fresh device telemetry. Do not mark the Builder disabled or complete; continue with physical evidence when the phone is observable.
+
+## 48.28 — 2027-01-01 phone OmniRoute correction: use Friday's supervised Android Node CLI
+
+**Authority:** the owner requires a real terminal environment inside Friday and rejects another month of workarounds that leave OmniRoute's subprocess APIs disabled. The Android service must use the same Friday-owned terminal/runtime authority that is tested for command execution.
+
+### Production runtime architecture
+
+- Build an ARM64/x86_64 Android PIE Node launcher against Friday's pinned libnode.so and package it in nativeLibraryDir. The private terminal installs a node symlink to that executable.
+- Start the actual OmniRoute server from OmniRouteRuntimeService through FridayTerminalEnvironment.startManaged(), not through nodejs-mobile's JNI event loop.
+- The managed process runs in a supervised process group created with setsid. It has a bounded, continuously drained output stream; service stop/restart reaps the whole group, including non-detached child processes.
+- Keep Node's native child_process module intact. Do not rewrite imports to childProcessUnavailable or any shim that throws. The standalone Node CLI is the production server engine and must prove spawnSync, execSync, execFileSync, spawn and fork on Android.
+- Friday's app-private terminal and the server's app-private runtime/data/home directories remain separate but share the same Node executable and process supervisor. No writable external-storage executable is used.
+
+### Feature boundaries
+
+- Friday owns the OmniRoute server lifecycle. OmniRoute must not restart itself through pm2, PID files or shell commands; restart belongs to Friday Settings/service.
+- Native child_process availability does not mean every external tool is installed. Git, npm, Python and registered ACP agent binaries are separate packaging objectives and must be verified before features that need them are enabled.
+- ACP, external CLIProxyAPI process management, sidecar services and container-based skill sandboxes remain gated until Android-compatible tools, owner approval, per-task resource limits and process-group cleanup are proven. Do not silently enable arbitrary command execution just because child_process works.
+- Container sandboxes remain disabled until a real on-device isolation backend exists; do not pretend Docker/Kubernetes is present on Android.
+- API-only packaging is an experiment to reduce the runtime bundle. It may not silently remove provider configuration or management workflows; prove native management parity or ship the dashboard as a separately installable optional package.
+
+### Acceptance and current status
+
+1. The exact-head CI build validates the Node PIE ELF for ARM64 and x86_64 without SIGPIPE-prone grep pipelines.
+2. Android instrumentation proves FridayTerminalEnvironment.startManaged() keeps a long-running process alive beyond its log-capture limit and reaps background children on close.
+3. Android instrumentation proves OmniRouteRuntimeService starts the actual production server through the Android Node CLI, reaches the health endpoint and enforces authentication for model listing/inference.
+4. The same installed APK proves native child_process spawnSync/execSync/execFileSync/spawn/fork behavior.
+5. Measure the API-only runtime and final APK sizes; preserve all required API routes and provider-management capability.
+6. Produce a production-compatible signed APK with the installed app's signing identity and monotonically correct versionCode; then physically test on the phone.
+7. Only after these gates, add the Android-compatible Git/npm toolchain and selectively enable ACP/sidecar capabilities with explicit policy.
+
+**Status on 2027-01-01:** draft PR #709 now contains the supervised Node CLI server-launch change and removes the child_process throwing shim. The latest exact-head CI is still running. The earlier Node CLI subprocess test passed on an emulator, but the new production-server path, process-session tests, API-only package size, final signed APK and physical phone acceptance remain NOT VERIFIED.

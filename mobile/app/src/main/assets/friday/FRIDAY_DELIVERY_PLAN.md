@@ -5817,3 +5817,201 @@ This checkpoint records verified repository and CI evidence after the preceding 
 
 Status: integrated progress is real, but the complete update remains INCOMPLETE. Do not publish or claim physical acceptance from CI-only evidence.
 
+
+
+---
+
+## Appendix — Programming-language and implementation-strategy register (2027-01-01)
+
+**Authority:** This appendix is part of this sole active delivery plan. It supplements the existing protected-trunk/liquid-branches principles, model-substrate requirements, resource-governance requirements, Builder objectives and native-inference work. It does not create a competing architecture or authorize a wholesale rewrite.
+
+**Purpose:** Preserve the language research and assign every language discussed to a bounded role, so useful ideas are not lost and experimental languages do not become accidental production dependencies.
+
+### A. Non-negotiable architectural rules
+
+1. Friday's identity, cognition, memory, learning, planning and continuity are not defined by a programming language, model family, model architecture, model format, tokenizer, inference engine or hardware accelerator.
+2. Model architecture, weights format, tokenizer, runtime/backend, accelerator and execution strategy are independent compatibility dimensions. Discover capabilities and constraints from model/runtime metadata and verified probes; do not infer them from a fixed model name.
+3. Preserve the existing production authorities and entry points, especially the existing ModelManager and native inference contracts. New implementations must integrate through versioned, capability-negotiated interfaces; they must not create a second model manager, scheduler, memory authority, capability registry or execution router.
+4. Existing working Kotlin, Java, C/C++, Rust, Python, JavaScript/TypeScript and shell code remains the baseline where appropriate. A language is adopted only for a measured advantage in a specific component.
+5. New languages are optional implementation tools, not product requirements. No experimental compiler or runtime may become required to build, install, boot, recover or use Friday.
+6. Every experiment must be isolated, reproducible, licensed, benchmarked against an equivalent baseline and removable without breaking production.
+7. Do not use language benchmarks as substitutes for end-to-end Android measurements. Verify Android ABI/Bionic compatibility, packaging, startup, binary size, memory, battery/thermal impact, security boundary and CI reproducibility.
+8. Generated code and dependencies remain untrusted until reviewed, tested and admitted. No generated component may bypass permission checks, sandboxing, provenance, signing, resource limits or rollback.
+
+### B. Existing production-language baseline — retain and use deliberately
+
+| Language/tooling | Correct place in Friday | Direction |
+|---|---|---|
+| Kotlin | Android application, lifecycle, UI, permissions, WorkManager, platform APIs, orchestration and existing production integration | Retain as primary Android integration language. |
+| Java | Android/JVM interoperability and existing libraries/APIs | Retain where already justified; do not rewrite merely for language fashion. |
+| C and C++ | Existing native inference, JNI/NDK, performance-critical kernels and platform-native dependencies | Retain behind stable native interfaces; profile before replacing. |
+| Rust | Memory-safe native components, parsers, bounded services, model/runtime utilities and concurrency where existing Rust infrastructure or ecosystem is advantageous | Preferred candidate when a mature library/toolchain materially reduces risk; compare with C++/Zig for each component. |
+| Python | Offline research, model conversion, data analysis, benchmark harnesses, training/experimentation and CI engineering scripts | Keep out of latency-critical Android runtime unless a concrete embedded-runtime case is proven. |
+| JavaScript/TypeScript and Node.js | OmniRoute and compatible tool ecosystems, Builder integrations and developer tooling | Keep runtime compatibility distinct from Friday's cognitive substrate; Android subprocess support must be proven. |
+| Shell (POSIX/Android toybox) | Bounded terminal operations, build orchestration and process supervision | Execute only through the Friday-owned permissioned terminal boundary with time/output/resource limits. |
+| Gradle/Groovy/Kotlin DSL, CMake and build tooling | Reproducible Android/native builds | Preserve current build authority; language experiments must be optional CI jobs until accepted. |
+| NASM/assembly | Existing low-level inference and SIMD/architecture experiments | Retain as a narrowly scoped optimization tool with portable fallback and correctness equivalence tests. |
+
+### C. Newer and experimental languages — assigned roles
+
+| Language | Intended role / useful ideas | Friday placement | Status and restrictions |
+|---|---|---|---|
+| Zig | Explicit systems programming, C interoperability, compile-time execution and cross-compilation | First native-toolchain experiment: small Android ARM64 utilities, build tooling, parsers or memory/IO helpers behind JNI/C ABI | Pre-1.0. Verify Android/Bionic target support and generated binary on real Android. Do not replace Kotlin/Rust/C++ wholesale. Official: https://ziglang.org/ |
+| Mojo | High-performance numerical and heterogeneous compute programming | Research/benchmark tensor kernels, quantization, SIMD and CPU/GPU acceleration against the current inference backend | 1.x/1.0-era toolchain; Android deployment, NDK integration and target-device accelerator support are unproven. Treat as CI/host experiment until proven. Official: https://docs.modular.com/mojo/ |
+| MoonBit | Strongly typed, fast-compiling, multi-backend development; WebAssembly sandboxing and agent-oriented code mode | Portable Builder validators, deterministic code-analysis helpers, capability-policy checks and small sandboxed tools | 1.0 release-candidate/compiler maturity is ahead of some ecosystem components; check exact compiler/core-library versions and licensing. Native Android integration is not assumed. Official: https://www.moonbitlang.com/ |
+| Blood | Ownership/memory-safety experiments, typed effects, structured concurrency, property-based tests and finite-state model checking | Experimental deterministic resource-accounting helpers, state-machine validators, bounded task orchestration prototypes and WebAssembly tools | Early pre-alpha; compiler and language are unstable. Current documented native host support is not Android/Bionic. Do not use its unaudited crypto/TLS or make it production-critical. Official: https://github.com/anomalyco/blood |
+| Gleam | Typed functional programming and fault-tolerant actor/concurrency design on BEAM; JavaScript backend | Borrow supervision, isolation, message protocol and failure-recovery patterns for Builder/control-plane design; optional service prototype only if a separate host is justified | Established 1.x language, but BEAM runtime is an additional runtime and not suitable as an assumed Android dependency. Do not introduce a second scheduler. Official: https://gleam.run/ |
+| Unison | Content-addressed code, immutable definitions, reproducible dependencies and distributed code identity | Borrow ideas for Builder task/artifact identity, provenance, reproducible execution records and cache keys | Do not migrate the Git repository or add Unison's codebase database without a measured need. Official: https://www.unison-lang.org/ |
+| Hare | Minimal systems programming and explicit low-level control | Reference only for small system-tool design and minimal dependency discipline | Pre-1.0; no production adoption planned. Validate Android target/toolchain before any experiment. Official: https://harelang.org/ |
+| Roc | Functional, platform-oriented application design and explicit effect boundaries | Research pure cognitive algorithms, deterministic planners and separation of domain logic from platform effects | Early-stage/pre-1.0; prototype only if it offers a clear advantage over Kotlin/Rust. Official: https://www.roc-lang.org/ |
+| Carbon | C++ interoperability and successor-language research | Monitor as a possible future C++ migration path for native components | Experimental; no production adoption or migration commitment. Official: https://carbon-lang.github.io/ |
+| Hylo | Mutable value semantics and memory-safe systems-language research | Research only for native data-structure and ownership designs | Experimental; no production dependency. Official: https://www.hylo-lang.org/ |
+
+The list is a curated register of languages discussed and candidates with a plausible Friday use—not a claim to enumerate every language worldwide. Revisit it when a candidate gains a stable release, a supported Android target, a materially better library ecosystem or a measured advantage.
+
+### D. Model-neutral inference contract — required architectural work
+
+The existing ModelManager remains the production lifecycle authority. Extend its contracts rather than replacing it.
+
+Represent and validate these dimensions independently:
+
+- **Model identity and provenance:** immutable artifact identity, source, revision, licence, integrity hash and trust state.
+- **Architecture description:** declared graph/operator families, tensor layouts, routing/expert structure, recurrence/state requirements, modality interfaces and other runtime-relevant properties. Do not use a closed architecture enum as the complete truth; allow versioned descriptors and unknown extensions.
+- **Weights/container format:** GGUF, SafeTensors, ONNX, ASMBIN and future formats, each handled by independently versioned import/load adapters.
+- **Tokenizer/processor:** tokenizer, vocabulary, merges, special tokens, chat template, image/audio/video processors and required pre/post-processing. Never assume tokenizer compatibility from model family/name.
+- **Execution backend:** native Friday backend, llama.cpp-derived or other independently admitted engines, ONNX Runtime or future engines only when their licence, size, ABI and device support are verified. A backend advertises supported operators, formats, architectures, precisions, devices and limitations.
+- **Hardware/resource requirements:** CPU ISA, ABI, GPU/NPU APIs, RAM/VRAM, storage, memory mapping, context/cache requirements, thermal and power constraints.
+- **Runtime capabilities:** streaming, cancellation, batching, parallel requests, KV/state cache, speculative decoding, quantization modes, multimodal inputs/outputs and tool interfaces.
+- **Quality and safety evidence:** correctness suite, deterministic checks where possible, task-quality baseline, numerical tolerances, security review and known limitations.
+
+A model/backend pairing is admitted only when descriptors and runtime probes show compatibility and resource admission succeeds. Unknown capabilities fail closed for the requested optimization, not for all basic inference if a safe supported path exists. Never silently relabel a heuristic response as neural inference.
+
+### E. Optimization research belongs to capability-specific implementations
+
+Keep optimization methods independent of model names and programming languages. Select them only when the model format, architecture, backend and hardware support them:
+
+- Demand paging, mmap, page-cache-aware loading, prefetch and eviction.
+- Quantization/low-bit formats, mixed precision and accuracy-aware precision selection.
+- KV/state cache sizing, reuse, eviction and context admission.
+- Speculative decoding, draft/verify and parallel decoding where compatible.
+- Operator fusion, SIMD, GPU/NPU kernels and memory-layout optimization.
+- Batching, continuous batching, request scheduling and cancellation.
+- Memory budgeting, proof-backed accounting, thermal/power-aware admission and graceful degradation.
+- Model conversion, packing and offline preprocessing with provenance and numerical equivalence checks.
+
+The Qwen3/ASMBIN and existing AArch64 inference work remain candidate implementations/evidence, not universal assumptions. Preserve PR #523's explicit Q8_0 memory-accounting restriction; no merge or acceptance while its accounting undercounts.
+
+### F. Ordered implementation and experiment programme
+
+1. **Inventory before adding:** map existing production modules, languages, build systems, native ABIs, dependencies and exact call paths. Identify duplicate functionality and dead code.
+2. **Define the neutral contract:** document versioned model, tokenizer/processor, format, backend, device and capability descriptors; add compatibility/admission tests around the existing ModelManager.
+3. **Prove with heterogeneous examples:** test at least two materially different model architectures and two independently implemented execution backends, where compatible open models and device constraints permit. Record any unavailable combination as unsupported, not simulated.
+4. **Zig native experiment:** choose one small existing native utility; build a functionally equivalent Zig implementation for host and Android ARM64 if the toolchain supports it. Compare correctness, binary size, startup, CPU, peak memory and integration cost.
+5. **Mojo compute experiment:** benchmark one representative tensor/quantization operation against the existing C++/Rust/native baseline. Do not claim Android acceleration until the exact target and accelerator path run on-device.
+6. **MoonBit/Blood sandbox experiment:** implement the same deterministic validator/state machine in each candidate and the existing baseline. Compare Wasm size, execution time, memory, test/property coverage, compiler stability and sandbox boundary. Blood remains experimental and must not process secrets or provide security primitives.
+7. **Gleam/Unison concept experiments:** prototype supervision/message semantics and content-addressed task/artifact identity using existing infrastructure first. Adopt concepts without adding a second scheduler, database or ledger unless measured evidence justifies it.
+8. **Monitor rather than migrate:** Hare, Roc, Carbon and Hylo remain research-only until maturity, target support and a specific unmet requirement justify a trial.
+9. **Integrate only winners:** production adoption requires reproducible CI, dependency/licence review, security review, rollback path, ABI/API contract tests, Android emulator tests and physical-device measurements.
+10. **Re-evaluate periodically:** keep the register current, retire failed experiments, and never preserve a language merely because work has already been invested.
+
+### G. Acceptance criteria
+
+This programme is complete only when:
+
+- The language register and decision rationale remain in this canonical plan.
+- No experimental language becomes a mandatory Friday build/runtime dependency without separate approval through evidence and review.
+- Model descriptors and adapters demonstrate that model architecture, format, tokenizer and backend are not hard-coded to a single model.
+- At least two distinct model architectures and two backends are exercised by real tests, or exact device/format limitations and the next enabling work are documented.
+- Every language prototype has an equivalent baseline and reproducible benchmark report.
+- Android compatibility, ABI, binary size, memory, latency, battery/thermal impact and security boundaries are measured for any proposed Android production component.
+- Existing Friday functionality and ModelManager authority are preserved.
+- All accepted changes are reachable from the production entry point and are verified in CI; Android-specific claims additionally require emulator and physical-device evidence as appropriate.
+
+**Owner-facing outcome:** Friday can use the best suitable implementation language and model/runtime for each capability without becoming dependent on any one of them. New languages expand her options; they do not redefine her.
+
+## 48.26 — 2027-01-01 owner correction: phone and tablet OmniRoute are separate device-local runtimes
+
+**Authority:** the owner's explicit 2027-01-01 direction: "OmniRoute on the phone isn't the same as on the tablet; each powers different parts." This later direction supersedes any older wording that would force the tablet to use the phone's OmniRoute instance or prohibit a separate tablet-local OmniRoute gateway. It does not restore the deleted Railway service or change Friday's local neural-brain authority.
+
+### Device ownership and responsibility
+
+- **Phone OmniRoute:** the Friday-owned embedded runtime inside the Friday phone app. It has its own Node process, private data directory, API key, provider configuration, resource budget and lifecycle. It serves phone-specific Builder/engineering/research work.
+- **Tablet OmniRoute:** a distinct runtime installed and run on the Galaxy Tab A7 itself. It has its own process, filesystem/data directory, Node environment, API key, provider configuration, resource budget and lifecycle. It serves the tablet-specific workflows assigned to it.
+- These are two separate device-local services, not one server viewed through two screens. Never substitute the phone instance for the tablet instance, copy credentials between them, share mutable runtime data, or pool their provider quotas.
+- The tablet OmniRoute gateway is an optional machine-side capability for tablet workloads. It is **not** a second Friday cognitive brain and does not make a local neural model mandatory for basic tablet control. Friday's own identity, conversation, memory and model lifecycle remain phone-owned and model-neutral.
+- If the intended device runtime is unavailable, pause that device's task and preserve its checkpoint. Do not silently route it to the other device's OmniRoute instance.
+
+### Connection and security boundary
+
+- Friday may reach the tablet's own OmniRoute API only through an owner-approved ADB TCP forward created from the currently PAKE-enrolled Galaxy Tab A7 connection.
+- The forward listener on the phone must bind to IPv4 loopback only (127.0.0.1) and use a temporary host port. The tablet service port is device configuration (default candidate 20128 until physically confirmed); do not assume the tablet's port from the phone's configuration.
+- Store the tablet's API key separately under a distinct Android Keystore alias and preference namespace. Never reuse the phone's OmniRoute key. Do not persist an ephemeral forwarded port as the tablet's stable endpoint.
+- ADB Wireless Debugging PAKE enrolls Friday's host key on the tablet. Current AOSP adbd does not cryptographically authenticate its server certificate to Friday; the connection remains restricted to the PAKE-discovered private host/current port and must be used only on a trusted private LAN with the tablet physically present. Do not claim mutual TLS or tablet server-certificate pinning.
+- Health probing is reachability evidence only. Tablet model listing and inference must use the tablet's own API key and must fail closed on 401/403. No LAN-wide listener or unauthenticated inference endpoint is permitted.
+
+### Acceptance and current status
+
+1. Prove the phone's embedded OmniRoute starts, stays loopback-only, authenticates its own API requests and retains independent state.
+2. Prove the Galaxy Tab A7's separate OmniRoute process and data directory are running on the tablet.
+3. Prove Friday can create a temporary loopback-only ADB forward to the tablet service, health-check it, authenticate using the tablet-only key, and complete a real tablet-side request.
+4. Prove phone and tablet provider configuration, credentials, quotas, logs and data remain independent; stopping or disconnecting one must not stop or corrupt the other.
+5. Route phone and tablet tasks explicitly to their intended device. No implicit cross-device fallback or quota pooling.
+6. Repeat the tests after reconnect and process restart on the physical phone and physical Tab A7.
+
+**Status on 2027-01-01:** this is an accepted owner architecture decision, not completed hardware acceptance. Draft PR #714 adds loopback forwarding, a separate tablet credential store and a settings UI for the tablet-only API key/port plus authenticated /v1/models verification. It does not send a generation request or register a tablet provider/task route. Exact-head CI and physical Tab A7 acceptance remain pending; the tablet's installed OmniRoute process, actual port and authenticated inference remain NOT VERIFIED. The phone runtime's separate Node/OmniRoute work remains in PR #709 and is also not yet physically accepted.
+
+## 48.27 — 2027-01-01 owner correction: verify the existing persistent Builder; do not replace it
+
+**Authority:** the owner's explicit direction: the Builder is intended to run 24/7; the immediate job is to prove the existing system, not build a second scheduler or ask Friday's broken local brain to repair itself.
+
+### Existing production mechanism
+
+- The in-app Builder's persistent queue and WorkManager reconciliation are the system under test. Do not create a parallel scheduler, second objective ledger or duplicate execution authority.
+- Current production source: ObjectiveExecutionWorker.enqueue() schedules unique periodic work at 15-minute intervals while FridayRuntimeController.isEnabled(context) (owner keep-alive) is true, and at six-hour intervals otherwise. State transitions also enqueue one-time follow-up work.
+- WorkManager persists scheduled work and resumes it subject to Android's execution policy, battery optimization, network constraints, app force-stop and user restrictions. "24/7" means durable, resumable, checkpointed work that keeps its place and continues when Android permits; it does not mean uninterrupted CPU execution or an exact 15-minute wake-up guarantee.
+- BuilderExecutionHeartbeatStore records worker starts, finishes, durations and interruptions. Heartbeat is evidence of worker execution only; it is not proof of successful task synthesis, code changes, repair or delivery.
+- The GitHub-hosted OpenCode Builder workflow is a separate mechanism and is currently disabled by its workflow guard. Do not confuse that disabled workflow with the in-app Builder.
+
+### Required proof before calling Builder 24/7 accepted
+
+1. On the physical phone, prove owner keep-alive is enabled and the unique periodic work is actually enqueued with the 15-minute interval.
+2. Capture successive worker start/finish timestamps, execution durations, interruptions, retry/backoff and next scheduled work from WorkManager and BuilderExecutionHeartbeatStore.
+3. Enqueue a real, bounded task with one explicit objective and acceptance criteria. Prove the worker selects one authorized subscription resource for that task, with no quota pooling or automatic paid fallback.
+4. Prove a complete task cycle: task admitted, plan created, branch/PR created, CI built, independent AI review completed, result verified, ledger updated and checkpoint durable.
+5. Interrupt the app process and reboot the phone; prove the task resumes from its last durable checkpoint. Test force-stop separately and record Android's actual restrictions; do not claim automatic restart after force-stop.
+6. Inject three consecutive failed attempts and prove the task stops and reports the exact failing stage/error rather than looping indefinitely.
+7. Verify no duplicate task execution, concurrent conflicting writers, lost checkpoints or hidden provider fallback.
+
+**Status on 2027-01-01:** source-level scheduling is confirmed. The in-app Builder has not yet been proven through live physical-phone telemetry and a complete repair cycle in this audit. The Live Control bridge is not currently providing fresh device telemetry. Do not mark the Builder disabled or complete; continue with physical evidence when the phone is observable.
+
+## 48.28 — 2027-01-01 phone OmniRoute correction: use Friday's supervised Android Node CLI
+
+**Authority:** the owner requires a real terminal environment inside Friday and rejects another month of workarounds that leave OmniRoute's subprocess APIs disabled. The Android service must use the same Friday-owned terminal/runtime authority that is tested for command execution.
+
+### Production runtime architecture
+
+- Build an ARM64/x86_64 Android PIE Node launcher against Friday's pinned libnode.so and package it in nativeLibraryDir. The private terminal installs a node symlink to that executable.
+- Start the actual OmniRoute server from OmniRouteRuntimeService through FridayTerminalEnvironment.startManaged(), not through nodejs-mobile's JNI event loop.
+- The managed process runs in a supervised process group created with setsid. It has a bounded, continuously drained output stream; service stop/restart reaps the whole group, including non-detached child processes.
+- Keep Node's native child_process module intact. Do not rewrite imports to childProcessUnavailable or any shim that throws. The standalone Node CLI is the production server engine and must prove spawnSync, execSync, execFileSync, spawn and fork on Android.
+- Friday's app-private terminal and the server's app-private runtime/data/home directories remain separate but share the same Node executable and process supervisor. No writable external-storage executable is used.
+
+### Feature boundaries
+
+- Friday owns the OmniRoute server lifecycle. OmniRoute must not restart itself through pm2, PID files or shell commands; restart belongs to Friday Settings/service.
+- Native child_process availability does not mean every external tool is installed. Git, npm, Python and registered ACP agent binaries are separate packaging objectives and must be verified before features that need them are enabled.
+- ACP, external CLIProxyAPI process management, sidecar services and container-based skill sandboxes remain gated until Android-compatible tools, owner approval, per-task resource limits and process-group cleanup are proven. Do not silently enable arbitrary command execution just because child_process works.
+- Container sandboxes remain disabled until a real on-device isolation backend exists; do not pretend Docker/Kubernetes is present on Android.
+- API-only packaging is an experiment to reduce the runtime bundle. It may not silently remove provider configuration or management workflows; prove native management parity or ship the dashboard as a separately installable optional package.
+
+### Acceptance and current status
+
+1. The exact-head CI build validates the Node PIE ELF for ARM64 and x86_64 without SIGPIPE-prone grep pipelines.
+2. Android instrumentation proves FridayTerminalEnvironment.startManaged() keeps a long-running process alive beyond its log-capture limit and reaps background children on close.
+3. Android instrumentation proves OmniRouteRuntimeService starts the actual production server through the Android Node CLI, reaches the health endpoint and enforces authentication for model listing/inference.
+4. The same installed APK proves native child_process spawnSync/execSync/execFileSync/spawn/fork behavior.
+5. Measure the API-only runtime and final APK sizes; preserve all required API routes and provider-management capability.
+6. Produce a production-compatible signed APK with the installed app's signing identity and monotonically correct versionCode; then physically test on the phone.
+7. Only after these gates, add the Android-compatible Git/npm toolchain and selectively enable ACP/sidecar capabilities with explicit policy.
+
+**Status on 2027-01-01:** draft PR #709 now contains the supervised Node CLI server-launch change and removes the child_process throwing shim. The latest exact-head CI is still running. The earlier Node CLI subprocess test passed on an emulator, but the new production-server path, process-session tests, API-only package size, final signed APK and physical phone acceptance remain NOT VERIFIED.
