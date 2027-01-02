@@ -35,6 +35,9 @@ import androidx.compose.ui.unit.dp
 import ai.friday.assistant.remoteadb.AdbQrPairingPayload
 import ai.friday.assistant.remoteadb.RemoteAdbEndpointStore
 import ai.friday.assistant.remoteadb.RemoteAdbRuntime
+import ai.friday.assistant.remoteadb.RemoteTabletOmniRouteClient
+import ai.friday.assistant.remoteadb.RemoteTabletOmniRouteCredentialStore
+import ai.friday.assistant.remoteadb.RemoteTabletOmniRouteForward
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -53,6 +56,8 @@ internal fun RemoteTabletSettingsSection(context: Context) {
     val manager = remember(appContext) { RemoteAdbRuntime.get(appContext) }
     val endpointStore = remember(appContext) { RemoteAdbEndpointStore(appContext) }
     val savedEndpoint = remember(endpointStore) { endpointStore.read() }
+    val tabletOmniRouteCredentials = remember(appContext) { RemoteTabletOmniRouteCredentialStore(appContext) }
+    val tabletOmniRouteClient = remember { RemoteTabletOmniRouteClient() }
     val scope = rememberCoroutineScope()
     var host by remember(endpointStore) { mutableStateOf(savedEndpoint?.host.orEmpty()) }
     var pairingPort by remember { mutableStateOf("") }
@@ -71,7 +76,22 @@ internal fun RemoteTabletSettingsSection(context: Context) {
     var packageToApprove by remember { mutableStateOf("") }
     var scopeOwnerApproved by remember { mutableStateOf(false) }
     var statusText by remember { mutableStateOf("Not connected. Pair once to enroll Friday's persistent ADB host key on the tablet.") }
+    var tabletOmniRoutePort by remember { mutableStateOf("20128") }
+    var tabletOmniRouteApiKey by remember { mutableStateOf("") }
+    var tabletOmniRouteKeyStored by remember { mutableStateOf(false) }
+    var tabletOmniRouteOwnerApproved by remember { mutableStateOf(false) }
+    var tabletOmniRouteBusy by remember { mutableStateOf(false) }
+    var tabletOmniRouteStatus by remember { mutableStateOf("Tablet OmniRoute is not connected.") }
+    var tabletOmniRouteModels by remember { mutableStateOf<List<String>>(emptyList()) }
+    var tabletOmniRouteForward by remember { mutableStateOf<RemoteTabletOmniRouteForward?>(null) }
     var showRevokeConfirmation by remember { mutableStateOf(false) }
+
+    fun closeTabletOmniRouteForward(reason: String) {
+        runCatching { tabletOmniRouteForward?.close() }
+        tabletOmniRouteForward = null
+        tabletOmniRouteModels = emptyList()
+        tabletOmniRouteStatus = reason
+    }
 
     suspend fun refreshStatus() {
         val status = withContext(Dispatchers.IO) { manager.status() }
@@ -81,6 +101,7 @@ internal fun RemoteTabletSettingsSection(context: Context) {
         if (!status.connected) {
             installedPackages = emptyList()
             inventoryLoaded = false
+            closeTabletOmniRouteForward("Tablet OmniRoute forward closed because the ADB session disconnected.")
         }
         displaySize = if (status.screenWidth != null && status.screenHeight != null) {
             "${status.screenWidth} × ${status.screenHeight}"
@@ -90,6 +111,7 @@ internal fun RemoteTabletSettingsSection(context: Context) {
     }
 
     LaunchedEffect(manager) {
+        tabletOmniRouteKeyStored = tabletOmniRouteCredentials.isConfigured()
         refreshStatus()
         if (hostIdentityPaired && !connected) {
             statusText = "Tablet paired · disconnected. Friday will authenticate using its enrolled ADB host key."
@@ -143,6 +165,7 @@ internal fun RemoteTabletSettingsSection(context: Context) {
                                 }
                                 val endpoint = discoverAdbQrPairingService(appContext, payload.serviceName)
                                 val connectEndpoint = discoverAdbQrConnectService(appContext, endpoint.first)
+                                closeTabletOmniRouteForward("Tablet OmniRoute forward closed before QR pairing.")
                                 manager.pairAndConnectQr(endpoint.first, endpoint.second, connectEndpoint.second, payload.secret, true)
                                 connectPort = connectEndpoint.second.toString()
                                 host = endpoint.first
@@ -207,6 +230,7 @@ internal fun RemoteTabletSettingsSection(context: Context) {
                         busy = true
                         statusText = "Pairing through PAKE, then authenticating Friday's persistent ADB host key…"
                         try {
+                            closeTabletOmniRouteForward("Tablet OmniRoute forward closed before manual pairing.")
                             manager.pairAndConnect(
                                 host = host.trim(),
                                 pairingPort = pairPort!!,
@@ -235,6 +259,7 @@ internal fun RemoteTabletSettingsSection(context: Context) {
                         busy = true
                         statusText = "Checking Friday's saved ADB host identity and ADB transport…"
                         try {
+                            closeTabletOmniRouteForward("Tablet OmniRoute forward closed before reconnecting ADB.")
                             manager.connectPaired(host.trim(), port!!, ownerApproved = true)
                             endpointStore.save(host.trim(), port!!)
                             refreshStatus()
@@ -257,6 +282,7 @@ internal fun RemoteTabletSettingsSection(context: Context) {
                     scope.launch {
                         busy = true
                         try {
+                            closeTabletOmniRouteForward("Tablet OmniRoute forward disconnected with the ADB session.")
                             manager.disconnect()
                             refreshStatus()
                             statusText = "Disconnected. Friday's enrolled ADB host identity is retained."
@@ -276,6 +302,114 @@ internal fun RemoteTabletSettingsSection(context: Context) {
         }
         Text(statusText)
         if (connected && displaySize.isNotBlank()) Text("Connected display: $displaySize")
+
+        Text("Tablet's separate OmniRoute instance")
+        Text("This connects to the OmniRoute server running on the tablet itself. It does not use the phone's embedded OmniRoute URL, API key, provider configuration or data.")
+        OutlinedTextField(
+            value = tabletOmniRoutePort,
+            onValueChange = { value ->
+                if (value.length <= 5 && value.all(Char::isDigit)) tabletOmniRoutePort = value
+            },
+            label = { Text("Tablet OmniRoute service port (default candidate 20128)") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            singleLine = true,
+            enabled = !tabletOmniRouteBusy,
+            modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = tabletOmniRouteApiKey,
+            onValueChange = { tabletOmniRouteApiKey = it.take(512) },
+            label = { Text("Tablet-only OmniRoute API key") },
+            visualTransformation = PasswordVisualTransformation(),
+            singleLine = true,
+            enabled = !tabletOmniRouteBusy,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(
+                checked = tabletOmniRouteOwnerApproved,
+                onCheckedChange = { tabletOmniRouteOwnerApproved = it },
+                enabled = connected && hostIdentityPaired && !tabletOmniRouteBusy
+            )
+            Text("I am physically present and approve forwarding to the tablet's own OmniRoute service.")
+        }
+        val tabletOmniRoutePortValue = tabletOmniRoutePort.toIntOrNull()
+        val tabletOmniRouteKeyValid = tabletOmniRouteApiKey.trim().length in 20..512 &&
+            !tabletOmniRouteApiKey.contains('\n') && !tabletOmniRouteApiKey.contains('\r')
+        val tabletOmniRouteHasKey = tabletOmniRouteKeyValid || (tabletOmniRouteApiKey.isBlank() && tabletOmniRouteKeyStored)
+        Button(
+            onClick = {
+                scope.launch {
+                    tabletOmniRouteBusy = true
+                    var newForward: RemoteTabletOmniRouteForward? = null
+                    try {
+                        tabletOmniRouteForward?.close()
+                        tabletOmniRouteForward = null
+                        val targetPort = requireNotNull(tabletOmniRoutePortValue)
+                        val apiKey = if (tabletOmniRouteApiKey.isBlank()) {
+                            tabletOmniRouteCredentials.readApiKey()
+                                ?: error("Enter the tablet's own OmniRoute API key.")
+                        } else {
+                            tabletOmniRouteApiKey.trim()
+                        }
+                        newForward = manager.openTabletOmniRouteForward(
+                            ownerApproved = true,
+                            targetPort = targetPort
+                        )
+                        val models = tabletOmniRouteClient.listModels(
+                            requireNotNull(newForward),
+                            apiKey
+                        )
+                        if (tabletOmniRouteApiKey.isNotBlank()) {
+                            tabletOmniRouteCredentials.save(apiKey)
+                        }
+                        tabletOmniRouteKeyStored = true
+                        tabletOmniRouteForward = newForward
+                        tabletOmniRouteModels = models
+                        tabletOmniRouteStatus = if (models.isEmpty()) {
+                            "Tablet API key accepted, but the tablet server returned no available models. Configure a provider on the tablet."
+                        } else {
+                            "Tablet OmniRoute API key accepted. ${models.size} model(s) available; no generation request was sent."
+                        }
+                        tabletOmniRouteApiKey = ""
+                    } catch (error: Exception) {
+                        newForward?.close()
+                        tabletOmniRouteForward = null
+                        tabletOmniRouteModels = emptyList()
+                        tabletOmniRouteStatus = "Tablet OmniRoute connection failed: ${error.message?.take(140) ?: error.javaClass.simpleName}"
+                    } finally {
+                        tabletOmniRouteBusy = false
+                        tabletOmniRouteOwnerApproved = false
+                    }
+                }
+            },
+            enabled = connected && hostIdentityPaired && tabletOmniRouteOwnerApproved &&
+                !tabletOmniRouteBusy && tabletOmniRoutePortValue != null &&
+                tabletOmniRoutePortValue in 1024..65535 && tabletOmniRouteHasKey,
+            modifier = Modifier.fillMaxWidth()
+        ) { Text(if (tabletOmniRouteBusy) "Connecting…" else "Connect & verify tablet API key") }
+        if (tabletOmniRouteForward != null) {
+            Text("Temporary phone-local endpoint: ${tabletOmniRouteForward?.baseUrl}")
+            TextButton(onClick = {
+                tabletOmniRouteForward?.close()
+                tabletOmniRouteForward = null
+                tabletOmniRouteModels = emptyList()
+                tabletOmniRouteStatus = "Tablet OmniRoute disconnected. Its encrypted tablet key is retained."
+            }, enabled = !tabletOmniRouteBusy) { Text("Disconnect tablet OmniRoute") }
+        }
+        if (tabletOmniRouteModels.isNotEmpty()) {
+            Text("Tablet models: ${tabletOmniRouteModels.joinToString().take(600)}")
+        }
+        Text(tabletOmniRouteStatus)
+        TextButton(
+            onClick = {
+                tabletOmniRouteCredentials.clear()
+                tabletOmniRouteApiKey = ""
+                tabletOmniRouteKeyStored = false
+                tabletOmniRouteStatus = "Tablet OmniRoute API key forgotten."
+            },
+            enabled = !tabletOmniRouteBusy
+        ) { Text("Forget tablet OmniRoute API key") }
 
         Text("Approved foreground apps: ${approvedPackages.joinToString().ifBlank { "none" }}")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -432,6 +566,7 @@ internal fun RemoteTabletSettingsSection(context: Context) {
                         scope.launch {
                             busy = true
                             try {
+                                closeTabletOmniRouteForward("Tablet OmniRoute forward closed before revoking ADB pairing.")
                                 manager.forgetPairedHostIdentity(ownerApproved = true)
                                 refreshStatus()
                                 statusText = "Saved ADB host identity forgotten. Pair again before reconnecting."

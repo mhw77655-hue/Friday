@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.Xml
 import com.flyfishxu.kadb.Kadb
+import com.flyfishxu.kadb.forwarding.TcpForwardLease
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.xmlpull.v1.XmlPullParser
@@ -11,6 +12,7 @@ import java.io.ByteArrayOutputStream
 import java.io.StringReader
 import java.net.URI
 import java.security.MessageDigest
+import java.util.concurrent.CopyOnWriteArrayList
 
 /** ADB-backed, typed UI transport. Remote-control clients never receive a shell-command field. */
 internal const val REMOTE_ADB_UI_DUMP_COMMAND =
@@ -23,6 +25,23 @@ internal class RemoteAdbKadbTransport(
     override val screenWidth: Int,
     override val screenHeight: Int
 ) : RemoteAdbTransport, AutoCloseable {
+    private val forwardLeases = CopyOnWriteArrayList<TcpForwardLease>()
+
+    /**
+     * Forward a service on this paired tablet to a private IPv4 loopback port
+     * on the Friday phone. The returned lease is also closed on disconnect.
+     */
+    fun openLoopbackForward(targetPort: Int): TcpForwardLease {
+        require(targetPort in 1..65535) { "remote_adb_forward_target_port_invalid" }
+        val lease = adb.tcpForwardLoopback(hostPort = 0, targetPort = targetPort)
+        if (lease.localAddress.hostAddress != "127.0.0.1" || !lease.localAddress.isLoopbackAddress) {
+            lease.close()
+            throw SecurityException("remote_adb_forward_not_loopback")
+        }
+        forwardLeases += lease
+        return lease
+    }
+
     override suspend fun snapshot(): RemoteAdbUiSnapshot = withContext(Dispatchers.IO) {
         val xml = runShell(REMOTE_ADB_UI_DUMP_COMMAND)
         require(xml.isNotBlank() && xml.length <= MAX_UI_XML_CHARS) { "remote_adb_ui_dump_invalid" }
@@ -98,6 +117,8 @@ internal class RemoteAdbKadbTransport(
     }
 
     override fun close() {
+        forwardLeases.forEach { runCatching { it.close() } }
+        forwardLeases.clear()
         adb.close()
     }
 

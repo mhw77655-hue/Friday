@@ -6,6 +6,19 @@
 **Date:** 2027-01-01  
 **Product boundary:** Friday remains the local identity, capability and execution authority; an external model may propose bounded tasks, while Friday enforces owner approval, typed actions and evidence. The Galaxy Tab A7 is the controlled device. No second agent identity or mandatory on-device LLM is introduced.
 
+## 2027-01-01 owner correction — independent tablet OmniRoute instance
+
+The owner explicitly clarified that the phone's OmniRoute and the tablet's OmniRoute are separate runtimes and each powers different workflows. This supersedes the old interpretation that tablet workflows must use the phone's OmniRoute or that no tablet-local OmniRoute gateway may exist.
+
+- The phone's embedded OmniRoute remains phone-owned and serves phone-specific Builder/engineering/research work.
+- The Galaxy Tab A7 may run its own separate OmniRoute server/runtime for tablet-specific workflows. Its Node environment, data directory, API key, provider configuration, quota and lifecycle remain on the tablet.
+- This is a separate machine-side gateway, not a second Friday cognitive brain or mandatory local model on the tablet. Friday's identity, memory, conversation and local model lifecycle remain phone-owned.
+- The phone must reach the tablet instance only through an owner-approved ADB TCP forward bound to 127.0.0.1 on the phone. The remote service port is configurable; 20128 is only the default candidate until verified on the physical tablet.
+- Store the tablet API key under a distinct Android Keystore alias/preferences namespace. Never reuse the phone key, persist an ephemeral forwarded port, pool quotas or silently fall back to the other device's OmniRoute.
+- The current AOSP ADB security limitation remains: PAKE enrolls Friday's host key on the tablet but does not cryptographically authenticate the tablet's server certificate to Friday. Use only a trusted private LAN with the tablet physically present.
+
+**Status:** accepted architecture decision; draft PR #714 adds loopback forwarding, a separate credential store and a settings UI for the tablet-only API key/port plus authenticated /v1/models verification. It does not send a generation request or register a tablet provider/task route. Exact-head CI and physical Tab A7 acceptance remain pending; the tablet's installed OmniRoute process, actual port and authenticated inference are not physically verified.
+
 ## 0. 2027-01-01 transport decision correction — supersedes the old TLS-pin requirement
 
 The original design below required pinning the tablet's ADB server certificate. Live source and the current owner-facing security documentation now establish a different AOSP Wireless Debugging contract. `RemoteAdbConnectionManager` uses manual/QR PAKE to enroll Friday's persistent Keystore-backed ADB **client** key on the tablet. The tablet authenticates Friday during the ADB TLS handshake. AOSP adbd does not provide Friday with cryptographic server-certificate authentication of the tablet; Friday restricts the socket to the PAKE-discovered private host and current Wireless Debugging port and rejects legacy TCP 5555. Therefore `host_identity_paired` means Friday's client key was enrolled; it does not mean the tablet server certificate is pinned or authenticated.
@@ -168,7 +181,7 @@ Optimization order: actionable filtering -> compact serialization -> query/pagin
 
 ## 8. Explicit non-goals
 
-- No second LLM or mandatory model on the tablet.
+- No second Friday cognitive brain or mandatory local model on the tablet. A separate optional tablet-local OmniRoute gateway is now allowed for tablet-specific workflows under the 2027-01-01 owner correction above.
 - No paid APIs, paid SDKs or cloud dependencies.
 - No GPL code copied into Friday without an explicit licensing decision.
 - No multi-agent orchestration that increases token use without measured benefit.
