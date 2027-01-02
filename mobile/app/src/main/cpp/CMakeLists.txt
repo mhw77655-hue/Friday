@@ -8,8 +8,9 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # Friday's current production inference path remains the existing ASM
 # worker until the model-neutral llama.cpp backend is integrated and accepted.
 # This target builds the pinned llama.cpp JNI foundation only; it does not
-# switch InferenceService or claim a model has loaded. The optional speech VAD
-# target remains independent.
+# switch InferenceService or claim a model has loaded. Streaming, cancellation,
+# model-specific templates and admission are implemented in a later backend slice.
+# The optional speech VAD target remains independent.
 
 add_compile_options(-O2 -g0)
 
