@@ -17,7 +17,7 @@ data class GgufRuntimeMemoryProfile(
     val auxiliaryBytes: Long = 0L,
     val unknownTensorCount: Int = 0,
     /** True only when directWeightBytes conservatively covers the entire GGUF file. */
-    val conservativeFullFileAccounting: Boolean = false,
+    internal val conservativeFullFileAccounting: Boolean = false,
     /** Subset of weight bytes mapped read-only from a verified native artifact. */
     val fileBackedWeightBytes: Long = 0L,
     /** Unforgeable-by-call-site proof returned by OfflineModelLibrary after digest verification. */
