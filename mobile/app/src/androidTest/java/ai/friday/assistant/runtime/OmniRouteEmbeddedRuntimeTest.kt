@@ -11,6 +11,7 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.json.JSONObject
 import org.junit.Test
@@ -22,6 +23,10 @@ class OmniRouteEmbeddedRuntimeTest {
     fun embeddedRuntimeStartsLocallyAndRequiresAuthenticationForInference() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         try {
+            assertFalse(
+                "The obsolete JNI-hosted Node runtime must not be packaged beside Friday's supervised CLI.",
+                File(context.applicationInfo.nativeLibraryDir, "libfriday_omniroute_runtime.so").exists()
+            )
             val runtimeReady = OmniRouteRuntimeService.ensureStarted(context, 180_000L)
             assertTrue(
                 "The embedded Node/OmniRoute server should become healthy. Runtime error: ${OmniRouteRuntimeService.lastError(context)}",
