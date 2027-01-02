@@ -302,8 +302,8 @@ object GgufInspector {
             repeat(metadataCount.toInt()) {
                 val key = readString()
                 val type = readU32()
-                when (key) {
-                    in nativeLongMetadataKeys -> {
+                when {
+                    key in nativeLongMetadataKeys -> {
                         require(type == 4L || type == 5L || type == 10L || type == 11L) {
                             "GGUF $key metadata must be an integer."
                         }
@@ -317,41 +317,41 @@ object GgufInspector {
                         }
                         contextMetadata[key] = if (type == 4L || type == 5L) readU32() else readU64()
                     }
-                    in nativeFloatMetadataKeys -> {
+                    key in nativeFloatMetadataKeys -> {
                         require(type == 6L || type == 12L) {
                             "GGUF $key metadata must be a floating-point value."
                         }
                         nativeFloatMetadata[key] = if (type == 6L) readF32() else readF64().toFloat()
                     }
-                    "tokenizer.ggml.tokens" -> {
+                    key == "tokenizer.ggml.tokens" -> {
                         if (captureNativeConversionData) {
                             require(type == 9L) { "GGUF tokenizer tokens must be an array." }
                             tokenizerTokens = readStringArray()
                         } else skipValue(type)
                     }
-                    "tokenizer.ggml.token_type" -> {
+                    key == "tokenizer.ggml.token_type" -> {
                         if (captureNativeConversionData) {
                             require(type == 9L) { "GGUF tokenizer token types must be an array." }
                             tokenizerTokenTypes = readIntegerArray()
                         } else skipValue(type)
                     }
-                    "tokenizer.ggml.merges" -> {
+                    key == "tokenizer.ggml.merges" -> {
                         if (captureNativeConversionData) {
                             require(type == 9L) { "GGUF tokenizer merges must be an array." }
                             tokenizerMerges = readStringArray()
                         } else skipValue(type)
                     }
-                    "general.architecture", "general.name" -> {
+                    key == "general.architecture" || key == "general.name" -> {
                         require(type == 8L) { "GGUF $key metadata must be a string." }
                         val value = readString()
                         if (key == "general.architecture") architecture = value
                         else name = value
                     }
-                    "general.alignment" -> {
+                    key == "general.alignment" -> {
                         require(type == 4L || type == 10L) { "GGUF alignment metadata has an invalid type." }
                         alignment = if (type == 4L) readU32() else readU64()
                     }
-                    "tokenizer.chat_template" -> {
+                    key == "tokenizer.chat_template" -> {
                         if (type == 8L) {
                             val templateBytes = readStringBytes()
                             chatTemplateFormat = "STRING"
