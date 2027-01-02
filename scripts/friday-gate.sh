@@ -8,7 +8,7 @@ set -euo pipefail
 BASE=${1:?usage: friday-gate.sh <base-ref> [head-ref]}
 HEAD_REF=${2:-HEAD}
 MAX_LINES=${MAX_LINES:-600}
-PROTECTED='^\.github/|^scripts/friday-gate\.sh$|\.(jks|keystore)$'
+PROTECTED='^(\\.github/|scripts/friday-gate\\.sh$|mobile/app/src/main/AndroidManifest\\.xml$|mobile/app/build\\.gradle\\.kts$|build\\.gradle\\.kts$|settings\\.gradle\\.kts$|gradle\\.properties$|gradle/|.*\\.(jks|keystore)$)'
 TESTS='(^|/)src/(test|androidTest)/'
 ACCEPT='(^|/)acceptance/'
 TEST_SPECS=(':(glob)**/src/test/**' ':(glob)**/src/androidTest/**')
@@ -49,7 +49,7 @@ if (( gone > came )); then err "assertions removed ($gone out, $came in)"; fi
 if grep -qE '^\+.*(\b(Fake|Mock|Stub)[A-Z][A-Za-z]*|TODO\(|NotImplementedError)' <<<"$prod"; then
   err "possible fake or unfinished code in production source (manual review required)"
 fi
-if grep -q '^+' <<<"$prod" && (( new_acceptance == 0 )); then
+if grep -qE '^[+-]' <<<"$prod" && (( new_acceptance == 0 )); then
   err "production code changed without a newly added acceptance test (review task-specific exceptions)"
 fi
 
