@@ -74,11 +74,14 @@ class FridayGateFixtureTests(unittest.TestCase):
         self._assert_blocked("test deleted or moved")
 
     def test_tab_in_test_filename_is_parsed_and_deletion_blocked(self):
-        relative = "mobile/app/src/test/java/Feature\tTest.kt"
-        self._write(relative, "class FeatureTabTest\n")
-        self._commit("add tab filename")
+        relative = "mobile/app/src/test/java/Feature\\tTest.kt"
+        self._git("checkout", "base")
+        self._write(relative, "class FeatureTabTest\\n")
+        self._commit("add tab filename to baseline")
+        self._git("checkout", "candidate")
+        self._git("merge", "--ff-only", "base")
         (self.repo / relative).unlink()
-        self._commit("delete tab filename")
+        self._commit("delete tab filename in candidate")
         self._assert_blocked("test deleted or moved")
 
     def test_new_skip_annotation_is_blocked(self):
