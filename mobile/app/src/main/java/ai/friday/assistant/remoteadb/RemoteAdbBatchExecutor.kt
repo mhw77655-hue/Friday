@@ -205,10 +205,10 @@ internal class RemoteAdbBatchExecutor(
                                 "remote_adb_app_not_owner_approved"
                             }
                             val before = transport.snapshot().also(::validateSnapshot)
-                            requireApprovedContext(before)
                             require(before.packageName == RemoteAdbAppScopePolicy.TERMUX_PACKAGE) {
                                 "remote_adb_termux_not_foreground"
                             }
+                            requireApprovedContext(before)
                             transport.pressEnter()
                             val after = waitForTreeChange(before)
                             current = after
