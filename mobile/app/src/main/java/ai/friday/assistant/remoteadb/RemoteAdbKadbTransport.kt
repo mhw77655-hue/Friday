@@ -78,6 +78,12 @@ internal class RemoteAdbKadbTransport(
         Unit
     }
 
+    override suspend fun pressEnter() = withContext(Dispatchers.IO) {
+        // Enter is a distinct typed action, exposed only for owner-approved Termux.
+        runShell("input keyevent 66")
+        Unit
+    }
+
     override suspend fun swipe(
         startX: Int,
         startY: Int,
