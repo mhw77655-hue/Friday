@@ -210,9 +210,14 @@ internal class RemoteAdbBatchExecutor(
                             }
                             requireApprovedContext(before)
                             transport.pressEnter()
-                            val after = waitForTreeChange(before)
+                            val after = transport.snapshot().also(::validateSnapshot)
+                            require(after.packageName == RemoteAdbAppScopePolicy.TERMUX_PACKAGE) {
+                                "remote_adb_termux_left_foreground_after_submit"
+                            }
+                            requireApprovedContext(after)
                             current = after
-                            RemoteAdbStepReceipt(index, "termux_submit", "completed",
+                            // This verifies key injection and the foreground app, not that the Builder accepted or completed its task.
+                            RemoteAdbStepReceipt(index, "termux_submit", "submitted_unverified",
                                 after.packageName, after.treeSha256)
                         }
                         RemoteAdbStep.Screenshot -> {
