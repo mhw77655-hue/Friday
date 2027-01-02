@@ -53,7 +53,7 @@ data class GgufRuntimeMemoryProfile(
         artifact: VerifiedNativeModelArtifact
     ): GgufRuntimeMemoryProfile {
         val pinned = OfflineModelCatalog.resident
-        require(nativeArtifactProof == null && fileBackedWeightBytes == 0L)
+        require(nativeArtifactProof == null && fileBackedWeightBytes == 0L && !conservativeFullFileAccounting)
         require(artifact.assetId == pinned.id &&
             artifact.sha256.equals(pinned.nativeArtifactSha256, ignoreCase = true) &&
             artifact.bytes == pinned.nativeArtifactBytes &&
