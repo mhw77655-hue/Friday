@@ -112,7 +112,7 @@ class FridayGateFixtureTests(unittest.TestCase):
             "class FeatureAcceptanceTest { fun testFeature() { assertEquals(3, 3) } }\n",
         )
         self._commit("modify acceptance test")
-        self._assert_blocked("existing acceptance test changed")
+        self._assert_blocked("acceptance test edited after it was written")
 
     def test_scope_budget_is_enforced(self):
         self._add_acceptance()
