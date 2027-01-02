@@ -126,6 +126,8 @@ class RemoteTabletCapabilityTest {
         assertTrue(result.success)
         assertEquals("galaxy-tab-a7", result.output["device_id"])
         assertEquals("true", result.output["connected"])
+        assertEquals("false", result.output["termux_app_approved"])
+        assertEquals("false", result.output["termux_command_execution_enabled"])
         assertTrue(capability.verifyPostcondition(request, result))
     }
 
