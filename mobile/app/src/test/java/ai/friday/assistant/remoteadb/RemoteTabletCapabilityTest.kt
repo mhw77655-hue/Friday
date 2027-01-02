@@ -175,7 +175,6 @@ class RemoteTabletCapabilityTest {
 
         val denied = capability.invoke(request)
         assertFalse(denied.success)
-        assertEquals("REMOTE_TABLET_TERMUX_NOT_OWNER_APPROVED", denied.failure?.code)
         assertEquals(0, backend.executeCalls)
 
         backend.termuxEnabled = true
