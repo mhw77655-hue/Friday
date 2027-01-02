@@ -70,6 +70,7 @@ internal fun RemoteTabletSettingsSection(context: Context) {
     var currentPackage by remember { mutableStateOf("") }
     var packageToApprove by remember { mutableStateOf("") }
     var scopeOwnerApproved by remember { mutableStateOf(false) }
+    var termuxCommandExecutionEnabled by remember { mutableStateOf(manager.termuxCommandExecutionEnabled()) }
     var statusText by remember { mutableStateOf("Not connected. Pair once to enroll Friday's persistent ADB host key on the tablet.") }
     var showRevokeConfirmation by remember { mutableStateOf(false) }
 
@@ -78,6 +79,7 @@ internal fun RemoteTabletSettingsSection(context: Context) {
         connected = status.connected
         hostIdentityPaired = status.hostIdentityPaired
         approvedPackages = manager.approvedPackages().sorted()
+        termuxCommandExecutionEnabled = manager.termuxCommandExecutionEnabled()
         if (!status.connected) {
             installedPackages = emptyList()
             inventoryLoaded = false
@@ -393,6 +395,33 @@ internal fun RemoteTabletSettingsSection(context: Context) {
                 enabled = !busy
             )
             Text("I approve Friday's connected AI and local voice clients controlling this app and sharing its non-sensitive UI with Friday.")
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(
+                checked = termuxCommandExecutionEnabled,
+                onCheckedChange = { requested ->
+                    scope.launch {
+                        busy = true
+                        try {
+                            manager.setTermuxCommandExecutionEnabled(requested, ownerApproved = scopeOwnerApproved)
+                            termuxCommandExecutionEnabled = manager.termuxCommandExecutionEnabled()
+                            statusText = if (termuxCommandExecutionEnabled) {
+                                "Termux command submission enabled. Friday can submit the focused Termux terminal/Builder prompt."
+                            } else {
+                                "Termux command submission disabled."
+                            }
+                        } catch (error: Exception) {
+                            termuxCommandExecutionEnabled = manager.termuxCommandExecutionEnabled()
+                            statusText = "Termux command grant change failed: ${error.message?.take(120) ?: error.javaClass.simpleName}"
+                        } finally {
+                            busy = false
+                        }
+                    }
+                },
+                enabled = scopeOwnerApproved && !busy &&
+                    (termuxCommandExecutionEnabled || "com.termux" in approvedPackages)
+            )
+            Text("Allow Friday to submit the focused Termux prompt (including the existing Builder). This grants command execution as the Termux app user, including access to its files; it is not Android root. Enable only when you intend to delegate this authority.")
         }
         approvedPackages.forEach { packageName ->
             Row(
