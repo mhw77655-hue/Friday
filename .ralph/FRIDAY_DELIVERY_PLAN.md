@@ -6064,3 +6064,30 @@ The Builder must be able to repair Friday while Friday's conversational model is
 The immediate next engineering objective is Task 1 (the production llama.cpp migration) using the existing task contract in `builder-requests/model-runtime-independent-llamacpp-001.json`. Inspect and reuse PR #566 only as a native build/memory-accounting foundation; it is not production integration and must not be merged as a completed brain fix. Keep PR #523 untouched while its Q8_0 accounting undercounts. Phone and tablet OmniRoute work continues as separate, explicitly scoped machine-side objectives and must not displace the companion's first offline reply.
 
 Every stage ends with a CI-built installable APK and a physical-phone acceptance record. Until the owner confirms that stage on the phone, report it as source/CI/emulator-only, not completed.
+
+
+## 48.30 — 2027-01-02 correction: retain the working Tab A7 OmniRoute-backed Builder; reject free-model replacement
+
+**Owner correction:** the owner states that OmniRoute already runs very well on the Galaxy Tab A7 and that the existing tablet Builder already uses it. The free-only draft in root `FRIDAY_BUILDER_PLAN.md` is not authoritative where it proposes disabling OmniRoute, replacing its subscription route with OpenCode keyless models, or treating provider rotation as a free fallback.
+
+**Decisions**
+- Preserve the existing tablet Builder, scheduler, worktree and OmniRoute installation. Do not create a second agent or scheduler.
+- Keep tablet OmniRoute enabled. Do not disable it based on an unverified idle-memory anecdote.
+- Keep its current known-good authenticated endpoint, provider subscriptions, model configuration and route. Do not assume the tablet route equals the phone's `auto/subscription` route; inspect the tablet's actual configuration. No model-name architecture dependency.
+- Use only already-authorized OmniRoute subscriptions/free quota. No new paid accounts, paid APIs, paid fallback, or silent provider/quota rotation. If the configured entitlement is exhausted or unavailable, pause and report.
+- OpenCode is only a replaceable compatibility adapter if the existing tablet agent is already OpenCode or inspection proves the current agent lacks a needed capability. Do not install it just because its catalog lists free models. OpenCode's own provider docs describe custom provider credentials/base URLs and optional paid/account-backed routes; a displayed model list is not a guarantee of zero-cost use.
+- GitHub issue = one canonical task record. Reuse tablet scheduler and checkpoint storage for execution state; no competing backlog.
+- Tablet-local Builder calls tablet-local OmniRoute directly. PR #714 phone/tablet connectivity is for owner control, health, discovery and evidence, not a generation dependency.
+- Reuse Claude's useful workflow discipline: one task, one branch, one PR, exact-head CI, independent review, durable checkpoints, three failed attempts then BLOCKED, and owner-controlled promotion. Auto-merge into `next` only if required checks are actually enforced; never auto-merge to `main`.
+
+**Review findings on the three root files**
+- `FRIDAY_BUILDER_PLAN.md` proposes switching off OmniRoute, keyless OpenCode free models, and trying alternative models on errors. This contradicts the owner's confirmed working tablet setup and can silently change data handling/provider policy.
+- `friday-gate.sh` is a useful heuristic but not proof of semantic test quality or production reachability. Its own regression suite must be committed and run; the reported 11 fixture cases were not verified in this repository.
+- `friday-gate.yml` is at repository root, while the plan expects `.github/workflows/friday-gate.yml`; it is not an active workflow at that root location. It also invokes `scripts/friday-gate.sh`, while the supplied script is at root rather than `scripts/`. The pair is therefore not wired at the documented paths.
+- Before activation, pin Actions by immutable SHA, use least privilege, keep privileged PR-target workflows from executing PR-controlled code, pin base/head SHAs, add fixture-based tests and demonstrate a real Friday PR run.
+- The script's pattern checks are guardrails only; code review, exact-head CI and physical app acceptance remain required.
+- Do not change scheduler cadence or disable OmniRoute until measured tablet resource evidence justifies it.
+
+**First task:** inspect the physical Tab A7's current Builder, scheduler, checkpoint store and OmniRoute configuration without changing them; then prove one authenticated tablet-local tool-call cycle and one bounded PR end-to-end. Physical discovery is not yet verified by repository evidence.
+
+**Acceptance:** existing tablet Builder + existing tablet OmniRoute complete one isolated task; exact-head CI and independent review pass; interruption recovery and three-failure stop work; no new spend, duplicate Builder, phone-quota use or unapproved merge occurs.
