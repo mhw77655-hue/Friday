@@ -6,6 +6,7 @@ package ai.friday.assistant.model.nativeengine
  * This is a native-build foundation only. Production InferenceService is not
  * switched to it until streaming, cancellation, model-neutral admission,
  * transactional replacement and backend-contract parity are implemented.
+ * Until then this class is loaded only by native-library instrumentation.
  */
 internal class LlamaCppNative {
     external fun load(path: String, contextTokens: Int, threads: Int): Long
