@@ -103,8 +103,22 @@ class RemoteAdbBatchExecutorTest {
             termuxCommandExecutionEnabled = true
         ).execute(listOf(RemoteAdbStep.TermuxType("friday-builder task test"), RemoteAdbStep.TermuxSubmit))
         assertEquals("completed", enabled.status)
-        assertEquals("submitted_unverified", enabled.receipts.single().status)
+        assertEquals("submitted_unverified", enabled.receipts.last().status)
         assertEquals(listOf("snapshot", "type:friday-builder task test", "snapshot", "snapshot", "enter", "snapshot"), enabledTransport.events)
+    }
+
+    @Test fun termuxTypingCannotBeDispatchedWithoutAnAdjacentSubmit() = runBlocking {
+        val transport = FakeTransport().apply {
+            current = termuxSnapshot("termux-before", setOf("Builder prompt"))
+        }
+        val result = RemoteAdbBatchExecutor(
+            transport,
+            approvedPackages = setOf(RemoteAdbAppScopePolicy.TERMUX_PACKAGE),
+            termuxCommandExecutionEnabled = true
+        ).execute(listOf(RemoteAdbStep.TermuxType("friday-builder task test")))
+        assertEquals("failed", result.status)
+        assertEquals("remote_adb_termux_type_must_precede_submit", result.receipts.single().failureCode)
+        assertFalse(transport.events.any { it.startsWith("type:") })
     }
 
     @Test fun termuxSubmitRequiresTermuxToBeForeground() = runBlocking {
