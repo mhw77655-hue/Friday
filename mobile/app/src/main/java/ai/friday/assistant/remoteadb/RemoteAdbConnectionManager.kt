@@ -344,6 +344,9 @@ internal class RemoteAdbConnectionManager(context: Context) : RemoteTabletBacken
         require(ownerApproved) { "remote_adb_pairing_owner_approval_required" }
         legacyPinStore.removeFingerprint(DEVICE_ID)
         hostIdentityPolicy.forget(ownerApproved)
+        check(scopePreferences.edit().putBoolean(TERMUX_COMMAND_EXECUTION_KEY, false).commit()) {
+            "remote_adb_termux_command_grant_revoke_failed"
+        }
         Unit
     }
 
