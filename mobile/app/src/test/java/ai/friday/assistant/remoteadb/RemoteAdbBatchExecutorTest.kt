@@ -102,6 +102,7 @@ class RemoteAdbBatchExecutorTest {
             termuxCommandExecutionEnabled = true
         ).execute(listOf(RemoteAdbStep.TermuxSubmit))
         assertEquals("completed", enabled.status)
+        assertEquals("submitted_unverified", enabled.receipts.single().status)
         assertEquals(listOf("snapshot", "enter", "snapshot"), enabledTransport.events)
     }
 
