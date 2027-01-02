@@ -9,7 +9,7 @@ package ai.friday.assistant.model.nativeengine
  */
 internal class LlamaCppNative {
     external fun load(path: String, contextTokens: Int, threads: Int): Long
-    external fun generate(handle: Long, prompt: String, maxTokens: Int, seed: Int): String
+    external fun generate(handle: Long, prompt: String, maxTokens: Int, seed: Int): String?
     external fun unload(handle: Long)
     external fun nativeBuildRevision(): String
     external fun nativeSystemInfo(): String
