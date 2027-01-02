@@ -22,7 +22,7 @@ diff_lines() { diff_lines_of AMD "$@"; }
 
 new_acceptance=0
 # --no-renames deliberately makes moves visible as deletion + addition.
-while IFS=$'\t' read -r status path; do
+while IFS= read -r -d '' status && IFS= read -r -d '' path; do
   if [[ $path =~ $PROTECTED ]]; then err "protected file touched: $path"; fi
   [[ $path =~ $TESTS ]] || continue
   if [[ $status == D ]]; then err "test deleted or moved: $path"; fi
@@ -35,7 +35,7 @@ while IFS=$'\t' read -r status path; do
     if [[ -z $first ]]; then err "cannot establish acceptance-test introduction commit: $path"
     else g diff --quiet "$first" "$HEAD_REF" -- "$path" || err "acceptance test edited after it was written: $path"; fi
   fi
-done < <(g diff --no-renames --name-status "$MB" "$HEAD_REF")
+done < <(g diff --no-renames --name-status -z "$MB" "$HEAD_REF")
 
 tests=$(diff_lines "${TEST_SPECS[@]}")
 prod=$(diff_lines ':(glob)**/src/main/**')
