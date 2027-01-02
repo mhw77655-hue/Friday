@@ -133,7 +133,11 @@ if [[ -f node_modules/esbuild/install.js ]]; then
 fi
 
 echo "[Friday OmniRoute] Building the standalone Next.js server with Android-safe profile"
+# Upstream's backend-only build stubs dashboard UI pages while retaining every
+# App Router route.ts API handler. Friday's native settings UI manages this server.
+# Keep the security-minimal aliases as well as backend-only page stubbing.
 FRIDAY_ANDROID_EMBEDDED=1 \
+OMNIROUTE_BUILD_BACKEND_ONLY=1 \
 OMNIROUTE_DISABLE_BACKGROUND_SERVICES=true \
 OMNIROUTE_BUILD_PROFILE=minimal \
 OMNIROUTE_MITM_STUB=1 \
@@ -219,6 +223,54 @@ if [[ -n "$HOST_ELF_FILES" ]]; then
 fi
 test -s "$STAGING/server.js"
 
+# Keep command-level evidence for the native launcher and final tokenizer
+# checks. These steps previously failed with an unclassified process exit.
+set -x
+# Android restricts execution of arbitrary ELF files from writable app-data
+# directories. Package the Node CLI as a PIE native library so PackageManager
+# extracts it beside libnode.so in nativeLibraryDir, then Friday symlinks it into
+# its private terminal PATH.
+for ABI in arm64-v8a x86_64; do
+  case "$ABI" in
+    arm64-v8a)
+      NDK_TRIPLE="aarch64-linux-android"
+      EXPECTED_MACHINE="AArch64"
+      ;;
+    x86_64)
+      NDK_TRIPLE="x86_64-linux-android"
+      EXPECTED_MACHINE="X86-64"
+      ;;
+  esac
+  NODE_LAUNCHER="$ROOT/mobile/app/src/main/jniLibs/$ABI/libfridaynode.so"
+  NODE_CXX="$NDK_ROOT/toolchains/llvm/prebuilt/$NDK_HOST_TAG/bin/${NDK_TRIPLE}24-clang++"
+  if [[ ! -x "$NODE_CXX" ]]; then
+    echo "::error::Pinned Android NDK clang++ is unavailable for $ABI Node launcher."
+    exit 1
+  fi
+  "$NODE_CXX" -fPIE -pie -O2 -std=c++20 \
+    -I "$ROOT/mobile/app/src/main/cpp/node-include" \
+    "$ROOT/mobile/app/src/main/cpp/node_cli.cpp" \
+    -Wl,--no-undefined -Wl,-z,max-page-size=16384 -Wl,--build-id=sha1 -Wl,-rpath,'$ORIGIN' \
+    -L "$ROOT/mobile/app/src/main/jniLibs/$ABI" -lnode \
+    -o "$NODE_LAUNCHER"
+  chmod 0755 "$NODE_LAUNCHER"
+  test -x "$NODE_LAUNCHER"
+  LLVM_READelf="$NDK_ROOT/toolchains/llvm/prebuilt/$NDK_HOST_TAG/bin/llvm-readelf"
+  # Do not pipe llvm-readelf/llvm-nm directly into grep -q under pipefail:
+  # grep may close early and SIGPIPE the producer, falsely failing a valid ELF.
+  ELF_HEADER="$("$LLVM_READelf" -h "$NODE_LAUNCHER")"
+  ELF_PROGRAM_HEADERS="$("$LLVM_READelf" -l "$NODE_LAUNCHER")"
+  ELF_DYNAMIC="$("$LLVM_READelf" -d "$NODE_LAUNCHER")"
+  ELF_UNDEFINED_SYMBOLS="$("$NDK_ROOT/toolchains/llvm/prebuilt/$NDK_HOST_TAG/bin/llvm-nm" -D --undefined-only "$NODE_LAUNCHER")"
+  grep -q "$EXPECTED_MACHINE" <<<"$ELF_HEADER"
+  grep -q 'Type:.*DYN' <<<"$ELF_HEADER"
+  grep -q '/system/bin/linker64' <<<"$ELF_PROGRAM_HEADERS"
+  grep -q 'RUNPATH.*\[$ORIGIN\]' <<<"$ELF_DYNAMIC"
+  grep -q 'libnode.so' <<<"$ELF_DYNAMIC"
+  grep -q 'libc++_shared.so' <<<"$ELF_DYNAMIC"
+  grep -q '_ZN4node5StartEiPPc' <<<"$ELF_UNDEFINED_SYMBOLS"
+done
+
 # Verify both exact tokenizer encodings resolve from the staged Android runtime.
 # The source uses createRequire(import.meta.url), so a missing optional package
 # silently degrades token accounting to a linear estimate; fail the build instead.
@@ -237,6 +289,31 @@ for (const encoding of ["cl100k_base", "o200k_base"]) {
 }
 NODE
 )
+set +x
+
+echo "[Friday OmniRoute] Staged runtime size breakdown:"
+python3 - "$STAGING" <<'PY'
+import os, sys
+from collections import defaultdict
+root = os.path.abspath(sys.argv[1])
+totals = defaultdict(int)
+largest = []
+for current, dirs, files in os.walk(root):
+    for name in files:
+        path = os.path.join(current, name)
+        try:
+            size = os.path.getsize(path)
+        except OSError:
+            continue
+        rel = os.path.relpath(path, root)
+        totals[rel.split(os.sep, 1)[0]] += size
+        largest.append((size, rel))
+for name, size in sorted(totals.items(), key=lambda item: item[1], reverse=True)[:25]:
+    print(f"RUNTIME_DIR_BYTES {size:>14} {name}")
+for size, rel in sorted(largest, reverse=True)[:30]:
+    print(f"RUNTIME_FILE_BYTES {size:>14} {rel}")
+print(f"RUNTIME_TOTAL_BYTES {sum(totals.values())}")
+PY
 
 cat > "$STAGING/friday-runtime-manifest.json" <<EOF
 {
@@ -249,7 +326,10 @@ cat > "$STAGING/friday-runtime-manifest.json" <<EOF
   "tokenizer": "js-tiktoken@1.0.21",
   "data_dir": "Friday noBackupFilesDir",
   "bind": "127.0.0.1:20128",
-  "runtime_mode": "embedded-jni"
+  "node_launcher": "nativeLibraryDir/libfridaynode.so",
+  "runtime_mode": "supervised-node-cli",
+  "dashboard_mode": "api-only",
+  "dashboard_note": "Next.js dashboard pages are omitted from the base Android runtime; API route handlers remain enabled."
 }
 EOF
 

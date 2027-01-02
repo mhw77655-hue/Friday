@@ -180,8 +180,10 @@ jobs:
             FILES="$(unzip -Z1 "$RUNTIME_ZIP")"
             REQUIRED_FILES=(
               "mobile/app/src/main/jniLibs/arm64-v8a/libnode.so"
+              "mobile/app/src/main/jniLibs/arm64-v8a/libfridaynode.so"
               "mobile/app/src/main/jniLibs/arm64-v8a/libc++_shared.so"
               "mobile/app/src/main/jniLibs/x86_64/libnode.so"
+              "mobile/app/src/main/jniLibs/x86_64/libfridaynode.so"
               "mobile/app/src/main/jniLibs/x86_64/libc++_shared.so"
               "mobile/app/src/main/cpp/node-include/node.h"
               "mobile/app/src/main/assets/omniroute-runtime.zip"
@@ -209,7 +211,8 @@ jobs:
               .node_android_sdk == "v24.22.1-0" and
               .node_android_sdk_sha256 == "d6fd9f610fe5d81fede8f0d400c5a62723247725a19831835f15abf4f0604250" and
               .wreq_android_arm64 == "3.2.0" and
-              .runtime_mode == "embedded-jni"
+              .node_launcher == "nativeLibraryDir/libfridaynode.so" and
+              .runtime_mode == "supervised-node-cli"
             ' "$MANIFEST" >/dev/null; then
               echo "Skipping main run $RUN_ID: manifest differs from pinned runtime inputs."
               continue

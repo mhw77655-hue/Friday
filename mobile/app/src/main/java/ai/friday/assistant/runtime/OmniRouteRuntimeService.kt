@@ -10,12 +10,13 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
-import android.os.Process
 import android.os.SystemClock
 import android.util.Base64
 import android.util.Log
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import ai.friday.assistant.terminal.FridayTerminalEnvironment
+import ai.friday.assistant.terminal.ManagedTerminalProcess
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
@@ -24,6 +25,7 @@ import java.security.KeyStore
 import java.security.SecureRandom
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import java.util.zip.ZipInputStream
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -34,7 +36,7 @@ import android.security.keystore.KeyProperties
 
 /**
  * Friday-owned OmniRoute runtime. Android launches this service in :omniroute,
- * an isolated process containing one embedded Node instance and no companion app.
+ * an isolated service process supervising one Android-native Node CLI instance.
  */
 class OmniRouteRuntimeService : Service() {
     private val nodeExecutor = Executors.newSingleThreadExecutor { runnable ->
@@ -44,6 +46,8 @@ class OmniRouteRuntimeService : Service() {
         Thread(runnable, "FridayOmniRouteHealth").apply { isDaemon = true }
     }
     private val started = AtomicBoolean(false)
+    private val stopRequested = AtomicBoolean(false)
+    private val nodeSession = AtomicReference<ManagedTerminalProcess?>(null)
 
     override fun onCreate() {
         super.onCreate()
@@ -52,16 +56,23 @@ class OmniRouteRuntimeService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
+            stopRequested.set(true)
             writeState("stopping", "OmniRoute is stopping.")
+            val session = nodeSession.getAndSet(null)
             stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
-            // This Android process contains only the embedded Node runtime.
-            android.os.Handler(mainLooper).postDelayed({ Process.killProcess(Process.myPid()) }, 150)
+            Thread({
+                runCatching { session?.close() }
+                android.os.Handler(mainLooper).post { stopSelf() }
+            }, "FridayOmniRouteStop").apply {
+                isDaemon = false
+                start()
+            }
             return START_NOT_STICKY
         }
 
         promoteToForeground()
         if (!started.compareAndSet(false, true)) return START_STICKY
+        stopRequested.set(false)
 
         writeState("preparing", "Preparing Friday's embedded OmniRoute runtime.")
         nodeExecutor.execute {
@@ -108,20 +119,40 @@ class OmniRouteRuntimeService : Service() {
 
                 val serverEntry = File(runtimeDirectory, "server.js")
                 check(serverEntry.isFile) { "Embedded OmniRoute server bundle is missing." }
-                val exitCode = OmniRouteNodeRuntime.startNode(
-                    arguments = arrayOf("node", serverEntry.absolutePath),
-                    environmentKeys = environment.keys.toTypedArray(),
-                    environmentValues = environment.values.toTypedArray(),
-                    workingDirectory = runtimeDirectory.absolutePath
+                val terminal = FridayTerminalEnvironment.forContext(this)
+                val nodeExecutable = File(terminal.binDirectory, "node")
+                check(nodeExecutable.isFile && nodeExecutable.canExecute()) {
+                    "Friday's Android-native Node CLI is missing from the private terminal."
+                }
+                val session = terminal.startManaged(
+                    command = listOf(nodeExecutable.absolutePath, serverEntry.absolutePath),
+                    workingDirectory = runtimeDirectory,
+                    environment = environment,
+                    maxOutputBytes = 512 * 1024
                 )
+                nodeSession.set(session)
+                val result = session.awaitExit()
+                nodeSession.compareAndSet(session, null)
+                val expectedStop = stopRequested.get()
+                val exitCode = result.exitCode
+                val diagnostic = buildString {
+                    append(if (expectedStop) "Embedded OmniRoute stopped by owner." else "Android Node CLI exited with code ${exitCode ?: "unknown"}.")
+                    if (result.outputLimitExceeded) append(" Runtime output was truncated after 512 KiB.")
+                    result.output.takeLast(1_000).takeIf { it.isNotBlank() }?.let { append("\n").append(it) }
+                }
                 writeState(
-                    if (exitCode == 0) "stopped" else "error",
-                    if (exitCode == 0) "Embedded OmniRoute stopped." else "Embedded OmniRoute exited with code $exitCode."
+                    if (expectedStop || exitCode == 0) "stopped" else "error",
+                    diagnostic
                 )
             } catch (failure: Throwable) {
-                Log.e(TAG, "Embedded OmniRoute startup failed", failure)
-                writeState("error", failure.message ?: failure.javaClass.simpleName)
+                if (stopRequested.get()) {
+                    writeState("stopped", "Embedded OmniRoute stopped by owner.")
+                } else {
+                    Log.e(TAG, "Embedded OmniRoute startup failed", failure)
+                    writeState("error", failure.message ?: failure.javaClass.simpleName)
+                }
             } finally {
+                nodeSession.getAndSet(null)?.close()
                 started.set(false)
                 stopSelf()
             }
@@ -130,6 +161,14 @@ class OmniRouteRuntimeService : Service() {
     }
 
     override fun onDestroy() {
+        stopRequested.set(true)
+        val session = nodeSession.getAndSet(null)
+        if (session != null) {
+            Thread({ runCatching { session.close() } }, "FridayOmniRouteCleanup").apply {
+                isDaemon = false
+                start()
+            }
+        }
         // Preserve the actual startup/exit failure for Settings and instrumentation
         // diagnostics instead of overwriting it with a generic stopped state.
         if (readState() != "error") {
@@ -138,9 +177,8 @@ class OmniRouteRuntimeService : Service() {
         nodeExecutor.shutdownNow()
         healthExecutor.shutdownNow()
         super.onDestroy()
-        // node::Start owns a blocking event loop; the dedicated Android process is
-        // the safe shutdown boundary. Friday's main process is never terminated.
-        Process.killProcess(Process.myPid())
+        // The isolated service process exits naturally after the supervised Node
+        // process group and executor threads have been reaped.
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -192,6 +230,7 @@ class OmniRouteRuntimeService : Service() {
         val target = File(noBackupFilesDir, "omniroute-runtime")
         val marker = File(target, ".friday-runtime-version")
         if (marker.isFile && marker.readText() == RUNTIME_VERSION && File(target, "server.js").isFile) {
+            FridayTerminalEnvironment.forContext(this)
             return target
         }
 
@@ -223,12 +262,13 @@ class OmniRouteRuntimeService : Service() {
         File(staging, ".friday-runtime-version").writeText(RUNTIME_VERSION)
         target.deleteRecursively()
         check(staging.renameTo(target)) { "Could not install OmniRoute into Friday's private storage." }
+        FridayTerminalEnvironment.forContext(this)
         return target
     }
 
     private fun awaitHttpReady() {
         val deadline = SystemClock.elapsedRealtime() + STARTUP_TIMEOUT_MS
-        while (SystemClock.elapsedRealtime() < deadline && !isInterrupted()) {
+        while (SystemClock.elapsedRealtime() < deadline && !isInterrupted() && !stopRequested.get()) {
             try {
                 val connection = URL("http://$LOOPBACK:$PORT/api/health/ping").openConnection() as HttpURLConnection
                 connection.connectTimeout = 1_500
@@ -238,7 +278,7 @@ class OmniRouteRuntimeService : Service() {
                 val status = connection.responseCode
                 connection.disconnect()
                 if (status in 200..399) {
-                    writeState("running", "Embedded OmniRoute is healthy on Friday's private loopback interface.")
+                    writeState("running", "Android Node CLI is serving embedded OmniRoute on Friday's private loopback interface.")
                     return
                 }
             } catch (_: Exception) {
@@ -246,7 +286,7 @@ class OmniRouteRuntimeService : Service() {
             }
             Thread.sleep(500)
         }
-        if (readState() != "running") {
+        if (!stopRequested.get() && readState() == "preparing") {
             writeState("error", "Embedded OmniRoute did not become healthy within the startup window.")
         }
     }
@@ -304,7 +344,7 @@ class OmniRouteRuntimeService : Service() {
         private const val STARTUP_TIMEOUT_MS = 180_000L
         private const val SERVICE_START_GRACE_MS = 10_000L
         private const val RUNTIME_ASSET = "omniroute-runtime.zip"
-        private const val RUNTIME_VERSION = "omniroute-3.8.56-1644dcc-node-24.22.1-0-mobile-3"
+        private const val RUNTIME_VERSION = "omniroute-3.8.56-1644dcc-node-24.22.1-0-mobile-7-supervised-cli"
         private const val ACTION_STOP = "ai.friday.assistant.runtime.action.STOP_OMNIROUTE"
 
         fun start(context: Context): Boolean {

@@ -3,6 +3,7 @@ package ai.friday.assistant.terminal
 import android.content.Context
 import android.system.Os
 import android.system.OsConstants
+import android.util.Log
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
@@ -23,7 +24,8 @@ internal class FridayTerminalEnvironment(
     private val setsidExecutable: File = File("/system/bin/setsid"),
     private val sleepExecutable: File = File("/system/bin/sleep"),
     private val systemBinDirectories: List<File> = listOf(File("/system/bin"), File("/system/xbin")),
-    private val processGroupSignaler: TerminalProcessGroupSignaler = AndroidTerminalProcessGroupSignaler
+    private val processGroupSignaler: TerminalProcessGroupSignaler = AndroidTerminalProcessGroupSignaler,
+    private val nativeLibraryDirectories: List<File> = emptyList()
 ) {
     val rootDirectory: File = rootDirectory.canonicalFile
     val workspaceDirectory: File = File(this.rootDirectory, "workspace")
@@ -174,6 +176,153 @@ internal class FridayTerminalEnvironment(
         }
     }
 
+    /**
+     * Starts a long-running process inside Friday's private terminal process
+     * group. Unlike execute(), output is bounded but continuously drained and
+     * truncation never kills a healthy server process.
+     *
+     * Trusted app services may use an app-private working directory (for
+     * example, the separately installed OmniRoute runtime); user commands
+     * continue to be restricted to workspaceDirectory through execute().
+     */
+    internal fun startManaged(
+        command: List<String>,
+        workingDirectory: File,
+        environment: Map<String, String> = emptyMap(),
+        maxOutputBytes: Int = DEFAULT_OUTPUT_BYTES
+    ): ManagedTerminalProcess {
+        require(command.isNotEmpty() && command.size <= 64) { "Managed process command is invalid." }
+        require(command.all { it.isNotBlank() && it.length <= MAX_SCRIPT_CHARS && !it.contains('\u0000') }) {
+            "Managed process argument is invalid."
+        }
+        require(maxOutputBytes in 1..MAX_OUTPUT_BYTES) { "Managed process output limit is invalid." }
+
+        val directory = resolveAppPrivateWorkingDirectory(workingDirectory)
+        val processEnvironment = buildTrustedEnvironment(environment)
+        val processGroupFile = temporaryFile("managed-pgid")
+        val exitCodeFile = temporaryFile("managed-exit")
+        val script = command.joinToString(" ") { shellQuote(it) }
+        require(script.length <= MAX_SCRIPT_CHARS) { "Managed process command is too long." }
+        val dollar = 36.toChar()
+        val wrapper = """
+            printf '%s' "$dollar$dollar" > "${dollar}FRIDAY_TERMINAL_PGID_FILE" || exit 125
+            "${dollar}FRIDAY_TERMINAL_SHELL" -c "${dollar}1"
+            status="${dollar}?"
+            printf '%s' "${dollar}status" > "${dollar}FRIDAY_TERMINAL_EXIT_FILE" || exit 125
+            while :; do "${dollar}FRIDAY_TERMINAL_SLEEP" 60; done
+        """.trimIndent()
+
+        val process = try {
+            ProcessBuilder(
+                setsidExecutable.absolutePath,
+                shellExecutable.absolutePath,
+                "-c",
+                wrapper,
+                "friday-managed-process",
+                script
+            ).directory(directory).redirectErrorStream(true).apply {
+                environment().clear()
+                environment().putAll(processEnvironment)
+                environment()["FRIDAY_TERMINAL_PGID_FILE"] = processGroupFile.absolutePath
+                environment()["FRIDAY_TERMINAL_EXIT_FILE"] = exitCodeFile.absolutePath
+                environment()["FRIDAY_TERMINAL_SHELL"] = shellExecutable.absolutePath
+                environment()["FRIDAY_TERMINAL_SLEEP"] = sleepExecutable.absolutePath
+            }.start()
+        } catch (failure: Exception) {
+            processGroupFile.delete()
+            exitCodeFile.delete()
+            throw IllegalStateException("Friday could not start the managed process.", failure)
+        }
+
+        var activeProcessGroupId: Int? = null
+        try {
+            val processGroupId = awaitProcessGroupId(process, processGroupFile)
+            activeProcessGroupId = processGroupId
+            val captured = ByteArrayOutputStream(minOf(maxOutputBytes, 8 * 1024))
+            val outputTruncated = AtomicBoolean(false)
+            val reader = Thread({
+                drainOutputBounded(process.inputStream, captured, maxOutputBytes, outputTruncated)
+            }, "FridayManagedProcessOutput").apply {
+                isDaemon = true
+                start()
+            }
+            return ManagedTerminalProcess(
+                process = process,
+                processGroupId = processGroupId,
+                processGroupFile = processGroupFile,
+                exitCodeFile = exitCodeFile,
+                capturedOutput = captured,
+                outputTruncated = outputTruncated,
+                reader = reader,
+                terminateGroup = ::terminateGroup,
+                readExitCode = ::readExitCode
+            )
+        } catch (failure: Exception) {
+            activeProcessGroupId?.let { terminateGroup(it, process) }
+            if (process.isAlive) process.destroyForcibly()
+            processGroupFile.delete()
+            exitCodeFile.delete()
+            throw failure
+        }
+    }
+
+    private fun resolveAppPrivateWorkingDirectory(directory: File): File {
+        val appDataRoot = rootDirectory.parentFile?.canonicalFile
+            ?: throw IllegalStateException("Friday app-private data root is unavailable.")
+        val resolved = directory.canonicalFile
+        require(resolved.toPath().startsWith(appDataRoot.toPath())) {
+            "Managed process working directory must remain inside Friday's app-private data."
+        }
+        require(resolved.isDirectory) { "Managed process working directory does not exist." }
+        return resolved
+    }
+
+    private fun buildTrustedEnvironment(overrides: Map<String, String>): Map<String, String> {
+        require(overrides.size <= MAX_ENVIRONMENT_ENTRIES) { "Too many managed process environment variables." }
+        val forbidden = setOf("ANDROID_ROOT", "ANDROID_DATA", "CLASSPATH", "BOOTCLASSPATH", "LD_PRELOAD")
+        val result = buildEnvironment(emptyMap()).toMutableMap()
+        overrides.forEach { (key, value) ->
+            require(ENVIRONMENT_KEY.matches(key) && key !in forbidden) {
+                "Managed process environment variable name is not permitted."
+            }
+            require(value.length <= MAX_ENVIRONMENT_VALUE_CHARS && !value.contains('\u0000')) {
+                "Managed process environment variable value is invalid."
+            }
+            result[key] = value
+        }
+        return result
+    }
+
+    private fun shellQuote(value: String): String =
+        "'" + value.replace("'", "'\\''") + "'"
+
+    private fun drainOutputBounded(
+        input: InputStream,
+        destination: ByteArrayOutputStream,
+        limit: Int,
+        truncated: AtomicBoolean
+    ) {
+        val buffer = ByteArray(8 * 1024)
+        var stored = 0
+        try {
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                val remaining = limit - stored
+                if (remaining > 0) {
+                    val accepted = minOf(count, remaining)
+                    destination.write(buffer, 0, accepted)
+                    stored += accepted
+                }
+                if (count > remaining) truncated.set(true)
+                // Continue draining after the capture limit. A noisy server
+                // must not block on a full pipe or be killed for log volume.
+            }
+        } catch (_: java.io.IOException) {
+            // The process may close its pipe while being cancelled or terminated.
+        }
+    }
+
     private fun awaitProcessGroupId(process: Process, file: File): Int {
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(PROCESS_START_TIMEOUT_SECONDS)
         while (System.nanoTime() < deadline) {
@@ -218,7 +367,10 @@ internal class FridayTerminalEnvironment(
             "TMPDIR" to temporaryDirectory.absolutePath,
             "PREFIX" to prefixDirectory.absolutePath,
             "PATH" to (listOf(binDirectory) + systemBinDirectories).joinToString(":") { it.absolutePath },
-            "LD_LIBRARY_PATH" to "${libraryDirectory.absolutePath}:/system/lib64:/system/lib",
+            "LD_LIBRARY_PATH" to (
+                listOf(libraryDirectory) + nativeLibraryDirectories +
+                    listOf(File("/system/lib64"), File("/system/lib"))
+                ).joinToString(":") { it.absolutePath },
             "TERM" to "dumb",
             "LANG" to "C.UTF-8",
             "LC_ALL" to "C.UTF-8",
@@ -271,6 +423,32 @@ internal class FridayTerminalEnvironment(
         }
     }
 
+    private fun installNativeNodeLauncher(context: Context) {
+        val source = File(context.applicationInfo.nativeLibraryDir, "libfridaynode.so")
+        val destination = File(binDirectory, "node")
+        if (!source.isFile || !source.canExecute()) {
+            runCatching { Os.remove(destination.absolutePath) }
+            return
+        }
+        val currentTarget = runCatching { Os.readlink(destination.absolutePath) }.getOrNull()
+        if (currentTarget != source.absolutePath) {
+            runCatching { Os.remove(destination.absolutePath) }
+            val linked = runCatching {
+                Os.symlink(source.absolutePath, destination.absolutePath)
+            }.isSuccess
+            if (!linked) {
+                Log.w("FridayTerminal", "Native Node launcher could not be linked into the private terminal.")
+                return
+            }
+        }
+        if (!destination.isFile || !destination.canExecute() ||
+            destination.canonicalFile != source.canonicalFile
+        ) {
+            runCatching { Os.remove(destination.absolutePath) }
+            Log.w("FridayTerminal", "Native Node launcher link did not resolve to the packaged executable.")
+        }
+    }
+
     companion object {
         const val DEFAULT_TIMEOUT_MS = 5 * 60 * 1_000L
         const val MAX_TIMEOUT_MS = 30 * 60 * 1_000L
@@ -284,8 +462,14 @@ internal class FridayTerminalEnvironment(
         private const val POLL_INTERVAL_MS = 10L
         private const val READER_JOIN_TIMEOUT_MS = 2_000L
 
-        fun forContext(context: Context): FridayTerminalEnvironment =
-            FridayTerminalEnvironment(File(context.noBackupFilesDir, "friday-terminal"))
+        fun forContext(context: Context): FridayTerminalEnvironment {
+            val environment = FridayTerminalEnvironment(
+                rootDirectory = File(context.noBackupFilesDir, "friday-terminal"),
+                nativeLibraryDirectories = listOf(File(context.applicationInfo.nativeLibraryDir))
+            )
+            environment.installNativeNodeLauncher(context)
+            return environment
+        }
     }
 }
 
@@ -309,3 +493,62 @@ internal data class TerminalExecutionResult(
         get() = exitCode == 0 && !timedOut && !outputLimitExceeded
 }
 
+/**
+ * Supervised long-running child process. close() terminates the entire process
+ * group, including subprocesses spawned by Node, then reaps the wrapper.
+ */
+internal class ManagedTerminalProcess(
+    private val process: Process,
+    private val processGroupId: Int,
+    private val processGroupFile: File,
+    private val exitCodeFile: File,
+    private val capturedOutput: ByteArrayOutputStream,
+    private val outputTruncated: AtomicBoolean,
+    private val reader: Thread,
+    private val terminateGroup: (Int, Process) -> Unit,
+    private val readExitCode: (File) -> Int?
+) : AutoCloseable {
+    private val finished = AtomicBoolean(false)
+
+    val isAlive: Boolean
+        get() = process.isAlive
+
+    fun awaitExit(): TerminalExecutionResult {
+        var exitCode: Int? = null
+        while (process.isAlive) {
+            exitCode = readExitCode(exitCodeFile)
+            if (exitCode != null) break
+            try {
+                Thread.sleep(10L)
+            } catch (interrupted: InterruptedException) {
+                close()
+                Thread.currentThread().interrupt()
+                throw interrupted
+            }
+        }
+        if (exitCode == null) exitCode = readExitCode(exitCodeFile)
+        finish()
+        return TerminalExecutionResult(
+            output = capturedOutput.toString(Charsets.UTF_8.name()),
+            exitCode = exitCode,
+            timedOut = false,
+            outputLimitExceeded = outputTruncated.get()
+        )
+    }
+
+    override fun close() = finish()
+
+    private fun finish() {
+        if (!finished.compareAndSet(false, true)) return
+        runCatching { terminateGroup(processGroupId, process) }
+        runCatching { process.waitFor(2_000L, TimeUnit.MILLISECONDS) }
+        if (process.isAlive) runCatching { process.destroyForcibly() }
+        runCatching { reader.join(2_000L) }
+        if (reader.isAlive) {
+            runCatching { process.inputStream.close() }
+            reader.interrupt()
+        }
+        processGroupFile.delete()
+        exitCodeFile.delete()
+    }
+}
