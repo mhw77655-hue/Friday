@@ -1,0 +1,45 @@
+{
+  "task": "LLAMA-CPP-PRODUCTION-002",
+  "goal": "Wire the pinned llama.cpp b12971 native foundation into Friday's existing isolated production inference service so a user-imported, supported GGUF model genuinely loads and generates offline, without model-family-specific application code.",
+  "prerequisites": {
+    "nativeFoundationBranch": "feat/llama-cpp-native-mainline-20270102",
+    "nativeFoundationHead": "d6377e17997fdde2fc9075ad5dd44ad9a4356f39",
+    "genericMemoryPreflightMerged": true,
+    "productionEntryPoint": "mobile/app/src/main/java/ai/friday/assistant/model/InferenceService.kt",
+    "backendContract": "mobile/app/src/main/java/ai/friday/assistant/model/ModelBackend.kt",
+    "streamingCapabilities": "mobile/app/src/main/java/ai/friday/assistant/model/ModelBackendCapabilities.kt",
+    "memoryInspector": "mobile/app/src/main/java/ai/friday/assistant/model/storage/GgufInspector.kt"
+  },
+  "requirements": [
+    "First inspect exact b12971 JNI APIs and current branch; do not reuse the legacy friday_llama_jni wrapper or HTTP LlamaCppAdapter as production wiring.",
+    "Implement one production ModelBackend + StreamingModelBackend adapter using the existing ModelHandle contract and existing single ModelManager lifecycle.",
+    "Wire backend selection into InferenceService through an explicit, testable factory. Keep ASM available as an explicit reversible fallback until the new path proves parity; do not silently fallback to heuristic/cloud output.",
+    "Use the selected owner-imported GGUF file and parsed general.architecture, tokenizer metadata and embedded tokenizer.chat_template. No fixed model names, candidate ladders, Qwen-only templates, architecture names, or model-specific app releases.",
+    "Implement complete conversation message handling, not just a single user string. Validate template rendering; fail with typed diagnostics for missing/unsupported templates or unsupported architectures.",
+    "Implement real token streaming with ordered GenerationEvent sequence numbers, native cancellation that interrupts generation, deterministic completion/failure terminal events, and native unload.",
+    "Implement safe native handle ownership and concurrency: prevent use-after-free, serialize context generation as required, allow cancellation while generation is running, and release all native resources on service destruction.",
+    "Use GgufInspector.inspectForLlamaCpp and conservative memory admission. Charge full GGUF file bytes as potentially resident, KV cache, compute/scratch, auxiliary/runtime overhead, Android reserve and concurrent workload. Never grant mmap free-memory credit or lower protected reserves.",
+    "Preserve model resolved identity, runtime diagnostics, POINT embedding capability negotiation (advertise only if actually implemented), and transactional model replacement. If POINT is unsupported, report capability absence honestly.",
+    "Add failing tests first: factory/backend selection, real app service wiring, imported model path and vault integrity, template resolution, multi-message rendering, stream ordering, cancellation stops native compute, unload/reload, transactional switch, unsupported architecture/template, memory admission and ASM fallback policy.",
+    "Add Android instrumentation that loads a small real GGUF fixture, generates actual tokens, streams them, cancels a generation, unloads and reloads. A library-load smoke test alone is insufficient.",
+    "Add two materially different GGUF architecture fixtures where practical. If CI cannot ship fixtures, record exact source/hash and leave the second architecture/physical phone test explicitly pending.",
+    "Preserve all unrelated phone/tablet OmniRoute, Builder security, permissions, signing, voice and memory functionality. Do not edit acceptance tests to make them pass.",
+    "CI must produce a debug APK with versionCode and source SHA; production signing and physical-phone acceptance remain separate gates.",
+    "Maximum three failed attempts. On failure, stop and report exact commit, command, error and test evidence."
+  ],
+  "acceptance": [
+    "Production InferenceService selects the llama.cpp backend for an imported supported GGUF through the existing single ModelManager path.",
+    "Android instrumentation loads a real GGUF and generates non-empty actual model tokens while airplane mode is enabled or network access is demonstrably absent.",
+    "Streaming delivers ordered deltas; cancellation stops native generation; unload/reload succeeds without leaked handles.",
+    "The GGUF's own embedded chat template and tokenizer are used; a second supported architecture works without changing application code.",
+    "Memory preflight fails closed for unknown KV geometry or unsupported architecture and does not weaken reserves.",
+    "Runtime diagnostics report backend id, resolved model identity, architecture, template fingerprint, load/first-token latency, token throughput and failure reason.",
+    "Existing JVM suite, Android lint, source audit and emulator instrumentation pass; independent reviewer examines code and tests.",
+    "APK artifact includes versionCode and exact source revision; physical-phone install and model response are explicitly marked pending until owner acceptance."
+  ],
+  "nonGoals": [
+    "Do not add voice, memory/personality, phone control, tablet control or new model architecture names as part of this task.",
+    "Do not build VS Code-like code intelligence in this inference PR; it is a separate Builder capability in delivery plan section 48.32.",
+    "Do not merge PR #523 or PR #542 as a shortcut."
+  ]
+}
