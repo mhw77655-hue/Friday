@@ -23,6 +23,7 @@ import java.security.MessageDigest
 internal interface RemoteTabletBackend {
     fun status(): RemoteAdbConnectionStatus
     fun approvedPackages(): Set<String>
+    fun termuxCommandExecutionEnabled(): Boolean = false
     suspend fun listInstalledPackages(): List<String>
     suspend fun executeBatch(steps: List<RemoteAdbStep>): RemoteAdbBatchResult
     /** Must return a fresh snapshot and fail if the foreground package is not owner-approved. */
@@ -35,7 +36,7 @@ internal class RemoteTabletCapability(
     override val descriptor = CapabilityDescriptor(
         id = "android.remote_tablet",
         name = "Remote tablet control",
-        description = "Inspect and control an owner-paired Android tablet using bounded typed actions and compact UI-tree/text observations; screenshot bytes are not exported.",
+        description = "Control an owner-paired Android tablet with bounded UI actions. To submit to the existing Termux Builder, use one batch containing termux_type(text) immediately followed by termux_submit. Both require com.termux owner approval plus the separate Termux command grant. Submission receipts confirm key injection only, not Builder acceptance or task completion.",
         category = "device.remote",
         riskLevel = RiskLevel.HIGH,
         resourceProfile = CapabilityResourceProfile(
@@ -127,7 +128,9 @@ internal class RemoteTabletCapability(
             "host_identity_paired" to current.hostIdentityPaired.toString(),
             "device_id" to current.deviceId,
             "screen_width" to current.screenWidth.toString(),
-            "screen_height" to current.screenHeight.toString()
+            "screen_height" to current.screenHeight.toString(),
+            "termux_app_approved" to (RemoteAdbAppScopePolicy.TERMUX_PACKAGE in backend.approvedPackages()).toString(),
+            "termux_command_execution_enabled" to backend.termuxCommandExecutionEnabled().toString()
         )
         return ExecutionResult.ok(
             output = output,
@@ -203,6 +206,16 @@ internal class RemoteTabletCapability(
             message = "The tablet action list is malformed, unsupported or exceeds its step limit.",
             started = started
         )
+        if (steps.any { it is RemoteAdbStep.TermuxType || it == RemoteAdbStep.TermuxSubmit } &&
+            (!backend.termuxCommandExecutionEnabled() ||
+                RemoteAdbAppScopePolicy.TERMUX_PACKAGE !in backend.approvedPackages())
+        ) {
+            return failed(
+                code = "REMOTE_TABLET_TERMUX_NOT_OWNER_APPROVED",
+                message = "Approve the Termux app and separately enable Termux command submission in Friday's tablet settings.",
+                started = started
+            )
+        }
         if (steps.any { it == RemoteAdbStep.Screenshot }) {
             return failed(
                 code = "REMOTE_TABLET_SCREENSHOT_NOT_AVAILABLE",

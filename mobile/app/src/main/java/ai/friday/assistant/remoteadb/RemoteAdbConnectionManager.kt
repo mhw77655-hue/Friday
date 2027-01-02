@@ -163,7 +163,7 @@ internal class RemoteAdbConnectionManager(context: Context) : RemoteTabletBacken
             // Record Friday's enrolled host identity only after transport probes pass.
             hostIdentityPolicy.markPaired(hostIdentityFingerprint, ownerApproved = true)
             transport = connected
-            batchExecutor = RemoteAdbBatchExecutor(connected, approvedPackages())
+            batchExecutor = RemoteAdbBatchExecutor(connected, approvedPackages(), termuxCommandExecutionEnabled())
             return RemoteAdbConnectionStatus(true, hostIdentityPaired = true,
                 screenWidth = dimensions.first, screenHeight = dimensions.second)
         } catch (failure: Throwable) {
@@ -210,7 +210,7 @@ internal class RemoteAdbConnectionManager(context: Context) : RemoteTabletBacken
             }
             val connected = RemoteAdbKadbTransport(adb, dimensions.first, dimensions.second)
             transport = connected
-            batchExecutor = RemoteAdbBatchExecutor(connected, approvedPackages())
+            batchExecutor = RemoteAdbBatchExecutor(connected, approvedPackages(), termuxCommandExecutionEnabled())
             return RemoteAdbConnectionStatus(true, hostIdentityPaired = true,
                 screenWidth = dimensions.first, screenHeight = dimensions.second)
         } catch (failure: Throwable) {
@@ -225,12 +225,34 @@ internal class RemoteAdbConnectionManager(context: Context) : RemoteTabletBacken
             ?.toSet()
             .orEmpty()
 
+    override fun termuxCommandExecutionEnabled(): Boolean =
+        scopePreferences.getBoolean(TERMUX_COMMAND_EXECUTION_KEY, false) &&
+            RemoteAdbAppScopePolicy.TERMUX_PACKAGE in approvedPackages()
+
+    /** Separate high-risk owner grant; approving Termux as a UI scope alone is insufficient. */
+    suspend fun setTermuxCommandExecutionEnabled(enabled: Boolean, ownerApproved: Boolean) =
+        connectionMutex.withLock {
+            require(ownerApproved) { "remote_adb_termux_command_owner_approval_required" }
+            if (enabled) {
+                require(RemoteAdbAppScopePolicy.TERMUX_PACKAGE in approvedPackages()) {
+                    "remote_adb_termux_app_scope_required"
+                }
+            }
+            check(scopePreferences.edit().putBoolean(TERMUX_COMMAND_EXECUTION_KEY, enabled).commit()) {
+                "remote_adb_termux_command_grant_persist_failed"
+            }
+            transport?.let {
+                batchExecutor = RemoteAdbBatchExecutor(it, approvedPackages(), termuxCommandExecutionEnabled())
+            }
+            Unit
+        }
+
     suspend fun approvePackage(packageName: String, ownerApproved: Boolean) = connectionMutex.withLock {
         require(ownerApproved) { "remote_adb_app_scope_owner_approval_required" }
         val validated = RemoteAdbAppScopePolicy.validate(packageName)
         val updated = approvedPackages() + validated
         scopePreferences.edit().putStringSet(APPROVED_PACKAGES_KEY, updated).apply()
-        transport?.let { batchExecutor = RemoteAdbBatchExecutor(it, updated) }
+        transport?.let { batchExecutor = RemoteAdbBatchExecutor(it, updated, termuxCommandExecutionEnabled()) }
         Unit
     }
 
@@ -239,7 +261,12 @@ internal class RemoteAdbConnectionManager(context: Context) : RemoteTabletBacken
         val validated = RemoteAdbAppScopePolicy.validate(packageName)
         val updated = approvedPackages() - validated
         scopePreferences.edit().putStringSet(APPROVED_PACKAGES_KEY, updated).apply()
-        transport?.let { batchExecutor = RemoteAdbBatchExecutor(it, updated) }
+        if (validated == RemoteAdbAppScopePolicy.TERMUX_PACKAGE) {
+            check(scopePreferences.edit().putBoolean(TERMUX_COMMAND_EXECUTION_KEY, false).commit()) {
+                "remote_adb_termux_command_grant_revoke_failed"
+            }
+        }
+        transport?.let { batchExecutor = RemoteAdbBatchExecutor(it, updated, termuxCommandExecutionEnabled()) }
         Unit
     }
 
@@ -317,6 +344,9 @@ internal class RemoteAdbConnectionManager(context: Context) : RemoteTabletBacken
         require(ownerApproved) { "remote_adb_pairing_owner_approval_required" }
         legacyPinStore.removeFingerprint(DEVICE_ID)
         hostIdentityPolicy.forget(ownerApproved)
+        check(scopePreferences.edit().putBoolean(TERMUX_COMMAND_EXECUTION_KEY, false).commit()) {
+            "remote_adb_termux_command_grant_revoke_failed"
+        }
         Unit
     }
 
@@ -375,6 +405,7 @@ internal class RemoteAdbConnectionManager(context: Context) : RemoteTabletBacken
         val PAIRING_CODE_PATTERN = Regex("^\\d{6}$")
         val SCREEN_SIZE_PATTERN = Regex("(?:Physical|Override) size: (\\d+)x(\\d+)")
         const val APPROVED_PACKAGES_KEY = "approved_packages"
+        const val TERMUX_COMMAND_EXECUTION_KEY = "termux_command_execution_enabled"
     }
 }
 

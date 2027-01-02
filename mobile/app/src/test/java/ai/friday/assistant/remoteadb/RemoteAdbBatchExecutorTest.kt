@@ -50,6 +50,11 @@ class RemoteAdbBatchExecutorTest {
             nextAfterType?.let { current = it }
         }
 
+        override suspend fun pressEnter() {
+            events += "enter"
+            current = termuxSnapshot("termux-after", setOf("Builder prompt submitted"))
+        }
+
         override suspend fun swipe(startX: Int, startY: Int, endX: Int, endY: Int, durationMs: Int) {
             events += "swipe"
             swipeStarted?.complete(Unit)
@@ -61,6 +66,91 @@ class RemoteAdbBatchExecutorTest {
             events += "back"
             current = snapshot("c", setOf("Previous screen"))
         }
+    }
+
+    @Test fun termuxSubmitRequiresSeparateOwnerGrantAndTermuxAppScope() = runBlocking {
+        val disabledTransport = FakeTransport().apply {
+            current = termuxSnapshot("termux-before", setOf("Builder prompt"))
+        }
+        val disabled = RemoteAdbBatchExecutor(
+            disabledTransport,
+            approvedPackages = setOf(RemoteAdbAppScopePolicy.TERMUX_PACKAGE),
+            termuxCommandExecutionEnabled = false
+        ).execute(listOf(RemoteAdbStep.TermuxType("friday-builder task test"), RemoteAdbStep.TermuxSubmit))
+        assertEquals("failed", disabled.status)
+        assertEquals("remote_adb_termux_command_execution_not_owner_approved", disabled.receipts.single().failureCode)
+        assertFalse(disabledTransport.events.contains("enter"))
+
+        val unapprovedTransport = FakeTransport().apply {
+            current = termuxSnapshot("termux-before", setOf("Builder prompt"))
+        }
+        val unapproved = RemoteAdbBatchExecutor(
+            unapprovedTransport,
+            approvedPackages = setOf(RemoteAdbAppScopePolicy.DEFAULT_PACKAGE),
+            termuxCommandExecutionEnabled = true
+        ).execute(listOf(RemoteAdbStep.TermuxType("friday-builder task test"), RemoteAdbStep.TermuxSubmit))
+        assertEquals("failed", unapproved.status)
+        assertEquals("remote_adb_app_not_owner_approved", unapproved.receipts.single().failureCode)
+        assertFalse(unapprovedTransport.events.contains("enter"))
+
+        val enabledTransport = FakeTransport().apply {
+            current = termuxSnapshot("termux-before", setOf("Builder prompt"))
+            nextAfterType = termuxSnapshot("termux-typed", setOf("Builder prompt typed"))
+        }
+        val enabled = RemoteAdbBatchExecutor(
+            enabledTransport,
+            approvedPackages = setOf(RemoteAdbAppScopePolicy.TERMUX_PACKAGE),
+            termuxCommandExecutionEnabled = true
+        ).execute(listOf(RemoteAdbStep.TermuxType("friday-builder task test"), RemoteAdbStep.TermuxSubmit))
+        assertEquals("completed", enabled.status)
+        assertEquals("submitted_unverified", enabled.receipts.last().status)
+        assertEquals(listOf("snapshot", "type:friday-builder task test", "snapshot", "snapshot", "enter", "snapshot"), enabledTransport.events)
+    }
+
+    @Test fun termuxTypingRequiresFocusedTerminalView() = runBlocking {
+        val transport = FakeTransport().apply {
+            current = termuxSnapshot("termux-before", setOf("Builder prompt")).copy(
+                nodes = listOf(RemoteAdbUiNode(
+                    index = 0, className = "com.termux.view.TerminalView",
+                    left = 0, top = 0, right = 500, bottom = 900, focused = false
+                ))
+            )
+        }
+        val result = RemoteAdbBatchExecutor(
+            transport,
+            approvedPackages = setOf(RemoteAdbAppScopePolicy.TERMUX_PACKAGE),
+            termuxCommandExecutionEnabled = true
+        ).execute(listOf(RemoteAdbStep.TermuxType("friday-builder task test"), RemoteAdbStep.TermuxSubmit))
+        assertEquals("failed", result.status)
+        assertEquals("remote_adb_termux_terminal_not_focused", result.receipts.single().failureCode)
+        assertFalse(transport.events.any { it.startsWith("type:") })
+    }
+
+    @Test fun termuxTypingCannotBeDispatchedWithoutAnAdjacentSubmit() = runBlocking {
+        val transport = FakeTransport().apply {
+            current = termuxSnapshot("termux-before", setOf("Builder prompt"))
+        }
+        val result = RemoteAdbBatchExecutor(
+            transport,
+            approvedPackages = setOf(RemoteAdbAppScopePolicy.TERMUX_PACKAGE),
+            termuxCommandExecutionEnabled = true
+        ).execute(listOf(RemoteAdbStep.TermuxType("friday-builder task test")))
+        assertEquals("failed", result.status)
+        assertEquals("remote_adb_termux_type_must_precede_submit", result.receipts.single().failureCode)
+        assertFalse(transport.events.any { it.startsWith("type:") })
+    }
+
+    @Test fun termuxSubmitRequiresTermuxToBeForeground() = runBlocking {
+        val transport = FakeTransport()
+        val result = RemoteAdbBatchExecutor(
+            transport,
+            approvedPackages = setOf(RemoteAdbAppScopePolicy.TERMUX_PACKAGE),
+            termuxCommandExecutionEnabled = true
+        ).execute(listOf(RemoteAdbStep.TermuxType("friday-builder task test"), RemoteAdbStep.TermuxSubmit))
+        assertEquals("failed", result.status)
+        assertEquals("remote_adb_termux_not_foreground", result.receipts.single().failureCode)
+        assertFalse(transport.events.any { it.startsWith("type:") })
+        assertFalse(transport.events.contains("enter"))
     }
 
     @Test fun batchRunsInOrderAndReturnsOnlyAfterAllStepsComplete() = runBlocking {
@@ -478,15 +568,30 @@ class RemoteAdbBatchExecutorTest {
     }
 
     private companion object {
-        fun hash(value: String): String = value.padEnd(64, '0')
+        fun hash(value: String): String = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(value.toByteArray(Charsets.UTF_8))
+            .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+        fun termuxSnapshot(value: String, text: Set<String>) = RemoteAdbUiSnapshot(
+            packageName = RemoteAdbAppScopePolicy.TERMUX_PACKAGE,
+            treeSha256 = hash(value),
+            visibleText = text,
+            nodes = listOf(RemoteAdbUiNode(
+                index = 0, className = "com.termux.view.TerminalView",
+                left = 0, top = 0, right = 500, bottom = 900, focused = true
+            )),
+            screenWidth = 500,
+            screenHeight = 900
+        )
+
         fun snapshot(
             value: String,
             text: Set<String>,
             focusedLength: Int? = null,
             nodes: List<RemoteAdbUiNode> = emptyList(),
-            browserHost: String = "example.org"
+            browserHost: String = "example.org",
+            packageName: String = "com.android.chrome"
         ) = RemoteAdbUiSnapshot(
-            packageName = "com.android.chrome",
+            packageName = packageName,
             treeSha256 = hash(value),
             visibleText = text,
             focusedEditableTextLength = focusedLength,

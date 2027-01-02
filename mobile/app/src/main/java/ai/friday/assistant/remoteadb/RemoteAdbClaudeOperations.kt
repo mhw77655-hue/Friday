@@ -123,6 +123,8 @@ internal object RemoteTabletOperations {
                 RemoteAdbStep.LaunchApp(RemoteAdbAppScopePolicy.validate(string("package_name")))
             }
             "screenshot" -> { exactKeys("kind"); RemoteAdbStep.Screenshot }
+            "termux_type" -> { exactKeys("kind", "text"); RemoteAdbStep.TermuxType(string("text")) }
+            "termux_submit" -> { exactKeys("kind"); RemoteAdbStep.TermuxSubmit }
             "open_url" -> {
                 exactKeys("kind", "url", "expected_visible_text_after")
                 RemoteAdbStep.OpenUrl(string("url"), string("expected_visible_text_after"))
