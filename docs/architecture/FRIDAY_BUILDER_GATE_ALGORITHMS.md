@@ -6,7 +6,7 @@ This document extracts useful mechanisms from Claude's original `FRIDAY_BUILDER_
 
 ## Retain
 
-1. **Test-first task contract.** For behavior changes, define an acceptance test before implementation and capture the intended failing result. For docs/refactors/build metadata, use an appropriate deterministic check rather than forcing a meaningless behavioral test.
+1. **Test-first task contract.** For behavior changes, define an acceptance test before implementation, run it against the baseline and capture the intended failing result, then implement and rerun it. For docs/refactors/build metadata, use an appropriate deterministic check rather than forcing a meaningless behavioral test. The shell gate does not execute tests and cannot prove the red phase; it only flags some diff-integrity risks.
 2. **Test integrity diff.** Inspect base-to-head Git changes for deleted/moved tests, newly skipped tests, suspicious assertion removal and edits to protected acceptance-test material.
 3. **Protected-path policy.** Require separate owner authorization and independent review for CI/workflow, gate, signing, permissions and security-boundary changes.
 4. **Production-to-test traceability.** A production behavior change must name the production entry point and the test that exercises it. Static path matching can flag omissions but cannot prove reachability.
@@ -33,6 +33,7 @@ This document extracts useful mechanisms from Claude's original `FRIDAY_BUILDER_
 - It compares textual assertion counts and can be bypassed by equivalent-looking edits.
 - Its production source pattern is limited to `src/main` pathspecs.
 - It has no checked-in fixture suite for rename, unusual filename, shallow history, malformed path, false-positive and boundary cases.
+- It does not run a newly added acceptance test against the base revision, so it cannot prove test-first red/green behavior; the task runner and CI must capture that evidence separately.
 - The supplied workflow was at repository root, while its instructions and script invocation expected `.github/workflows/friday-gate.yml` and `scripts/friday-gate.sh`.
 - The workflow used a mutable `actions/checkout@v5` tag. Before any activation, pin third-party actions to verified full commit SHAs, minimize permissions, and verify exact base/head SHAs.
 - The gate must inspect PR content as data only. Never execute PR-controlled code in a privileged `pull_request_target` job. GitHub explicitly warns that checking out/building/running untrusted PR code in that context can expose secrets and write-capable tokens: https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target
