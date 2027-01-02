@@ -12,6 +12,7 @@ Dedicated audit-branch record. This ledger is not a claim that every historical 
 - PR #717 and #719 closed/superseded during rebase/CI recovery.
 - PR #718 merged at `e01c220d9fdc7c8dae8ea4fbb35a22d19ff8d41b`: generic GGUF memory preflight. Exact-head run `53273389124` passed all six JVM shards, source audit, debug APK and disposable Android emulator instrumentation.
 - PR #720 open: exact-pinned llama.cpp b12971 native build foundation, based directly on latest main after #709/#716/#718. It does not reintroduce the obsolete Node JNI host. Exact-head CI run `53275117165` is now running; do not merge until it passes.
+- PR #721 open: regression tests for the existing Builder reconciliation cadence (15 minutes with owner keep-alive, 360 minutes otherwise). Exact-head CI run `53275578164` is queued. This tests scheduling policy only, not 24/7 physical execution.
 - Mainline build after PR #718 merge: run `53274859424`, in progress; the earlier #709-only mainline run `53274231339` was cancelled by a newer main push.
 
 ## Verified implementation evidence
@@ -35,7 +36,7 @@ Status: **merged**.
 - The plan now prioritizes offline talk, memory, offline voice, persistent individuality, phone actions, opt-in initiative, then device/Builder growth.
 - Phone OmniRoute and tablet OmniRoute are explicitly distinct device-local runtimes, with separate credentials, models/providers, quotas and lifecycle.
 - The Builder contract is independent of Friday's local brain. The intended production path is app-owned `ObjectiveExecutionWorker` / `BuilderCloudTaskWorker`, not the disabled legacy `.github/workflows/opencode-builder.yml`.
-- Source inspection shows 15-minute WorkManager reconciliation only when owner keep-alive is enabled, otherwise six-hour reconciliation. WorkManager is best-effort and network-constrained; this is not proof of 24/7 physical execution.
+- Source inspection shows `FridayApplication.onCreate` enqueues `ObjectiveExecutionWorker`; it schedules unique periodic work at 15 minutes when owner keep-alive is enabled, otherwise six hours, with a `CONNECTED` network constraint. PR #721 adds tests for the cadence. WorkManager is best-effort and network-constrained; this is not proof of 24/7 physical execution.
 - The updated `builder-requests/model-runtime-independent-llamacpp-001.json` pins llama.cpp b12971 to commit `b9fcf77a499205b15bed35b7b2f3495571bca8cf`, records PR #717/#718 as foundation slices, and keeps the original two-family offline reply acceptance unchanged.
 
 ### Local model system
