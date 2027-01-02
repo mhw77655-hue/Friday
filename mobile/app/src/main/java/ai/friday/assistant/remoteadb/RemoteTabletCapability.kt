@@ -36,7 +36,7 @@ internal class RemoteTabletCapability(
     override val descriptor = CapabilityDescriptor(
         id = "android.remote_tablet",
         name = "Remote tablet control",
-        description = "Inspect and control an owner-paired Android tablet using bounded typed actions. Termux prompt submission is separately owner-gated and works only in the approved Termux app.",
+        description = "Control an owner-paired Android tablet with bounded UI actions. To submit to the existing Termux Builder, use one batch containing termux_type(text) immediately followed by termux_submit. Both require com.termux owner approval plus the separate Termux command grant. Submission receipts confirm key injection only, not Builder acceptance or task completion.",
         category = "device.remote",
         riskLevel = RiskLevel.HIGH,
         resourceProfile = CapabilityResourceProfile(
@@ -128,7 +128,9 @@ internal class RemoteTabletCapability(
             "host_identity_paired" to current.hostIdentityPaired.toString(),
             "device_id" to current.deviceId,
             "screen_width" to current.screenWidth.toString(),
-            "screen_height" to current.screenHeight.toString()
+            "screen_height" to current.screenHeight.toString(),
+            "termux_app_approved" to (RemoteAdbAppScopePolicy.TERMUX_PACKAGE in backend.approvedPackages()).toString(),
+            "termux_command_execution_enabled" to backend.termuxCommandExecutionEnabled().toString()
         )
         return ExecutionResult.ok(
             output = output,
