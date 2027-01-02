@@ -105,6 +105,18 @@ class RemoteAdbBatchExecutorTest {
         assertEquals(listOf("snapshot", "enter", "snapshot"), enabledTransport.events)
     }
 
+    @Test fun termuxSubmitRequiresTermuxToBeForeground() = runBlocking {
+        val transport = FakeTransport()
+        val result = RemoteAdbBatchExecutor(
+            transport,
+            approvedPackages = setOf(RemoteAdbAppScopePolicy.TERMUX_PACKAGE),
+            termuxCommandExecutionEnabled = true
+        ).execute(listOf(RemoteAdbStep.TermuxSubmit))
+        assertEquals("failed", result.status)
+        assertEquals("remote_adb_termux_not_foreground", result.receipts.single().failureCode)
+        assertFalse(transport.events.contains("enter"))
+    }
+
     @Test fun batchRunsInOrderAndReturnsOnlyAfterAllStepsComplete() = runBlocking {
         val transport = FakeTransport()
         transport.nextAfterTap = snapshot("b", setOf("Prompt"))
