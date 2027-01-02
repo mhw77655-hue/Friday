@@ -16,6 +16,8 @@ internal sealed interface RemoteAdbStep {
     data object Snapshot : RemoteAdbStep
     data class LaunchApp(val packageName: String) : RemoteAdbStep
     data object Screenshot : RemoteAdbStep
+    /** Type only into the focused Termux terminal/Builder surface under its separate owner grant. */
+    data class TermuxType(val text: String) : RemoteAdbStep
     /** Submit the focused Termux terminal/Builder prompt; never a generic app Enter key. */
     data object TermuxSubmit : RemoteAdbStep
     data class OpenUrl(
@@ -209,6 +211,9 @@ internal class RemoteAdbBatchExecutor(
                                 "remote_adb_termux_not_foreground"
                             }
                             requireApprovedContext(before)
+                            require(before.nodes.any { it.focused && it.className.endsWith("TerminalView") }) {
+                                "remote_adb_termux_terminal_not_focused"
+                            }
                             transport.pressEnter()
                             val after = transport.snapshot().also(::validateSnapshot)
                             require(after.packageName == RemoteAdbAppScopePolicy.TERMUX_PACKAGE) {
@@ -303,6 +308,31 @@ internal class RemoteAdbBatchExecutor(
                             }
                             current = after
                             RemoteAdbStepReceipt(index, "type", "completed",
+                                after.packageName, after.treeSha256)
+                        }
+                        is RemoteAdbStep.TermuxType -> {
+                            require(termuxCommandExecutionEnabled) {
+                                "remote_adb_termux_command_execution_not_owner_approved"
+                            }
+                            require(RemoteAdbAppScopePolicy.TERMUX_PACKAGE in approvedPackages) {
+                                "remote_adb_app_not_owner_approved"
+                            }
+                            val before = transport.snapshot().also(::validateSnapshot)
+                            require(before.packageName == RemoteAdbAppScopePolicy.TERMUX_PACKAGE) {
+                                "remote_adb_termux_not_foreground"
+                            }
+                            requireApprovedContext(before)
+                            require(before.nodes.any { it.focused && it.className.endsWith("TerminalView") }) {
+                                "remote_adb_termux_terminal_not_focused"
+                            }
+                            transport.type(step.text)
+                            val after = transport.snapshot().also(::validateSnapshot)
+                            require(after.packageName == RemoteAdbAppScopePolicy.TERMUX_PACKAGE) {
+                                "remote_adb_termux_left_foreground_after_type"
+                            }
+                            requireApprovedContext(after)
+                            current = after
+                            RemoteAdbStepReceipt(index, "termux_type", "typed_unverified",
                                 after.packageName, after.treeSha256)
                         }
                         is RemoteAdbStep.TypeFocused -> {
@@ -625,15 +655,35 @@ internal class RemoteAdbBatchExecutor(
     private fun validateBatch(steps: List<RemoteAdbStep>) {
         require(steps.isNotEmpty() && steps.size <= REMOTE_ADB_MAX_BATCH_STEPS) { "remote_adb_batch_size_invalid" }
         var totalText = 0
-        steps.forEach { step ->
+        steps.forEachIndexed { stepIndex, step ->
             when (step) {
                 RemoteAdbStep.Snapshot, RemoteAdbStep.Screenshot -> Unit
+                is RemoteAdbStep.TermuxType -> {
+                    require(termuxCommandExecutionEnabled) {
+                        "remote_adb_termux_command_execution_not_owner_approved"
+                    }
+                    require(RemoteAdbAppScopePolicy.TERMUX_PACKAGE in approvedPackages) {
+                        "remote_adb_app_not_owner_approved"
+                    }
+                    require(step.text.isNotEmpty() && step.text.length <= MAX_TEXT_CHARS &&
+                        step.text.none { it == '\u0000' || it.isISOControl() && it != '\n' && it != '\t' }) {
+                        "remote_adb_termux_text_invalid"
+                    }
+                    require(stepIndex == steps.lastIndex - 1 && steps.last() == RemoteAdbStep.TermuxSubmit) {
+                        "remote_adb_termux_type_must_precede_submit"
+                    }
+                    totalText += step.text.length
+                }
                 RemoteAdbStep.TermuxSubmit -> {
                     require(termuxCommandExecutionEnabled) {
                         "remote_adb_termux_command_execution_not_owner_approved"
                     }
                     require(RemoteAdbAppScopePolicy.TERMUX_PACKAGE in approvedPackages) {
                         "remote_adb_app_not_owner_approved"
+                    }
+                    require(stepIndex == steps.lastIndex && stepIndex > 0 &&
+                        steps[stepIndex - 1] is RemoteAdbStep.TermuxType) {
+                        "remote_adb_termux_submit_requires_focused_text"
                     }
                 }
                 is RemoteAdbStep.LaunchApp -> {
@@ -718,6 +768,7 @@ internal class RemoteAdbBatchExecutor(
         RemoteAdbStep.Snapshot -> "snapshot"
         is RemoteAdbStep.LaunchApp -> "launch_app"
         RemoteAdbStep.Screenshot -> "screenshot"
+        is RemoteAdbStep.TermuxType -> "termux_type"
         RemoteAdbStep.TermuxSubmit -> "termux_submit"
         is RemoteAdbStep.OpenUrl -> "open_url"
         is RemoteAdbStep.Tap -> "tap"
