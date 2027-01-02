@@ -1,6 +1,6 @@
 # Friday-owned Android terminal environment
 
-**Status:** shell/process supervisor implemented in source; standalone Android Node CLI is an experimental addition under emulator verification. Not yet integrated into Builder execution or OmniRoute server launch, and not accepted on the physical phone/tablet.
+**Status:** shell/process supervisor and Android-native Node CLI are integrated into the phone OmniRoute server launch path and passed the current disposable Android emulator suite. Builder task execution and physical phone/tablet acceptance remain unverified.
 
 ## Why this exists
 
@@ -24,7 +24,7 @@ The pinned Android Node SDK already supplies `libnode.so` and public headers. Th
 
 Android does not treat an arbitrary ELF copied into writable app data as a safe executable location. Friday therefore packages the launcher as `libfridaynode.so` in the APK's `jniLibs`; Android extracts it into `nativeLibraryDir`. Friday creates a private `usr/bin/node` symlink to that extracted executable. The ELF has a PIE interpreter and `$ORIGIN` runpath so it can resolve `libnode.so` and `libc++_shared.so` beside itself. The terminal also adds `nativeLibraryDir` to its private `LD_LIBRARY_PATH`.
 
-The Android instrumentation probe exercises `spawnSync`, `execSync`, `execFileSync`, `spawn` and `fork` with a real child Node process. This is deliberately separate from OmniRoute's current JNI server launch: a passing standalone probe does not yet prove that OmniRoute's server is using the CLI or that its bundled subprocess-dependent modules work.
+The Android instrumentation probe exercises `spawnSync`, `execSync`, `execFileSync`, `spawn` and `fork` with a real child Node process. The production `OmniRouteRuntimeService` now launches the actual bundled `server.js` through this CLI using `FridayTerminalEnvironment.startManaged()` and a dedicated process group. The emulator test checks the server health route, confirms the runtime state identifies the CLI launch, runs the child-process probe, and verifies unauthenticated model-list and inference requests are rejected. This is emulator evidence only; the physical phone remains unaccepted.
 
 ## Deliberate limits
 
@@ -43,17 +43,28 @@ Friday does not copy Termux package binaries into its app prefix: Termux package
 
 A green build or emulator test alone does not satisfy gates 3–6.
 
-## Critical OmniRoute integration boundary
+## Current OmniRoute integration boundary
 
-The current production OmniRoute service intentionally starts its main Node engine through the JNI `OmniRouteNodeRuntime` path. The standalone Node CLI is the separate executable for child processes. The Android packaging script still rewrites application `child_process` imports to `childProcessUnavailable.ts`, so OmniRoute has not yet been given the new subprocess path.
+The phone's production OmniRoute server is now launched directly by the Android-native Node CLI linked against Friday's pinned `libnode.so`. `OmniRouteRuntimeService` starts `server.js` through `FridayTerminalEnvironment.startManaged()`; the terminal owns process-group creation, bounded log capture with continued pipe draining, cancellation and reaping. The Android packaging patch explicitly fails if legacy `childProcessUnavailable` references reappear, and leaves Node's native `node:child_process` imports intact.
 
-After the standalone Android probe passes:
-1. pass the private terminal PATH and an explicit `FRIDAY_NODE_BIN` to the JNI-hosted Node engine;
-2. remove the child-process/cluster shims only after an embedded-engine preflight proves `spawn`, `exec`, system commands and a child Node process work;
-3. run OmniRoute's actual ACP/process-manager workflows on Android and verify child cancellation/reaping;
-4. preserve a distinct tablet OmniRoute endpoint and credentials rather than silently routing tablet work through the phone instance.
+The emulator acceptance covers Node `spawnSync`, `execSync`, `execFileSync`, `spawn` and `fork`, then verifies the actual OmniRoute health route and its authentication boundary. It does **not** establish that every upstream feature works on Android.
 
-Keep the JNI engine as the server authority unless evidence proves it must change; the standalone executable exists to provide a real process target, not to create a second OmniRoute server.
+The following remain intentionally disabled and must not be described as working merely because Node child processes work:
+- OmniRoute's external CLIProxyAPI/process-manager integration;
+- ACP agent process launch;
+- container-based skill sandboxes;
+- the free relay and other external sidecars.
+
+These require separate packaging, permission, isolation and end-to-end acceptance. Do not weaken those gates to make a feature appear available.
+
+The tablet is a separate device-local OmniRoute instance with its own endpoint, credentials, provider/model configuration, quota and lifecycle. The phone's embedded server must not be silently substituted for it. The tablet connection PR currently covers owner-approved ADB loopback forwarding, tablet-only credential storage and authenticated model-list verification; it does not yet register a tablet generation provider or Builder task route.
+
+Next gates:
+1. Physical phone acceptance of the phone OmniRoute server: startup, health, authenticated model list, one real model inference, child-process smoke, stop/restart, force-stop and reboot recovery.
+2. Verify the phone's runtime storage/RAM/thermal impact and capture the installed APK versionCode and source revision.
+3. Physical Tab A7 acceptance of its independent OmniRoute service, with its own key, model list and at least one real inference.
+4. Only then register a tablet-specific provider/task route in Friday's capability and Builder systems, with explicit device selection and independent quota accounting.
+5. Add physical acceptance evidence to the objective ledger; CI/emulator success is not a substitute.
 
 Termux reference sources:
 - [Termux Node build recipe](https://github.com/termux/termux-packages/blob/master/packages/nodejs-lts/build.sh)
