@@ -437,6 +437,7 @@ internal fun RemoteTabletSettingsSection(context: Context) {
                             try {
                                 manager.revokePackage(packageName, ownerApproved = scopeOwnerApproved)
                                 approvedPackages = manager.approvedPackages().sorted()
+                                termuxCommandExecutionEnabled = manager.termuxCommandExecutionEnabled()
                                 if (currentPackage == packageName) currentPackage = ""
                                 statusText = "App scope revoked: $packageName"
                             } catch (error: Exception) {
