@@ -5,12 +5,13 @@ Dedicated audit-branch record. This ledger is not a claim that every historical 
 ## Current repository snapshot
 
 - Repository: `mhw77655-hue/Friday`
-- Main HEAD: `ea045a5102dd1092af1c5023ec6eb224f5ef66e9`
+- Main HEAD: `e01c220d9fdc7c8dae8ea4fbb35a22d19ff8d41b`
 - PR #709 merged at `ea045a5102dd1092af1c5023ec6eb224f5ef66e9`: phone OmniRoute supervised Android Node CLI.
 - PR #716 merged at `eec5a7f31b7c4dd1433025cbe261bc2a5a5eab04`: companion-first delivery order, independent Builder contract, and updated llama.cpp task request.
 - PR #714 open/draft: tablet OmniRoute connection settings, separate credential store and model listing; generation/provider routing and physical tablet acceptance remain incomplete.
-- PR #717 open/draft: llama.cpp b12971 native build foundation. Its previous exact-head CI passed before the latest rebase; the rebased head `da459c86d44db5ad73fc7dd65588d861eecb6e2f` needs fresh CI.
-- PR #718 open/draft: generic GGUF memory preflight. Exact-head run `53273389124` has all six JVM shards passing; source audit, debug build and emulator instrumentation remain pending.
+- PR #717 closed/superseded; its rebased source was carried into PR #719.
+- PR #718 merged at `e01c220d9fdc7c8dae8ea4fbb35a22d19ff8d41b`: generic GGUF memory preflight. Exact-head run `53273389124` passed all six JVM shards, source audit, debug APK and disposable Android emulator instrumentation.
+- PR #719 open: exact-pinned llama.cpp b12971 native build foundation. The source is based on post-PR-709 main and does not reintroduce the obsolete Node JNI host. No exact-head CI run has appeared yet for its current commit; do not merge until verified.
 - Mainline push build for #709 merge: run `53274231339`, queued/in progress at ledger creation.
 
 ## Verified implementation evidence
@@ -45,7 +46,7 @@ Status: **not production-fixed; source/CI foundations only**.
 - PR #717 previously passed six JVM shards, source audit, Android debug assembly and emulator instrumentation. That test only loaded the pinned llama.cpp JNI library and checked its source revision/system info; it did not load GGUF weights or generate tokens.
 - PR #717 was rebased after #709 to avoid restoring the obsolete Node JNI target. Its new head requires fresh exact-head CI.
 - PR #718 separates llama.cpp memory preflight from the ASM-specific Q8_0 row-conversion estimator. It charges the entire GGUF file as potentially resident when tensor types are unknown, gives no mmap/file-backed credit, preserves the Qwen3 estimate, and fails closed for unsupported KV-cache geometry.
-- PR #718's first CI failures were diagnosed and repaired: wrong Kotlin `when` dispatch; legacy ASM row-width assumptions being applied to llama.cpp; and Qwen3's existing estimator accidentally requiring an additional metadata key. The current exact-head run has all six JVM shards passing; broader checks remain pending.
+- PR #718's first CI failures were diagnosed and repaired: wrong Kotlin `when` dispatch; legacy ASM row-width assumptions being applied to llama.cpp; and Qwen3's existing estimator accidentally requiring an additional metadata key. Exact-head run `53273389124` passed all six JVM shards, source audit, debug APK and emulator instrumentation; PR #718 is merged.
 - Still required: production `ModelBackend` integration inside the existing isolated `:inference` service and single `ModelManager`; model-specific template validation; streaming and cancellation; transactional unload/reload; memory admission via `inspectForLlamaCpp`; model-neutral model selection; and real GGUF load/generation tests across two different architecture families.
 
 ## Connected systems and physical acceptance
@@ -88,12 +89,11 @@ These are historical baseline counts, not current counts. They do not mean every
 
 ## Next execution order
 
-1. Finish exact-head CI for PR #709 mainline build and obtain a production-signed, installable update if signing is configured. Do not present the debug-signed artifact as an in-place update.
-2. Finish PR #718 CI and merge the conservative generic GGUF preflight if all checks pass.
-3. Re-run exact-head CI for rebased PR #717; merge the native foundation only after checks pass.
-4. Implement the production llama.cpp backend through the existing backend/model-manager authorities. Do not stop at a native library smoke test.
-5. Produce a phone-installable build and prove two materially different GGUF architecture families reply in airplane mode.
-6. Resume tablet generation/provider routing only as a separate device-local OmniRoute task; do not merge it with the phone runtime or local conversational brain.
-7. Prove the app-owned Builder's durable task lifecycle on a physical phone. Until the bridge is restored and a real repair cycle is observed, 24/7 remains unaccepted.
+1. Finish mainline build run `53274231339` for PR #709 merge and obtain a production-signed, installable update if signing is configured. Do not present the debug-signed artifact as an in-place update.
+2. Obtain exact-head CI for PR #719's rebased llama.cpp native build foundation; do not merge without it.
+3. Implement the production llama.cpp backend through the existing backend/model-manager authorities, using the now-merged `inspectForLlamaCpp` admission path. Do not stop at a native library smoke test.
+4. Produce a phone-installable build and prove two materially different GGUF architecture families reply in airplane mode.
+5. Resume tablet generation/provider routing only as a separate device-local OmniRoute task; do not merge it with the phone runtime or local conversational brain.
+6. Prove the app-owned Builder's durable task lifecycle on a physical phone. Until the bridge is restored and a real repair cycle is observed, 24/7 remains unaccepted.
 
 PR #523 remains untouched while its Q8_0 memory accounting undercounts.
