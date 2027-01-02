@@ -666,7 +666,7 @@ internal class RemoteAdbBatchExecutor(
                         "remote_adb_app_not_owner_approved"
                     }
                     require(step.text.isNotEmpty() && step.text.length <= MAX_TEXT_CHARS &&
-                        step.text.none { it == '\u0000' || it.isISOControl() && it != '\n' && it != '\t' }) {
+                        step.text.none { it == '\u0000' || Character.isISOControl(it) && it != '\n' && it != '\t' }) {
                         "remote_adb_termux_text_invalid"
                     }
                     require(stepIndex == steps.lastIndex - 1 && steps.last() == RemoteAdbStep.TermuxSubmit) {
