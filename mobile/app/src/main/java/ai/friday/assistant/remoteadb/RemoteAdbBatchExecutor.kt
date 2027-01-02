@@ -16,6 +16,8 @@ internal sealed interface RemoteAdbStep {
     data object Snapshot : RemoteAdbStep
     data class LaunchApp(val packageName: String) : RemoteAdbStep
     data object Screenshot : RemoteAdbStep
+    /** Submit the focused Termux terminal/Builder prompt; never a generic app Enter key. */
+    data object TermuxSubmit : RemoteAdbStep
     data class OpenUrl(
         val url: String,
         val expectedVisibleTextAfter: String
@@ -117,6 +119,7 @@ internal interface RemoteAdbTransport {
     suspend fun openUrl(url: String)
     suspend fun tap(x: Int, y: Int)
     suspend fun type(text: String)
+    suspend fun pressEnter() { throw UnsupportedOperationException("remote_adb_termux_submit_unsupported") }
     suspend fun swipe(startX: Int, startY: Int, endX: Int, endY: Int, durationMs: Int)
     suspend fun back()
 }
@@ -151,7 +154,8 @@ internal data class RemoteAdbBatchResult(
  */
 internal class RemoteAdbBatchExecutor(
     private val transport: RemoteAdbTransport,
-    private val approvedPackages: Set<String> = setOf(RemoteAdbAppScopePolicy.DEFAULT_PACKAGE)
+    private val approvedPackages: Set<String> = setOf(RemoteAdbAppScopePolicy.DEFAULT_PACKAGE),
+    private val termuxCommandExecutionEnabled: Boolean = false
 ) {
     private val mutex = Mutex()
 
@@ -192,6 +196,24 @@ internal class RemoteAdbBatchExecutor(
                             current = observed
                             RemoteAdbStepReceipt(index, "snapshot", "completed",
                                 observed.packageName, observed.treeSha256, uiTree = observed.nodes)
+                        }
+                        RemoteAdbStep.TermuxSubmit -> {
+                            require(termuxCommandExecutionEnabled) {
+                                "remote_adb_termux_command_execution_not_owner_approved"
+                            }
+                            require(RemoteAdbAppScopePolicy.TERMUX_PACKAGE in approvedPackages) {
+                                "remote_adb_app_not_owner_approved"
+                            }
+                            val before = transport.snapshot().also(::validateSnapshot)
+                            requireApprovedContext(before)
+                            require(before.packageName == RemoteAdbAppScopePolicy.TERMUX_PACKAGE) {
+                                "remote_adb_termux_not_foreground"
+                            }
+                            transport.pressEnter()
+                            val after = waitForTreeChange(before)
+                            current = after
+                            RemoteAdbStepReceipt(index, "termux_submit", "completed",
+                                after.packageName, after.treeSha256)
                         }
                         RemoteAdbStep.Screenshot -> {
                             val before = transport.snapshot().also(::validateSnapshot)
@@ -601,6 +623,14 @@ internal class RemoteAdbBatchExecutor(
         steps.forEach { step ->
             when (step) {
                 RemoteAdbStep.Snapshot, RemoteAdbStep.Screenshot -> Unit
+                RemoteAdbStep.TermuxSubmit -> {
+                    require(termuxCommandExecutionEnabled) {
+                        "remote_adb_termux_command_execution_not_owner_approved"
+                    }
+                    require(RemoteAdbAppScopePolicy.TERMUX_PACKAGE in approvedPackages) {
+                        "remote_adb_app_not_owner_approved"
+                    }
+                }
                 is RemoteAdbStep.LaunchApp -> {
                     val packageName = RemoteAdbAppScopePolicy.validate(step.packageName)
                     require(RemoteAdbAppScopePolicy.isAllowed(packageName, approvedPackages)) {
@@ -683,6 +713,7 @@ internal class RemoteAdbBatchExecutor(
         RemoteAdbStep.Snapshot -> "snapshot"
         is RemoteAdbStep.LaunchApp -> "launch_app"
         RemoteAdbStep.Screenshot -> "screenshot"
+        RemoteAdbStep.TermuxSubmit -> "termux_submit"
         is RemoteAdbStep.OpenUrl -> "open_url"
         is RemoteAdbStep.Tap -> "tap"
         is RemoteAdbStep.TapNode -> "tap_node"
