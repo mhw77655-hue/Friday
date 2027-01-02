@@ -5,17 +5,19 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /**
- * Conservative resident-memory profile for the pinned AArch64 GGUF loader.
- * Raw GGUF matrix payloads are conservatively charged as resident/anonymous.
- * The Q8_0 block layout is never credited as file-backed. Only a copy made
- * after OfflineModelLibrary returns the pinned verified ASMBIN capability
- * token may credit the exact mapped matrix subset.
+ * Conservative resident-memory profile for a selected GGUF backend.
+ * Raw GGUF matrix payloads are charged as resident unless the exact pinned
+ * ASMBIN artifact proof is present. A separate llama.cpp preflight may use
+ * the complete GGUF file length as an upper bound when tensor block types are
+ * unknown; that never grants file-backed/RAM credit to mmap pages.
  */
 data class GgufRuntimeMemoryProfile(
     val directWeightBytes: Long = 0L,
     val convertedWeightBytes: Long = 0L,
     val auxiliaryBytes: Long = 0L,
     val unknownTensorCount: Int = 0,
+    /** True only when directWeightBytes conservatively covers the entire GGUF file. */
+    val conservativeFullFileAccounting: Boolean = false,
     /** Subset of weight bytes mapped read-only from a verified native artifact. */
     val fileBackedWeightBytes: Long = 0L,
     /** Unforgeable-by-call-site proof returned by OfflineModelLibrary after digest verification. */
@@ -69,7 +71,7 @@ data class GgufRuntimeMemoryProfile(
         )
     }
 
-    val hasCompleteEstimate: Boolean get() = unknownTensorCount == 0 && contextBytesPerToken != null
+    val hasCompleteEstimate: Boolean get() = (unknownTensorCount == 0 || conservativeFullFileAccounting) && contextBytesPerToken != null
 }
 
 /**
@@ -140,6 +142,29 @@ object GgufInspector {
     )
 
     fun inspect(file: java.io.File): GgufInspection = inspectInternal(file, captureNativeConversionData = false)
+
+    /**
+     * llama.cpp supports more GGUF tensor block types than Friday's legacy ASM
+     * inspector. For its admission path, charge the complete on-disk GGUF size
+     * as potentially resident weights. This is deliberately an upper bound:
+     * mmap does not make tensor pages free, and no file-backed credit is given.
+     * The estimate is complete only when the architecture's KV-cache geometry
+     * is known; unsupported/hybrid architectures fail closed.
+     */
+    fun inspectForLlamaCpp(file: java.io.File): GgufInspection {
+        val inspection = inspectInternal(file, captureNativeConversionData = false)
+        val previous = inspection.runtimeMemoryProfile
+        return inspection.copy(
+            runtimeMemoryProfile = previous.copy(
+                directWeightBytes = inspection.fileBytes,
+                convertedWeightBytes = 0L,
+                auxiliaryBytes = 0L,
+                fileBackedWeightBytes = 0L,
+                nativeArtifactProof = null,
+                conservativeFullFileAccounting = true
+            )
+        )
+    }
 
     fun inspectForNativeConversion(file: java.io.File): GgufNativeConversionSource {
         val inspection = inspectInternal(file, captureNativeConversionData = true)
@@ -266,15 +291,14 @@ object GgufInspector {
                 "qwen3.attention.layer_norm_rms_epsilon",
                 "qwen3.rope.freq_base"
             )
-            val contextMetadataKeys = setOf(
-                "qwen3.block_count",
-                "qwen3.attention.head_count_kv",
-                "qwen3.attention.key_length",
-                "qwen35.block_count",
-                "qwen35.full_attention_interval",
-                "qwen35.attention.head_count_kv",
-                "qwen35.attention.key_length"
-            )
+            fun isContextGeometryKey(key: String): Boolean =
+                key.endsWith(".block_count") ||
+                    key.endsWith(".attention.head_count") ||
+                    key.endsWith(".attention.head_count_kv") ||
+                    key.endsWith(".attention.key_length") ||
+                    key.endsWith(".attention.value_length") ||
+                    key.endsWith(".embedding_length") ||
+                    key.endsWith(".full_attention_interval")
             repeat(metadataCount.toInt()) {
                 val key = readString()
                 val type = readU32()
@@ -285,9 +309,9 @@ object GgufInspector {
                         }
                         val value = if (type == 4L || type == 5L) readU32() else readU64()
                         nativeLongMetadata[key] = value
-                        if (key in contextMetadataKeys) contextMetadata[key] = value
+                        if (isContextGeometryKey(key)) contextMetadata[key] = value
                     }
-                    in contextMetadataKeys -> {
+                    isContextGeometryKey(key) -> {
                         require(type == 4L || type == 5L || type == 10L || type == 11L) {
                             "GGUF $key metadata must be an integer."
                         }
@@ -532,34 +556,52 @@ object GgufInspector {
     }
 
     /**
-     * The pinned worker allocates separate K and V caches, each as
-     * n_full_layers * context * kv_heads * head_dim * 4 bytes. Count all
-     * Qwen3.5 layers as full attention for a safe upper bound; Qwen3 uses
-     * every layer. Missing dimensions make the estimate incomplete.
+     * Conservative upper bound for the default F16 K/V cache: count each
+     * stored scalar as four bytes, i.e. twice the default cache precision.
+     * Sliding-window architectures are charged as full attention in every
+     * layer unless their known format requires the Qwen3.5 interval rule.
+     * Architectures with MLA/recurrent/hybrid state geometry are not guessed.
      */
     private fun contextBytesPerToken(
         architecture: String,
         metadata: Map<String, Long>
     ): Long? {
-        val prefix = when (architecture) {
-            "qwen3" -> "qwen3"
-            "qwen35" -> "qwen35"
-            else -> return null
-        }
+        val prefix = architecture
         val layers = metadata["$prefix.block_count"] ?: return null
-        val kvHeads = metadata["$prefix.attention.head_count_kv"] ?: return null
-        val headDim = metadata["$prefix.attention.key_length"] ?: return null
-        if (layers <= 0L || kvHeads <= 0L || headDim <= 0L) return null
-        val fullAttentionLayers = if (architecture == "qwen3") {
-            layers
-        } else {
-            val interval = metadata["qwen35.full_attention_interval"] ?: return null
-            if (interval <= 0L) return null
-            Math.addExact(layers, interval - 1L) / interval
+        if (layers <= 0L) return null
+
+        if (architecture == "qwen35") {
+            val kvHeads = metadata["$prefix.attention.head_count_kv"] ?: return null
+            val headDim = metadata["$prefix.attention.key_length"] ?: return null
+            val interval = metadata["$prefix.full_attention_interval"] ?: return null
+            if (kvHeads <= 0L || headDim <= 0L || interval <= 0L) return null
+            val fullAttentionLayers = Math.addExact(layers, interval - 1L) / interval
+            return Math.multiplyExact(
+                Math.multiplyExact(Math.multiplyExact(fullAttentionLayers, kvHeads), headDim),
+                8L
+            )
         }
+
+        val standardAttentionArchitectures = setOf(
+            "llama", "mistral", "qwen2", "qwen3",
+            "gemma", "gemma2", "gemma3", "phi3", "phi4",
+            "mixtral", "starcoder2", "stablelm"
+        )
+        if (architecture !in standardAttentionArchitectures) return null
+
+        val queryHeads = metadata["$prefix.attention.head_count"] ?: return null
+        val kvHeads = metadata["$prefix.attention.head_count_kv"] ?: queryHeads
+        val embeddingLength = metadata["$prefix.embedding_length"]
+        val keyLength = metadata["$prefix.attention.key_length"]
+            ?: embeddingLength?.takeIf { queryHeads > 0L && it % queryHeads == 0L }
+                ?.div(queryHeads)
+            ?: return null
+        val valueLength = metadata["$prefix.attention.value_length"] ?: keyLength
+        if (queryHeads <= 0L || kvHeads <= 0L || keyLength <= 0L || valueLength <= 0L) return null
+
         return Math.multiplyExact(
-            Math.multiplyExact(Math.multiplyExact(fullAttentionLayers, kvHeads), headDim),
-            8L
+            Math.multiplyExact(layers, kvHeads),
+            Math.multiplyExact(Math.addExact(keyLength, valueLength), 4L)
         )
     }
 }
