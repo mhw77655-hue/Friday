@@ -106,7 +106,7 @@ class LlamaCppGgufMemoryPreflightTest {
         header.put(byteArrayOf(0x47, 0x47, 0x55, 0x46))
         header.putInt(3)
         header.putLong(1L)
-        val metadataCount = 6 + if (includeKvHeadCount) 1 else 0
+        val metadataCount = 7 + if (includeKvHeadCount) 1 else 0
         header.putLong(metadataCount.toLong())
 
         fun putString(value: String) {
