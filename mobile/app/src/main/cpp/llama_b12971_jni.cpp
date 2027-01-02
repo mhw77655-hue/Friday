@@ -10,6 +10,104 @@
 #include <unordered_map>
 #include <vector>
 
+// JNI's GetStringUTFChars/NewStringUTF use Modified UTF-8, while llama.cpp
+// consumes and returns standard UTF-8. Convert explicitly so supplementary
+// Unicode (emoji, historic scripts) is not corrupted at the native boundary.
+static void append_utf8(std::string& out, uint32_t cp) {
+    if (cp <= 0x7F) {
+        out.push_back(static_cast<char>(cp));
+    } else if (cp <= 0x7FF) {
+        out.push_back(static_cast<char>(0xC0 | (cp >> 6)));
+        out.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
+    } else if (cp <= 0xFFFF) {
+        out.push_back(static_cast<char>(0xE0 | (cp >> 12)));
+        out.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3F)));
+        out.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
+    } else {
+        out.push_back(static_cast<char>(0xF0 | (cp >> 18)));
+        out.push_back(static_cast<char>(0x80 | ((cp >> 12) & 0x3F)));
+        out.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3F)));
+        out.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
+    }
+}
+
+static std::string jstring_to_utf8(JNIEnv* env, jstring value) {
+    std::string out;
+    if (!env || !value) return out;
+    const jsize length = env->GetStringLength(value);
+    const jchar* chars = env->GetStringChars(value, nullptr);
+    if (!chars) return out;
+    out.reserve(static_cast<size_t>(length) * 3);
+    for (jsize i = 0; i < length; ++i) {
+        uint32_t cp = chars[i];
+        if (cp >= 0xD800 && cp <= 0xDBFF && i + 1 < length) {
+            const uint32_t low = chars[i + 1];
+            if (low >= 0xDC00 && low <= 0xDFFF) {
+                cp = 0x10000 + ((cp - 0xD800) << 10) + (low - 0xDC00);
+                ++i;
+            } else {
+                cp = 0xFFFD;
+            }
+        } else if (cp >= 0xD800 && cp <= 0xDFFF) {
+            cp = 0xFFFD;
+        }
+        append_utf8(out, cp);
+    }
+    env->ReleaseStringChars(value, chars);
+    return out;
+}
+
+static jstring utf8_to_jstring(JNIEnv* env, const char* bytes) {
+    if (!env || !bytes) return nullptr;
+    const auto* data = reinterpret_cast<const unsigned char*>(bytes);
+    const size_t length = std::strlen(bytes);
+    std::vector<jchar> utf16;
+    utf16.reserve(length);
+    for (size_t i = 0; i < length;) {
+        uint32_t cp = 0xFFFD;
+        size_t consumed = 1;
+        const unsigned char first = data[i];
+        if (first <= 0x7F) {
+            cp = first;
+        } else if (first >= 0xC2 && first <= 0xDF && i + 1 < length &&
+                   (data[i + 1] & 0xC0) == 0x80) {
+            cp = ((first & 0x1F) << 6) | (data[i + 1] & 0x3F);
+            consumed = 2;
+        } else if (first >= 0xE0 && first <= 0xEF && i + 2 < length &&
+                   (data[i + 1] & 0xC0) == 0x80 && (data[i + 2] & 0xC0) == 0x80) {
+            const uint32_t candidate = ((first & 0x0F) << 12) |
+                ((data[i + 1] & 0x3F) << 6) | (data[i + 2] & 0x3F);
+            if (candidate >= 0x800 && !(candidate >= 0xD800 && candidate <= 0xDFFF)) {
+                cp = candidate;
+                consumed = 3;
+            }
+        } else if (first >= 0xF0 && first <= 0xF4 && i + 3 < length &&
+                   (data[i + 1] & 0xC0) == 0x80 &&
+                   (data[i + 2] & 0xC0) == 0x80 &&
+                   (data[i + 3] & 0xC0) == 0x80) {
+            const uint32_t candidate = ((first & 0x07) << 18) |
+                ((data[i + 1] & 0x3F) << 12) |
+                ((data[i + 2] & 0x3F) << 6) | (data[i + 3] & 0x3F);
+            if (candidate >= 0x10000 && candidate <= 0x10FFFF) {
+                cp = candidate;
+                consumed = 4;
+            }
+        }
+        i += consumed;
+        if (cp <= 0xFFFF) {
+            utf16.push_back(static_cast<jchar>(cp));
+        } else {
+            cp -= 0x10000;
+            utf16.push_back(static_cast<jchar>(0xD800 + (cp >> 10)));
+            utf16.push_back(static_cast<jchar>(0xDC00 + (cp & 0x3FF)));
+        }
+    }
+    if (utf16.size() > static_cast<size_t>(std::numeric_limits<jsize>::max())) return nullptr;
+    return env->NewString(utf16.data(), static_cast<jsize>(utf16.size()));
+}
+
+
+
 #define LOG_TAG "FridayLlamaB12971"
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
 
@@ -61,15 +159,17 @@ extern "C" JNIEXPORT jlong JNICALL
 Java_ai_friday_assistant_model_nativeengine_LlamaCppNative_load(
         JNIEnv * env, jobject, jstring path, jint context_tokens, jint threads) {
     if (!path) { throw_java(env, "java/lang/IllegalArgumentException", "model_path_missing"); return 0; }
-    const char * file = env->GetStringUTFChars(path, nullptr);
-    if (!file) return 0;
+    const std::string file = jstring_to_utf8(env, path);
+    if (env->ExceptionCheck() || file.empty()) {
+        throw_java(env, "java/lang/IllegalArgumentException", "model_path_invalid_utf8");
+        return 0;
+    }
     std::call_once(backend_once, [] { llama_log_set(llama_android_log, nullptr); llama_backend_init(); });
     { std::lock_guard<std::mutex> lock(native_log_mutex); last_native_error.clear(); }
     llama_model_params mp = llama_model_default_params();
     mp.load_mode = LLAMA_LOAD_MODE_MMAP;
     mp.n_gpu_layers = 0;
-    llama_model * candidate_model = llama_model_load_from_file(file, mp);
-    env->ReleaseStringUTFChars(path, file);
+    llama_model * candidate_model = llama_model_load_from_file(file.c_str(), mp);
     if (!candidate_model) {
         std::string detail;
         { std::lock_guard<std::mutex> lock(native_log_mutex); detail = last_native_error; }
@@ -112,10 +212,8 @@ Java_ai_friday_assistant_model_nativeengine_LlamaCppNative_generate(
         JNIEnv * env, jobject, jlong id, jstring prompt, jint max_tokens, jint seed) {
     auto session = get_session(env, id);
     if (!session || !prompt) return nullptr;
-    const char * raw = env->GetStringUTFChars(prompt, nullptr);
-    if (!raw) return nullptr;
-    std::string user_text(raw);
-    env->ReleaseStringUTFChars(prompt, raw);
+    const std::string user_text = jstring_to_utf8(env, prompt);
+    if (env->ExceptionCheck()) return nullptr;
     std::lock_guard<std::mutex> lock(session->mutex);
 
     const char * tmpl = llama_model_chat_template(session->model, nullptr);
@@ -209,7 +307,7 @@ Java_ai_friday_assistant_model_nativeengine_LlamaCppNative_generate(
     }
     llama_sampler_free(sampler);
     llama_batch_free(batch);
-    return env->NewStringUTF(output.c_str());
+    return utf8_to_jstring(env, output.c_str());
 }
 
 extern "C" JNIEXPORT void JNICALL
