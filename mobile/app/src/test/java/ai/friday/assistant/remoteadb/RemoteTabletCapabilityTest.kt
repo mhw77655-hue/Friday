@@ -182,15 +182,24 @@ class RemoteTabletCapabilityTest {
         backend.snapshot = backend.snapshot.copy(packageName = RemoteAdbAppScopePolicy.TERMUX_PACKAGE)
         backend.batchResult = RemoteAdbBatchResult(
             status = "completed",
-            completedSteps = 1,
+            completedSteps = 2,
             failedStepIndex = null,
-            receipts = listOf(RemoteAdbStepReceipt(
-                index = 0,
-                action = "termux_submit",
-                status = "submitted_unverified",
-                packageName = RemoteAdbAppScopePolicy.TERMUX_PACKAGE,
-                treeSha256 = "tree-1"
-            ))
+            receipts = listOf(
+                RemoteAdbStepReceipt(
+                    index = 0,
+                    action = "termux_type",
+                    status = "typed_unverified",
+                    packageName = RemoteAdbAppScopePolicy.TERMUX_PACKAGE,
+                    treeSha256 = "tree-1"
+                ),
+                RemoteAdbStepReceipt(
+                    index = 1,
+                    action = "termux_submit",
+                    status = "submitted_unverified",
+                    packageName = RemoteAdbAppScopePolicy.TERMUX_PACKAGE,
+                    treeSha256 = "tree-1"
+                )
+            )
         )
         val allowed = capability.invoke(request)
         assertTrue(allowed.success)
