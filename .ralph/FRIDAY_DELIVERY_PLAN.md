@@ -6091,3 +6091,34 @@ Every stage ends with a CI-built installable APK and a physical-phone acceptance
 **First task:** inspect the physical Tab A7's current Builder, scheduler, checkpoint store and OmniRoute configuration without changing them; then prove one authenticated tablet-local tool-call cycle and one bounded PR end-to-end. Physical discovery is not yet verified by repository evidence.
 
 **Acceptance:** existing tablet Builder + existing tablet OmniRoute complete one isolated task; exact-head CI and independent review pass; interruption recovery and three-failure stop work; no new spend, duplicate Builder, phone-quota use or unapproved merge occurs.
+
+
+## 48.31 — 2027-01-02: extract Builder guardrails; remove duplicate draft and inactive workflow
+
+**Authority:** owner requested useful algorithms from Claude's Builder draft be extracted and unnecessary files removed. This section supplements 48.30 and does not activate the gate.
+
+### Algorithms retained
+- Test-first task contract with a meaningful deterministic check appropriate to the task type.
+- Base-to-head test-integrity diff: detect deleted/moved tests, newly skipped tests, suspicious assertion removal and mutation of protected acceptance material.
+- Protected-path authorization for CI, workflow, gate, signing, permissions and security boundaries.
+- Production-to-test traceability tied to the real production entry point; static checks are advisory only.
+- Configurable scope/diff budget with explicit exceptions.
+- Atomic single-worker lease with heartbeat/expiry and fencing against stale workers.
+- Durable checkpoints around provider calls and side effects; reconcile ambiguous outcomes before retrying.
+- Three-attempt circuit breaker with exact commit/error evidence; classify quota/infrastructure pauses separately and never evade the limit by changing models.
+- Independent review of the exact immutable SHA that CI tested.
+- Owner-controlled promotion, signing/release and physical acceptance.
+
+### Cleanup
+- The root `FRIDAY_BUILDER_PLAN.md` is a duplicate plan and is removed after its useful workflow decisions are represented in this canonical plan.
+- The root `friday-gate.sh` is relocated to `scripts/friday-gate.sh` as an **experimental, non-enforced reviewer aid**.
+- The root `friday-gate.yml` is removed rather than activated: it was misplaced, used a mutable action tag, and had no checked-in fixture suite or verified Friday run. Reintroduce a correctly located workflow only in a separate security-reviewed change.
+- Detailed extracted algorithms, heuristic limitations and activation criteria live in `docs/architecture/FRIDAY_BUILDER_GATE_ALGORITHMS.md`.
+
+### Known limitations
+Assertion counting, regex detection of fake/stub/TODO names, acceptance-path presence and changed-line budgets are heuristics. They cannot prove semantic test quality, production reachability, correctness or physical app behavior. The script is not a security boundary and must not be a required check until fixture-based regression tests, exact-SHA handling, action pinning, least-privilege workflow design and a real Friday run are proven.
+
+### Security rule
+A privileged `pull_request_target` workflow must never execute PR-controlled code. GitHub's security guidance recommends avoiding that event where possible and warns that checking out/building/running untrusted PR code with privileged credentials can compromise secrets and tokens. Use a read-only inspection design with immutable refs and independently executed unprivileged CI. See https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target
+
+**Status:** documentation and experimental-script extraction only. No gate activation, CI enforcement, physical tablet test or autonomous Builder acceptance is claimed.
