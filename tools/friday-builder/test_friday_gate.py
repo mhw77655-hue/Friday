@@ -101,6 +101,17 @@ class FridayGateFixtureTests(unittest.TestCase):
         self._commit()
         self._assert_blocked("protected file touched")
 
+    def test_android_permission_manifest_is_protected(self):
+        self._write("mobile/app/src/main/AndroidManifest.xml", "<manifest />\\n")
+        self._commit()
+        self._assert_blocked("protected file touched")
+
+    def test_production_deletion_also_requires_acceptance_coverage(self):
+        path = self.repo / "mobile/app/src/main/java/Feature.kt"
+        path.write_text("class Feature { fun value() = 1 }\\n", encoding="utf-8")
+        self._commit("remove production implementation")
+        self._assert_blocked("without a newly added acceptance test")
+
     def test_fake_production_placeholder_is_blocked(self):
         self._add_acceptance()
         self._write("mobile/app/src/main/java/Feature.kt", "class FakeFeatureRepository\n")
