@@ -170,7 +170,7 @@ class RemoteTabletCapabilityTest {
         val capability = RemoteTabletCapability { backend }
         val request = request(
             "remote_tablet.batch",
-            mapOf("arg:steps" to """[{"kind":"termux_submit"}]""")
+            mapOf("arg:steps" to """[{"kind":"termux_type","text":"friday-builder task test"},{"kind":"termux_submit"}]""")
         )
 
         val denied = capability.invoke(request)
@@ -187,7 +187,7 @@ class RemoteTabletCapabilityTest {
             receipts = listOf(RemoteAdbStepReceipt(
                 index = 0,
                 action = "termux_submit",
-                status = "completed",
+                status = "submitted_unverified",
                 packageName = RemoteAdbAppScopePolicy.TERMUX_PACKAGE,
                 treeSha256 = "tree-1"
             ))
