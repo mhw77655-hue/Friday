@@ -6064,3 +6064,124 @@ The Builder must be able to repair Friday while Friday's conversational model is
 The immediate next engineering objective is Task 1 (the production llama.cpp migration) using the existing task contract in `builder-requests/model-runtime-independent-llamacpp-001.json`. Inspect and reuse PR #566 only as a native build/memory-accounting foundation; it is not production integration and must not be merged as a completed brain fix. Keep PR #523 untouched while its Q8_0 accounting undercounts. Phone and tablet OmniRoute work continues as separate, explicitly scoped machine-side objectives and must not displace the companion's first offline reply.
 
 Every stage ends with a CI-built installable APK and a physical-phone acceptance record. Until the owner confirms that stage on the phone, report it as source/CI/emulator-only, not completed.
+
+
+## 48.30 — 2027-01-02 correction: retain the working Tab A7 OmniRoute-backed Builder; reject free-model replacement
+
+**Owner correction:** the owner states that OmniRoute already runs very well on the Galaxy Tab A7 and that the existing tablet Builder already uses it. The free-only draft in root `FRIDAY_BUILDER_PLAN.md` is not authoritative where it proposes disabling OmniRoute, replacing its subscription route with OpenCode keyless models, or treating provider rotation as a free fallback.
+
+**Decisions**
+- Preserve the existing tablet Builder, scheduler, worktree and OmniRoute installation. Do not create a second agent or scheduler.
+- Keep tablet OmniRoute enabled. Do not disable it based on an unverified idle-memory anecdote.
+- Keep its current known-good authenticated endpoint, provider subscriptions, model configuration and route. Do not assume the tablet route equals the phone's `auto/subscription` route; inspect the tablet's actual configuration. No model-name architecture dependency.
+- Use only already-authorized OmniRoute subscriptions/free quota. No new paid accounts, paid APIs, paid fallback, or silent provider/quota rotation. If the configured entitlement is exhausted or unavailable, pause and report.
+- OpenCode is only a replaceable compatibility adapter if the existing tablet agent is already OpenCode or inspection proves the current agent lacks a needed capability. Do not install it just because its catalog lists free models. OpenCode's own provider docs describe custom provider credentials/base URLs and optional paid/account-backed routes; a displayed model list is not a guarantee of zero-cost use.
+- GitHub issue = one canonical task record. Reuse tablet scheduler and checkpoint storage for execution state; no competing backlog.
+- Tablet-local Builder calls tablet-local OmniRoute directly. PR #714 phone/tablet connectivity is for owner control, health, discovery and evidence, not a generation dependency.
+- Reuse Claude's useful workflow discipline: one task, one branch, one PR, exact-head CI, independent review, durable checkpoints, three failed attempts then BLOCKED, and owner-controlled promotion. Auto-merge into `next` only if required checks are actually enforced; never auto-merge to `main`.
+
+**Review findings on the three root files**
+- `FRIDAY_BUILDER_PLAN.md` proposes switching off OmniRoute, keyless OpenCode free models, and trying alternative models on errors. This contradicts the owner's confirmed working tablet setup and can silently change data handling/provider policy.
+- `friday-gate.sh` is a useful heuristic but not proof of semantic test quality or production reachability. Its own regression suite must be committed and run; the reported 11 fixture cases were not verified in this repository.
+- `friday-gate.yml` is at repository root, while the plan expects `.github/workflows/friday-gate.yml`; it is not an active workflow at that root location. It also invokes `scripts/friday-gate.sh`, while the supplied script is at root rather than `scripts/`. The pair is therefore not wired at the documented paths.
+- Before activation, pin Actions by immutable SHA, use least privilege, keep privileged PR-target workflows from executing PR-controlled code, pin base/head SHAs, add fixture-based tests and demonstrate a real Friday PR run.
+- The script's pattern checks are guardrails only; code review, exact-head CI and physical app acceptance remain required.
+- Do not change scheduler cadence or disable OmniRoute until measured tablet resource evidence justifies it.
+
+**First task:** inspect the physical Tab A7's current Builder, scheduler, checkpoint store and OmniRoute configuration without changing them; then prove one authenticated tablet-local tool-call cycle and one bounded PR end-to-end. Physical discovery is not yet verified by repository evidence.
+
+**Acceptance:** existing tablet Builder + existing tablet OmniRoute complete one isolated task; exact-head CI and independent review pass; interruption recovery and three-failure stop work; no new spend, duplicate Builder, phone-quota use or unapproved merge occurs.
+
+
+## 48.31 — 2027-01-02: extract Builder guardrails; remove duplicate draft and inactive workflow
+
+**Authority:** owner requested useful algorithms from Claude's Builder draft be extracted and unnecessary files removed. This section supplements 48.30 and does not activate the gate.
+
+### Algorithms retained
+- Test-first task contract with a meaningful deterministic check appropriate to the task type.
+- Base-to-head test-integrity diff: detect deleted/moved tests, newly skipped tests, suspicious assertion removal and mutation of protected acceptance material.
+- Protected-path authorization for CI, workflow, gate, signing, permissions and security boundaries.
+- Production-to-test traceability tied to the real production entry point; static checks are advisory only.
+- Configurable scope/diff budget with explicit exceptions.
+- Atomic single-worker lease with heartbeat/expiry and fencing against stale workers.
+- Durable checkpoints around provider calls and side effects; reconcile ambiguous outcomes before retrying.
+- Three-attempt circuit breaker with exact commit/error evidence; classify quota/infrastructure pauses separately and never evade the limit by changing models.
+- Independent review of the exact immutable SHA that CI tested.
+- Owner-controlled promotion, signing/release and physical acceptance.
+
+### Cleanup
+- The root `FRIDAY_BUILDER_PLAN.md` is a duplicate plan and is removed after its useful workflow decisions are represented in this canonical plan.
+- The root `friday-gate.sh` is relocated to `scripts/friday-gate.sh` as an **experimental, non-enforced reviewer aid**.
+- The root `friday-gate.yml` is removed rather than activated: it was misplaced, used a mutable action tag, and had no checked-in fixture suite or verified Friday run. Reintroduce a correctly located workflow only in a separate security-reviewed change.
+- Detailed extracted algorithms, heuristic limitations and activation criteria live in `docs/architecture/FRIDAY_BUILDER_GATE_ALGORITHMS.md`.
+
+### Known limitations
+Assertion counting, regex detection of fake/stub/TODO names, acceptance-path presence and changed-line budgets are heuristics. They cannot prove semantic test quality, production reachability, correctness or physical app behavior. The script is not a security boundary and must not be a required check until fixture-based regression tests, exact-SHA handling, action pinning, least-privilege workflow design and a real Friday run are proven.
+
+### Security rule
+A privileged `pull_request_target` workflow must never execute PR-controlled code. GitHub's security guidance recommends avoiding that event where possible and warns that checking out/building/running untrusted PR code with privileged credentials can compromise secrets and tokens. Use a read-only inspection design with immutable refs and independently executed unprivileged CI. See https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target
+
+**Regression fixtures added:** `tools/friday-builder/test_friday_gate.py` adds 12 temporary-Git-repository cases: positive clean change, production addition and deletion without acceptance coverage, deleted test, a real tab-containing test filename, newly skipped test, assertion reduction, protected workflow edit, Android manifest protection, fake production placeholder, acceptance test modified after introduction, and scope budget. Dedicated unprivileged fixture run [53294502866](https://github.com/mhw77655-hue/Friday/actions/runs/53294502866) passed **12/12**. Workflow lint run [53294502854](https://github.com/mhw77655-hue/Friday/actions/runs/53294502854) passed. The dedicated fixture workflow is the only workflow that executes this gate suite; the Android build separately syntax-compiles 50 Python files and runs other Python tests, but does not execute these 12 gate fixtures.
+
+**Status:** documentation and experimental-script extraction plus fixture-suite implementation. Full current-head CI [53294502884](https://github.com/mhw77655-hue/Friday/actions/runs/53294502884) passed. This is CI/emulator evidence, not physical tablet acceptance or autonomous Builder acceptance. No gate activation or CI enforcement is claimed.
+
+## 48.32 — 2027-01-02: corrected-source CI and source-audit evidence
+
+**Exact PR head:** `73483a811f05da3a73d247f2854bd4f634b6b6be`; PR merge-build source commit: `077f7487b19035bdb8694bf7e9c94584ca30d0cf`.
+
+### Verified current-head CI
+- Run [53294502884](https://github.com/mhw77655-hue/Friday/actions/runs/53294502884) completed successfully; all jobs passed.
+- JVM: 438 JUnit reports, **2,935 total / 2,934 passed / 1 skipped / 0 failures / 0 errors**.
+- Disposable Android emulator: **169 total / 168 passed / 1 skipped / 0 failures**. The skipped instrumentation is `Aarch64AsmWorkerLaunchInstrumentedTest`; this does not establish physical-phone inference.
+- Android lint, debug APK assembly, launcher asset check and verified debug-artifact packaging passed.
+- The debug APK reports package `ai.friday.assistant`, `versionCode=1`, `versionName=1.0.0-seed`. Artifact [18465635241](https://github.com/mhw77655-hue/Friday/actions/runs/53294502884/artifacts/18465635241) is debug-signed and **cannot update the installed production-signed app**. Mainline signing was correctly skipped for this PR.
+- Canonical delivery plan and APK-bundled plan equality check passed during the build.
+
+### Source inventory/audit interpretation
+- 1,387 tracked code/config files and 252,850 lines inventoried; 672 production Kotlin files passed through the whole-file vision audit; 50 Python files syntax-compiled; 9 shell scripts syntax-checked.
+- The audit emitted **360 deviations, 674 observations and 0 model calls**. Deviation categories: 238 `named_wire`, 73 `flat_threshold`, 32 `fixed_classification`, 17 `meaning_arbiter`. The self-audit emitted 7 deviations and 6 observations.
+- These are static text/structure findings, not 360 confirmed defects. Finite state machines, enums, constants and named Android APIs can be correct. Triage findings against production call paths, tests and the actual VISION requirements; do not mass-delete or mechanically rewrite them.
+- The report body says “672 changed files between base and HEAD”, while the GitHub PR diff contains 8 files. The artifact summary identifies 672 as production Kotlin files scanned. Treat 672 as the scan count, not as the PR's changed-file count.
+- A successful audit job means the report was generated; it does not mean all findings were resolved or the code passed semantic review.
+
+### Still blocked / not examined
+- Physical Tab A7 Builder, scheduler, workspace and tablet-local OmniRoute route: not examined; the Live Control server returned HTTP 404. Issue #723 remains open.
+- Independent review by a different AI: not obtained. The author cannot count its own review as independent.
+- PR #724 remains draft and unmerged; root draft files are deleted only on this PR branch, not on `main`.
+- PR #720's mainline-synced llama.cpp native foundation has been advanced to merge commit `faa29c9cfa6478f116908e76d85f6523c28b6e47`; fresh exact-head run [53295180849](https://github.com/mhw77655-hue/Friday/actions/runs/53295180849) is still running. It remains a native-library smoke-test slice, not production model loading or generation.
+
+**Acceptance boundary:** this stage verifies the gate fixture suite and the corrected PR build. It does not prove the tablet Builder runs, OmniRoute tool calls from the tablet, an offline neural reply, a production-signed APK update, or physical-device acceptance.
+
+
+## 48.32 VS Code-grade code intelligence for Friday's Builder (planned capability, not a new IDE)
+
+Friday should gain the useful engineering algorithms behind VS Code, without embedding or cloning the VS Code application. This is a Builder capability: it helps the tablet's existing Builder understand and safely modify Friday's repository. It is not a prerequisite for the first offline companion reply, and it must not displace the current llama.cpp production migration.
+
+### Required architecture
+
+- **Language Server Protocol (LSP) clients/servers:** use existing open-source language servers where available. LSP is the language-neutral boundary for diagnostics, completion, hover, definitions, references, symbols, rename and code actions. Do not write a new parser or language server for every language when a maintained server already exists.
+- **Incremental syntax/index layer:** prefer compiler APIs or tree-sitter-compatible parsers for fast syntax trees; update only changed files. Maintain a workspace symbol index and dependency edges with content hashes and source revision. Treat parser output as hints until compiler/build tools confirm it.
+- **Semantic navigation:** resolve definitions/references using language-server/compiler output; build a bounded call/dependency graph from resolved symbols. Trace real app entry points to implementations and tests. Never infer reachability from filename or text match alone.
+- **Safe editing:** use syntax-tree-aware edits for rename/refactor and minimal patches for ordinary edits. Every edit is scoped to an allowlisted task path, checked for overlapping/stale ranges, formatted, compiled and reviewed as a Git diff. Preserve a reversible patch and rollback point.
+- **Diagnostics and repair loop:** collect compiler, linter, test and Android lint diagnostics with file/range/severity/source; cluster duplicates; map diagnostics to changed symbols and owning tests; repair one root cause at a time. Never suppress diagnostics or weaken tests to get green.
+- **Execution and test discovery:** discover Gradle modules/tasks and test targets from repository configuration. Run the narrowest relevant test first, then impacted module tests, then required repository CI. Use the existing supervised terminal/process-group boundary; no unsandboxed shell or unrestricted workspace access.
+- **Debug Adapter Protocol (DAP):** later, adapt supported debuggers to a common breakpoint/stack/variable interface. This is optional and follows reliable test/diagnostic execution; do not build a debugger UI before there is a real debugger backend.
+- **Repository intelligence:** cache file hashes, symbol maps, dependency graph, diagnostics and test-to-production traceability by commit SHA. Invalidate changed files and reverse dependents only. Keep the cache disposable and rebuildable from Git; Git remains the authority.
+
+### Delivery order and acceptance
+
+1. Start with Kotlin/Java + Gradle because they dominate the Android app; add C/C++ via clangd/compile_commands only when native inference work needs it. Add Python, shell, JSON/YAML and other languages through existing servers/tools as evidence requires.
+2. Prove definition/reference navigation and diagnostics against known Friday symbols in the actual repository.
+3. Prove a production-to-test call trace reaches the app's real construction/entry point, not an isolated class or fake.
+4. Prove a syntax-aware rename across multiple files compiles and leaves unrelated files unchanged; include stale-index and duplicate-symbol tests.
+5. Prove Builder can run a failing test, read a structured diagnostic, make a minimal patch, pass the regression test, and show a reviewable diff without editing acceptance tests or protected paths.
+6. Add DAP only after a real supported debugger is available and its breakpoint/stack/step behavior is tested end to end.
+
+### Constraints
+
+- Zero paid SDKs/services; prefer local open-source language servers and existing compiler tooling. Remote reasoning remains an explicitly authorized Builder resource, never a required part of code indexing or test verification.
+- Run language servers as isolated, resource-bounded child processes with cancellation, timeouts, output caps and process-group cleanup. Indexing must be incremental and pause under memory/battery pressure on the Tab A7.
+- No model-family coupling: any coding model may consume the same structured symbol/diagnostic/task APIs. The model proposes edits; deterministic tools and CI verify them.
+- This is not a promise that Friday will support every language or every VS Code feature. Admit each language server/debug adapter only after license, Android/Termux compatibility, resource cost and real-workspace tests are checked.
+
+**Status:** planned; no VS Code-like code-intelligence implementation or DAP integration is claimed by this plan update.
