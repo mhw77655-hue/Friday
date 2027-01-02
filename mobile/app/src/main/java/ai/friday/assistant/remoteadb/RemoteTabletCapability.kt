@@ -23,6 +23,7 @@ import java.security.MessageDigest
 internal interface RemoteTabletBackend {
     fun status(): RemoteAdbConnectionStatus
     fun approvedPackages(): Set<String>
+    fun termuxCommandExecutionEnabled(): Boolean = false
     suspend fun listInstalledPackages(): List<String>
     suspend fun executeBatch(steps: List<RemoteAdbStep>): RemoteAdbBatchResult
     /** Must return a fresh snapshot and fail if the foreground package is not owner-approved. */
@@ -35,7 +36,7 @@ internal class RemoteTabletCapability(
     override val descriptor = CapabilityDescriptor(
         id = "android.remote_tablet",
         name = "Remote tablet control",
-        description = "Inspect and control an owner-paired Android tablet using bounded typed actions and compact UI-tree/text observations; screenshot bytes are not exported.",
+        description = "Inspect and control an owner-paired Android tablet using bounded typed actions. Termux prompt submission is separately owner-gated and works only in the approved Termux app.",
         category = "device.remote",
         riskLevel = RiskLevel.HIGH,
         resourceProfile = CapabilityResourceProfile(
@@ -203,6 +204,16 @@ internal class RemoteTabletCapability(
             message = "The tablet action list is malformed, unsupported or exceeds its step limit.",
             started = started
         )
+        if (steps.contains(RemoteAdbStep.TermuxSubmit) &&
+            (!backend.termuxCommandExecutionEnabled() ||
+                RemoteAdbAppScopePolicy.TERMUX_PACKAGE !in backend.approvedPackages())
+        ) {
+            return failed(
+                code = "REMOTE_TABLET_TERMUX_NOT_OWNER_APPROVED",
+                message = "Approve the Termux app and separately enable Termux command submission in Friday's tablet settings.",
+                started = started
+            )
+        }
         if (steps.any { it == RemoteAdbStep.Screenshot }) {
             return failed(
                 code = "REMOTE_TABLET_SCREENSHOT_NOT_AVAILABLE",
