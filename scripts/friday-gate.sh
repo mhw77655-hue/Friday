@@ -8,7 +8,7 @@ set -euo pipefail
 BASE=${1:?usage: friday-gate.sh <base-ref> [head-ref]}
 HEAD_REF=${2:-HEAD}
 MAX_LINES=${MAX_LINES:-600}
-PROTECTED='^(\\.github/|scripts/friday-gate\\.sh$|mobile/app/src/main/AndroidManifest\\.xml$|mobile/app/build\\.gradle\\.kts$|build\\.gradle\\.kts$|settings\\.gradle\\.kts$|gradle\\.properties$|gradle/|.*\\.(jks|keystore)$)'
+PROTECTED='^(\.github/|scripts/friday-gate\.sh$|mobile/app/src/main/AndroidManifest\.xml$|mobile/app/build\.gradle\.kts$|build\.gradle\.kts$|settings\.gradle\.kts$|gradle\.properties$|gradle/|.*\.(jks|keystore)$)'
 TESTS='(^|/)src/(test|androidTest)/'
 ACCEPT='(^|/)acceptance/'
 TEST_SPECS=(':(glob)**/src/test/**' ':(glob)**/src/androidTest/**')
