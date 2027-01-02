@@ -6151,3 +6151,37 @@ A privileged `pull_request_target` workflow must never execute PR-controlled cod
 - PR #720's mainline-synced llama.cpp native foundation has been advanced to merge commit `faa29c9cfa6478f116908e76d85f6523c28b6e47`; fresh exact-head run [53295180849](https://github.com/mhw77655-hue/Friday/actions/runs/53295180849) is still running. It remains a native-library smoke-test slice, not production model loading or generation.
 
 **Acceptance boundary:** this stage verifies the gate fixture suite and the corrected PR build. It does not prove the tablet Builder runs, OmniRoute tool calls from the tablet, an offline neural reply, a production-signed APK update, or physical-device acceptance.
+
+
+## 48.32 VS Code-grade code intelligence for Friday's Builder (planned capability, not a new IDE)
+
+Friday should gain the useful engineering algorithms behind VS Code, without embedding or cloning the VS Code application. This is a Builder capability: it helps the tablet's existing Builder understand and safely modify Friday's repository. It is not a prerequisite for the first offline companion reply, and it must not displace the current llama.cpp production migration.
+
+### Required architecture
+
+- **Language Server Protocol (LSP) clients/servers:** use existing open-source language servers where available. LSP is the language-neutral boundary for diagnostics, completion, hover, definitions, references, symbols, rename and code actions. Do not write a new parser or language server for every language when a maintained server already exists.
+- **Incremental syntax/index layer:** prefer compiler APIs or tree-sitter-compatible parsers for fast syntax trees; update only changed files. Maintain a workspace symbol index and dependency edges with content hashes and source revision. Treat parser output as hints until compiler/build tools confirm it.
+- **Semantic navigation:** resolve definitions/references using language-server/compiler output; build a bounded call/dependency graph from resolved symbols. Trace real app entry points to implementations and tests. Never infer reachability from filename or text match alone.
+- **Safe editing:** use syntax-tree-aware edits for rename/refactor and minimal patches for ordinary edits. Every edit is scoped to an allowlisted task path, checked for overlapping/stale ranges, formatted, compiled and reviewed as a Git diff. Preserve a reversible patch and rollback point.
+- **Diagnostics and repair loop:** collect compiler, linter, test and Android lint diagnostics with file/range/severity/source; cluster duplicates; map diagnostics to changed symbols and owning tests; repair one root cause at a time. Never suppress diagnostics or weaken tests to get green.
+- **Execution and test discovery:** discover Gradle modules/tasks and test targets from repository configuration. Run the narrowest relevant test first, then impacted module tests, then required repository CI. Use the existing supervised terminal/process-group boundary; no unsandboxed shell or unrestricted workspace access.
+- **Debug Adapter Protocol (DAP):** later, adapt supported debuggers to a common breakpoint/stack/variable interface. This is optional and follows reliable test/diagnostic execution; do not build a debugger UI before there is a real debugger backend.
+- **Repository intelligence:** cache file hashes, symbol maps, dependency graph, diagnostics and test-to-production traceability by commit SHA. Invalidate changed files and reverse dependents only. Keep the cache disposable and rebuildable from Git; Git remains the authority.
+
+### Delivery order and acceptance
+
+1. Start with Kotlin/Java + Gradle because they dominate the Android app; add C/C++ via clangd/compile_commands only when native inference work needs it. Add Python, shell, JSON/YAML and other languages through existing servers/tools as evidence requires.
+2. Prove definition/reference navigation and diagnostics against known Friday symbols in the actual repository.
+3. Prove a production-to-test call trace reaches the app's real construction/entry point, not an isolated class or fake.
+4. Prove a syntax-aware rename across multiple files compiles and leaves unrelated files unchanged; include stale-index and duplicate-symbol tests.
+5. Prove Builder can run a failing test, read a structured diagnostic, make a minimal patch, pass the regression test, and show a reviewable diff without editing acceptance tests or protected paths.
+6. Add DAP only after a real supported debugger is available and its breakpoint/stack/step behavior is tested end to end.
+
+### Constraints
+
+- Zero paid SDKs/services; prefer local open-source language servers and existing compiler tooling. Remote reasoning remains an explicitly authorized Builder resource, never a required part of code indexing or test verification.
+- Run language servers as isolated, resource-bounded child processes with cancellation, timeouts, output caps and process-group cleanup. Indexing must be incremental and pause under memory/battery pressure on the Tab A7.
+- No model-family coupling: any coding model may consume the same structured symbol/diagnostic/task APIs. The model proposes edits; deterministic tools and CI verify them.
+- This is not a promise that Friday will support every language or every VS Code feature. Admit each language server/debug adapter only after license, Android/Termux compatibility, resource cost and real-workspace tests are checked.
+
+**Status:** planned; no VS Code-like code-intelligence implementation or DAP integration is claimed by this plan update.
