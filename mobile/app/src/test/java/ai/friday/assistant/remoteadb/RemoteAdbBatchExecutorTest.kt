@@ -568,7 +568,9 @@ class RemoteAdbBatchExecutorTest {
     }
 
     private companion object {
-        fun hash(value: String): String = value.padEnd(64, '0')
+        fun hash(value: String): String = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(value.toByteArray(Charsets.UTF_8))
+            .joinToString("") { byte -> "%02x".format(byte) }
         fun termuxSnapshot(value: String, text: Set<String>) = RemoteAdbUiSnapshot(
             packageName = RemoteAdbAppScopePolicy.TERMUX_PACKAGE,
             treeSha256 = hash(value),
