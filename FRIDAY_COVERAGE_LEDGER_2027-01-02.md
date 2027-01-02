@@ -43,6 +43,7 @@ Status: **merged**.
 Status: **not production-fixed; source/CI foundations only**.
 
 - Main's production `InferenceService` still selects the existing ASM backend. No real GGUF model response has been accepted in the installed app.
+- The unconnected `InAppLlamaModelBackend` is not safe to wire unchanged: it hard-codes `friday-reasoning:latest` / `friday-resident:latest` candidate ladders from `OfflineModelCatalog` (Spark/Qwen/MiniCPM/LFM) and delegates to `LocalInferenceEngine`, whose old custom JNI surface is not built. The new backend must use the owner-selected GGUF path and metadata/template negotiation.
 - PR #717 previously passed six JVM shards, source audit, Android debug assembly and emulator instrumentation. That test only loaded the pinned llama.cpp JNI library and checked its source revision/system info; it did not load GGUF weights or generate tokens.
 - PR #717 was rebased after #709 to avoid restoring the obsolete Node JNI target. Its new head requires fresh exact-head CI.
 - PR #718 separates llama.cpp memory preflight from the ASM-specific Q8_0 row-conversion estimator. It charges the entire GGUF file as potentially resident when tensor types are unknown, gives no mmap/file-backed credit, preserves the Qwen3 estimate, and fails closed for unsupported KV-cache geometry.
