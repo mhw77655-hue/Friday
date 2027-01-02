@@ -762,7 +762,7 @@ Phone OmniRoute now has a separate merged implementation (PR #709, merge commit 
 
 The local model migration is now split into independently testable foundations:
 - PR #718 is merged at `e01c220d9fdc7c8dae8ea4fbb35a22d19ff8d41b`: conservative generic GGUF memory preflight, separate from the ASM Q8_0 conversion path. It preserves Qwen3 accounting, charges the whole GGUF file as potentially resident, refuses unknown KV-cache geometry, and passed all six JVM shards, source audit, debug APK and emulator instrumentation.
-- PR #717 was superseded after rebase. PR #719 now carries the exact-pinned llama.cpp b12971 native build foundation on top of post-PR-709 main. It does not load GGUF weights or generate tokens, and its exact-head CI has not yet been observed.
+- PR #717 and #719 were superseded during rebase/merge-conflict recovery. PR #720 now carries the exact-pinned llama.cpp b12971 native build foundation directly on latest main. It does not load GGUF weights or generate tokens; exact-head CI run `53275117165` is running.
 
 The app-owned Builder is the intended executor, not the disabled legacy OpenCode GitHub Actions workflow. Its source path includes WorkManager reconciliation, durable objective ledger and cloud task worker. The scheduler is best-effort (15 minutes when owner keep-alive is enabled, otherwise six hours) and requires network; no real 24/7 phone repair cycle has been observed.
 
