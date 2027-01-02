@@ -3,6 +3,9 @@ name: Extract Arabic textbook for exam guide
 on:
   push:
     branches: [main]
+    paths:
+      - "Arabic_Language_Textbook_clean.pdf"
+      - ".github/workflows/extract-arabic-textbook.yml"
   workflow_dispatch:
 
 permissions:
