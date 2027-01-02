@@ -2,6 +2,8 @@ package ai.friday.assistant.model.asm
 
 import android.content.Context
 import ai.friday.assistant.model.ModelBackend
+import ai.friday.assistant.model.ModelBackendIdentity
+import ai.friday.assistant.model.ModelBackendLifecycle
 import ai.friday.assistant.model.ModelBackendCapability
 import ai.friday.assistant.model.ModelBackendCapabilities
 import ai.friday.assistant.model.GenerationEvent
@@ -65,7 +67,9 @@ class NanoAwareAarch64AsmBackend(
     context: Context,
     workerExecutable: File,
     private val workerSupportsQ4K: Boolean = true
-) : StreamingModelBackend, PointEmbeddingModelBackend, ModelBackendWorkerTelemetry {
+) : StreamingModelBackend, PointEmbeddingModelBackend, ModelBackendWorkerTelemetry, ModelBackendIdentity, ModelBackendLifecycle {
+    override val backendId: String = "aarch64.asm.nano"
+
     private data class ActiveModel(
         val innerHandle: ModelHandle,
         val file: File,
@@ -559,7 +563,7 @@ class NanoAwareAarch64AsmBackend(
     override fun unavailableReason(handle: ModelHandle): String? = unavailable[handle]
 
     /** Release every isolated worker if Android tears down the inference service. */
-    fun closeAll() {
+    override fun closeAll() {
         active.clear()
         unavailable.clear()
         worker.closeAll()
