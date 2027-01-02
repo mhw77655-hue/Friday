@@ -44,9 +44,12 @@ class RemoteTabletCapabilityTest {
         )
         var executedSteps: List<RemoteAdbStep> = emptyList()
         var executeCalls = 0
+        var termuxEnabled = false
+        var approved = setOf(RemoteAdbAppScopePolicy.DEFAULT_PACKAGE)
 
         override fun status(): RemoteAdbConnectionStatus = currentStatus
-        override fun approvedPackages(): Set<String> = setOf(RemoteAdbAppScopePolicy.DEFAULT_PACKAGE)
+        override fun approvedPackages(): Set<String> = approved
+        override fun termuxCommandExecutionEnabled(): Boolean = termuxEnabled
         override suspend fun listInstalledPackages(): List<String> = packages
         override suspend fun executeBatch(steps: List<RemoteAdbStep>): RemoteAdbBatchResult {
             executeCalls++
@@ -159,6 +162,40 @@ class RemoteTabletCapabilityTest {
         assertTrue(result.output["ui_snapshot_json"].orEmpty().contains("Settings"))
         assertFalse(result.output.values.any { it.contains("must-not-leak") })
         assertTrue(capability.verifyPostcondition(request, result))
+    }
+
+    @Test
+    fun termuxSubmitIsRejectedUntilBothTermuxScopeAndSeparateGrantAreEnabled() = runBlocking {
+        val backend = FakeBackend()
+        val capability = RemoteTabletCapability { backend }
+        val request = request(
+            "remote_tablet.batch",
+            mapOf("arg:steps" to """[{"kind":"termux_submit"}]""")
+        )
+
+        val denied = capability.invoke(request)
+        assertFalse(denied.success)
+        assertEquals("REMOTE_TABLET_TERMUX_NOT_OWNER_APPROVED", denied.failure?.code)
+        assertEquals(0, backend.executeCalls)
+
+        backend.termuxEnabled = true
+        backend.approved = backend.approved + RemoteAdbAppScopePolicy.TERMUX_PACKAGE
+        backend.snapshot = backend.snapshot.copy(packageName = RemoteAdbAppScopePolicy.TERMUX_PACKAGE)
+        backend.batchResult = RemoteAdbBatchResult(
+            status = "completed",
+            completedSteps = 1,
+            failedStepIndex = null,
+            receipts = listOf(RemoteAdbStepReceipt(
+                index = 0,
+                action = "termux_submit",
+                status = "completed",
+                packageName = RemoteAdbAppScopePolicy.TERMUX_PACKAGE,
+                treeSha256 = "tree-1"
+            ))
+        )
+        val allowed = capability.invoke(request)
+        assertTrue(allowed.success)
+        assertEquals(1, backend.executeCalls)
     }
 
     @Test
