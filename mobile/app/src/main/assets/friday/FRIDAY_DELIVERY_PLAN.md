@@ -6121,6 +6121,33 @@ Assertion counting, regex detection of fake/stub/TODO names, acceptance-path pre
 ### Security rule
 A privileged `pull_request_target` workflow must never execute PR-controlled code. GitHub's security guidance recommends avoiding that event where possible and warns that checking out/building/running untrusted PR code with privileged credentials can compromise secrets and tokens. Use a read-only inspection design with immutable refs and independently executed unprivileged CI. See https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target
 
-**Regression fixtures added:** `tools/friday-builder/test_friday_gate.py` adds 12 temporary-Git-repository cases: positive clean change, production addition and deletion without acceptance coverage, deleted test, tab-containing test filename, newly skipped test, assertion reduction, protected workflow edit, Android manifest protection, fake production placeholder, acceptance test modified after introduction, and scope budget. A dedicated unprivileged `.github/workflows/friday-gate-fixtures.yml` runs shell syntax validation and these fixtures on relevant PRs with `contents: read`, no secrets and a full-SHA-pinned checkout action. The Android build also discovers the suite. Results are pending; broader path/false-positive/shallow-history coverage remains required before gate activation.
+**Regression fixtures added:** `tools/friday-builder/test_friday_gate.py` adds 12 temporary-Git-repository cases: positive clean change, production addition and deletion without acceptance coverage, deleted test, a real tab-containing test filename, newly skipped test, assertion reduction, protected workflow edit, Android manifest protection, fake production placeholder, acceptance test modified after introduction, and scope budget. Dedicated unprivileged fixture run [53294502866](https://github.com/mhw77655-hue/Friday/actions/runs/53294502866) passed **12/12**. Workflow lint run [53294502854](https://github.com/mhw77655-hue/Friday/actions/runs/53294502854) passed. The dedicated fixture workflow is the only workflow that executes this gate suite; the Android build separately syntax-compiles 50 Python files and runs other Python tests, but does not execute these 12 gate fixtures.
 
-**Status:** documentation and experimental-script extraction plus fixture-suite implementation. No gate activation, CI enforcement, physical tablet test or autonomous Builder acceptance is claimed.
+**Status:** documentation and experimental-script extraction plus fixture-suite implementation. Full current-head CI [53294502884](https://github.com/mhw77655-hue/Friday/actions/runs/53294502884) passed. This is CI/emulator evidence, not physical tablet acceptance or autonomous Builder acceptance. No gate activation or CI enforcement is claimed.
+
+## 48.32 — 2027-01-02: corrected-source CI and source-audit evidence
+
+**Exact PR head:** `73483a811f05da3a73d247f2854bd4f634b6b6be`; PR merge-build source commit: `077f7487b19035bdb8694bf7e9c94584ca30d0cf`.
+
+### Verified current-head CI
+- Run [53294502884](https://github.com/mhw77655-hue/Friday/actions/runs/53294502884) completed successfully; all jobs passed.
+- JVM: 438 JUnit reports, **2,935 total / 2,934 passed / 1 skipped / 0 failures / 0 errors**.
+- Disposable Android emulator: **169 total / 168 passed / 1 skipped / 0 failures**. The skipped instrumentation is `Aarch64AsmWorkerLaunchInstrumentedTest`; this does not establish physical-phone inference.
+- Android lint, debug APK assembly, launcher asset check and verified debug-artifact packaging passed.
+- The debug APK reports package `ai.friday.assistant`, `versionCode=1`, `versionName=1.0.0-seed`. Artifact [18465635241](https://github.com/mhw77655-hue/Friday/actions/runs/53294502884/artifacts/18465635241) is debug-signed and **cannot update the installed production-signed app**. Mainline signing was correctly skipped for this PR.
+- Canonical delivery plan and APK-bundled plan equality check passed during the build.
+
+### Source inventory/audit interpretation
+- 1,387 tracked code/config files and 252,850 lines inventoried; 672 production Kotlin files passed through the whole-file vision audit; 50 Python files syntax-compiled; 9 shell scripts syntax-checked.
+- The audit emitted **360 deviations, 674 observations and 0 model calls**. Deviation categories: 238 `named_wire`, 73 `flat_threshold`, 32 `fixed_classification`, 17 `meaning_arbiter`. The self-audit emitted 7 deviations and 6 observations.
+- These are static text/structure findings, not 360 confirmed defects. Finite state machines, enums, constants and named Android APIs can be correct. Triage findings against production call paths, tests and the actual VISION requirements; do not mass-delete or mechanically rewrite them.
+- The report body says “672 changed files between base and HEAD”, while the GitHub PR diff contains 8 files. The artifact summary identifies 672 as production Kotlin files scanned. Treat 672 as the scan count, not as the PR's changed-file count.
+- A successful audit job means the report was generated; it does not mean all findings were resolved or the code passed semantic review.
+
+### Still blocked / not examined
+- Physical Tab A7 Builder, scheduler, workspace and tablet-local OmniRoute route: not examined; the Live Control server returned HTTP 404. Issue #723 remains open.
+- Independent review by a different AI: not obtained. The author cannot count its own review as independent.
+- PR #724 remains draft and unmerged; root draft files are deleted only on this PR branch, not on `main`.
+- PR #720's mainline-synced llama.cpp native foundation has been advanced to merge commit `faa29c9cfa6478f116908e76d85f6523c28b6e47`; fresh exact-head run [53295180849](https://github.com/mhw77655-hue/Friday/actions/runs/53295180849) is still running. It remains a native-library smoke-test slice, not production model loading or generation.
+
+**Acceptance boundary:** this stage verifies the gate fixture suite and the corrected PR build. It does not prove the tablet Builder runs, OmniRoute tool calls from the tablet, an offline neural reply, a production-signed APK update, or physical-device acceptance.
