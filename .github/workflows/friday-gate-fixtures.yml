@@ -1,0 +1,40 @@
+name: Friday gate fixture tests
+
+on:
+  pull_request:
+    paths:
+      - 'scripts/friday-gate.sh'
+      - 'tools/friday-builder/test_friday_gate.py'
+      - '.github/workflows/friday-gate-fixtures.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/friday-gate.sh'
+      - 'tools/friday-builder/test_friday_gate.py'
+      - '.github/workflows/friday-gate-fixtures.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: friday-gate-fixtures-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fixtures:
+    name: Isolated Git fixture regression suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout PR merge commit without persisting credentials
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+
+      - name: Validate shell syntax
+        run: bash -n scripts/friday-gate.sh
+
+      - name: Run isolated Git fixture suite
+        run: python3 -m unittest discover -s tools/friday-builder -p 'test_friday_gate.py' -v
